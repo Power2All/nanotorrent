@@ -946,8 +946,9 @@ fixes what a security pass over the network-facing code turned up.
   - *Show speed in title bar* (`ui.speed_in_title`), for the window and the
     browser tab.
   - Rename, start at login and window geometry, under *What's included*.
-  - The Windows title bar follows the theme (`DWMWA_USE_IMMERSIVE_DARK_MODE`,
-    20, falling back to 19 for 1809-1909), on the main window and every dialog.
+  - The title bar follows the theme on Windows and macOS, on the main window
+    and every dialog: each window is created with winit's theme set to the
+    app's (`modal::install_backend`). On Linux the window manager draws it.
   - A GPU renderer, opt-in (`ui.renderer`, `--renderer cpu|gpu`); see
     *Rendering*.
 - `cargo test window_screenshots -- --ignored` draws every window offscreen

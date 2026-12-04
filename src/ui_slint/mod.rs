@@ -111,7 +111,7 @@ fn select_default_renderer(cfg: Option<&crate::core::configuration::Configuratio
     if std::env::var_os("SLINT_BACKEND").is_none() {
         choose_renderer(cfg);
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     modal::install_backend();
 }
 

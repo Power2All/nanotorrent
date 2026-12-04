@@ -79,11 +79,11 @@ fn enable_native(window: &MainWindow, enabled: bool) {
     }
 }
 
-/// The app's theme for winit: `None` follows Windows. 0 system, 1 dark, 2 light.
-#[cfg(windows)]
+/// The app's theme for winit: `None` follows the system. 0 system, 1 dark, 2 light.
+#[cfg(any(windows, target_os = "macos"))]
 static THEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn winit_theme() -> Option<slint::winit_030::winit::window::Theme> {
     use slint::winit_030::winit::window::Theme;
     match THEME.load(std::sync::atomic::Ordering::Relaxed) {
@@ -97,7 +97,7 @@ fn winit_theme() -> Option<slint::winit_030::winit::window::Theme> {
 /// theme (see `theme_title_bar`). Honours `SLINT_BACKEND`, which is how the
 /// renderer choice reaches it. Once per process; a second call - or one after
 /// a test has installed its own platform - finds one set and changes nothing.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn install_backend() {
     if let Err(e) = slint::BackendSelector::new()
         .with_winit_window_attributes_hook(|attrs| attrs.with_theme(winit_theme()))
@@ -121,12 +121,16 @@ pub fn install_backend() {
 /// ponytail: a window that was born "system" and is switched to light or dark
 /// while open can drift back on a settings broadcast; restart fixes it.
 ///
-/// A no-op elsewhere: other platforms' decorations follow the system and
-/// Slint's palette already does the rest.
-#[cfg_attr(not(windows), allow(unused_variables))]
+/// macOS the same way: winit sets the window's NSAppearance, so the title
+/// bar - and Slint's palette, which follows the window's theme - match the
+/// setting rather than System Settings.
+///
+/// A no-op on Linux: the window manager draws the decorations there, and has
+/// no per-window say in their colour.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
 pub fn theme_title_bar<T: ComponentHandle>(window: &T, theme_id: &str) {
     remember_theme(theme_id);
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         use slint::winit_030::WinitWindowAccessor;
         window.window().with_winit_window(|w| w.set_theme(winit_theme()));
@@ -134,9 +138,9 @@ pub fn theme_title_bar<T: ComponentHandle>(window: &T, theme_id: &str) {
 }
 
 /// The theme windows created from now on are born in; see `theme_title_bar`.
-#[cfg_attr(not(windows), allow(unused_variables))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
 pub fn remember_theme(theme_id: &str) {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     THEME.store(
         match theme_id {
             "dark" => 1,
