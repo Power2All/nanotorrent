@@ -143,7 +143,8 @@ into the tree. What it cannot show: the title bar (the OS draws it), native
 file pickers, and dialogs in the dark theme (they follow the system scheme).
 
 On all three platforms at once: Actions ▸ Visual check ▸ Run workflow
-(`.github/workflows/visual.yml`). Each platform's artifact, `visual-<OS>`,
+(`.github/workflows/visual.yml`), which also runs by
+itself on any push that changes that file. Each platform's artifact, `visual-<OS>`,
 holds this test's images plus the release build photographed on the runner's
 real desktop in both themes. Artifacts expire after the `keep_days` input; a
 run with `cleanup` ticked deletes every `visual-*` artifact straight away.

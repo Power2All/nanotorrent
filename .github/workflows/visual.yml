@@ -13,12 +13,17 @@
 #   Screen Recording consent), so this step cannot fail the job. Linux gets an
 #   Xvfb display with no window manager, so no title bar there.
 #
-# Manual only. Artifacts expire after `keep_days`; run again with `cleanup`
+# Manual, plus once on any push that changes this file. That push also gets
+# it registered: GitHub only offers "Run workflow" for a workflow_dispatch
+# file that is on the default branch, or has already run on another one.
+# Artifacts expire after `keep_days` (7 on a push); run again with `cleanup`
 # ticked to delete every visual-* artifact now instead.
 
 name: Visual check
 
 on:
+  push:
+    paths: [.github/workflows/visual.yml]
   workflow_dispatch:
     inputs:
       keep_days:
@@ -104,7 +109,7 @@ jobs:
           path: |
             images/tests/*.png
             desktop/
-          retention-days: ${{ inputs.keep_days }}
+          retention-days: ${{ inputs.keep_days || 7 }}
           if-no-files-found: warn
 
   cleanup:
