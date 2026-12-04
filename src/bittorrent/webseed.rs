@@ -219,11 +219,20 @@ async fn get_exact(
         None if !status.is_success() => bail!("{url} answered {status}"),
         _ => {}
     }
-    let body = resp.bytes().await.context("reading body")?;
+    // Streamed and cut off past `len`: a seed answering with an endless body
+    // would otherwise be buffered whole before it could be measured.
+    let mut resp = resp;
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await.context("reading body")? {
+        if (body.len() + chunk.len()) as u64 > len {
+            bail!("{url} returned more than the {len} bytes asked for");
+        }
+        body.extend_from_slice(&chunk);
+    }
     if body.len() as u64 != len {
         bail!("{url} returned {} bytes, expected {len}", body.len());
     }
-    Ok(body.to_vec())
+    Ok(body)
 }
 
 /// The real one: an HTTP range request per span.

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: 繁體中文 (台灣) - app locale zh-TW - Partner Center: Chinese (Traditional) (zh-Hant)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.4.7
+版本 0.4.8
 
-- 新功能：在「添加種子」對話方塊中，每個資料夾都有自己的核取方塊，可一次勾選或取消勾選其中的所有內容（包括子資料夾）；「全部」和「無」按鈕則對整個種子執行相同操作。只勾選了部分檔案的資料夾會顯示帶短橫線的核取方塊。
-- 新功能：可選的 qBittorrent 相容 Web API，讓 Sonarr、Radarr 等為 qBittorrent 打造的工具也能控制 NanoTorrent。可在「偏好設定」的「網頁介面」中開啟。
-- 修正：「種子」和「節點」欄位現在會在括號中顯示 Tracker 回報的整體群體規模；以檔案優先度設定的順序在種子暫停後重新開始時會保留；在「偏好設定」已開啟時再次開啟它，不再捨棄未儲存的變更。
-- 修正：切換語言後，所有已開啟的對話方塊現在都會重新繪製；路徑中含有空格、# 或 % 的 IP 篩選器檔案現在可以正常載入。
-- 安全性：網頁介面改用更新後的 HTTP 程式庫，修正了其讀取格式錯誤要求的方式。
-- 移除：命令列選項 --webui-set。--set web-bind、web-port、web-username 以及其他 web-* 設定可達成相同功能。
+- 新功能：「添加種子」對話方塊可將種子加入佇列最上方，或在收到中繼資料、檢查完檔案後停止，並顯示儲存位置所在磁碟的可用空間。
+- 新功能：右鍵選單中的「重新命名」可為種子設定專屬名稱，還可同時重新命名其檔案所在的資料夾。
+- 新功能：可在標題列顯示下載和上傳速度；視窗現在會以關閉時的大小和位置開啟。
+- 新功能：剪貼簿中有磁力連結時，「新增磁力連結」會自動填入。
+- 修正：使用深色主題時，視窗標題列現在也是深色的。
+- 安全性：相容 qBittorrent 的 Web API 現在會將同時送出的登入嘗試也計入鎖定次數，並能安全處理過大的上傳和 Web 種子回應。
+- 更新：下載引擎及所有其他元件。連線分段抵達的節點（在 Proxy 後方很常見）現在也能連線。
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

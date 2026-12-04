@@ -1,9 +1,11 @@
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index 804ef26..cee1682 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -217,6 +217,20 @@
- }
+@@ -225,6 +225,20 @@ impl TorrentStateLive {
+             .max(1)
+     }
  
- impl TorrentStateLive {
 +    /// NanoTorrent visibility patch (additive, no behavior change): the
 +    /// number of pieces each connected (live) peer advertises in its
 +    /// bitfield - used by the UI for seed counts and availability.
@@ -21,9 +23,11 @@
      pub(crate) fn new(
          paused: TorrentStatePaused,
          fatal_errors_tx: tokio::sync::oneshot::Sender<anyhow::Error>,
+diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
+index db47001..9ed8fe2 100644
 --- a/src/torrent_state/mod.rs
 +++ b/src/torrent_state/mod.rs
-@@ -261,7 +261,10 @@
+@@ -262,7 +262,10 @@ impl ManagedTorrent {
          f(&mut self.locked.write().state)
      }
  

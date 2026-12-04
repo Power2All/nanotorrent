@@ -50,6 +50,9 @@ use crate::ui::translator::Translator;
 
 slint::include_modules!();
 
+#[cfg(test)]
+mod shots;
+
 /// Matches the .desktop file name that packaging installs, which is how
 /// Wayland compositors find the window icon. See docs/BUILDING.md.
 /// Reverse-DNS, and the desktop file, icon and AppStream metainfo are all
@@ -100,15 +103,41 @@ const UI_REFRESH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 /// `SLINT_BACKEND` is still honoured when it is already set, so
 /// `winit-femtovg`, `winit-skia` and `winit-software` remain available to
 /// anyone who wants to compare.
-fn select_default_renderer() {
+///
+/// `--renderer` for this run, else `ui.renderer` ("cpu" or "gpu"), and
+/// SLINT_BACKEND over both. Has to run before the first Slint component is
+/// created, which is what picks the backend.
+fn select_default_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
     if std::env::var_os("SLINT_BACKEND").is_none() {
-        // This runs before the first Slint component is created, so backend
-        // selection has not happened yet. The Skia renderer is enabled in
-        // Cargo.toml above.
-        unsafe {
-            std::env::set_var("SLINT_BACKEND", "winit-skia-software");
-        }
+        choose_renderer(cfg);
     }
+    #[cfg(windows)]
+    modal::install_backend();
+}
+
+fn choose_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
+    let choice = crate::RENDERER_FLAG
+        .get()
+        .cloned()
+        .or_else(|| cfg.and_then(|c| c.get_string("ui.renderer")))
+        .unwrap_or_default();
+    let backend = if choice == "gpu" {
+        // Skia's best GPU surface - wgpu over Direct3D 12, Metal or Vulkan,
+        // then OpenGL on Linux - and its software rasteriser by itself when
+        // none comes up. The low-power adapter: on a machine with two GPUs,
+        // a list repainted once a second has no business waking the big one.
+        if std::env::var_os("WGPU_POWER_PREF").is_none() {
+            // SAFETY: still single-threaded here; nothing else reads the
+            // environment concurrently.
+            unsafe { std::env::set_var("WGPU_POWER_PREF", "low") };
+        }
+        "winit-skia"
+    } else {
+        "winit-skia-software"
+    };
+    tracing::info!("renderer: {backend}");
+    // SAFETY: as above.
+    unsafe { std::env::set_var("SLINT_BACKEND", backend) };
 }
 
 /// A finished create-torrent run: the .torrent's bytes or why it failed, the
@@ -190,6 +219,9 @@ struct Ui {
     /// The one-time "shall I encrypt the database?" question.
     db_prompt: RefCell<Option<ConfirmDialog>>,
     remove_dialog: RefCell<Option<RemoveDialog>>,
+    rename_dialog: RefCell<Option<RenameDialog>>,
+    /// "The folder could not be renamed: keep the new name or go back?"
+    rename_prompt: RefCell<Option<ConfirmDialog>>,
     pico_dialog: RefCell<Option<PicoImportDialog>>,
     migrate_dialog: RefCell<Option<MigrateProgressDialog>>,
     /// True while a migration's torrents are still arriving. The per-add
@@ -321,8 +353,19 @@ fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
 ///
 /// Returns only when the UI is done, so the caller can shut the session down
 /// afterwards.
+/// The main window's own title, without the speeds that may go in front.
+fn window_title() -> String {
+    format!(
+        "NanoTorrent {} (build {})",
+        crate::buildinfo::version(),
+        crate::buildinfo::build_stamp()
+    )
+}
+
 pub fn run(ctx: AppContext) -> anyhow::Result<()> {
-	select_default_renderer();
+    // The theme before the first window, so it is created in it.
+    modal::remember_theme(&theme_id(&ctx.cfg));
+    select_default_renderer(Some(&ctx.cfg));
 	let window = MainWindow::new().map_err(|e| {
         // winit's own words for a missing display server are "neither
         // WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY is set", which names
@@ -372,14 +415,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     // top-level statement finds somewhere to draw it.
     pluginwindow::install(&window);
 
-    window.set_window_title(
-        format!(
-            "NanoTorrent {} (build {})",
-            crate::buildinfo::version(),
-            crate::buildinfo::build_stamp()
-        )
-        .into(),
-    );
+    window.set_window_title(window_title().into());
 
     let ui = Rc::new(Ui {
         session: ctx.session.clone(),
@@ -422,6 +458,8 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         close_prompt: RefCell::new(None),
         db_prompt: RefCell::new(None),
         remove_dialog: RefCell::new(None),
+        rename_dialog: RefCell::new(None),
+        rename_prompt: RefCell::new(None),
         pico_dialog: RefCell::new(None),
         migrate_dialog: RefCell::new(None),
         migrating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -540,8 +578,14 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         );
     }
 
+    // Where the window was last seen while it was visible and neither
+    // minimised nor maximised, written out when the application ends. Read on
+    // the tick rather than at exit, because at exit it may be in the tray or
+    // minimised - Windows parks a minimised window at -32000,-32000.
+    let geometry: Rc<std::cell::Cell<Option<Geometry>>> = Rc::new(std::cell::Cell::new(None));
     let timer = slint::Timer::default();
     {
+        let geometry = geometry.clone();
         let (w, ui, model) = (window.as_weak(), ui.clone(), model.clone());
         timer.start(
             slint::TimerMode::Repeated,
@@ -574,14 +618,50 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
                     }
                     poll_minimize_to_tray(&window, &ui);
                     refresh(&window, &ui, &model);
+                    let handle = window.window();
+                    if handle.is_visible() && !handle.is_minimized() {
+                        let maximized = handle.is_maximized();
+                        let (pos, size) = (handle.position(), handle.size());
+                        geometry.set(Some(match geometry.get() {
+                            // Maximised: keep the size it will come back to.
+                            Some(g) if maximized => Geometry { maximized, ..g },
+                            _ => Geometry { x: pos.x, y: pos.y, w: size.width, h: size.height, maximized },
+                        }));
+                    }
                 }
             },
         );
     }
 
-    window
-        .show()
-        .map_err(|e| anyhow::anyhow!("failed to show the Slint window: {e}"))?;
+    // Not under test: the scratch profile's "off" would delete the real
+    // user's login item.
+    if !cfg!(test) {
+        crate::core::autostart::sync(&ui.cfg);
+    }
+    if !crate::RESET_WINDOW_FLAG.load(std::sync::atomic::Ordering::Relaxed) {
+        restore_geometry(&window, &ui.cfg);
+    }
+    // Only a start by the login item honours ui.startup_window; anything
+    // else always shows the window.
+    let startup = if crate::AUTOSTART_FLAG.load(std::sync::atomic::Ordering::Relaxed) {
+        ui.cfg.get_string("ui.startup_window").unwrap_or_default()
+    } else {
+        String::new()
+    };
+    // Tray only while there is a tray icon to bring it back from; without one
+    // a hidden window would be a running program nobody can reach.
+    let to_tray = startup == "tray" && ui.tray.borrow().is_some() && ui.cfg.get_bool("show_in_notification_area");
+    if to_tray {
+        tracing::info!("started at login: in the notification area only");
+    } else {
+        window
+            .show()
+            .map_err(|e| anyhow::anyhow!("failed to show the Slint window: {e}"))?;
+        modal::theme_title_bar(&window, &theme_id(&ui.cfg));
+        if matches!(startup.as_str(), "minimized" | "tray") {
+            modal::minimize_once_created(window.as_weak(), 50);
+        }
+    }
 
     // The one-time encryption question, asked only when there is something to
     // ask about: a database that is still plain, and nobody having answered
@@ -620,10 +700,77 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         });
     }
 
+    #[cfg(test)]
+    shots::attach(&window, &ui);
+
     let result = slint::run_event_loop_until_quit()
         .map_err(|e| anyhow::anyhow!("Slint event loop failed: {e}"));
     drop(modal_timer);
+    if let Some(g) = geometry.get() {
+        ui.cfg.set_persistent(GEOMETRY_KEY, &g.to_string());
+    }
     result
+}
+
+/// `persistent_object` key for the main window's size and place.
+const GEOMETRY_KEY: &str = "ui.window_geometry";
+
+/// The main window's size and position in physical pixels, and whether it
+/// was maximised. Stored as `x,y,w,h,maximized`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Geometry {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    maximized: bool,
+}
+
+impl std::fmt::Display for Geometry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{},{},{},{},{}", self.x, self.y, self.w, self.h, self.maximized)
+    }
+}
+
+impl std::str::FromStr for Geometry {
+    type Err = ();
+    /// Refuses what could not be a real window rather than restoring it: a
+    /// size below what the layout fits in, or beyond any screen.
+    fn from_str(s: &str) -> Result<Self, ()> {
+        let p: Vec<&str> = s.split(',').collect();
+        let [x, y, w, h, maximized] = p[..] else { return Err(()) };
+        let g = Geometry {
+            x: x.parse().map_err(drop)?,
+            y: y.parse().map_err(drop)?,
+            w: w.parse().map_err(drop)?,
+            h: h.parse().map_err(drop)?,
+            maximized: maximized.parse().map_err(drop)?,
+        };
+        let sane = (200..=16384).contains(&g.w)
+            && (150..=16384).contains(&g.h)
+            && (-16384..=32768).contains(&g.x)
+            && (-16384..=32768).contains(&g.y);
+        sane.then_some(g).ok_or(())
+    }
+}
+
+/// Put the window back where it was. A position no monitor shows any more - a
+/// second screen since unplugged - is dropped and the window keeps the size
+/// only; `--reset-window` skips all of it for anything this cannot tell.
+fn restore_geometry(window: &MainWindow, cfg: &crate::core::configuration::Configuration) {
+    let Some(g) = cfg.get_persistent(GEOMETRY_KEY).and_then(|v| v.parse::<Geometry>().ok()) else {
+        return;
+    };
+    let handle = window.window();
+    handle.set_size(slint::PhysicalSize::new(g.w, g.h));
+    // The title bar's corner has to be on a screen, or the window cannot be
+    // dragged back.
+    if utils::on_a_monitor(g.x + 40, g.y + 10) {
+        handle.set_position(slint::PhysicalPosition::new(g.x, g.y));
+    }
+    if g.maximized {
+        handle.set_maximized(true);
+    }
 }
 
 /// The tray icon and what closing the window does while it is there.
@@ -1155,8 +1302,14 @@ where
     });
 
     let _ = dialog.show();
+    modal::theme_title_bar(&dialog, &theme_id(&ui.cfg));
     clamp_to_screen(&dialog);
     *slot.borrow_mut() = Some(dialog);
+}
+
+/// The theme setting: "system", "light" or "dark".
+fn theme_id(cfg: &crate::core::configuration::Configuration) -> String {
+    cfg.get_string("theme_id").unwrap_or_else(|| String::from("system"))
 }
 
 /// Whether every one of `selected` carries the tag - which is what its tick in
@@ -1250,7 +1403,7 @@ macro_rules! for_each_dialog {
     ($ui:ident, |$slot:ident| $body:expr) => {
         for_each_dialog!(@ $ui, $slot, $body; magnet_dialog, prefs_dialog, about_dialog,
             cli_help_dialog, update_dialog, create_dialog, torrent_dialog, close_prompt,
-            db_prompt, remove_dialog, pico_dialog, migrate_dialog)
+            db_prompt, remove_dialog, rename_dialog, rename_prompt, pico_dialog, migrate_dialog)
     };
     (@ $ui:ident, $slot:ident, $body:expr; $($field:ident),*) => {
         $({
@@ -1312,6 +1465,9 @@ fn restore(window: &MainWindow) {
         return;
     }
     window.window().set_minimized(false);
+    // The first show of a window started in the tray: no title bar to theme
+    // before now.
+    modal::theme_title_bar(window, &window.get_theme_id());
     // slint::Window has no raise or focus call, so this goes to the platform.
     modal::raise(window);
 }
@@ -1504,6 +1660,21 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     // the status bar, and the glyph says which is which.
     window.set_rate_down(utils::to_human_speed(down).as_str().into());
     window.set_rate_up(utils::to_human_speed(up).as_str().into());
+
+    // Preferences > "Show speed in title bar" - what the taskbar shows while
+    // the window is behind something else. Written only on a change.
+    let title = if ui.cfg.get_bool("ui.speed_in_title") {
+        let speeds = ui.tr.borrow().i18n_args(
+            "title_speeds",
+            &[&utils::to_human_speed(down), &utils::to_human_speed(up)],
+        );
+        format!("{speeds} {}", window_title())
+    } else {
+        window_title()
+    };
+    if window.get_window_title() != title.as_str() {
+        window.set_window_title(title.into());
+    }
 
     // Reachability, from the only evidence available without asking a stranger
     // on the internet: whether a peer out there has connected IN to us.
@@ -2996,6 +3167,11 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
                     u.session.set_location(hash, &dir);
                 }
             }
+            "rename" => {
+                if let Some(hash) = targets.first() {
+                    open_rename(&u, hash);
+                }
+            }
             "open-folder" => {
                 let rows = u.rows.borrow();
                 if let Some(row) = rows.iter().find(|r| targets.contains(&r.info_hash)) {
@@ -3173,6 +3349,18 @@ fn open_add_magnet(ui: &Rc<Ui>) {
     }
 
     dialog.on_cancelled(closer(&dialog, ui));
+
+    // A magnet link on the clipboard is almost always why this was opened.
+    {
+        use copypasta::ClipboardProvider;
+        let copied = copypasta::ClipboardContext::new()
+            .and_then(|mut ctx| ctx.get_contents())
+            .unwrap_or_default();
+        let links = crate::ui::torrentfile::clipboard_magnets(&copied);
+        if !links.is_empty() {
+            dialog.set_links(links.join("\n").into());
+        }
+    }
 
     present(ui, &ui.magnet_dialog, dialog);
 }
@@ -3648,6 +3836,18 @@ fn show_next_pending(ui: &Rc<Ui>) {
 
     dialog.on_browse(browse(&dialog, ui, "save_torrent_to", AddTorrentDialog::set_save_path));
 
+    // `changed save-path` does not fire for the value set above, before the
+    // handler existed - so the first figure is filled in by hand.
+    dialog.set_free_space(free_space_text(ui, &dialog.get_save_path()).into());
+    {
+        let (weak, u) = (dialog.as_weak(), ui.clone());
+        dialog.on_save_path_changed(move |path| {
+            if let Some(d) = weak.upgrade() {
+                d.set_free_space(free_space_text(&u, &path).into());
+            }
+        });
+    }
+
     {
         let (weak, u, b) = (dialog.as_weak(), ui.clone(), batch.clone());
         dialog.on_accepted(move || {
@@ -3656,6 +3856,12 @@ fn show_next_pending(ui: &Rc<Ui>) {
             let save_path = d.get_save_path().to_string();
             let save_path = (!save_path.trim().is_empty()).then_some(save_path);
             let start = d.get_start_torrent();
+            let top_of_queue = d.get_top_of_queue();
+            let stop_condition = match d.get_stop_condition() {
+                1 => session::StopCondition::MetadataReceived,
+                2 => session::StopCondition::FilesChecked,
+                _ => session::StopCondition::None,
+            };
             let entries = b.entries.borrow();
             tracing::info!(
                 "add dialog: adding {} torrent(s): {:?}",
@@ -3693,6 +3899,8 @@ fn show_next_pending(ui: &Rc<Ui>) {
                         save_path: save_path.clone(),
                         start_torrent: start,
                         only_files,
+                        top_of_queue,
+                        stop_condition,
                         ..Default::default()
                     },
                 );
@@ -3712,6 +3920,22 @@ fn show_next_pending(ui: &Rc<Ui>) {
     }
 
     present(ui, &ui.torrent_dialog, dialog);
+}
+
+/// "Free on disk: 120 GB" for where an add would save - the default save path
+/// when the field is empty - or nothing when the volume cannot be asked.
+fn free_space_text(ui: &Ui, path: &str) -> String {
+    let path = match path.trim() {
+        "" => session::default_save_path(&ui.cfg),
+        p => std::path::PathBuf::from(p),
+    };
+    utils::disk_space(&path)
+        .map(|(free, _)| {
+            ui.tr
+                .borrow()
+                .i18n1("free_space_on_disk", &utils::to_human_file_size(free as i64))
+        })
+        .unwrap_or_default()
 }
 
 /// Close the Add dialog and let go of its batch.
@@ -4443,12 +4667,9 @@ fn open_preferences(ui: &Rc<Ui>) {
             // window; everything else it re-reads on the next tick.
             if let Some(window) = u.main.borrow().as_ref().and_then(|w| w.upgrade()) {
                 apply_language(&window, &u);
-                window.set_theme_id(
-                    u.cfg
-                        .get_string("theme_id")
-                        .unwrap_or_else(|| String::from("system"))
-                        .into(),
-                );
+                let theme = theme_id(&u.cfg);
+                modal::theme_title_bar(&window, &theme);
+                window.set_theme_id(theme.into());
             }
             // Rebuild the librqbit session with the new settings, exactly as
             // mainwindow.rs does after its dialog closes.
@@ -4646,6 +4867,15 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     d.set_notify_complete(cfg.get_bool(crate::core::toast::ENABLED_KEY));
     d.set_check_updates(cfg.get_bool("update_checks.enabled"));
     d.set_show_padding_files(cfg.get_bool("ui.show_padding_files"));
+    d.set_speed_in_title(cfg.get_bool("ui.speed_in_title"));
+    d.set_start_with_system(cfg.get_bool("ui.autostart"));
+    d.set_autostart_available(crate::core::autostart::available());
+    let startup = cfg.get_string("ui.startup_window").unwrap_or_default();
+    d.set_startup_window_index(
+        crate::cli::STARTUP_WINDOWS.iter().position(|w| *w == startup).unwrap_or(0) as i32,
+    );
+    let renderer = cfg.get_string("ui.renderer").unwrap_or_default();
+    d.set_renderer_index(crate::cli::RENDERERS.iter().position(|r| *r == renderer).unwrap_or(0) as i32);
     // Windows only, and not inside the MSIX container: there the writes are
     // virtualised where the shell cannot see them, so the button would claim to
     // do something and do nothing. The manifest declares the associations for a
@@ -5092,6 +5322,11 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     cfg.set(crate::core::toast::ENABLED_KEY, &d.get_notify_complete());
     cfg.set("update_checks.enabled", &d.get_check_updates());
     cfg.set("ui.show_padding_files", &d.get_show_padding_files());
+    cfg.set("ui.speed_in_title", &d.get_speed_in_title());
+    cfg.set("ui.startup_window", &pick(crate::cli::STARTUP_WINDOWS, d.get_startup_window_index()).to_string());
+    cfg.set("ui.renderer", &pick(crate::cli::RENDERERS, d.get_renderer_index()).to_string());
+    cfg.set("ui.autostart", &d.get_start_with_system());
+    crate::core::autostart::sync(cfg);
 
     cfg.set("default_save_path", &d.get_save_path().to_string());
     cfg.set("pause_on_low_disk_space", &d.get_pause_on_low_disk());
@@ -5231,6 +5466,17 @@ fn sort_rows(rows: &mut [TorrentStatus], column: usize, ascending: bool) {
 mod tests {
     use super::*;
     use crate::bittorrent::torrentstatus::State;
+
+    /// The stored window geometry reads back as it was written, and a value
+    /// no real window could have is refused rather than restored.
+    #[test]
+    fn window_geometry_round_trips_and_refuses_nonsense() {
+        let g = Geometry { x: -1920, y: 40, w: 1280, h: 800, maximized: true };
+        assert_eq!(g.to_string().parse::<Geometry>(), Ok(g));
+        for bad in ["", "1,2,3", "0,0,0,0,false", "-32000,-32000,160,28,false", "a,b,c,d,e", "0,0,800,600,maybe"] {
+            assert!(bad.parse::<Geometry>().is_err(), "{bad}");
+        }
+    }
 
     fn status(name: &str, size: i64, ratio: f32) -> TorrentStatus {
         TorrentStatus {
@@ -5426,7 +5672,7 @@ pub fn ask_profile_copy(tr: &Translator, here: &std::path::Path, from: &std::pat
     // backend, and this runs before `run` would have picked it. Without this
     // the question - and every window after it, which inherits the choice -
     // came up on the GPU renderer the rest of the app deliberately avoids.
-    select_default_renderer();
+    select_default_renderer(None);
     let dialog = match ConfirmDialog::new() {
         Ok(d) => d,
         Err(err) => {
@@ -5474,6 +5720,68 @@ pub fn ask_profile_copy(tr: &Translator, here: &std::path::Path, from: &std::pat
         return false;
     }
     answer.get()
+}
+
+/// Rename a torrent, and optionally its folder. See [`Session::rename`] and
+/// [`Session::rename_folder`].
+fn open_rename(ui: &Rc<Ui>, hash: &str) {
+    let Some(old_name) = ui.rows.borrow().iter().find(|r| r.info_hash == hash).map(|r| r.name.clone())
+    else {
+        return;
+    };
+    let Ok(dialog) = RenameDialog::new()
+        .inspect_err(|err| tracing::error!("cannot create the rename dialog: {err}"))
+    else {
+        return;
+    };
+    dialog.set_new_name(old_name.clone().into());
+    dialog.set_can_rename_folder(ui.session.rename_folder_target(hash).is_some());
+
+    let (weak, u, hash) = (dialog.as_weak(), ui.clone(), hash.to_owned());
+    dialog.on_accepted(move || {
+        let Some(d) = weak.upgrade() else { return };
+        let name = d.get_new_name().trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        let folder = d.get_rename_folder();
+        dismiss(&u, &d);
+        // The folder first: whether it is the torrent's own is judged partly
+        // by the name it is shown under, which is about to change.
+        let moved = folder.then(|| u.session.rename_folder(&hash, &name));
+        u.session.rename(&hash, &name);
+        if let Some(Err(err)) = moved {
+            tracing::warn!("renaming the folder of {hash} failed: {err}");
+            ask_keep_rename(&u, &hash, &old_name, &err);
+        }
+    });
+    dialog.on_cancelled(closer(&dialog, ui));
+    present(ui, &ui.rename_dialog, dialog);
+}
+
+/// The folder would not rename: say why, and keep the new name or go back.
+fn ask_keep_rename(ui: &Rc<Ui>, hash: &str, old_name: &str, err: &str) {
+    let Ok(dialog) = ConfirmDialog::new()
+        .inspect_err(|e| tracing::error!("cannot create the rename question: {e}"))
+    else {
+        return;
+    };
+    dialog.set_title_key("rename_torrent".into());
+    dialog.set_heading("rename_folder_failed".into());
+    dialog.set_body("rename_folder_failed_body".into());
+    dialog.set_detail(err.into());
+    dialog.set_no_text("rename_revert".into());
+    dialog.set_yes_text("rename_keep".into());
+    let (weak, u, hash, old_name) = (dialog.as_weak(), ui.clone(), hash.to_owned(), old_name.to_owned());
+    dialog.on_chosen(move |keep| {
+        if !keep {
+            u.session.rename(&hash, &old_name);
+        }
+        if let Some(d) = weak.upgrade() {
+            dismiss(&u, &d);
+        }
+    });
+    present(ui, &ui.rename_prompt, dialog);
 }
 
 fn open_db_prompt(ui: &Rc<Ui>) {
@@ -5850,6 +6158,7 @@ fn wire_filters(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
         window.on_pick_theme(move |theme_id| {
             u.cfg.set("theme_id", &theme_id.to_string());
             if let Some(window) = w.upgrade() {
+                modal::theme_title_bar(&window, &theme_id);
                 window.set_theme_id(theme_id);
             }
         });

@@ -183,9 +183,16 @@ OpenGL it does not fall back quietly, it loads Vulkan and every driver on the
 machine instead.
 
 Drawing on the CPU also means it starts where there is no GPU at all: a
-container, a headless CI runner, a VM with no driver. Set `SLINT_BACKEND`
-yourself to override it — `winit-skia`, `winit-femtovg` and `winit-software`
-are all still there.
+container, a headless CI runner, a VM with no driver.
+
+The GPU is opt-in: Preferences ▸ General ▸ Renderer, `--set renderer gpu`, or
+`--renderer gpu` for one run (`--renderer cpu` forces the CPU the same way).
+That selects plain `winit-skia` with `WGPU_POWER_PREF=low`, so a machine with
+two GPUs uses the integrated one, and Skia falls back to its software
+rasteriser by itself when no GPU surface comes up. Either way Slint only draws
+when something changed, so the GPU sits idle between the once-a-second list
+updates. `SLINT_BACKEND` overrides all of it — `winit-skia`, `winit-femtovg`
+and `winit-software` are all still there.
 
 ## Building
 
@@ -292,6 +299,28 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
 - **Low-disk guard** - pause everything when free space on the default save
   path drops below a percentage of the volume. librqbit has no such mechanism,
   so this is checked here every 30s. Off by default; 5% when enabled.
+- **Rename** - a torrent can be given a name of its own (right-click ▸
+  Rename, the web interface's pencil, or qBittorrent's `torrents/rename`),
+  stored as `torrent.display_name`; the metadata, info hash and file paths are
+  untouched. A multi-file torrent's folder can be renamed with it, only when
+  that folder is the torrent's own - named after it, or holding nothing but
+  its files (so a shared folder Set Location pointed it at is never renamed;
+  and one renamed once stays renameable): the torrent is forgotten (so nothing
+  holds a file open - Windows refuses to rename otherwise), the folder is
+  renamed, and the torrent is re-added at whichever folder now has the data and
+  verified in place, still paused if it was. If the OS refuses, the error is
+  shown with a choice of keeping the new name or going back.
+- **Start at login** - Preferences ▸ General, or `--set start-with-system` and
+  `--set startup-window normal|minimized|tray`. The setting is the source of
+  truth and the login item is written or removed to match it at every start
+  and save: an HKCU `Run` value on Windows, `~/.config/autostart` on Linux, a
+  LaunchAgent on macOS. It runs the program with `--autostart`; only that start
+  honours `startup-window`, and `tray` falls back to minimized when there is no
+  tray icon to come back from. Not available in the Store (MSIX) build, which
+  would need a manifest `StartupTask`.
+- **Window size and position** are saved on exit and restored at start, unless
+  no monitor shows the title bar any more (Windows), in which case only the size
+  comes back. `--reset-window` ignores the saved geometry for one start.
 - **Settings database** — the exact original migration SQL (incl. the custom
   `get_known_folder_path()` / `get_user_default_ui_language()` SQLite
   functions); a pre-existing PicoTorrent DB migrates cleanly.
@@ -777,7 +806,7 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
 ## Protocol support (BEPs)
 
 What the engine actually does, not what the settings database has a key for.
-Verified against the vendored librqbit 9.0.1 sources rather than assumed.
+Verified against the vendored librqbit 9.1.0 sources rather than assumed.
 
 | BEP | Title | Status | Notes |
 | --- | --- | --- | --- |
@@ -881,6 +910,49 @@ one. Collected so nobody has to file them twice.
   yet.
 
 ## History
+
+**v0.4.8** moves the engine to librqbit 9.1.0, updates every dependency, and
+fixes what a security pass over the network-facing code turned up.
+
+- The patch set was re-cut by rebasing one commit per patch from pristine
+  9.0.1 onto pristine 9.1.0, not by re-applying the files: `git apply` failed
+  21 of 30, but the cascade hid that only four conflicts were real. 9.1.0
+  caches a per-peer seeder flag that every bitfield change must refresh, so
+  0010's BEP 6 `have all`/`have none` now goes through `update_bitfield` with
+  the piece count. 0021's file had been a diff against its own earlier
+  revision since it was committed; it is now whole.
+- qBittorrent login (`auth::login`) checks the lockout and records the
+  failure under one lock. On the blocking pool, parallel requests all passed
+  the check before the first failure landed.
+  `parallel_form_logins_cannot_outrun_the_lockout` fails with 20 of 20
+  reaching Argon2 without it.
+- The multipart scan uses `memchr::memmem` (already in the build, now named):
+  the naive window search was O(body x boundary) on a boundary the client
+  picks, before authentication.
+- Web seed bodies are streamed and cut off past the requested length, the way
+  the plugin HTTP client already did. Local IPC reads are bounded to 5 s and
+  1 MB. The SID cookie is `Secure` under TLS; qBittorrent save paths must be
+  absolute.
+- From GitHub requests, each on the desktop, in the web interface and, where
+  qBittorrent has it, in the compatible API:
+  - The Add dialog: *Add to top of queue* (the new row goes in at 0 and the
+    others shift), a *Stop condition* (metadata received, or files checked -
+    the engine's `verify_paused` from patch 0026), and the free space on the
+    disk under the save path (`GET /api/fs/free`). qBittorrent's
+    `addToTopOfQueue` and `stopCondition` map onto the same two.
+  - Add magnet link pre-fills from the clipboard, keeping only lines that
+    parse as magnets (`clipboard_magnets`); the browser reads it with
+    `navigator.clipboard`, which needs HTTPS or localhost.
+  - *Show speed in title bar* (`ui.speed_in_title`), for the window and the
+    browser tab.
+  - Rename, start at login and window geometry, under *What's included*.
+  - The Windows title bar follows the theme (`DWMWA_USE_IMMERSIVE_DARK_MODE`,
+    20, falling back to 19 for 1809-1909), on the main window and every dialog.
+  - A GPU renderer, opt-in (`ui.renderer`, `--renderer cpu|gpu`); see
+    *Rendering*.
+- `cargo test window_screenshots -- --ignored` draws every window offscreen
+  into `images/tests/` (see `docs/BUILDING.md`). Writing it turned up nothing
+  broken in the new dialogs, but it is how they were checked.
 
 **v0.4.7** gives the Add dialog's folders a checkbox (issue #31), adds an
 optional qBittorrent-compatible API, fixes five quiet bugs and removes about

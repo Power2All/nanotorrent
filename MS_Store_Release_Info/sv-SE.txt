@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.7
+Version 0.4.8
 
-- Nytt: i dialogrutan ”Lägg till torrent(er)” har varje mapp en egen kryssruta som markerar eller avmarkerar allt i den, även undermappar, och knapparna ”Alla” och ”Ingen” gör samma sak för hela torrenten. En mapp där bara några av filerna är markerade visar en ruta med ett streck.
-- Nytt: ett valfritt qBittorrent-kompatibelt webb-API, så att Sonarr, Radarr och andra verktyg gjorda för qBittorrent kan styra NanoTorrent. Slå på det i ”Inställningar”, under ”Webbgränssnitt”.
-- Korrigeringar: kolumnerna ”Uppladdare” och ”Jämlikar” visar nu svärmens storlek inom parentes, så som trackerna rapporterar den, ordningen som ställts in med filprioriteter behålls när en torrent pausas och startas igen, och att öppna ”Inställningar” en andra gång medan fönstret redan är öppet slänger inte längre osparade ändringar.
-- Korrigeringar: byte av språk ritar nu om alla öppna dialogrutor, och en IP-filterfil vars sökväg innehåller ett mellanslag, # eller % läses nu in.
-- Säkerhet: webbgränssnittet använder ett uppdaterat HTTP-bibliotek, som rättar hur det läser en felformad begäran.
-- Borttaget: kommandoradsalternativet --webui-set. --set web-bind, web-port, web-username och de andra web-*-inställningarna gör samma sak.
+- Nytt: dialogrutan ”Lägg till torrent(er)” kan lägga en torrent överst i kön eller stoppa den när dess metadata har kommit eller filerna är kontrollerade, och visar hur mycket ledigt utrymme som finns på disken den sparar till.
+- Nytt: ”Byt namn” i högerklicksmenyn ger en torrent ett eget namn och kan byta namn på mappen med dess filer så att de stämmer överens.
+- Nytt: ett alternativ för att visa nedladdnings- och uppladdningshastigheten i namnlisten, och fönstret öppnas nu med den storlek och position det hade när det stängdes.
+- Nytt: ”Lägg till magnetlänk(ar)” fylls i av sig själv när det finns en magnetlänk i urklipp.
+- Korrigeringar: med det mörka temat är nu även fönstrets namnlist mörk.
+- Säkerhet: det qBittorrent-kompatibla webb-API:et räknar nu även inloggningsförsök som skickas samtidigt mot spärren och hanterar för stora uppladdningar och svar från webbseeds säkert.
+- Uppdaterat: nedladdningsmotorn och alla andra komponenter. Jämlikar vars anslutning kommer i delar, vilket är vanligt bakom proxyservrar, kan nu ansluta.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

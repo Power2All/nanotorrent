@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.4.7
+Versioon 0.4.8
 
-- Uus: lisamisaknas „Lisa torrent(id)“ on igal kaustal oma märkeruut, mis märgib või tühjendab kogu selle sisu koos alamkaustadega, ning nupud „Kõik“ ja „Puudub“ teevad sama kogu torrenti jaoks. Kaust, mille failidest on märgitud vaid osa, näitab kriipsuga ruutu.
-- Uus: valikuline qBittorrentiga ühilduv veebi-API, mille kaudu saavad Sonarr, Radarr ja teised qBittorrenti jaoks tehtud tööriistad NanoTorrenti juhtida. Lülita see sisse „Eelistustes“ jaotises „Veebiliides“.
-- Parandused: veerud „Seemneid“ ja „Partnerid“ näitavad nüüd sulgudes parve suurust, nagu jälgijad sellest teatavad; failide prioriteetidega määratud järjekord säilib, kui torrent peatatakse ja uuesti käivitatakse; ning „Eelistuste“ teistkordne avamine, kui need on juba lahti, ei kaota enam salvestamata muudatusi.
-- Parandused: keele vahetamine joonistab nüüd kõik avatud dialoogid uuesti ning IP-filtri fail, mille tees on tühik, # või %, laaditakse nüüd korrektselt.
-- Turvalisus: veebiliides kasutab uuendatud HTTP-teeki, mis parandab vigaselt vormistatud päringu lugemise.
-- Eemaldatud: käsurea suvand --webui-set. Sama teevad --set web-bind, web-port, web-username ja teised web-* sätted.
+- Uus: aken „Lisa torrent(id)“ saab panna torrenti järjekorra algusesse või peatada selle kohe, kui selle metadata on saabunud või failid kontrollitud, ning näitab, kui palju ruumi on vaba kettal, kuhu see salvestab.
+- Uus: paremklõpsumenüü käsk „Nimeta ümber“ annab torrentile oma nime ja võib sellega sobivalt ümber nimetada ka kausta, kus on selle failid.
+- Uus: valik allalaadimis- ja üleslaadimiskiiruse näitamiseks tiitliribal ning aken avaneb nüüd samas suuruses ja kohas, kus see sulgemisel oli.
+- Uus: „Lisa magneti linke“ täitub ise, kui lõikelaual on magnetlink.
+- Parandused: tumeda teemaga on nüüd ka akna tiitliriba tume.
+- Turvalisus: qBittorrentiga ühilduv veebi-API arvestab nüüd lukustamisel ka korraga saadetud sisselogimiskatseid ning käsitleb liiga suuri üleslaadimisi ja veebiseemnete vastuseid turvaliselt.
+- Uuendatud: allalaadimismootor ja kõik muud komponendid. Partnerid, kelle ühendus saabub osadena, nagu puhverserverite taga sageli juhtub, saavad nüüd ühenduse luua.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

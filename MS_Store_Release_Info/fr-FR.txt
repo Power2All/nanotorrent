@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Français (France) - Partner Center: French (France) (fr-FR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent est un portage en Rust de PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.7
+Version 0.4.8
 
-- Nouveauté : dans la fenêtre d’ajout de torrents, chaque dossier a sa propre case qui coche ou décoche tout son contenu, sous-dossiers compris, et les boutons Tout et Aucun font de même pour l’ensemble du torrent. Un dossier dont seuls certains fichiers sont cochés affiche une case avec un tiret.
-- Nouveauté : une API web facultative compatible avec qBittorrent, pour que Sonarr, Radarr et les autres outils conçus pour qBittorrent puissent piloter NanoTorrent. Activez-la dans les Paramètres, sous Interface web.
-- Corrections : les colonnes Sources et Pairs indiquent désormais entre parenthèses la taille de l’essaim, telle que rapportée par les trackers ; l’ordre défini par les priorités de fichiers est conservé quand un torrent est mis en pause puis relancé ; et rouvrir les Paramètres alors qu’ils sont déjà ouverts ne fait plus perdre les modifications non enregistrées.
-- Corrections : changer de langue redessine désormais toutes les fenêtres ouvertes, et un fichier de filtre d’IP dont le chemin contient un espace, # ou % se charge désormais.
-- Sécurité : l’interface web utilise une bibliothèque HTTP mise à jour, qui corrige la lecture des requêtes malformées.
-- Supprimé : l’option de ligne de commande --webui-set. --set web-bind, web-port, web-username et les autres réglages web-* font la même chose.
+- Nouveauté : la fenêtre d’ajout peut placer un torrent en haut de la file ou l’arrêter une fois ses métadonnées reçues ou ses fichiers vérifiés, et elle indique l’espace libre sur le disque de destination.
+- Nouveauté : Renommer, dans le menu contextuel, donne à un torrent un nom bien à lui et peut renommer en conséquence le dossier qui contient ses fichiers.
+- Nouveauté : une option pour afficher les vitesses de téléchargement et d’envoi dans la barre de titre, et la fenêtre s’ouvre désormais à la taille et à la position qu’elle avait à sa fermeture.
+- Nouveauté : Ajouter lien(s) magnet se remplit tout seul quand le presse-papiers contient un lien magnet.
+- Corrections : avec le thème sombre, la barre de titre de la fenêtre est désormais sombre elle aussi.
+- Sécurité : l’API web compatible avec qBittorrent compte désormais dans son blocage les tentatives de connexion envoyées toutes en même temps, et traite sans risque les envois trop volumineux et les réponses des web seeds.
+- Mise à jour : le moteur de téléchargement et tous les autres composants. Les pairs dont la connexion arrive par morceaux, fréquent derrière un proxy, peuvent désormais se connecter.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

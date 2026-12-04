@@ -1,6 +1,8 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 29843e0..d3f6139 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -95,12 +95,15 @@
+@@ -95,12 +95,15 @@ pub use session::{
      AddTorrent, AddTorrentOptions, AddTorrentResponse, DhtSessionConfig, ListOnlyResponse,
      SUPPORTED_SCHEMES, Session, SessionOptions, SessionPersistenceConfig,
  };
@@ -18,9 +20,11 @@
  
  pub use buffers::*;
  pub use clone_to_owned::CloneToOwned;
+diff --git a/src/peer_connection.rs b/src/peer_connection.rs
+index ca2690c..c72e56b 100644
 --- a/src/peer_connection.rs
 +++ b/src/peer_connection.rs
-@@ -220,7 +220,7 @@
+@@ -227,7 +227,7 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
          let (ckind, mut read, mut write) = with_timeout(
              "connecting",
              connect_timeout,
@@ -29,9 +33,11 @@
          )
          .await?;
  
+diff --git a/src/session.rs b/src/session.rs
+index 5e02415..fd1367d 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -32,13 +32,15 @@
+@@ -32,13 +32,15 @@ use crate::{
          BoxStorageFactory, StorageFactoryExt, TorrentStorage, filesystem::FilesystemStorageFactory,
      },
      stream_connect::{
@@ -48,7 +54,7 @@
  };
  use anyhow::{Context, bail};
  use arc_swap::ArcSwapOption;
-@@ -117,6 +119,9 @@
+@@ -117,6 +119,9 @@ pub struct Session {
      listen_addr: Option<SocketAddr>,
      dht: Option<Dht>,
      pub(crate) connector: Arc<StreamConnector>,
@@ -58,7 +64,7 @@
      reqwest_client: reqwest::Client,
      udp_tracker_client: UdpTrackerClient,
      disable_trackers: bool,
-@@ -479,6 +484,14 @@
+@@ -486,6 +491,14 @@ pub struct SessionOptions {
      /// Override the client name and version used in User-Agent headers and
      /// peer extended handshakes. Defaults to "rqbit X.Y.Z".
      pub client_name_and_version: Option<String>,
@@ -73,7 +79,7 @@
  }
  
  impl Default for SessionOptions {
-@@ -507,6 +520,8 @@
+@@ -514,6 +527,8 @@ impl Default for SessionOptions {
              disable_local_service_discovery: false,
              ipv4_only: false,
              client_name_and_version: None,
@@ -82,7 +88,7 @@
          }
      }
  }
-@@ -731,6 +746,7 @@
+@@ -738,6 +753,7 @@ impl Session {
                      utp_socket: listen_result.as_ref().and_then(|l| l.utp_socket.clone()),
                      bind_device: bind_device.clone(),
                      ipv4_only: opts.ipv4_only,
@@ -90,7 +96,7 @@
                  })
                  .await
                  .context("error creating stream connector")?,
-@@ -794,6 +810,7 @@
+@@ -801,6 +817,7 @@ impl Session {
                  default_storage_factory: opts.default_storage_factory,
                  reqwest_client,
                  connector: stream_connector,
@@ -98,7 +104,7 @@
                  root_span: opts.root_span,
                  stats: Arc::new(SessionStats::new()),
                  concurrent_initialize_semaphore: Arc::new(tokio::sync::Semaphore::new(
-@@ -905,7 +922,7 @@
+@@ -912,7 +929,7 @@ impl Session {
          self: Arc<Self>,
          addr: SocketAddr,
          kind: ConnectionKind,
@@ -107,7 +113,7 @@
          writer: BoxAsyncWrite,
      ) -> anyhow::Result<(Arc<TorrentStateLive>, CheckedIncomingConnection)> {
          let rwtimeout = self
-@@ -929,6 +946,24 @@
+@@ -936,6 +953,24 @@ impl Session {
              bail!("Incoming ip {incoming_ip} is not in allowlist");
          }
  
@@ -132,9 +138,11 @@
          let mut read_buf = ReadBuf::new();
          let h = read_buf
              .read_handshake(&mut reader, rwtimeout)
+diff --git a/src/stream_connect.rs b/src/stream_connect.rs
+index bdc7188..8bc15ac 100644
 --- a/src/stream_connect.rs
 +++ b/src/stream_connect.rs
-@@ -11,6 +11,43 @@
+@@ -11,6 +11,43 @@ use crate::{
      type_aliases::{BoxAsyncReadVectored, BoxAsyncWrite},
      vectored_traits::AsyncReadVectoredIntoCompat,
  };
@@ -178,7 +186,7 @@
  
  #[derive(Debug, Clone, Copy, Serialize)]
  pub enum ConnectionKind {
-@@ -65,6 +102,8 @@
+@@ -65,6 +102,8 @@ pub(crate) struct StreamConnectorArgs {
      pub utp_socket: Option<Arc<UtpSocketUdp>>,
      pub bind_device: Option<BindDevice>,
      pub ipv4_only: bool,
@@ -187,7 +195,7 @@
  }
  
  impl SocksProxyConfig {
-@@ -133,6 +172,7 @@
+@@ -135,6 +174,7 @@ pub(crate) struct StreamConnector {
      utp_socket: Option<Arc<librqbit_utp::UtpSocketUdp>>,
      stats: ConnectStatsAtomic,
      ipv4_only: bool,
@@ -195,7 +203,7 @@
  }
  
  impl StreamConnector {
-@@ -158,6 +198,7 @@
+@@ -160,6 +200,7 @@ impl StreamConnector {
              bind_device: config.bind_device,
              stats: Default::default(),
              ipv4_only: config.ipv4_only,
@@ -203,7 +211,7 @@
          })
      }
  
-@@ -207,9 +248,29 @@
+@@ -209,9 +250,29 @@ impl StreamConnector {
          &self.stats
      }
  
@@ -233,9 +241,11 @@
      ) -> Result<(ConnectionKind, BoxAsyncReadVectored, BoxAsyncWrite)> {
          if addr.port() == 0 {
              return Err(Error::Anyhow(anyhow::anyhow!(
+diff --git a/src/type_aliases.rs b/src/type_aliases.rs
+index 2c6b8a2..590c148 100644
 --- a/src/type_aliases.rs
 +++ b/src/type_aliases.rs
-@@ -17,4 +17,5 @@
+@@ -17,4 +17,5 @@ pub(crate) type FileStorage = Box<dyn TorrentStorage>;
  pub(crate) type FilePriorities = Vec<usize>;
  
  pub(crate) type BoxAsyncReadVectored = Box<dyn AsyncReadVectored + Unpin + Send + 'static>;

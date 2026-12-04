@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Deutsch (Deutschland) - Partner Center: German (Germany) (de-DE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent ist eine Rust-Portierung von PicoTorrent von Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.7
+Version 0.4.8
 
-- Neu: Im Dialog „Torrent(s) hinzufügen“ hat jeder Ordner ein eigenes Kontrollkästchen, das alles darin samt Unterordnern an- oder abhakt, und die Schaltflächen „Alle“ und „Keine“ tun dasselbe für den ganzen Torrent. Ein Ordner, in dem nur ein Teil der Dateien angehakt ist, zeigt ein Kästchen mit einem Strich.
-- Neu: Eine optionale, qBittorrent-kompatible Web-API, über die Sonarr, Radarr und andere für qBittorrent gemachte Werkzeuge NanoTorrent steuern können. Sie lässt sich in den „Einstellungen“ unter „Weboberfläche“ einschalten.
-- Fehlerbehebungen: Die Spalten „Seeder“ und „Peers“ zeigen jetzt in Klammern die Größe des Schwarms, wie von den Trackern gemeldet, die mit Dateiprioritäten festgelegte Reihenfolge bleibt erhalten, wenn ein Torrent pausiert und wieder gestartet wird, und ein zweites Öffnen der „Einstellungen“, während sie schon offen sind, verwirft keine ungespeicherten Änderungen mehr.
-- Fehlerbehebungen: Ein Wechsel der Sprache zeichnet jetzt jeden offenen Dialog neu, und eine IP-Filterdatei, deren Pfad ein Leerzeichen, # oder % enthält, wird jetzt geladen.
-- Sicherheit: Die Weboberfläche nutzt eine aktualisierte HTTP-Bibliothek, die korrigiert, wie sie eine fehlerhafte Anfrage liest.
-- Entfernt: die Befehlszeilenoption --webui-set. --set web-bind, web-port, web-username und die übrigen web-*-Einstellungen leisten dasselbe.
+- Neu: Der Dialog „Torrent(s) hinzufügen“ kann einen Torrent ganz oben in die Warteschlange setzen oder ihn anhalten lassen, sobald seine Metadaten eingetroffen oder seine Dateien geprüft sind, und zeigt, wie viel Platz auf dem Ziel-Datenträger frei ist.
+- Neu: „Umbenennen“ im Kontextmenü gibt einem Torrent einen eigenen Namen und kann den Ordner mit seinen Dateien passend mit umbenennen.
+- Neu: Eine Option zeigt die Download- und Upload-Geschwindigkeit in der Titelleiste an, und das Fenster öffnet sich jetzt in der Größe und an der Position, die es beim Schließen hatte.
+- Neu: „Magnetlink(s) hinzufügen“ füllt sich selbst aus, wenn ein Magnetlink in der Zwischenablage liegt.
+- Fehlerbehebungen: Mit dem dunklen Design ist jetzt auch die Titelleiste des Fensters dunkel.
+- Sicherheit: Die qBittorrent-kompatible Web-API rechnet jetzt auch gleichzeitig gesendete Anmeldeversuche auf ihre Sperre an und verarbeitet übergroße Uploads und Antworten von Webseeds sicher.
+- Aktualisiert: die Download-Engine und alle anderen Komponenten. Peers, deren Verbindung in Teilen ankommt, wie es hinter Proxys üblich ist, können sich jetzt verbinden.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

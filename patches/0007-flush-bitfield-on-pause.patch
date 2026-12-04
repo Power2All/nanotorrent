@@ -1,6 +1,8 @@
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index c06b39f..5932c28 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -786,6 +786,16 @@
+@@ -794,6 +794,16 @@ impl TorrentStateLive {
          // It should be impossible to make a fatal error after pausing.
          g.fatal_errors_tx.take();
  

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Afrikaans (Suid-Afrika) - Partner Center: Afrikaans (South Africa) (af-ZA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent is 'n Rust-oordrag van PicoTorrent deur Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Weergawe 0.4.7
+Weergawe 0.4.8
 
-- Nuut: in die dialoogvenster “Voeg torrent(s) by” het elke vouer sy eie merkblokkie wat alles daarin, subvouers ingesluit, merk of ontmerk, en die knoppies “Alles” en “Geen” doen dieselfde vir die hele torrent. 'n Vouer waarvan net sommige lêers gemerk is, wys 'n blokkie met 'n strepie.
-- Nuut: 'n opsionele qBittorrent-versoenbare web-API, sodat Sonarr, Radarr en ander gereedskap wat vir qBittorrent gemaak is, NanoTorrent kan beheer. Skakel dit aan in “Voorkeure”, onder “Webkoppelvlak”.
-- Regstellings: die kolomme “Saaiers” en “Eweknieë” wys nou die grootte van die swerm tussen hakies, soos die spoorders dit rapporteer; die volgorde wat met lêerprioriteite gestel is, bly behoue wanneer 'n torrent gepouseer en weer begin word; en om “Voorkeure” 'n tweede keer oop te maak terwyl dit reeds oop is, gooi nie meer ongestoorde veranderinge weg nie.
-- Regstellings: om die taal te verander, teken nou elke oop dialoogvenster oor, en 'n IP-filterlêer waarvan die pad 'n spasie, # of % bevat, laai nou.
-- Sekuriteit: die webkoppelvlak gebruik 'n bygewerkte HTTP-biblioteek, wat regstel hoe dit 'n misvormde versoek lees.
-- Verwyder: die opdragreëlopsie --webui-set. --set web-bind, web-port, web-username en die ander web-*-instellings doen dieselfde.
+- Nuut: die venster “Voeg torrent(s) by” kan 'n torrent heel bo in die tou plaas of dit laat stop sodra sy metadata aangekom het of sy lêers nagegaan is, en dit wys hoeveel spasie vry is op die skyf waarheen dit stoor.
+- Nuut: “Hernoem” in die regskliekkieslys gee 'n torrent 'n eie naam en kan ook die vouer met sy lêers hernoem om te pas.
+- Nuut: 'n opsie om die aflaai- en oplaaispoed in die titelbalk te wys, en die venster maak nou oop met die grootte en posisie wat dit gehad het toe dit gesluit is.
+- Nuut: “Voeg magneetskakels by” vul homself in wanneer daar 'n magneetskakel op die knipbord is.
+- Regstellings: met die donker tema is die venster se titelbalk nou ook donker.
+- Sekuriteit: die qBittorrent-versoenbare web-API tel nou aanmeldpogings wat gelyktydig gestuur word by sy uitsluiting, en hanteer te groot oplaaie en webseed-antwoorde veilig.
+- Bygewerk: die aflaai-enjin en elke ander komponent. Eweknieë wie se verbinding in stukke aankom, soos algemeen agter instaanbedieners, kan nou koppel.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

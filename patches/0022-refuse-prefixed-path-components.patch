@@ -1,8 +1,8 @@
 diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
-index 9c02cbf..38d2f99 100644
+index 5e6c979..dc142d1 100644
 --- a/src/torrent_state/mod.rs
 +++ b/src/torrent_state/mod.rs
-@@ -141,6 +141,44 @@ impl ManagedTorrentOptions {
+@@ -142,6 +142,44 @@ impl ManagedTorrentOptions {
      }
  }
  
@@ -47,7 +47,7 @@ index 9c02cbf..38d2f99 100644
  // Torrent bencodee "info" + some precomputed fields based on it for frequent access.
  pub struct TorrentMetadata {
      pub info: ValidatedTorrentMetaV1Info<ByteBufOwned>,
-@@ -159,7 +197,9 @@ impl TorrentMetadata {
+@@ -160,7 +198,9 @@ impl TorrentMetadata {
              .iter_file_details_ext()
              .map(|fd| {
                  Ok::<_, anyhow::Error>(FileInfo {

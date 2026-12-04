@@ -1,6 +1,8 @@
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index 26f2813..1843241 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -1214,6 +1214,15 @@
+@@ -1226,6 +1226,15 @@ impl PeerConnectionHandler for &'_ PeerHandler {
              }
          }
  
@@ -16,7 +18,7 @@
          if !self.state.metadata.info.info().private
              && !self.state.shared.options.disable_pex
              && hs.m.ut_pex.is_some()
-@@ -1290,6 +1299,13 @@
+@@ -1302,6 +1311,13 @@ impl PeerConnectionHandler for &'_ PeerHandler {
              handshake.v = None;
          }
  

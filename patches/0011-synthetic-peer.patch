@@ -1,6 +1,8 @@
+diff --git a/src/session.rs b/src/session.rs
+index 18d86a7..91fa1c7 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -32,8 +32,8 @@
+@@ -32,8 +32,8 @@ use crate::{
          BoxStorageFactory, StorageFactoryExt, TorrentStorage, filesystem::FilesystemStorageFactory,
      },
      stream_connect::{
@@ -11,7 +13,7 @@
      },
      torrent_state::{
          ManagedTorrentHandle, ManagedTorrentLocked, ManagedTorrentOptions, ManagedTorrentState,
-@@ -1085,6 +1085,35 @@
+@@ -1092,6 +1092,35 @@ impl Session {
          ))
      }
  

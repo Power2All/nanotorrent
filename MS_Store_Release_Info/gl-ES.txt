@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Galego (España) - Partner Center: Galician (Spain) (gl-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent é un porte a Rust de PicoTorrent de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versión 0.4.7
+Versión 0.4.8
 
-- Novidade: no diálogo «Engadir torrents», cada cartafol ten a súa propia caixa que marca ou desmarca todo o que contén, subcartafoles incluídos, e os botóns «Todo» e «Ningún» fan o mesmo con todo o torrent. Un cartafol con só algúns dos seus ficheiros marcados mostra unha caixa cun guión.
-- Novidade: unha API web opcional compatible con qBittorrent, para que Sonarr, Radarr e outras ferramentas feitas para qBittorrent poidan controlar NanoTorrent. Actívaa en «Preferencias», no apartado «Interface web».
-- Correccións: as columnas «Sementadores» e «Pares» mostran agora entre parénteses o tamaño do enxame, segundo o informan os rastrexadores; a orde fixada coas prioridades dos ficheiros mantense cando un torrent se pausa e se inicia de novo; e abrir «Preferencias» por segunda vez mentres xa están abertas xa non descarta os cambios sen gardar.
-- Correccións: cambiar o idioma agora volve debuxar todos os diálogos abertos, e un ficheiro de filtro de IP cunha ruta que contén un espazo, # ou % agora cárgase.
-- Seguridade: a interface web usa unha biblioteca HTTP actualizada, que corrixe como le unha solicitude mal formada.
-- Eliminado: a opción de liña de ordes --webui-set. --set web-bind, web-port, web-username e os demais axustes web-* fan o mesmo.
+- Novidade: o diálogo «Engadir torrents» pode poñer un torrent ao principio da cola ou detelo cando cheguen os seus metadatos ou se comproben os seus ficheiros, e amosa canto espazo libre hai no disco onde garda.
+- Novidade: «Renomear» no menú do botón dereito dálle a un torrent un nome propio, e pode renomear tamén o cartafol dos seus ficheiros para que coincida.
+- Novidade: unha opción para amosar as velocidades de descarga e subida na barra de título, e a xanela ábrese agora co tamaño e a posición que tiña ao pechala.
+- Novidade: «Engadir ligazóns magnet» énchese só cando hai unha ligazón magnet no portapapeis.
+- Correccións: co tema escuro, a barra de título da xanela agora tamén é escura.
+- Seguridade: a API web compatible con qBittorrent agora conta para o seu bloqueo os intentos de inicio de sesión enviados todos á vez, e manexa con seguridade os envíos demasiado grandes e as respostas das sementes web.
+- Actualizado: o motor de descarga e todos os demais compoñentes. Os pares cuxa conexión chega a anacos, algo habitual detrás de proxies, xa poden conectarse.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

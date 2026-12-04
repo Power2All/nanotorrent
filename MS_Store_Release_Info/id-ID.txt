@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Bahasa Indonesia (Indonesia) - Partner Center: Indonesian (Indonesia) (id-ID)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.7
+Versi 0.4.8
 
-- Baru: di dialog “Tambah torrent”, setiap folder kini punya kotak centang sendiri untuk mencentang atau menghapus centang semua isinya, termasuk subfolder, dan tombol “Semua” dan “Tidak ada” melakukan hal yang sama untuk seluruh torrent. Folder yang hanya sebagian filenya dicentang menampilkan kotak bertanda strip.
-- Baru: API web opsional yang kompatibel dengan qBittorrent, sehingga Sonarr, Radarr, dan alat lain yang dibuat untuk qBittorrent dapat mengendalikan NanoTorrent. Aktifkan di “Preferensi”, pada bagian “Antarmuka web”.
-- Perbaikan: kolom “Seed” dan “Rekan” kini menampilkan jumlah total dalam tanda kurung, sesuai laporan pelacak; urutan yang diatur dengan prioritas file tetap terjaga saat torrent dijeda lalu dimulai lagi; dan membuka “Preferensi” untuk kedua kalinya saat masih terbuka tidak lagi membuang perubahan yang belum disimpan.
-- Perbaikan: mengganti bahasa kini menggambar ulang semua dialog yang terbuka, dan file filter IP yang jalurnya mengandung spasi, # atau % kini bisa dimuat.
-- Keamanan: antarmuka web menggunakan pustaka HTTP yang diperbarui, yang memperbaiki cara membaca permintaan yang salah bentuk.
-- Dihapus: opsi baris perintah --webui-set. --set web-bind, web-port, web-username, dan pengaturan web-* lainnya melakukan hal yang sama.
+- Baru: dialog “Tambah torrent” dapat menaruh torrent di paling atas antrean atau menghentikannya begitu metadatanya tiba atau filenya selesai diperiksa, dan menampilkan sisa ruang kosong di disk tempat menyimpan.
+- Baru: “Ganti nama” di menu klik kanan memberi torrent nama sendiri, dan dapat sekaligus mengganti nama folder tempat filenya berada agar sesuai.
+- Baru: opsi untuk menampilkan kecepatan unduh dan unggah di bilah judul, dan jendela kini terbuka dengan ukuran dan posisi seperti saat ditutup.
+- Baru: “Tambah tautan magnet” terisi sendiri jika ada tautan magnet di papan klip.
+- Perbaikan: dengan tema gelap, bilah judul jendela kini juga gelap.
+- Keamanan: API web yang kompatibel dengan qBittorrent kini menghitung percobaan masuk yang dikirim sekaligus ke dalam penguncian, dan menangani unggahan berukuran berlebih serta balasan web seed dengan aman.
+- Diperbarui: mesin unduhan dan semua komponen lainnya. Rekan yang koneksinya datang terpotong-potong, hal yang umum di balik proksi, kini dapat terhubung.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

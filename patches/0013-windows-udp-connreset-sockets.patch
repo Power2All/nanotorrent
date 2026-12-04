@@ -1,6 +1,8 @@
+diff --git a/src/socket.rs b/src/socket.rs
+index 355416c..19d38a6 100644
 --- a/src/socket.rs
 +++ b/src/socket.rs
-@@ -330,10 +330,74 @@
+@@ -330,10 +330,74 @@ pub mod axum {
      }
  }
  

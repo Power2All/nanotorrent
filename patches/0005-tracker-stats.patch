@@ -1,6 +1,8 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index d3f6139..5787270 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -103,6 +103,7 @@
+@@ -103,6 +103,7 @@ pub use torrent_state::{
      ManagedTorrent, ManagedTorrentShared, ManagedTorrentState, TorrentMetadata, TorrentStats,
      TorrentStatsState,
  };
@@ -8,9 +10,11 @@
  pub use type_aliases::{BoxAsyncWrite, FileInfos};
  
  pub use buffers::*;
+diff --git a/src/session.rs b/src/session.rs
+index cf0d557..fc685ea 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -158,6 +158,15 @@
+@@ -158,6 +158,15 @@ pub struct Session {
      client_name_and_version: String,
      disable_pex: bool,
      anonymize: bool,
@@ -25,8 +29,8 @@
 +    tracker_tiers: std::sync::Mutex<std::collections::HashMap<Id20, Vec<Vec<url::Url>>>>,
  }
  
- async fn torrent_from_url(
-@@ -850,6 +859,8 @@
+ /// A 40 character hex string is a v1 info hash. Checking the length alone
+@@ -857,6 +866,8 @@ impl Session {
                  incoming_transform: opts.incoming_transform,
                  disable_pex: opts.disable_pex,
                  anonymize: opts.anonymize,
@@ -35,7 +39,7 @@
                  root_span: opts.root_span,
                  stats: Arc::new(SessionStats::new()),
                  concurrent_initialize_semaphore: Arc::new(tokio::sync::Semaphore::new(
-@@ -1224,6 +1235,26 @@
+@@ -1237,6 +1248,26 @@ impl Session {
                          trackers.extend(custom_trackers);
                      }
  
@@ -62,7 +66,7 @@
                      InternalAddResult {
                          info_hash: torrent.meta.info_hash,
                          metadata: Some(TorrentMetadata::new(
-@@ -1584,6 +1615,40 @@
+@@ -1598,6 +1629,40 @@ impl Session {
          Ok(())
      }
  
@@ -103,7 +107,7 @@
      pub fn make_peer_rx_managed_torrent(
          self: &Arc<Self>,
          t: &Arc<ManagedTorrent>,
-@@ -1644,6 +1709,17 @@
+@@ -1658,6 +1723,17 @@ impl Session {
              info_hash,
              session: self.clone(),
          };
@@ -121,7 +125,7 @@
          let tracker_rx = TrackerComms::start(
              info_hash,
              self.peer_id,
-@@ -1653,6 +1729,7 @@
+@@ -1667,6 +1743,7 @@ impl Session {
              self.announce_port().unwrap_or(4240),
              self.reqwest_client.clone(),
              self.udp_tracker_client.clone(),

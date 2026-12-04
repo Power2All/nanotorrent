@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Español (España) - Partner Center: Spanish (Spain) (es-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent es una adaptación a Rust de PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versión 0.4.7
+Versión 0.4.8
 
-- Novedad: en el diálogo «Añadir torrent(s)», cada carpeta tiene su propia casilla que marca o desmarca todo lo que contiene, subcarpetas incluidas, y los botones «Todo» y «Ninguno» hacen lo mismo con el torrent entero. Una carpeta con solo algunos de sus archivos marcados muestra una casilla con un guion.
-- Novedad: una API web opcional compatible con qBittorrent, para que Sonarr, Radarr y otras herramientas hechas para qBittorrent puedan controlar NanoTorrent. Actívala en «Preferencias», en el apartado «Interfaz web».
-- Correcciones: las columnas «Semillas» y «Pares» muestran ahora entre paréntesis el tamaño del enjambre, según lo indican los rastreadores; el orden fijado con las prioridades de archivo se mantiene al pausar un torrent y volver a iniciarlo; y abrir «Preferencias» por segunda vez mientras ya está abierto ya no descarta los cambios sin guardar.
-- Correcciones: cambiar el idioma ahora vuelve a dibujar todos los diálogos abiertos, y un archivo de filtro de IP cuya ruta contiene un espacio, # o % ahora se carga.
-- Seguridad: la interfaz web usa una biblioteca HTTP actualizada, que corrige cómo lee una petición mal formada.
-- Eliminado: la opción de línea de comandos --webui-set. --set web-bind, web-port, web-username y el resto de ajustes web-* hacen lo mismo.
+- Novedad: el diálogo «Añadir torrent(s)» puede poner un torrent al principio de la cola o hacer que se detenga en cuanto lleguen sus metadatos o se comprueben sus archivos, y muestra cuánto espacio queda libre en el disco donde guarda.
+- Novedad: «Cambiar nombre», en el menú del botón derecho, da a un torrent un nombre propio y puede renombrar también la carpeta de sus archivos para que coincida.
+- Novedad: una opción para mostrar las velocidades de descarga y subida en la barra de título, y la ventana se abre ahora con el tamaño y la posición que tenía al cerrarse.
+- Novedad: «Añadir enlace(s) magnético(s)» se rellena solo cuando hay un enlace magnético en el portapapeles.
+- Correcciones: con el tema oscuro, la barra de título de la ventana ahora también es oscura.
+- Seguridad: la API web compatible con qBittorrent ahora cuenta para su bloqueo los intentos de inicio de sesión enviados a la vez, y gestiona de forma segura las subidas demasiado grandes y las respuestas de semillas web.
+- Actualizado: el motor de descarga y todos los demás componentes. Los pares cuya conexión llega por partes, algo habitual tras un proxy, ya pueden conectarse.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

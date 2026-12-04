@@ -1616,6 +1616,7 @@ export component MainWindow inherits Window {
             MenuSep { }
             MenuRow { label: L.s(L.revision, "move"); activated => { root.action("move"); ctx-popup.close(); } }
             MenuRow { label: L.s(L.revision, "set_location"); activated => { root.action("set-location"); ctx-popup.close(); } }
+            MenuRow { label: L.s(L.revision, "rename"); activated => { root.action("rename"); ctx-popup.close(); } }
             // Assigning a label, as opposed to View > Labels which filters
             // by one. Drawn inline rather than as a nested PopupWindow:
             // the outer popup closes on any click outside itself, so a
@@ -3287,6 +3288,12 @@ export component MainWindow inherits Window {
             label: entry.label;
             activated => { root.activate-plugin-menu(entry.id); root.open-menu = 0; }
         }
+        // A plugin that declared a menu and has nothing in it yet: say so,
+        // greyed, rather than drop down an empty box.
+        if root.plugin-menu-items.length == 0: MenuRow {
+            label: L.s(L.revision, "nothing_to_show");
+            enabled: false;
+        }
     }
 
     if root.open-menu == 3: MenuPanel {
@@ -3370,6 +3377,47 @@ export component AddMagnetDialog inherits Dialog {
 }
 
 
+// Rename a torrent, and if it has one, the folder its files are in.
+export component RenameDialog inherits Dialog {
+    title: L.s(L.revision, "rename_torrent");
+    preferred-width: 480px;
+
+    in-out property <string> new-name;
+    /// False for a single-file torrent, which has no folder of its own.
+    in property <bool> can-rename-folder;
+    in-out property <bool> rename-folder;
+    callback accepted();
+    callback cancelled();
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+
+        LineEdit {
+            text <=> root.new-name;
+            accepted => { root.accepted(); }
+        }
+        CheckBox {
+            text: L.s(L.revision, "rename_folder_too");
+            enabled: root.can-rename-folder;
+            checked <=> root.rename-folder;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: L.s(L.revision, "cancel");
+                clicked => { root.cancelled(); }
+            }
+            Button {
+                text: L.s(L.revision, "ok");
+                primary: true;
+                clicked => { root.accepted(); }
+            }
+        }
+    }
+}
+
 /// One torrent waiting in a multi-file add. The file list belongs to whichever
 /// of these is selected, so this only carries what the queue column shows.
 export struct QueueRow {
@@ -3388,6 +3436,14 @@ export component AddTorrentDialog inherits Dialog {
     in property <string> torrent-size;
     in-out property <string> save-path;
     in-out property <bool> start-torrent: true;
+    in-out property <bool> top-of-queue;
+    /// 0 none, 1 metadata received, 2 files checked - `StopCondition`'s order.
+    in-out property <int> stop-condition;
+    /// "Free on disk: 120 GB" for the folder in `save-path`, or empty when
+    /// that cannot be told. Rust refreshes it whenever `save-path` changes.
+    in property <string> free-space;
+    callback save-path-changed(string);
+    changed save-path => { root.save-path-changed(root.save-path); }
     /// The details tab's row type. A folder's `included` is true when every
     /// file under it is; progress and priority are unused here.
     in property <[FileEntryRow]> files;
@@ -3436,9 +3492,34 @@ export component AddTorrentDialog inherits Dialog {
             Button { text: L.s(L.revision, "browse"); clicked => { root.browse(); } }
         }
 
-        CheckBox {
-            text: L.s(L.revision, "start_torrent");
-            checked <=> root.start-torrent;
+        HorizontalLayout {
+            spacing: 16px;
+            CheckBox {
+                text: L.s(L.revision, "start_torrent");
+                checked <=> root.start-torrent;
+            }
+            CheckBox {
+                text: L.s(L.revision, "add_to_top_of_queue");
+                checked <=> root.top-of-queue;
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: L.s(L.revision, "stop_condition"); font-size: 13px; vertical-alignment: center; }
+            ComboBox {
+                // Only a started torrent has anything to stop.
+                enabled: root.start-torrent;
+                model: [
+                    L.s(L.revision, "none"),
+                    L.s(L.revision, "stop_condition_metadata_received"),
+                    L.s(L.revision, "stop_condition_files_checked"),
+                ];
+                current-index <=> root.stop-condition;
+                width: 220px;
+            }
+            Rectangle { horizontal-stretch: 1; }
         }
 
         HorizontalLayout {
@@ -3530,7 +3611,11 @@ export component AddTorrentDialog inherits Dialog {
             }
             Row {
                 Text { text: L.s(L.revision, "size"); font-weight: 700; font-size: 13px; width: 90px; vertical-alignment: center; }
-                Text { text: root.torrent-size; font-size: 13px; vertical-alignment: center; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { text: root.torrent-size; font-size: 13px; vertical-alignment: center; }
+                    Text { text: root.free-space; font-size: 13px; color: #888; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                }
             }
             // For the torrent on screen only: in a batch, each keeps its own
             // choice, like its single ticks.

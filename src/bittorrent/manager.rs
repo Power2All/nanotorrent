@@ -208,6 +208,7 @@ fn scan(session: &Arc<Session>, cfg: &Configuration) {
                 start_torrent: start,
                 only_files: None,
                 label_id: label.map(|id| id as i32),
+                ..Default::default()
             },
         );
     }

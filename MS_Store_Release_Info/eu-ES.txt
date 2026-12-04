@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.7 bertsioa
+0.4.8 bertsioa
 
-- Berria: «Gehitu torrentak» leihoan, karpeta bakoitzak bere kontrol-laukia du, barruan duen guztia markatu edo desmarkatzen duena, azpikarpetak barne, eta «Denak» eta «Bat ere ez» botoiek gauza bera egiten dute torrent osoarekin. Fitxategien zati bat soilik markatuta duen karpetak marratxo bat duen laukia erakusten du.
-- Berria: qBittorrent-ekin bateragarria den aukerako web API bat; horri esker, Sonarr, Radarr eta qBittorrent-erako egindako beste tresna batzuek NanoTorrent kontrola dezakete. Aktibatu «Hobespenak» atalean, «Web interfazea» azpian.
-- Zuzenketak: «Ereileak» eta «Kideak» zutabeek kide-multzo osoaren tamaina erakusten dute orain parentesi artean, aztarnariek jakinarazi bezala; fitxategien lehentasunekin ezarritako ordena mantendu egiten da torrent bat pausatu eta berriro abiarazten denean; eta «Hobespenak» bigarren aldiz irekitzeak, dagoeneko irekita dagoenean, ez ditu jada gorde gabeko aldaketak galtzen.
-- Zuzenketak: hizkuntza aldatzean, irekita dauden elkarrizketa-koadro guztiak berriro marrazten dira orain, eta bidean zuriunea, # edo % duen IP iragazkiaren fitxategia ondo kargatzen da orain.
-- Segurtasuna: web-interfazeak HTTP liburutegi eguneratu bat erabiltzen du, eta horrek gaizki osatutako eskaerak irakurtzeko modua zuzentzen du.
-- Kenduta: --webui-set komando-lerroko aukera. --set web-bind, web-port, web-username eta gainerako web-* ezarpenek gauza bera egiten dute.
+- Berria: «Gehitu torrentak» leihoak torrent bat ilararen hasieran jar dezake, edo gelditu metadatuak iritsi edo fitxategiak egiaztatu bezain laster, eta gordetzen duen diskoan zenbat leku libre dagoen erakusten du.
+- Berria: eskuineko klikaren menuko «Aldatu izena» aukerak torrentari izen propioa ematen dio, eta bere fitxategien karpetaren izena ere alda dezake, bat etor dadin.
+- Berria: deskarga- eta igoera-abiadurak titulu-barran erakusteko aukera, eta leihoa itxi zenean zuen tamainan eta kokapenean irekitzen da orain.
+- Berria: «Gehitu magnet estekak» bere kabuz betetzen da arbelean magnet esteka bat dagoenean.
+- Zuzenketak: gai ilunarekin, leihoaren titulu-barra ere iluna da orain.
+- Segurtasuna: qBittorrent-ekin bateragarria den web APIak orain blokeorako zenbatzen ditu aldi berean bidalitako saio-hasiera saiakerak, eta modu seguruan kudeatzen ditu igoera handiegiak eta web-hazien erantzunak.
+- Eguneratuta: deskarga-motorra eta gainerako osagai guztiak. Konexioa zatika iristen zaien kideak, proxyen atzean ohikoa den bezala, konekta daitezke orain.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

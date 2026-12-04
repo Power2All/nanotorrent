@@ -1,6 +1,8 @@
+diff --git a/src/session.rs b/src/session.rs
+index fd1367d..cc78b24 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -156,6 +156,8 @@
+@@ -156,6 +156,8 @@ pub struct Session {
      pub ipv4_only: bool,
      pub peer_limit: Option<usize>,
      client_name_and_version: String,
@@ -8,8 +10,8 @@
 +    anonymize: bool,
  }
  
- async fn torrent_from_url(
-@@ -485,6 +487,15 @@
+ /// A 40 character hex string is a v1 info hash. Checking the length alone
+@@ -492,6 +494,15 @@ pub struct SessionOptions {
      /// peer extended handshakes. Defaults to "rqbit X.Y.Z".
      pub client_name_and_version: Option<String>,
  
@@ -25,7 +27,7 @@
      /// NanoTorrent seam: transform applied to every outgoing peer stream
      /// (e.g. MSE/PE encryption). See [`StreamTransform`].
      pub stream_transform: Option<Arc<dyn StreamTransform>>,
-@@ -520,6 +531,8 @@
+@@ -527,6 +538,8 @@ impl Default for SessionOptions {
              disable_local_service_discovery: false,
              ipv4_only: false,
              client_name_and_version: None,
@@ -34,7 +36,7 @@
              stream_transform: None,
              incoming_transform: None,
          }
-@@ -811,6 +824,8 @@
+@@ -818,6 +831,8 @@ impl Session {
                  reqwest_client,
                  connector: stream_connector,
                  incoming_transform: opts.incoming_transform,
@@ -43,7 +45,7 @@
                  root_span: opts.root_span,
                  stats: Arc::new(SessionStats::new()),
                  concurrent_initialize_semaphore: Arc::new(tokio::sync::Semaphore::new(
-@@ -1390,6 +1405,8 @@
+@@ -1404,6 +1419,8 @@ impl Session {
                      ratelimits: opts.ratelimits,
                      initial_peers: opts.initial_peers.clone().unwrap_or_default(),
                      peer_limit: opts.peer_limit.or(self.peer_limit),
@@ -52,9 +54,11 @@
                      #[cfg(feature = "disable-upload")]
                      _disable_upload: self._disable_upload,
                  },
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index cee1682..c06b39f 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -1112,7 +1112,9 @@
+@@ -1124,7 +1124,9 @@ impl PeerConnectionHandler for &'_ PeerHandler {
                  }
              }
              Message::Extended(ExtendedMessage::UtPex(pex)) => {
@@ -65,7 +69,7 @@
                      warn!(
                          id = self.state.shared.id,
                          info_hash = ?self.state.shared.info_hash,
-@@ -1190,7 +1192,10 @@
+@@ -1202,7 +1204,10 @@ impl PeerConnectionHandler for &'_ PeerHandler {
              }
          }
  
@@ -77,7 +81,7 @@
              spawn_with_cancel(
                  debug_span!(
                      parent: self.state.shared.span.clone(),
-@@ -1256,6 +1261,13 @@
+@@ -1268,6 +1273,13 @@ impl PeerConnectionHandler for &'_ PeerHandler {
              handshake.metadata_size = Some(len);
          }
  
@@ -91,9 +95,11 @@
          Ok(())
      }
  
+diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
+index 9ed8fe2..92324be 100644
 --- a/src/torrent_state/mod.rs
 +++ b/src/torrent_state/mod.rs
-@@ -117,6 +117,10 @@
+@@ -118,6 +118,10 @@ pub(crate) struct ManagedTorrentOptions {
      pub ratelimits: LimitsConfig,
      pub initial_peers: Vec<SocketAddr>,
      pub peer_limit: Option<usize>,

@@ -1,12 +1,48 @@
 diff --git a/src/storage/filesystem/fs.rs b/src/storage/filesystem/fs.rs
-index ad337ad..1586e0a 100644
+index a5902ec..1586e0a 100644
 --- a/src/storage/filesystem/fs.rs
 +++ b/src/storage/filesystem/fs.rs
-@@ -153,7 +153,14 @@ impl TorrentStorage for FilesystemStorage {
+@@ -118,10 +118,7 @@ impl TorrentStorage for FilesystemStorage {
+ 
+     fn pwrite_all(&self, file_id: usize, offset: u64, buf: &[u8]) -> anyhow::Result<()> {
+         let of = self.opened_files.get(file_id).context("no such file")?;
+-        #[cfg(windows)]
+-        return of.try_mark_sparse()?.pwrite_all(offset, buf);
+-        #[cfg(not(windows))]
+-        return of.lock_read()?.pwrite_all(offset, buf);
++        of.lock_for_write()?.pwrite_all(offset, buf)
+     }
+ 
+     fn pwrite_all_vectored(
+@@ -131,10 +128,7 @@ impl TorrentStorage for FilesystemStorage {
+         bufs: [IoSlice<'_>; 2],
+     ) -> anyhow::Result<usize> {
+         let of = self.opened_files.get(file_id).context("no such file")?;
+-        #[cfg(windows)]
+-        return of.try_mark_sparse()?.pwrite_all_vectored(offset, bufs);
+-        #[cfg(not(windows))]
+-        return of.lock_read()?.pwrite_all_vectored(offset, bufs);
++        of.lock_for_write()?.pwrite_all_vectored(offset, bufs)
+     }
+ 
+     fn remove_file(&self, _file_id: usize, filename: &Path) -> anyhow::Result<()> {
+@@ -143,9 +137,9 @@ impl TorrentStorage for FilesystemStorage {
+ 
+     fn ensure_file_length(&self, file_id: usize, len: u64) -> anyhow::Result<()> {
+         let f = &self.opened_files.get(file_id).context("no such file")?;
+-        #[cfg(windows)]
+-        f.try_mark_sparse()?;
+-        Ok(f.lock_read()?.set_len(len)?)
++        // set_len is a write: lock_for_write, not lock_read, or a file whose
++        // write access was released would fail here instead of being reopened.
++        Ok(f.lock_for_write()?.set_len(len)?)
+     }
+ 
+     fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
+@@ -159,6 +153,27 @@ impl TorrentStorage for FilesystemStorage {
          }))
      }
  
--    fn release_write_access(&self) -> anyhow::Result<()> {
 +    fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
 +        if let Some(id) = file {
 +            return self
@@ -15,65 +51,267 @@ index ad337ad..1586e0a 100644
 +                .context("no such file")?
 +                .release_write_access();
 +        }
-         let mut last_err = None;
-         for f in self.opened_files.iter() {
-             // One unreadable path must not stop the rest from being released.
++        let mut last_err = None;
++        for f in self.opened_files.iter() {
++            // One unreadable path must not stop the rest from being released.
++            if let Err(e) = f.release_write_access() {
++                last_err = Some(e);
++            }
++        }
++        match last_err {
++            Some(e) => Err(e),
++            None => Ok(()),
++        }
++    }
++
+     fn remove_directory_if_empty(&self, path: &Path) -> anyhow::Result<()> {
+         let path = safe_join(&self.output_folder, path)?;
+         if !path.is_dir() {
+diff --git a/src/storage/filesystem/opened_file.rs b/src/storage/filesystem/opened_file.rs
+index 23214e5..efe6251 100644
+--- a/src/storage/filesystem/opened_file.rs
++++ b/src/storage/filesystem/opened_file.rs
+@@ -1,5 +1,5 @@
+ use std::{
+-    fs::File,
++    fs::{File, OpenOptions},
+     io::IoSlice,
+     ops::{Deref, DerefMut},
+     path::PathBuf,
+@@ -132,13 +132,31 @@ fn pwrite_all_unvectored(
+ 
+ #[derive(Default, Debug)]
+ struct OpenedFileLocked {
+-    #[allow(unused)]
+     path: PathBuf,
+     fd: Option<File>,
++    /// NanoTorrent addition: whether `fd` was opened with write access. Cleared
++    /// by `OpenedFile::release_write_access`, restored by `lock_for_write`.
++    writable: bool,
+     #[cfg(windows)]
+     tried_marking_sparse: bool,
+ }
+ 
++impl OpenedFileLocked {
++    /// NanoTorrent addition: whether the write path has to take the *write*
++    /// lock before it can hand out the file - either to reopen it with write
++    /// access, or (windows) to mark it sparse the first time.
++    fn needs_write_lock(&self) -> bool {
++        if self.fd.is_none() {
++            // A padding file. Let the caller's mapping fail as it always has.
++            return false;
++        }
++        #[cfg(windows)]
++        return !self.writable || !self.tried_marking_sparse;
++        #[cfg(not(windows))]
++        return !self.writable;
++    }
++}
++
+ impl Deref for OpenedFileLocked {
+     type Target = Option<File>;
+ 
+@@ -164,6 +182,7 @@ impl OpenedFile {
+             file: RwLock::new(OpenedFileLocked {
+                 path,
+                 fd: Some(f),
++                writable: true,
+                 #[cfg(windows)]
+                 tried_marking_sparse: false,
+             }),
+@@ -196,17 +215,34 @@ impl OpenedFile {
+             .ok_or(Error::FsFileIsNone)
+     }
+ 
+-    #[cfg(windows)]
+-    pub fn try_mark_sparse(&self) -> crate::Result<impl Deref<Target = File>> {
++    /// NanoTorrent addition: the one accessor for the write path. Replaces
++    /// upstream's `try_mark_sparse`, which did the windows sparse marking here;
++    /// that is still done, and on top of it a file whose write access was
++    /// released is reopened read-write.
++    ///
++    /// Every write goes through this, so nothing has to track whether a
++    /// released file might be written to again: it just reopens.
++    pub fn lock_for_write(&self) -> anyhow::Result<impl Deref<Target = File>> {
+         {
+             let g = self.file.read();
+-            if g.tried_marking_sparse {
+-                return RwLockReadGuard::try_map(g, |f| f.fd.as_ref())
++            if !g.needs_write_lock() {
++                return Ok(RwLockReadGuard::try_map(g, |f| f.fd.as_ref())
+                     .ok()
+-                    .ok_or(Error::FsFileIsNone);
++                    .ok_or(Error::FsFileIsNone)?);
+             }
+         }
+         let mut g = self.file.write();
++        if g.fd.is_some() && !g.writable {
++            let f = OpenOptions::new()
++                .read(true)
++                .write(true)
++                .open(&g.path)
++                .with_context(|| format!("error reopening {:?} read-write", g.path))?;
++            // Assigning drops the read-only handle.
++            g.fd = Some(f);
++            g.writable = true;
++        }
++        #[cfg(windows)]
+         if !g.tried_marking_sparse {
+             g.tried_marking_sparse = true;
+             let f = g.fd.as_ref().ok_or(Error::FsFileIsNone)?;
+@@ -214,7 +250,43 @@ impl OpenedFile {
+             tracing::debug!(path=?g.path, marked, "marking sparse");
+         }
+         let g = parking_lot::RwLockWriteGuard::downgrade(g);
+-        Ok(RwLockReadGuard::try_map(g, |f| f.fd.as_ref()).ok().unwrap())
++        Ok(RwLockReadGuard::try_map(g, |f| f.fd.as_ref())
++            .ok()
++            .ok_or(Error::FsFileIsNone)?)
++    }
++
++    /// NanoTorrent addition: reopen the file without write access.
++    ///
++    /// A torrent that has finished downloading, or that has been paused, is not
++    /// going to write - but the handle from `init()` carries `GENERIC_WRITE`,
++    /// and on windows that alone fails any other program that opens the file
++    /// with `dwShareMode = FILE_SHARE_READ`, which is what a great many of them
++    /// use. The symptom is an archive or a video in the download folder that
++    /// cannot be opened until NanoTorrent exits.
++    ///
++    /// Seeding only reads, so the write handle is simply dropped. If a write
++    /// does turn out to be needed later - a re-check finding corruption, a file
++    /// newly selected, a stream of an unselected file - `lock_for_write`
++    /// reopens read-write on demand.
++    pub fn release_write_access(&self) -> anyhow::Result<()> {
++        {
++            let g = self.file.read();
++            if g.fd.is_none() || !g.writable {
++                return Ok(());
++            }
++        }
++        let mut g = self.file.write();
++        if g.fd.is_none() || !g.writable {
++            return Ok(());
++        }
++        let f = OpenOptions::new()
++            .read(true)
++            .open(&g.path)
++            .with_context(|| format!("error reopening {:?} read-only", g.path))?;
++        // Assigning drops the read-write handle, which is the point.
++        g.fd = Some(f);
++        g.writable = false;
++        Ok(())
+     }
+ }
+ 
+@@ -303,4 +375,56 @@ mod tests {
+             super::pwrite_all_unvectored,
+         );
+     }
++
++    /// NanoTorrent patch 0021. The assertion that matters is the middle one:
++    /// before releasing write access, an open with `dwShareMode =
++    /// FILE_SHARE_READ` - what archivers and media players use - fails with a
++    /// sharing violation, and that is the reported bug.
++    #[cfg(windows)]
++    #[test]
++    fn nanotorrent_release_write_access_unblocks_other_programs() {
++        use super::OpenedFile;
++        use std::os::windows::fs::OpenOptionsExt;
++
++        const FILE_SHARE_READ: u32 = 0x0000_0001;
++
++        let td = TempDir::with_prefix("release_write_access").unwrap();
++        let path = td.path().join("payload.bin");
++        let file = std::fs::OpenOptions::new()
++            .create(true)
++            .truncate(false)
++            .read(true)
++            .write(true)
++            .open(&path)
++            .unwrap();
++        let of = OpenedFile::new(path.clone(), file);
++        of.lock_for_write().unwrap().pwrite_all(0, b"hello").unwrap();
++
++        // "others may read, nobody may write" - conflicts with our GENERIC_WRITE.
++        let third_party_open = || {
++            std::fs::OpenOptions::new()
++                .read(true)
++                .share_mode(FILE_SHARE_READ)
++                .open(&path)
++        };
++        assert!(
++            third_party_open().is_err(),
++            "the write handle should still have been blocking this"
++        );
++
++        of.release_write_access().unwrap();
++        third_party_open().expect("releasing write access must unblock the file");
++
++        // Reads keep working, and a write reopens read-write on demand.
++        let mut buf = [0u8; 5];
++        of.lock_read().unwrap().pread_exact(0, &mut buf).unwrap();
++        assert_eq!(&buf, b"hello");
++        of.lock_for_write().unwrap().pwrite_all(0, b"world").unwrap();
++        of.lock_read().unwrap().pread_exact(0, &mut buf).unwrap();
++        assert_eq!(&buf, b"world");
++        assert!(
++            third_party_open().is_err(),
++            "writing again must have taken write access back"
++        );
++    }
+ }
 diff --git a/src/storage/middleware/slow.rs b/src/storage/middleware/slow.rs
-index ff75ee4..1efcd2e 100644
+index 2a269ba..a9e4d2b 100644
 --- a/src/storage/middleware/slow.rs
 +++ b/src/storage/middleware/slow.rs
-@@ -113,8 +113,8 @@ impl<U: TorrentStorage> TorrentStorage for SlowStorage<U> {
+@@ -114,6 +114,9 @@ impl<U: TorrentStorage> TorrentStorage for SlowStorage<U> {
          self.underlying.ensure_file_length(file_id, length)
      }
  
--    fn release_write_access(&self) -> anyhow::Result<()> {
--        self.underlying.release_write_access()
 +    fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
 +        self.underlying.release_write_access(file)
-     }
++    }
      fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
          anyhow::bail!("not implemented")
+     }
 diff --git a/src/storage/middleware/timing.rs b/src/storage/middleware/timing.rs
-index a1e5e49..e32d2de 100644
+index 2dca7de..8b9a394 100644
 --- a/src/storage/middleware/timing.rs
 +++ b/src/storage/middleware/timing.rs
-@@ -98,8 +98,8 @@ impl<U: TorrentStorage> TorrentStorage for TimingStorage<U> {
+@@ -100,6 +100,9 @@ impl<U: TorrentStorage> TorrentStorage for TimingStorage<U> {
          self.underlying.ensure_file_length(file_id, length)
      }
  
--    fn release_write_access(&self) -> anyhow::Result<()> {
--        self.underlying.release_write_access()
 +    fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
 +        self.underlying.release_write_access(file)
-     }
++    }
      fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
          Ok(Box::new(TimingStorage {
+             underlying: self.underlying.take()?,
 diff --git a/src/storage/middleware/write_through_cache.rs b/src/storage/middleware/write_through_cache.rs
-index 3f51e65..1ecb0bd 100644
+index 0ec10a5..f38c43c 100644
 --- a/src/storage/middleware/write_through_cache.rs
 +++ b/src/storage/middleware/write_through_cache.rs
-@@ -111,8 +111,8 @@ impl<U: TorrentStorage> TorrentStorage for WriteThroughCacheStorage<U> {
+@@ -115,6 +115,9 @@ impl<U: TorrentStorage> TorrentStorage for WriteThroughCacheStorage<U> {
          self.underlying.ensure_file_length(file_id, length)
      }
  
--    fn release_write_access(&self) -> anyhow::Result<()> {
--        self.underlying.release_write_access()
 +    fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
 +        self.underlying.release_write_access(file)
-     }
++    }
      fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
          let replacement_cache = LruCache::new(NonZeroUsize::new(1).context("unreachable")?);
+         let lru = std::mem::replace(&mut *self.lru.write(), replacement_cache);
 diff --git a/src/storage/mod.rs b/src/storage/mod.rs
-index 83118b2..3be539d 100644
+index ba55bf4..8a623a7 100644
 --- a/src/storage/mod.rs
 +++ b/src/storage/mod.rs
-@@ -169,16 +169,20 @@ pub trait TorrentStorage: Send + Sync {
+@@ -180,6 +180,23 @@ pub trait TorrentStorage: Send + Sync {
+     fn on_piece_completed(&self, _piece_index: ValidPieceIndex) -> anyhow::Result<()> {
          Ok(())
      }
- 
--    /// NanoTorrent addition: nothing is going to be written for now - the
--    /// torrent has finished downloading, or it was paused - so give up any
--    /// handles that hold write access to the data.
++
 +    /// NanoTorrent addition: nothing is going to be written to this data for
 +    /// now - the file has finished downloading, or the torrent was paused - so
 +    /// give up any handles that hold write access to it.
@@ -81,39 +319,37 @@ index 83118b2..3be539d 100644
 +    /// `Some(file_id)` is one file, `None` is all of them. Per-file matters for
 +    /// a torrent holding many: the first episode of a season pack should stop
 +    /// being held open the moment it is complete, not when the last one is.
-     ///
-     /// This is not `take()`: the storage stays usable, reads included. Writing
-     /// again is allowed, and an implementation that gave something up here has
-     /// to reacquire it on the next write rather than fail.
-     ///
-     /// Default implementation does nothing.
--    fn release_write_access(&self) -> anyhow::Result<()> {
++    ///
++    /// This is not `take()`: the storage stays usable, reads included. Writing
++    /// again is allowed, and an implementation that gave something up here has
++    /// to reacquire it on the next write rather than fail.
++    ///
++    /// Default implementation does nothing.
 +    fn release_write_access(&self, _file: Option<usize>) -> anyhow::Result<()> {
-         Ok(())
-     }
++        Ok(())
++    }
  }
-@@ -220,7 +224,7 @@ impl<U: TorrentStorage + ?Sized> TorrentStorage for Box<U> {
+ 
+ impl<U: TorrentStorage + ?Sized> TorrentStorage for Box<U> {
+@@ -227,6 +244,10 @@ impl<U: TorrentStorage + ?Sized> TorrentStorage for Box<U> {
+     fn on_piece_completed(&self, piece_id: ValidPieceIndex) -> anyhow::Result<()> {
          (**self).on_piece_completed(piece_id)
      }
- 
--    fn release_write_access(&self) -> anyhow::Result<()> {
--        (**self).release_write_access()
++
 +    fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
 +        (**self).release_write_access(file)
-     }
++    }
  }
+ 
+ #[cfg(test)]
 diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
-index 265da5f..c053f79 100644
+index 55a17d8..7f2deaa 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -327,10 +327,20 @@ impl TorrentStateLive {
+@@ -335,6 +335,20 @@ impl TorrentStateLive {
          let up_speed_estimator = SpeedEstimator::default();
  
          let have_bytes = paused.chunk_tracker.get_hns().have_bytes;
--        // NanoTorrent patch 0021: a torrent that was already complete when it
--        // started never completes a piece, so on_piece_completed is not going
--        // to be the thing that releases the write handles init() opened.
--        let already_finished = paused.chunk_tracker.get_hns().finished();
 +        // NanoTorrent patch 0021: files that are already complete when the
 +        // torrent starts - a resume, or a check that found their data - never
 +        // complete a piece, so the per-file release in on_piece_completed would
@@ -131,27 +367,42 @@ index 265da5f..c053f79 100644
          let lengths = *paused.chunk_tracker.get_lengths();
  
          // TODO: make it configurable
-@@ -396,8 +406,8 @@ impl TorrentStateLive {
+@@ -400,6 +414,10 @@ impl TorrentStateLive {
              availability: RwLock::new(vec![0; lengths.total_pieces() as usize]),
          });
  
--        if already_finished {
--            state.release_storage_write_access();
 +        for idx in complete_at_start {
 +            state.release_storage_write_access(Some(idx));
-         }
- 
++        }
++
          state.spawn(
-@@ -924,7 +934,7 @@ impl TorrentStateLive {
-         // business holding its files open for writing either. Resuming goes
-         // straight from Paused to Live without re-initializing the storage, so
-         // the first write after a resume is what reopens them read-write.
--        if let Err(e) = files.release_write_access() {
+             debug_span!(parent: state.shared.span.clone(), "speed_estimator_updater"),
+             format!("[{}]speed_estimator_updater", state.shared.id),
+@@ -919,10 +937,22 @@ impl TorrentStateLive {
+         // into_chunks() will requeue any in-flight pieces
+         let chunk_tracker = piece_tracker.into_chunks();
+ 
++        let files = self.files.take()?;
++        // NanoTorrent patch 0021: a paused torrent writes nothing, so it has no
++        // business holding its files open for writing either. Resuming goes
++        // straight from Paused to Live without re-initializing the storage, so
++        // the first write after a resume is what reopens them read-write.
 +        if let Err(e) = files.release_write_access(None) {
-             warn!(
-                 id = self.shared.id, info_hash = ?self.shared.info_hash,
-                 "error releasing write access to the files: {e:#}"
-@@ -1031,6 +1041,13 @@ impl TorrentStateLive {
++            warn!(
++                id = self.shared.id, info_hash = ?self.shared.info_hash,
++                "error releasing write access to the files: {e:#}"
++            );
++        }
++
+         Ok(TorrentStatePaused {
+             shared: self.shared.clone(),
+             metadata: self.metadata.clone(),
+-            files: self.files.take()?,
++            files,
+             chunk_tracker,
+             streams: self.streams.clone(),
+             // It was live, so its files are open. Resuming it must not
+@@ -1023,6 +1053,13 @@ impl TorrentStateLive {
          let locked = &mut **g;
          let pieces = locked.get_pieces_mut()?;
  
@@ -165,7 +416,7 @@ index 265da5f..c053f79 100644
          // if we have all the pieces of the file, reopen it read only
          for (idx, file_info) in self
              .metadata
-@@ -1040,7 +1057,9 @@ impl TorrentStateLive {
+@@ -1032,7 +1069,9 @@ impl TorrentStateLive {
              .skip_while(|(_, fi)| !fi.piece_range.contains(&id.get()))
              .take_while(|(_, fi)| fi.piece_range.contains(&id.get()))
          {
@@ -176,14 +427,20 @@ index 265da5f..c053f79 100644
          }
  
          self.streams
-@@ -1068,12 +1087,17 @@ impl TorrentStateLive {
+@@ -1044,7 +1083,8 @@ impl TorrentStateLive {
+         }
+ 
+         let chunks = locked.get_chunks()?;
+-        if chunks.is_finished() {
++        let finished = chunks.is_finished();
++        if finished {
+             if chunks.get_selected_pieces()[id.get_usize()] {
+                 locked.try_flush_bitv(&self.shared, false);
+                 info!(id=self.shared.id, info_hash=?self.shared.info_hash, "torrent finished downloading");
+@@ -1059,9 +1099,33 @@ impl TorrentStateLive {
                  self.disconnect_all_peers_that_have_full_torrent();
              }
          }
--        // NanoTorrent patch 0021: done downloading, so stop holding the files
--        // open for writing - on windows that is what makes a finished download
--        // unopenable by anything else. Outside the lock above: this opens files,
--        // and the state lock is on the hot path.
 +        // NanoTorrent patch 0021: outside the lock above, because this opens
 +        // files and the state lock is on the hot path.
 +        for idx in completed_files {
@@ -193,23 +450,27 @@ index 265da5f..c053f79 100644
 +        // it completed, so this is mostly redundant - it costs one sweep at a
 +        // single event per torrent, and catches a file the per-file path somehow
 +        // missed rather than leaving it write-open for the rest of the session.
-         if finished {
--            self.release_storage_write_access();
++        if finished {
 +            self.release_storage_write_access(None);
-         }
++        }
          Ok(())
      }
-@@ -1081,10 +1105,10 @@ impl TorrentStateLive {
-     /// NanoTorrent patch 0021: see `TorrentStorage::release_write_access`.
-     /// Idempotent, and a failure is only worth a log line - the torrent is
-     /// perfectly usable with the write handles it already has.
--    pub(crate) fn release_storage_write_access(&self) {
--        if let Err(e) = self.files.release_write_access() {
+ 
++    /// NanoTorrent patch 0021: see `TorrentStorage::release_write_access`.
++    /// Idempotent, and a failure is only worth a log line - the torrent is
++    /// perfectly usable with the write handles it already has.
 +    pub(crate) fn release_storage_write_access(&self, file: Option<usize>) {
 +        if let Err(e) = self.files.release_write_access(file) {
-             warn!(
--                id = self.shared.id, info_hash = ?self.shared.info_hash,
++            warn!(
 +                id = self.shared.id, info_hash = ?self.shared.info_hash, ?file,
-                 "error releasing write access to the files: {e:#}"
-             );
-         }
++                "error releasing write access to the files: {e:#}"
++            );
++        }
++    }
++
+     fn disconnect_all_peers_that_have_full_torrent(&self) {
+         for mut pe in self.peers.states.iter_mut() {
+             if let PeerState::Live(l) = pe.value().get_state()
+diff --git a/webui/post-build b/webui/post-build
+old mode 100755
+new mode 100644

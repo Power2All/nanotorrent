@@ -1,6 +1,8 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 5f03307..03e3d12 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -47,6 +47,12 @@
+@@ -47,6 +47,12 @@ const MSGID_REQUEST: MsgId = 6;
  const MSGID_PIECE: MsgId = 7;
  const MSGID_CANCEL: MsgId = 8;
  const MSGID_EXTENDED: MsgId = 20;
@@ -13,7 +15,7 @@
  // BEP 52 (BitTorrent v2) hash exchange. NanoTorrent addition.
  const MSGID_HASH_REQUEST: MsgId = 21;
  const MSGID_HASHES: MsgId = 22;
-@@ -73,6 +79,11 @@
+@@ -73,6 +79,11 @@ impl MsgIdDebug {
              MSGID_PIECE => "piece",
              MSGID_CANCEL => "cancel",
              MSGID_EXTENDED => "extended",
@@ -25,7 +27,7 @@
              MSGID_HASH_REQUEST => "hash_request",
              MSGID_HASHES => "hashes",
              MSGID_HASH_REJECT => "hash_reject",
-@@ -303,6 +314,12 @@
+@@ -303,6 +314,12 @@ pub enum Message<'a> {
      NotInterested,
      Piece(Piece<ByteBuf<'a>>),
      Extended(ExtendedMessage<ByteBuf<'a>>),
@@ -38,7 +40,7 @@
      /// BEP 52. NanoTorrent addition.
      HashRequest(HashRequest),
      Hashes(Hashes<'a>),
-@@ -407,6 +424,32 @@
+@@ -407,6 +424,32 @@ impl Message<'_> {
                  write_preamble!(msg_len as u32, MSGID_EXTENDED);
                  Ok(PREAMBLE_LEN + msg_len)
              }
@@ -71,7 +73,7 @@
              Message::HashRequest(r) | Message::HashReject(r) => {
                  const TOTAL_LEN: usize = PREAMBLE_LEN + HashRequest::WIRE_LEN;
                  check_len!(TOTAL_LEN);
-@@ -503,6 +546,37 @@
+@@ -503,6 +546,37 @@ impl Message<'_> {
                  let have = buf.read_u32_be().unwrap();
                  Ok((Message::Have(have), total_len))
              }
@@ -109,7 +111,7 @@
              MSGID_HASH_REQUEST | MSGID_HASH_REJECT => {
                  // Not check_msg_len!: it needs one token usable as both usize
                  // and u32, which an unsuffixed literal is and a const is not.
-@@ -628,6 +702,9 @@
+@@ -628,6 +702,9 @@ impl Handshake {
          let mut reserved: u64 = 0;
          // supports extended messaging
          reserved |= 1 << 20;
@@ -119,7 +121,7 @@
  
          Handshake {
              reserved,
-@@ -660,6 +737,19 @@
+@@ -660,6 +737,19 @@ impl Handshake {
          self.reserved.to_be_bytes()[5] & 0x10 > 0
      }
  
@@ -139,7 +141,7 @@
      /// BEP 52: the peer understands BitTorrent v2 and the hash messages.
      ///
      /// Byte 7, mask 0x10 - the same bit libtorrent sets. NanoTorrent addition.
-@@ -800,6 +890,78 @@
+@@ -800,6 +890,78 @@ mod bep52_tests {
          assert!(Message::deserialize(&out[..n], &[]).is_err());
      }
  

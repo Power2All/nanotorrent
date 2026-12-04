@@ -821,7 +821,17 @@ th .arrow { opacity: .75; font-size: .8em; }
         </label>
         <button type="button" id="add-browse">{{browse_folder}}</button>
       </div>
+      <div class="hint" id="add-free"></div>
       <label class="check"><input type="checkbox" id="add-start" checked> {{start_immediately}}</label>
+      <label class="check"><input type="checkbox" id="add-top"> {{add_to_top_of_queue}}</label>
+      <label>{{stop_condition}}
+        <!-- Values are qBittorrent's spelling, which the API takes as is. -->
+        <select id="add-stop">
+          <option value="None">{{none}}</option>
+          <option value="MetadataReceived">{{stop_condition_metadata_received}}</option>
+          <option value="FilesChecked">{{stop_condition_files_checked}}</option>
+        </select>
+      </label>
 
       <!-- Appears once the chosen .torrent files have been read by
            /api/torrents/inspect. Same two panes as the desktop dialog: the
@@ -1074,6 +1084,8 @@ const GLYPHS = {
   code: [["p", "M 6.2 3.6 L 2.6 8 L 6.2 12.4", 0],
          ["p", "M 9.8 3.6 L 13.4 8 L 9.8 12.4", 0]],
   folder: [["r", 1, 3, 7, 2.5, 1, 1], ["r", 1, 5, 14, 8.5, 1.5, 0]],
+  pencil: [["p", "M 3 13 L 3.6 10.4 L 10.6 3.4 L 12.6 5.4 L 5.6 12.4 Z", 0],
+           ["r", 2.5, 13.4, 11, 1.2, 0.6, 1]],
   // The row actions. Words here cost more room than the buttons need and
   // change width with the language, which is the whole reason this column
   // would not settle.
@@ -1350,6 +1362,7 @@ function renderRows(all) {
           act(() => api("POST", `/api/torrents/${t.info_hash}/location`, { path }));
         });
       }),
+      iconButton("pencil", T.rename_torrent, "", () => act(() => renameTorrent(t))),
       iconButton("details", T.details, "", () => openDetails(t)),
       iconButton("trash", T.remove, "danger", async () => {
         // One question with both answers on it. The trash button does not say
@@ -1776,6 +1789,9 @@ function applySnapshot(info, list, errors) {
   $("version").textContent = "v" + info.version;
   $("dl").textContent = speed(info.download_rate);
   $("ul").textContent = speed(info.upload_rate);
+  document.title = info.speed_in_title
+    ? T.title_speeds.replace("{0}", speed(info.download_rate)).replace("{1}", speed(info.upload_rate)) + " NanoTorrent"
+    : "NanoTorrent";
   $("dht").textContent = info.dht_nodes === null ? "-" : info.dht_nodes;
   // "{0} torrent(s)" - the number is not always first, so the whole
   // phrase is built from the template rather than concatenated.
@@ -1904,6 +1920,21 @@ function askFirst({ setting, head, subject, note, first, second }) {
   });
 }
 
+// Rename a torrent, and the folder its files are in when it has one. If the
+// folder will not rename, the server says why and the old name can be put back.
+async function renameTorrent(t) {
+  const name = prompt(T.rename_torrent, t.name);
+  if (name === null || !name.trim() || name.trim() === t.name) return;
+  const url = `/api/torrents/${t.info_hash}/rename`;
+  const info = await api("GET", url);
+  const folder = info.folder && confirm(T.rename_folder_too);
+  const res = await api("POST", url, { name: name.trim(), folder });
+  if (res && res.folder_error) {
+    const keep = confirm(T.rename_folder_failed + "\n\n" + res.folder_error + "\n\n" + T.rename_folder_failed_body);
+    if (!keep) await api("POST", url, { name: t.name, folder: false });
+  }
+}
+
 // --- folder browser ---------------------------------------------------------
 let browsingPath = null;
 let onFolderPicked = null;
@@ -1971,12 +2002,46 @@ $("btn-add").addEventListener("click", () => {
   $("add-file").value = "";
   $("add-path").value = "";
   $("add-start").checked = true;
+  $("add-top").checked = false;
+  $("add-stop").value = "None";
+  $("add-stop").disabled = false;
   clearInspection();
+  showFreeSpace();
   $("add").showModal();
+  pasteMagnets();
 });
 
+// A magnet link on the clipboard is almost always why Add was clicked. Only
+// where the browser allows it - a secure page, and the user's permission -
+// and only lines that are magnet links naming a hash; anything else on the
+// clipboard is left there.
+async function pasteMagnets() {
+  if (!navigator.clipboard?.readText) return;
+  try {
+    const links = (await navigator.clipboard.readText())
+      .split("\n").map(l => l.trim())
+      .filter(l => /^magnet:\?.*xt=urn:bt(ih|mh):[0-9a-z]+/i.test(l));
+    if (links.length && !$("add-magnet").value) $("add-magnet").value = links.join("\n");
+  } catch { /* refused or unavailable: the box stays empty */ }
+}
+
+// Free space where the torrent would go, asked again as the path is typed.
+// The latest answer wins; an older, slower one is dropped.
+let freeAsked = 0;
+async function showFreeSpace() {
+  const ask = ++freeAsked;
+  try {
+    const { free } = await api("GET", "/api/fs/free?path=" + encodeURIComponent($("add-path").value.trim()));
+    if (ask !== freeAsked) return;
+    $("add-free").textContent = free == null ? "" : T.free_space_on_disk.replace("{0}", bytes(free));
+  } catch { if (ask === freeAsked) $("add-free").textContent = ""; }
+}
+$("add-path").addEventListener("input", showFreeSpace);
+// Only a started torrent has anything to stop.
+$("add-start").addEventListener("change", () => { $("add-stop").disabled = !$("add-start").checked; });
+
 $("add-browse").addEventListener("click", () => {
-  openBrowser($("add-path").value || null, (p) => { $("add-path").value = p; });
+  openBrowser($("add-path").value || null, (p) => { $("add-path").value = p; showFreeSpace(); });
 });
 
 const readAsBase64 = (file) => new Promise((resolve, reject) => {
@@ -2124,7 +2189,11 @@ $("add").addEventListener("close", async () => {
 
   // Every entry carries the same save path and start flag - the form only
   // offers one of each, and the endpoint takes them per torrent.
-  const common = { start: $("add-start").checked };
+  const common = {
+    start: $("add-start").checked,
+    top_of_queue: $("add-top").checked,
+    stop_condition: $("add-stop").value,
+  };
   if (savePath) common.save_path = savePath;
 
   try {

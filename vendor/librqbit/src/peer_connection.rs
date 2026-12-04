@@ -91,6 +91,12 @@ pub struct PeerConnectionOptions {
 
     #[serde_as(as = "Option<serde_with::DurationSeconds>")]
     pub keep_alive_interval: Option<Duration>,
+
+    /// The most chunk requests to keep outstanding per peer (default 128, and
+    /// never more than the peer's reqq). A newly needed piece, such as the
+    /// one at a stream's read position after a seek, is requested only after
+    /// those, so a smaller window makes streams react faster to seeks.
+    pub max_request_window: Option<usize>,
 }
 
 pub(crate) struct PeerConnection<H> {
@@ -184,11 +190,11 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
         );
 
         let mut write_buf = Box::new([0u8; MAX_MSG_LEN]);
-        let mut handshake = Handshake::new(self.info_hash, self.peer_id);
+        let mut my_handshake = Handshake::new(self.info_hash, self.peer_id);
         if self.handler.advertises_v2() {
-            handshake.set_supports_v2();
+            my_handshake.set_supports_v2();
         }
-        let hlen = handshake.serialize_unchecked_len(&mut *write_buf);
+        let hlen = my_handshake.serialize_unchecked_len(&mut *write_buf);
         with_timeout(
             "writing handshake",
             rwtimeout,
@@ -199,10 +205,11 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
         )
         .await?;
 
-        let handshake_supports_extended = handshake.supports_extended();
+        // What the peer supports is in the peer's handshake, not in ours.
+        let handshake_supports_extended = incoming.handshake.supports_extended();
 
         self.handler
-            .on_handshake(handshake, incoming.kind)
+            .on_handshake(incoming.handshake, incoming.kind)
             .map_err(Error::Anyhow)?;
 
         self.manage_peer(ManagePeerArgs {

@@ -24,7 +24,10 @@ export component UpdateDialog inherits Dialog {
     callback closed();
 
     ScrollView {
-        vertical-scrollbar-policy: as-needed;
+        // Only when the screen clamp above actually cut the window short:
+        // sized to its content, it fits, and as-needed still drew a bar
+        // over a sub-pixel of rounding.
+        vertical-scrollbar-policy: body.preferred-height > Screen.limit ? ScrollBarPolicy.as-needed : ScrollBarPolicy.always-off;
         body := VerticalLayout {
             padding: 20px;
             spacing: 12px;

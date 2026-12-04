@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.7
+Versi 0.4.8
 
-- Baharu: dalam dialog Tambah, setiap folder mempunyai kotak semak sendiri yang menanda atau menyahtanda semua kandungannya, termasuk subfolder, dan butang Semua dan Tiada melakukan perkara yang sama untuk seluruh torrent. Folder yang hanya sebahagian failnya ditanda menunjukkan kotak dengan sengkang.
-- Baharu: API web pilihan yang serasi dengan qBittorrent, supaya Sonarr, Radarr dan alat lain yang dibuat untuk qBittorrent boleh mengawal NanoTorrent. Hidupkannya dalam Keutamaan, di bawah Antara muka web.
-- Pembaikan: lajur Penyemai dan Rakan kini menunjukkan saiz kawanan dalam kurungan, seperti yang dilaporkan oleh penjejak, susunan yang ditetapkan dengan keutamaan fail dikekalkan apabila torrent dijeda dan dimulakan semula, dan membuka Keutamaan kali kedua semasa ia masih terbuka tidak lagi membuang perubahan yang belum disimpan.
-- Pembaikan: menukar bahasa kini melukis semula setiap dialog yang terbuka, dan fail penapis IP yang laluannya mengandungi ruang, # atau % kini dapat dimuatkan.
-- Keselamatan: antara muka web menggunakan pustaka HTTP yang dikemas kini, yang membetulkan cara ia membaca permintaan yang cacat.
-- Dibuang: pilihan baris perintah --webui-set. --set web-bind, web-port, web-username dan tetapan web-* yang lain melakukan perkara yang sama.
+- Baharu: dialog Tambah boleh meletakkan torrent di atas baris gilir atau menghentikannya sebaik metadatanya tiba atau failnya selesai disemak, dan menunjukkan ruang kosong pada cakera tempat ia disimpan.
+- Baharu: Namakan semula dalam menu klik kanan memberi torrent nama tersendiri, dan boleh menamakan semula folder failnya supaya sepadan.
+- Baharu: pilihan untuk menunjukkan kelajuan muat turun dan muat naik dalam bar tajuk, dan tetingkap kini dibuka pada saiz dan kedudukan semasa ia ditutup.
+- Baharu: Tambah pautan magnet diisi sendiri apabila terdapat pautan magnet dalam papan keratan.
+- Pembaikan: dengan tema gelap, bar tajuk tetingkap kini turut gelap.
+- Keselamatan: API web yang serasi dengan qBittorrent kini mengira percubaan log masuk yang dihantar serentak ke arah sekatan, dan mengendalikan muat naik serta balasan web seed yang terlalu besar dengan selamat.
+- Dikemas kini: enjin muat turun dan semua komponen lain. Rakan yang sambungannya tiba secara berkeping-keping, seperti biasa di sebalik proksi, kini boleh bersambung.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Oʻzbekcha (Oʻzbekiston) - Partner Center: Uzbek (Uzbekistan) (uz-Latn-UZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.4.7
+Versiya 0.4.8
 
-- Yangi: “Torrent qoʻshish” oynasida har bir jildning oʻz belgilash katakchasi bor: u ichidagi hamma narsani, ichki jildlar bilan birga, belgilaydi yoki belgisini olib tashlaydi, “Hammasi” va “Yoʻq” tugmalari esa butun torrent uchun xuddi shunday qiladi. Fayllarining faqat bir qismi belgilangan jild chiziqchali katakchani koʻrsatadi.
-- Yangi: qBittorrent bilan mos keladigan ixtiyoriy veb-API, uning yordamida Sonarr, Radarr va qBittorrent uchun yaratilgan boshqa vositalar NanoTorrent dasturini boshqara oladi. Uni “Afzalliklar” ichidagi “Veb-interfeys” boʻlimida yoqing.
-- Tuzatishlar: “Tarqatuvchilar” va “Tengdoshlar” ustunlari endi trekerlar xabar bergan umumiy toʻda hajmini qavs ichida koʻrsatadi, fayl ustuvorliklari bilan belgilangan tartib torrent pauza qilinib, qayta ishga tushirilganda saqlanib qoladi, “Afzalliklar” ochiq turganida uni ikkinchi marta ochish esa endi saqlanmagan oʻzgarishlarni yoʻqotmaydi.
-- Tuzatishlar: til almashtirilganda endi barcha ochiq muloqot oynalari qayta chiziladi, yoʻlida boʻsh joy, # yoki % boʻlgan IP filtr fayli esa endi yuklanadi.
-- Xavfsizlik: veb-interfeys yangilangan HTTP kutubxonasidan foydalanadi, bu notoʻgʻri tuzilgan soʻrovni oʻqish usulini tuzatadi.
-- Olib tashlandi: --webui-set buyruq qatori parametri. Xuddi shu ishni --set web-bind, web-port, web-username va boshqa web-* sozlamalari bajaradi.
+- Yangi: “Torrent qoʻshish” oynasi torrentni navbatning eng boshiga qoʻya oladi yoki metamaʼlumotlari kelishi yoxud fayllari tekshirilishi bilan toʻxtata oladi, shuningdek saqlanadigan diskda qancha boʻsh joy borligini koʻrsatadi.
+- Yangi: oʻng tugma menyusidagi “Qayta nomlash” torrentga oʻz nomini beradi va uning fayllari turgan jildni ham mos ravishda qayta nomlay oladi.
+- Yangi: yuklab olish va tarqatish tezliklarini sarlavha panelida koʻrsatish parametri; oyna endi yopilgandagi oʻlcham va joylashuvda ochiladi.
+- Yangi: almashish buferida magnit havola boʻlsa, “Magnit havolalar qoʻshish” oʻzi toʻldiriladi.
+- Tuzatishlar: qorongʻi mavzuda oynaning sarlavha paneli ham endi qorongʻi.
+- Xavfsizlik: qBittorrent bilan mos veb-API endi bir vaqtda yuborilgan kirish urinishlarini ham bloklash hisobiga qoʻshadi hamda haddan tashqari katta yuklamalar va veb-sid javoblarini xavfsiz qayta ishlaydi.
+- Yangilandi: yuklab olish dvigateli va boshqa barcha komponentlar. Proksi ortida koʻp uchraganidek, ulanishi boʻlaklab keladigan tengdoshlar endi ulana oladi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

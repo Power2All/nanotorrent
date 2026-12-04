@@ -1,0 +1,124 @@
+# Screenshots from all three platforms, as artifacts.
+#
+# Two kinds per platform:
+#
+# * images/tests/*.png - every window, dialog, menu and Preferences tab, drawn
+#   offscreen by the window_screenshots test (src/ui_slint/shots.rs). Slint's
+#   software renderer, no display needed, so this is the same test everywhere;
+#   what differs between the three sets is fonts and text layout. A failure
+#   here fails the job.
+# * desktop/*.png - the release build started on the runner's real desktop,
+#   once in the dark theme and once in the light one, and the screen captured.
+#   Evidence, not a verdict: a runner may refuse the capture (macOS wants
+#   Screen Recording consent), so this step cannot fail the job. Linux gets an
+#   Xvfb display with no window manager, so no title bar there.
+#
+# Manual only. Artifacts expire after `keep_days`; run again with `cleanup`
+# ticked to delete every visual-* artifact now instead.
+
+name: Visual check
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_days:
+        description: "Days to keep the screenshots"
+        type: number
+        default: 7
+      cleanup:
+        description: "Only delete earlier visual-* artifacts, take no screenshots"
+        type: boolean
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  screens:
+    if: ${{ !inputs.cleanup }}
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: System packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-x11-0 xvfb imagemagick
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: visual
+
+      - name: Every window, offscreen
+        run: cargo test --locked window_screenshots -- --ignored
+
+      - name: Build
+        run: cargo build --locked --release
+
+      - name: On the real desktop
+        continue-on-error: true
+        shell: bash
+        run: |
+          G=./target/release/nanotorrent-gui
+          mkdir -p desktop
+          if [ "$RUNNER_OS" = Linux ]; then
+            Xvfb :99 -screen 0 1366x768x24 &
+            export DISPLAY=:99
+            sleep 2
+          fi
+          capture() {
+            case "$RUNNER_OS" in
+              Windows) powershell -NoProfile -ExecutionPolicy Bypass -File tools/screenshot.ps1 -Screen -Out "$1" ;;
+              macOS)   screencapture -x "$1" ;;
+              Linux)   import -window root "$1" ;;
+            esac
+          }
+          stop() {
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM nanotorrent-gui.exe; else kill "$1"; fi
+          }
+          # The runner's own profile: the machine is thrown away afterwards.
+          $G --set check-updates false
+          for theme in dark light; do
+            $G --set theme "$theme"
+            $G > "desktop/$theme.log" 2>&1 &
+            pid=$!
+            sleep 12
+            capture "desktop/$theme.png" || echo "capture failed ($theme)"
+            stop "$pid" || true
+            sleep 2
+          done
+          ls -la desktop
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-${{ runner.os }}
+          path: |
+            images/tests/*.png
+            desktop/
+          retention-days: ${{ inputs.keep_days }}
+          if-no-files-found: warn
+
+  cleanup:
+    if: ${{ inputs.cleanup }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete every visual-* artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | startswith("visual-")) | .id' |
+          while read -r id; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" && echo "deleted $id"
+          done

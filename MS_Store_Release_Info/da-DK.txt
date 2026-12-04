@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Dansk (Danmark) - Partner Center: Danish (Denmark) (da-DK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent er en Rust-portering af PicoTorrent af Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.7
+Version 0.4.8
 
-- Nyt: i dialogen »Tilføj torrent(s)« har hver mappe sit eget afkrydsningsfelt, der markerer eller fjerner markeringen af alt indeni, undermapper medregnet, og knapperne »Alle« og »Ingen« gør det samme for hele torrenten. En mappe, hvor kun nogle af filerne er markeret, viser et felt med en streg.
-- Nyt: en valgfri qBittorrent-kompatibel web-API, så Sonarr, Radarr og andre værktøjer lavet til qBittorrent kan styre NanoTorrent. Slå den til i »Indstillinger« under »Webgrænseflade«.
-- Rettelser: kolonnerne »Seedere« og »Peers« viser nu sværmens størrelse i parentes, som trackerne melder den, rækkefølgen sat med filprioriteter bevares, når en torrent sættes på pause og startes igen, og åbner man »Indstillinger« en gang til, mens det allerede er åbent, kasseres ikke-gemte ændringer ikke længere.
-- Rettelser: skift af sprog gentegner nu alle åbne dialoger, og en IP-filterfil, hvis sti indeholder et mellemrum, # eller %, indlæses nu.
-- Sikkerhed: webgrænsefladen bruger et opdateret HTTP-bibliotek, som retter, hvordan den læser en forkert udformet forespørgsel.
-- Fjernet: kommandolinjeindstillingen --webui-set. --set web-bind, web-port, web-username og de andre web-*-indstillinger gør det samme.
+- Nyt: dialogen »Tilføj torrent(s)« kan sætte en torrent øverst i køen eller få den til at stoppe, når dens metadata er ankommet eller dens filer er kontrolleret, og den viser, hvor meget plads der er ledigt på disken, den gemmer til.
+- Nyt: »Omdøb« i højrekliksmenuen giver en torrent sit eget navn og kan omdøbe mappen med dens filer, så den passer.
+- Nyt: en indstilling, der viser download- og uploadhastighederne i titellinjen, og vinduet åbner nu med den størrelse og placering, det havde, da det blev lukket.
+- Nyt: »Tilføj magnetlinks« udfylder sig selv, når der ligger et magnetlink i udklipsholderen.
+- Rettelser: med det mørke tema er vinduets titellinje nu også mørk.
+- Sikkerhed: den qBittorrent-kompatible web-API tæller nu loginforsøg, der sendes på én gang, med i sin spærring og håndterer for store uploads og svar fra webseeds sikkert.
+- Opdateret: downloadmotoren og alle andre komponenter. Peers, hvis forbindelse ankommer i stykker, som det er almindeligt bag proxyer, kan nu oprette forbindelse.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

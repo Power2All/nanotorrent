@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.4.7
+Različica 0.4.8
 
-- Novo: v oknu »Dodaj torrente« ima vsaka mapa svoje potrditveno polje, ki obkljuka ali odkljuka vse v njej, tudi podmape, gumba »Vse« in »Brez« pa naredita isto za celoten torrent. Mapa, v kateri so obkljukane le nekatere datoteke, prikaže polje s črtico.
-- Novo: izbirni spletni API, združljiv s qBittorrentom, s katerim lahko Sonarr, Radarr in druga orodja za qBittorrent upravljajo NanoTorrent. Vklopite ga v »Nastavitvah«, v razdelku »Spletni vmesnik«.
-- Popravki: stolpca »Sejalci« in »Soležniki« zdaj v oklepaju prikazujeta velikost roja, kot jo sporočajo sledilniki, vrstni red, določen s prednostmi datotek, se ohrani, ko torrent začasno ustavite in znova zaženete, ponovno odpiranje »Nastavitev«, medtem ko so že odprte, pa ne zavrže več neshranjenih sprememb.
-- Popravki: sprememba jezika zdaj na novo izriše vsa odprta pogovorna okna, datoteka filtra IP, katere pot vsebuje presledek, # ali %, pa se zdaj naloži.
-- Varnost: spletni vmesnik uporablja posodobljeno knjižnico HTTP, ki popravlja branje nepravilno oblikovane zahteve.
-- Odstranjeno: možnost ukazne vrstice --webui-set. Enako opravijo --set web-bind, web-port, web-username in druge nastavitve web-*.
+- Novo: okno »Dodaj torrente« lahko torrent postavi na začetek vrste ali ga ustavi, ko prispejo njegovi metapodatki ali so datoteke preverjene, in pokaže, koliko prostora je prostega na disku, kamor se shranjuje.
+- Novo: »Preimenuj« v priročnem meniju da torrentu lastno ime in lahko temu primerno preimenuje tudi mapo z njegovimi datotekami.
+- Novo: možnost prikaza hitrosti prejemanja in pošiljanja v naslovni vrstici, okno pa se zdaj odpre v velikosti in na položaju, ki ju je imelo ob zaprtju.
+- Novo: »Dodaj magnetne povezave« se izpolni samo, ko je v odložišču magnetna povezava.
+- Popravki: pri temni temi je zdaj temna tudi naslovna vrstica okna.
+- Varnost: spletni API, združljiv s qBittorrentom, zdaj v zaklep šteje tudi poskuse prijave, poslane hkrati, in varno obravnava prevelika nalaganja ter odgovore spletnih sejalcev.
+- Posodobljeno: pogon za prenos in vse druge komponente. Zdaj se lahko povežejo soležniki, katerih povezava prispe po delih, kar je za posredniki pogosto.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

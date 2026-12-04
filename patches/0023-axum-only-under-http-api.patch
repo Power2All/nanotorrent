@@ -1,5 +1,5 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index ac65f2e..d7c34ee 100644
+index 804cce9..a7ff29a 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -43,6 +43,10 @@ default-tls = [
@@ -29,7 +29,7 @@ index ac65f2e..d7c34ee 100644
  [dependencies.backon]
  version = "1.5"
 @@ -188,9 +197,11 @@ version = "0.15"
- version = "9.0.1"
+ version = "9.1.0"
  default-features = false
  
 +# NanoTorrent: the `axum` feature here is what makes the socket implement
@@ -40,4 +40,4 @@ index ac65f2e..d7c34ee 100644
 -features = ["axum"]
  
  [dependencies.librqbit-lsd]
- version = "9.0.1"
+ version = "9.1.0"

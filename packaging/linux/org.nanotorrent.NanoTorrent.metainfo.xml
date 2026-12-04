@@ -95,6 +95,14 @@
   </screenshots>
 
   <releases>
+    <release version="0.4.8" date="2026-12-04">
+      <description>
+        <p>The Add dialog can put a torrent at the top of the queue, stop it once its metadata has arrived or its files are checked, and shows the free space on the target disk. Add magnet link fills itself in from the clipboard.</p>
+        <p>Torrents can be renamed from the right-click menu, along with their folder. NanoTorrent can start when you log in - shown, minimized or in the notification area only - can show the transfer speeds in the title bar, and remembers the window's size and position. The window can optionally be drawn on the GPU.</p>
+        <p>The download engine is updated: peers that send their first message in several parts can connect, and a piece is no longer downloaded twice when its file is ticked again while the piece is being checked.</p>
+        <p>Security fixes for the web interface's qBittorrent-compatible API and for web seeds, and updated components throughout.</p>
+      </description>
+    </release>
     <release version="0.4.7" date="2026-11-20">
       <description>
         <p>In the Add dialog, a folder has a checkbox of its own that ticks or unticks everything inside it, and All and None buttons tick or untick the whole torrent - no more unticking hundreds of files one at a time.</p>

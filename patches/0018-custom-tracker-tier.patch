@@ -1,8 +1,8 @@
 diff --git a/src/session.rs b/src/session.rs
-index 000ca80..a62497f 100644
+index 953dbcc..0d9c98c 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -336,6 +336,15 @@ pub struct AddTorrentOptions {
+@@ -343,6 +343,15 @@ pub struct AddTorrentOptions {
  
      // Custom trackers
      pub trackers: Option<Vec<String>>,
@@ -18,7 +18,7 @@ index 000ca80..a62497f 100644
  }
  
  pub struct ListOnlyResponse {
-@@ -1294,12 +1303,17 @@ impl Session {
+@@ -1307,12 +1316,17 @@ impl Session {
                          })
                          .collect::<Vec<_>>();
                      if let Some(custom_trackers) = opts.trackers.clone() {
@@ -38,7 +38,7 @@ index 000ca80..a62497f 100644
                          .meta
                          .announce_list
                          .iter()
-@@ -1311,10 +1325,69 @@ impl Session {
+@@ -1324,10 +1338,69 @@ impl Session {
                          })
                          .filter(|t: &Vec<url::Url>| !t.is_empty())
                          .collect();

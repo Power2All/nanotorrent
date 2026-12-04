@@ -1,6 +1,6 @@
 [package]
 name = "nanotorrent"
-version = "0.4.7"
+version = "0.4.8"
 edition = "2024"
 default-run = "nanotorrent-gui"
 description = "NanoTorrent - a tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
@@ -100,6 +100,7 @@ url = "2.5"
 # Escaping web-seed paths, BEP 17 info hashes and magnet names. Already in the
 # tree as url's own encoder, so naming it compiles nothing new.
 percent-encoding = "2.3"
+memchr = "2.8"
 # Regular expressions for plugin scripts. Already in the tree transitively, so
 # naming it here costs nothing to build - and it is the crate whose automaton
 # has no backtracking, which is what makes it safe to hand a pattern written by
@@ -128,12 +129,12 @@ regex = "1.13"
 # UPX-packed installer payload, not the linker's output.)
 #
 # The other default feature, http-api-client, is unused here.
-librqbit = { version = "9.0.1", default-features = false, features = ["rust-tls"] }
+librqbit = { version = "9.1.0", default-features = false, features = ["rust-tls"] }
 # Named directly for the BEP 52 hash messages (engine patch 0010): the v2
 # magnet interceptor builds and reads them. Already in the tree as librqbit's
 # own dependency, and pinned to the same vendored copy by [patch.crates-io],
 # so this costs no extra crate.
-librqbit-peer-protocol = { version = "9.0.1", default-features = false }
+librqbit-peer-protocol = { version = "9.1.0", default-features = false }
 # Enumerating network interfaces, for strict mode: it has to know whether the
 # VPN interface someone bound to is actually present. Already in the tree via
 # librqbit-dualstack-sockets, so naming it costs no new crate.
@@ -197,7 +198,7 @@ raw-window-handle = { version = "0.6", optional = true }
 # raw-window-handle-06 for the HWND behind the Slint window: real modality on
 # Windows is EnableWindow on the owner, which needs it. Adds no crates - it is
 # already in the tree.
-slint = { version = "1", optional = true, features = ["raw-window-handle-06", "renderer-skia"] }
+slint = { version = "1", optional = true, features = ["raw-window-handle-06", "renderer-skia", "unstable-winit-030"] }
 # Constant-time comparison for the auth username. argon2 already compares the
 # password hash in constant time; the username needs the same treatment or it
 # leaks through timing.
@@ -214,7 +215,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 [dev-dependencies]
 # librqbit's own bencode, so a test can parse an info dict exactly the way the
 # engine will. The app itself reads bencode with core::bencode.
-bencode = { version = "9.0.1", package = "librqbit-bencode", default-features = false }
+bencode = { version = "9.1.0", package = "librqbit-bencode", default-features = false }
 
 [build-dependencies]
 # Compiles src/ui_slint/*.slint. Optional so a headless build does not pay for

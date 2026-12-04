@@ -1,6 +1,8 @@
+diff --git a/src/session.rs b/src/session.rs
+index cc78b24..cf0d557 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -496,6 +496,16 @@
+@@ -503,6 +503,16 @@ pub struct SessionOptions {
      /// anonymised separately by the embedder.)
      pub anonymize: bool,
  
@@ -17,7 +19,7 @@
      /// NanoTorrent seam: transform applied to every outgoing peer stream
      /// (e.g. MSE/PE encryption). See [`StreamTransform`].
      pub stream_transform: Option<Arc<dyn StreamTransform>>,
-@@ -533,6 +543,9 @@
+@@ -540,6 +550,9 @@ impl Default for SessionOptions {
              client_name_and_version: None,
              disable_pex: false,
              anonymize: false,
@@ -27,7 +29,7 @@
              stream_transform: None,
              incoming_transform: None,
          }
-@@ -719,12 +732,13 @@
+@@ -726,12 +739,13 @@ impl Session {
                  .context("error initializing session persistence store")?;
  
              let proxy_url = opts.connect.as_ref().and_then(|s| s.proxy_url.as_ref());
@@ -43,7 +45,7 @@
              };
  
              let client_name_and_version = opts
-@@ -732,8 +746,18 @@
+@@ -739,8 +753,18 @@ impl Session {
                  .unwrap_or_else(|| crate::client_name_and_version().to_owned());
  
              let reqwest_client = {

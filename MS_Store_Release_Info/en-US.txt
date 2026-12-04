@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: English (United States) (en-US)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent is a Rust port of PicoTorrent by Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.7
+Version 0.4.8
 
-- New: in the Add dialog, every folder has a checkbox of its own that ticks or unticks everything inside it, subfolders included, and All and None buttons do the same for the whole torrent. A folder with only some of its files ticked shows a box with a dash.
-- New: an optional qBittorrent-compatible web API, so Sonarr, Radarr and other tools made for qBittorrent can control NanoTorrent. Switch it on in Preferences, under Web interface.
-- Fixes: the Seeds and Peers columns now show the size of the swarm in brackets, as reported by the trackers, the order set with file priorities is kept when a torrent is paused and started again, and opening Preferences a second time while it is open no longer throws away unsaved changes.
-- Fixes: changing the language now redraws every open dialog, and an IP filter file whose path contains a space, # or % now loads.
-- Security: the web interface uses an updated HTTP library, which fixes how it reads a malformed request.
-- Removed: the --webui-set command-line option. --set web-bind, web-port, web-username and the other web-* settings do the same.
+- New: the Add dialog can put a torrent at the top of the queue or have it stop once its metadata has arrived or its files are checked, and it shows how much space is free on the disk it saves to.
+- New: Rename in the right-click menu gives a torrent a name of its own, and can rename the folder its files are in to match.
+- New: an option to show the download and upload speeds in the title bar, and the window now opens at the size and position it had when it was closed.
+- New: Add magnet link fills itself in when there is a magnet link on the clipboard.
+- Fixes: with the dark theme, the window's title bar is now dark as well.
+- Security: the qBittorrent-compatible web API now counts login attempts sent all at once towards its lockout, and handles oversized uploads and web seed replies safely.
+- Updated: the download engine and every other component. Peers whose connection arrives in pieces, as is common behind proxies, can now connect.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

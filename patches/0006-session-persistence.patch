@@ -1,6 +1,8 @@
+diff --git a/src/session_persistence/json.rs b/src/session_persistence/json.rs
+index 780e0f1..4fd5818 100644
 --- a/src/session_persistence/json.rs
 +++ b/src/session_persistence/json.rs
-@@ -26,11 +26,20 @@
+@@ -26,11 +26,20 @@ struct SerializedSessionDatabase {
      torrents: HashMap<usize, SerializedTorrent>,
  }
  
@@ -21,7 +23,7 @@
  }
  
  impl std::fmt::Debug for JsonSessionPersistenceStore {
-@@ -62,11 +71,16 @@
+@@ -62,11 +71,16 @@ impl JsonSessionPersistenceStore {
              }
          };
  
@@ -38,7 +40,7 @@
          })
      }
  
-@@ -104,6 +118,14 @@
+@@ -104,6 +118,14 @@ impl JsonSessionPersistenceStore {
          tmp.write_all(&buf)
              .await
              .with_context(|| format!("error writing {tmp_filename:?}"))?;
@@ -53,7 +55,7 @@
          trace!(?tmp_filename, "wrote to temp file");
  
          tokio::fs::rename(&tmp_filename, &self.db_filename)
-@@ -241,17 +263,18 @@
+@@ -241,17 +263,18 @@ impl BitVFactory for JsonSessionPersistenceStore {
  
  #[async_trait]
  impl SessionPersistenceStore for JsonSessionPersistenceStore {

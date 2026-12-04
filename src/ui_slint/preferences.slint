@@ -262,6 +262,14 @@ export component PreferencesDialog inherits Dialog {
     in-out property <bool> notify-complete;
     in-out property <bool> check-updates;
     in-out property <bool> show-padding-files;
+    in-out property <bool> speed-in-title;
+    in-out property <bool> start-with-system;
+    /// False in the Store build, which cannot register a login item.
+    in property <bool> autostart-available: true;
+    /// normal, minimized, tray - `cli::STARTUP_WINDOWS`'s order.
+    in-out property <int> startup-window-index;
+    /// Index into cli::RENDERERS: CPU, GPU. Read at the next start.
+    in-out property <int> renderer-index;
     /// File associations are a Windows concept; the button hides elsewhere.
     in property <bool> can-associate;
 
@@ -582,6 +590,31 @@ export component PreferencesDialog inherits Dialog {
                 }
 
                 CheckBox { text: L.s(L.revision, "minimize_to_notification_area"); checked <=> root.minimize-to-tray; }
+                CheckBox { text: L.s(L.revision, "show_speed_in_title_bar"); checked <=> root.speed-in-title; }
+                CheckBox { text: L.s(L.revision, "start_with_system"); checked <=> root.start-with-system; enabled: root.autostart-available; }
+                Labelled {
+                    label: L.s(L.revision, "startup_window");
+                    ComboBox {
+                        enabled: root.start-with-system;
+                        model: [
+                            L.s(L.revision, "startup_window_normal"),
+                            L.s(L.revision, "startup_window_minimized"),
+                            L.s(L.revision, "startup_window_tray"),
+                        ];
+                        current-index <=> root.startup-window-index;
+                        width: 220px;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Labelled {
+                    label: L.s(L.revision, "renderer");
+                    ComboBox {
+                        model: [L.s(L.revision, "renderer_cpu"), L.s(L.revision, "renderer_gpu")];
+                        current-index <=> root.renderer-index;
+                        width: 220px;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
                 CheckBox { text: L.s(L.revision, "notify_download_complete"); checked <=> root.notify-complete; }
                 CheckBox { text: L.s(L.revision, "check_for_updates_on_start"); checked <=> root.check-updates; }
                 CheckBox {

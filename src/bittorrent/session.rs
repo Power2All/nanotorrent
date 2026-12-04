@@ -38,6 +38,24 @@ pub struct AddParams {
     pub start_torrent: bool,
     pub only_files: Option<Vec<usize>>,
     pub label_id: Option<i32>,
+    /// Goes in at queue position 0 instead of at the end.
+    pub top_of_queue: bool,
+    /// When a started add stops by itself. Ignored when `start_torrent` is off.
+    pub stop_condition: StopCondition,
+}
+
+/// qBittorrent's "stop condition" for an add that is started. Serialized as
+/// qBittorrent spells it, which is also what the web interface sends.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, serde::Deserialize)]
+pub enum StopCondition {
+    #[default]
+    None,
+    /// Stopped as soon as the file list is known: a magnet fetches its
+    /// metadata and goes no further. A .torrent already has it, so it goes
+    /// in stopped.
+    MetadataReceived,
+    /// Whatever is already on disk is checked, then it stops.
+    FilesChecked,
 }
 
 /// What to bring across from a PicoTorrent install.
@@ -101,6 +119,8 @@ struct TorrentMeta {
     /// second would be pure waste. `None` means "not computed yet", which is
     /// also the state a magnet sits in until its metadata arrives.
     info_hashes: Option<(Option<String>, Option<String>)>,
+    /// What the user renamed it to, shown instead of the metadata's name.
+    display_name: Option<String>,
 }
 
 impl TorrentMeta {
@@ -115,6 +135,7 @@ impl TorrentMeta {
             seen_uploaded: 0,
             flushed_uploaded: 0,
             info_hashes: None,
+            display_name: None,
         }
     }
 }
@@ -420,8 +441,11 @@ pub fn magnet_label(uri: &str) -> String {
 
 /// The engine options every FRESH add starts from, `.torrent` or magnet.
 fn fresh_add_options(db: &Arc<Database>, params: &AddParams) -> AddTorrentOptions {
+    let stop = if params.start_torrent { params.stop_condition } else { StopCondition::None };
     AddTorrentOptions {
-        paused: !params.start_torrent,
+        paused: !params.start_torrent || stop != StopCondition::None,
+        // Engine patch 0026: check the data, stay paused.
+        verify_paused: stop == StopCondition::FilesChecked,
         output_folder: incomplete_folder(&Configuration::new(db.clone()), params),
         // A fresh add names a DESTINATION, so the containing-directory
         // rule applies to it: one file lands in the folder as itself,
@@ -791,6 +815,20 @@ fn read_share_overrides(db: &Arc<Database>) -> HashMap<String, (Option<f64>, Opt
         Ok(rows)
     })
     .unwrap_or_default()
+}
+
+/// A name that is one path component and nothing else: no separator, no
+/// `.` or `..`, nothing a filesystem would read as a way out of the folder it
+/// is in. What a rename may be given from the web interface or the API.
+pub(crate) fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', '\0'])
+        && matches!(
+            std::path::Path::new(name).components().collect::<Vec<_>>()[..],
+            [std::path::Component::Normal(_)]
+        )
 }
 
 /// Options for adding back a torrent that was just forgotten (files kept), so
@@ -1583,14 +1621,14 @@ impl Session {
     fn load_torrent_meta(&self) {
         /// info_hash, queue position, label, added on, completed on - one row
         /// of the `torrent` table, named because the tuple is unreadable.
-        type MetaRow = (String, i64, Option<i32>, Option<i64>, Option<i64>, i64);
+        type MetaRow = (String, i64, Option<i32>, Option<i64>, Option<i64>, i64, Option<String>);
 
         let rows: Vec<MetaRow> = self
             .db
             .with(|conn| {
                 let mut stmt = conn.prepare(
                     "select info_hash, queue_position, label_id, added_on, completed_on, \
-                            uploaded_bytes \
+                            uploaded_bytes, display_name \
                      from torrent",
                 )?;
                 let rows = stmt.query_map([], |row| {
@@ -1601,6 +1639,7 @@ impl Session {
                         row.get(3)?,
                         row.get(4)?,
                         row.get(5)?,
+                        row.get(6)?,
                     ))
                 })?;
                 rows.collect()
@@ -1608,7 +1647,7 @@ impl Session {
             .unwrap_or_default();
 
         let mut meta = self.meta.lock().unwrap();
-        for (hash, queue_position, label_id, added_on, completed_on, uploaded) in rows {
+        for (hash, queue_position, label_id, added_on, completed_on, uploaded, display_name) in rows {
             meta.insert(
                 hash,
                 TorrentMeta {
@@ -1617,6 +1656,7 @@ impl Session {
                         .map(|dt| dt.with_timezone(&Local)),
                     uploaded_total: uploaded,
                     flushed_uploaded: uploaded,
+                    display_name,
                     ..TorrentMeta::new(
                         added_on
                             .and_then(|ts| DateTime::from_timestamp(ts, 0))
@@ -1797,6 +1837,112 @@ impl Session {
                 ..readd_options(paused, new_folder)
             }
         });
+    }
+
+    /// Give a torrent a name of its own, or `""` for the one in its metadata.
+    ///
+    /// Only the name the list shows: the info dict - and with it the info
+    /// hash, and the paths of the files inside the torrent - is never touched,
+    /// so this cannot break downloading or seeding.
+    pub fn rename(&self, hash: &str, name: &str) {
+        let name = name.trim();
+        let stored = (!name.is_empty()).then(|| name.to_owned());
+        if let Some(m) = self.meta.lock().unwrap().get_mut(hash) {
+            m.display_name = stored.clone();
+        }
+        let _ = self.db.with(|conn| {
+            conn.execute(
+                "update torrent set display_name = ?1 where info_hash = ?2",
+                rusqlite::params![stored, hash],
+            )
+        });
+        tracing::info!("{hash} renamed to {name:?}");
+    }
+
+    /// The folder [`Session::rename_folder`] would rename, or `None` when
+    /// there is none it safely can.
+    ///
+    /// A multi-file torrent's files sit in a folder of their own, which can
+    /// be renamed under it. A single-file torrent has no such folder - its
+    /// "folder" is wherever it was saved, the Downloads directory as like as
+    /// not - and its file is named by the metadata, which the engine looks it
+    /// up by, so renaming either would lose the data.
+    ///
+    /// And only a folder that is the torrent's own: named after it (its
+    /// metadata name, or what it is shown as), or holding nothing but its
+    /// files. Set Location can point a torrent at any folder that holds its
+    /// files, `/mnt/media` as easily as `/mnt/media/Show`, and the former is
+    /// not the torrent's to rename. The second test is what keeps a folder
+    /// renamed once renameable after the shown name changes on its own.
+    pub fn rename_folder_target(&self, hash: &str) -> Option<PathBuf> {
+        let handle = self.find(hash)?;
+        let meta = handle.metadata.load_full()?;
+        let folder = handle.output_folder().to_path_buf();
+        if meta.file_infos.len() < 2 || !folder.is_dir() {
+            return None;
+        }
+        let shown = self.meta.lock().unwrap().get(hash).and_then(|m| m.display_name.clone());
+        let named = folder
+            .file_name()
+            .is_some_and(|n| [handle.name(), shown].iter().flatten().any(|s| n == s.as_str()));
+        let tops: std::collections::HashSet<&std::ffi::OsStr> = meta
+            .file_infos
+            .iter()
+            .filter_map(|f| f.relative_filename.components().next())
+            .map(|c| c.as_os_str())
+            .collect();
+        let only_ours = || {
+            std::fs::read_dir(&folder)
+                .map(|entries| entries.flatten().all(|e| tops.contains(e.file_name().as_os_str())))
+                .unwrap_or(false)
+        };
+        (named || only_ours()).then_some(folder)
+    }
+
+    /// Rename the folder a torrent's files are in to `name`, and point the
+    /// torrent at it.
+    ///
+    /// Synchronous, unlike the other relocations, because the caller has to
+    /// know whether it worked: a failed rename is asked about (keep the new
+    /// name or go back to the old one). The torrent is forgotten first, so the
+    /// engine holds no file open in the folder - Windows refuses to rename one
+    /// that does - and re-added afterwards at whichever folder now has the
+    /// data, so a failure leaves it exactly where it was.
+    pub fn rename_folder(&self, hash: &str, name: &str) -> Result<PathBuf, String> {
+        let name = name.trim();
+        if !is_plain_name(name) {
+            return Err(format!("{name:?} is not a folder name"));
+        }
+        let old = self
+            .rename_folder_target(hash)
+            .ok_or_else(|| String::from("this torrent has no folder of its own to rename"))?;
+        let new = old.with_file_name(name);
+        if new == old {
+            return Ok(new);
+        }
+        if new.exists() {
+            return Err(format!("{} already exists", new.display()));
+        }
+        let (handle, bytes, _, paused) =
+            self.torrent_readd_info(hash).ok_or_else(|| String::from("the torrent is gone"))?;
+        let rq = self.rq();
+        let id = librqbit::api::TorrentIdOrHash::Id(handle.id());
+        drop(handle);
+
+        self.rt.block_on(async move {
+            rq.delete(id, false).await.map_err(|e| format!("{e:#}"))?;
+            let renamed = std::fs::rename(&old, &new).map_err(|e| e.to_string());
+            let at = if renamed.is_ok() { &new } else { &old };
+            // The data is all there; check it in place rather than start over.
+            let opts = AddTorrentOptions {
+                verify_paused: true,
+                ..readd_options(paused, at.to_string_lossy().into_owned())
+            };
+            rq.add_torrent(AddTorrent::from_bytes(bytes), Some(opts))
+                .await
+                .map_err(|e| format!("{e:#}"))?;
+            renamed.map(|()| new.clone())
+        })
     }
 
     /// Enforce the active-downloads / active-seeds limits (port of
@@ -2131,6 +2277,7 @@ impl Session {
                         start_torrent: true,
                         only_files: None,
                         label_id,
+                        ..Default::default()
                     },
                     task: None,
                     error: String::new(),
@@ -2307,6 +2454,7 @@ impl Session {
                     start_torrent: true,
                     only_files: None,
                     label_id,
+                    ..Default::default()
                 },
             ) {
                 true => {
@@ -2419,19 +2567,32 @@ fn on_torrent_added(
         let hash = hash.to_string();
         let now = Local::now();
 
-        {
+        // Only a NEW row goes to the top: this runs again for a magnet once
+        // its metadata is in, and by then it may have been moved by hand.
+        let to_top = {
             let mut meta = meta.lock().unwrap();
-            let queue_position = meta.len() as i64;
+            let fresh = !meta.contains_key(&hash);
+            let to_top = fresh && params.top_of_queue;
+            if to_top {
+                for m in meta.values_mut() {
+                    m.queue_position += 1;
+                }
+            }
+            let queue_position = if to_top { 0 } else { meta.len() as i64 };
             meta.entry(hash.clone())
                 .or_insert(TorrentMeta::new(now, params.label_id, queue_position));
-        }
+            to_top
+        };
 
         let _ = db.with(|conn| {
+            if to_top {
+                conn.execute("update torrent set queue_position = queue_position + 1", [])?;
+            }
             conn.execute(
                 "insert into torrent (info_hash, queue_position, label_id, added_on) \
-                 values (?1, (select count(*) from torrent), ?2, ?3) \
+                 values (?1, case when ?4 then 0 else (select count(*) from torrent) end, ?2, ?3) \
                  on conflict (info_hash) do nothing",
-                rusqlite::params![hash, params.label_id, now.timestamp()],
+                rusqlite::params![hash, params.label_id, now.timestamp(), to_top],
             )
         });
 
@@ -3189,7 +3350,11 @@ fn on_torrent_added(
                         .label_id
                         .and_then(|id| labels.get(&id).cloned())
                         .unwrap_or_default(),
-                    name: handle.name().unwrap_or_else(|| hash.clone()),
+                    name: meta
+                        .display_name
+                        .clone()
+                        .or_else(|| handle.name())
+                        .unwrap_or_else(|| hash.clone()),
                     paused,
                     peers_current,
                     peers_total,
@@ -3228,7 +3393,9 @@ fn on_torrent_added(
                     label_name: label_id
                         .and_then(|id| labels.get(&id).cloned())
                         .unwrap_or_default(),
-                    name: entry.name.clone(),
+                    name: meta
+                        .and_then(|m| m.display_name.clone())
+                        .unwrap_or_else(|| entry.name.clone()),
                     paused: !running,
                     queue_position: meta.map_or(i64::MAX, |m| m.queue_position),
                     save_path: entry
@@ -4281,6 +4448,55 @@ mod layout_tests {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn only_a_single_path_component_is_a_plain_name() {
+        use super::is_plain_name;
+        for ok in ["Movie (2024)", "a.b", "...x", "名前"] {
+            assert!(is_plain_name(ok), "{ok}");
+        }
+        for bad in ["", ".", "..", "../x", "a/b", "a\\b", "/abs", "a\0b"] {
+            assert!(!is_plain_name(bad), "{bad:?}");
+        }
+        // A drive, where there are drives; elsewhere just a name.
+        assert_eq!(is_plain_name("C:"), cfg!(not(windows)));
+    }
+
+    /// "Add to top of queue" puts a new torrent at 0 and moves everyone else
+    /// down one, in memory and in the database alike; a row that already
+    /// exists - a magnet recorded again when its metadata lands - stays put.
+    #[test]
+    fn a_torrent_added_to_the_top_goes_first() {
+        use super::{AddParams, AddTorrentSource, Database, Session};
+        use std::collections::HashMap;
+        use std::sync::{Arc, Mutex};
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        db.migrate().unwrap();
+        let meta = Arc::new(Mutex::new(HashMap::new()));
+        let src = AddTorrentSource::MagnetUri(String::from("magnet:?xt=urn:btih:00"));
+        let add = |hash: &str, top: bool| {
+            let params = AddParams { top_of_queue: top, ..Default::default() };
+            Session::on_torrent_added(&db, &meta, hash, &src, &params);
+        };
+        add("a", false);
+        add("b", false);
+        add("c", true);
+        add("b", true); // already there: not moved
+
+        let order = |m: &HashMap<String, TorrentMeta>| {
+            let mut v: Vec<(&String, i64)> = m.iter().map(|(h, t)| (h, t.queue_position)).collect();
+            v.sort_by_key(|(_, p)| *p);
+            v.into_iter().map(|(h, _)| h.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(order(&meta.lock().unwrap()), ["c", "a", "b"]);
+        let stored: Vec<String> = db
+            .with(|conn| {
+                let mut st = conn.prepare("select info_hash from torrent order by queue_position")?;
+                st.query_map([], |r| r.get(0))?.collect()
+            })
+            .unwrap();
+        assert_eq!(stored, ["c", "a", "b"]);
+    }
 
     use super::{QueueMove, TorrentMeta, accumulate_uploaded, queue_target, share_reading};
     use crate::bittorrent::limits::{ShareAction, ShareLimits};
@@ -5836,4 +6052,4 @@ mod pending_magnet_tests {
 
 #[cfg(test)]
 #[path = "session_live_tests.rs"]
-mod live_tests;
+pub(crate) mod live_tests;
