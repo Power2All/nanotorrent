@@ -3431,6 +3431,10 @@ fn on_torrent_added(
         // the whole tick.
         write_uploads(&self.db, &to_flush);
 
+        // Queue order, so a list nobody has sorted is the same on every start:
+        // librqbit hands the torrents out of a HashMap, whose order changes
+        // from run to run. Magnets with no queue slot yet are i64::MAX - last.
+        result.sort_by_key(|t| t.queue_position);
         result
     }
 

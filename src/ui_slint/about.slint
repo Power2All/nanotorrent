@@ -101,6 +101,9 @@ export component AboutDialog inherits Dialog {
             Text {
                 text: L.s(L.revision, "app_description");
                 font-size: 13px;
+                // Wraps: unwrapped, a wider font or a longer translation
+                // outgrows the window and the ScrollView draws a sideways bar.
+                wrap: word-wrap;
                 color: Palette.foreground;
             }
 
@@ -128,6 +131,9 @@ export component AboutDialog inherits Dialog {
             Text {
                 text: L.s(L.revision, "app_credit");
                 font-size: 12px;
+                // Wraps: unwrapped, a wider font or a longer translation
+                // outgrows the window and the ScrollView draws a sideways bar.
+                wrap: word-wrap;
                 color: #888;
             }
 

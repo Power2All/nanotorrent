@@ -163,13 +163,25 @@ fn shoot(window: &slint::Window, name: &str, size: Option<PhysicalSize>) {
     let canvas = CANVASES
         .with(|c| c.borrow().iter().find(|c| std::ptr::eq(&c.window, window)).cloned())
         .expect("a window this platform did not make");
-    let size = size
-        .or(canvas.wanted.get())
-        .unwrap_or(PhysicalSize::new(640, 480));
-    let size = PhysicalSize::new(size.width.clamp(64, 4096), size.height.clamp(64, 4096));
-    canvas.size.set(size);
-    window.dispatch_event(WindowEvent::Resized { size: size.to_logical(1.0) });
-    pump(120);
+    let fixed = size;
+    let mut size = PhysicalSize::new(0, 0);
+    // A dialog's preferred height depends on its width: text wraps onto more
+    // lines when narrower. It was measured at whatever size the canvas had
+    // before, so resize, let the layout ask again, and repeat until it settles
+    // - or wider fonts (DejaVu, Segoe) push the buttons off the bottom.
+    for _ in 0..4 {
+        let next = fixed
+            .or(canvas.wanted.get())
+            .unwrap_or(PhysicalSize::new(640, 480));
+        let next = PhysicalSize::new(next.width.clamp(64, 4096), next.height.clamp(64, 4096));
+        if next == size {
+            break;
+        }
+        size = next;
+        canvas.size.set(size);
+        window.dispatch_event(WindowEvent::Resized { size: size.to_logical(1.0) });
+        pump(120);
+    }
 
     let (w, h) = (size.width as usize, size.height as usize);
     let mut pixels = vec![Rgb8Pixel::new(0, 0, 0); w * h];

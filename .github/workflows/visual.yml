@@ -90,6 +90,10 @@ jobs:
           }
           # The runner's own profile: the machine is thrown away afterwards.
           $G --set check-updates false
+          # Answers the first-start "Encrypt the settings database?" question,
+          # which otherwise covers the window in every shot - and tries the
+          # encryption itself on each platform while at it.
+          $G --encrypt-database || echo "encrypting failed"
           for theme in dark light; do
             $G --set theme "$theme"
             $G > "desktop/$theme.log" 2>&1 &
