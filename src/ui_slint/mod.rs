@@ -896,6 +896,11 @@ fn ui_string(tr: &Translator, key: &str) -> SharedString {
     // controls and Slint draws the stray CR as a box.
     // The NUL stands in for `&&` while the lone ones are removed; no
     // translation contains one.
+    //
+    // Explorer is Windows-only: elsewhere the menu entry opens the folder in
+    // whatever file manager the desktop uses (`utils::open_and_select`).
+    #[cfg(not(windows))]
+    let key = if key == "open_in_explorer" { "open_folder" } else { key };
     tr.i18n(key)
         .replace("&&", "\0")
         .replace('&', "")

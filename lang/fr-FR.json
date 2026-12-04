@@ -412,6 +412,7 @@
     "num_torrents": "{0} torrent(s)",
     "ok": "Ok",
     "open_in_explorer": "Ouvrir dans l'explorateur de fichiers",
+    "open_folder": "Ouvrir le dossier",
     "options": "Paramètres",
     "or_torrent_files": "...ou des fichiers .torrent",
     "overview": "Aperçu",
