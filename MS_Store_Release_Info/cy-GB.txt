@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Cymraeg (Y Deyrnas Unedig) - Partner Center: Welsh (United Kingdom) (cy-GB)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ Trosiad Rust o PicoTorrent gan Viktor Elofsson yw NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Fersiwn 0.4.7
+Fersiwn 0.4.8
 
-- Newydd: yn y deialog “Ychwanegu torrentau”, mae gan bob ffolder ei flwch ticio ei hun sy’n ticio neu’n dad-dicio popeth ynddo, gan gynnwys is-ffolderi, ac mae’r botymau “Popeth” a “Dim” yn gwneud yr un peth i’r torrent cyfan. Mae ffolder lle mai dim ond rhai o’i ffeiliau sydd wedi’u ticio yn dangos blwch gyda llinell doriad.
-- Newydd: API gwe dewisol sy’n gydnaws â qBittorrent, fel y gall Sonarr, Radarr ac offer eraill a wnaed ar gyfer qBittorrent reoli NanoTorrent. Trowch ef ymlaen yn “Dewisiadau”, o dan “Rhyngwyneb gwe”.
-- Atgyweiriadau: mae’r colofnau “Hadwyr” a “Cymheiriaid” bellach yn dangos maint yr haid mewn cromfachau, fel y’i hadroddir gan y tracwyr, mae’r drefn a osodwyd gyda blaenoriaethau ffeiliau yn cael ei chadw pan fydd torrent yn cael ei oedi a’i ailgychwyn, ac nid yw agor “Dewisiadau” am yr eildro tra’i fod ar agor bellach yn taflu newidiadau heb eu cadw.
-- Atgyweiriadau: mae newid yr iaith bellach yn ail-lunio pob deialog agored, ac mae ffeil hidlydd IP y mae ei llwybr yn cynnwys bwlch, # neu % bellach yn llwytho.
-- Diogelwch: mae’r rhyngwyneb gwe yn defnyddio llyfrgell HTTP wedi’i diweddaru, sy’n trwsio sut mae’n darllen cais camffurfiedig.
-- Wedi’i ddileu: yr opsiwn llinell orchymyn --webui-set. Mae --set web-bind, web-port, web-username a’r gosodiadau web-* eraill yn gwneud yr un peth.
+- Newydd: gall y deialog “Ychwanegu torrentau” roi torrent ar frig y ciw neu ei stopio unwaith y bydd ei fetadata wedi cyrraedd neu ei ffeiliau wedi’u gwirio, ac mae’n dangos faint o le sy’n rhydd ar y ddisg y mae’n cadw iddi.
+- Newydd: mae “Ailenwi” yn y ddewislen clic-de yn rhoi enw ei hun i dorrent, a gall ailenwi’r ffolder sy’n dal ei ffeiliau i gyd-fynd.
+- Newydd: opsiwn i ddangos y cyflymderau lawrlwytho a lanlwytho yn y bar teitl, ac mae’r ffenestr bellach yn agor ar y maint a’r safle oedd ganddi pan gafodd ei chau.
+- Newydd: mae “Ychwanegu dolenni magnet” yn llenwi ei hun pan fo dolen fagnet ar y clipfwrdd.
+- Atgyweiriadau: gyda’r thema dywyll, mae bar teitl y ffenestr bellach yn dywyll hefyd.
+- Diogelwch: mae’r API gwe sy’n gydnaws â qBittorrent bellach yn cyfrif ymdrechion mewngofnodi a anfonir i gyd ar unwaith tuag at ei gloi allan, ac mae’n trin lanlwythiadau rhy fawr ac atebion hadau gwe yn ddiogel.
+- Wedi’i ddiweddaru: y peiriant lawrlwytho a phob cydran arall. Gall cymheiriaid y mae eu cysylltiad yn cyrraedd yn ddarnau, fel sy’n gyffredin y tu ôl i ddirprwyon, gysylltu bellach.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

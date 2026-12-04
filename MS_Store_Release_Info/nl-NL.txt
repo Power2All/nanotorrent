@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Nederlands (Nederland) - Partner Center: Dutch (Netherlands) (nl-NL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versie 0.4.7
+Versie 0.4.8
 
-- Nieuw: in het venster Toevoegen heeft elke map een eigen selectievakje dat alles erin aan- of uitvinkt, submappen inbegrepen, en de knoppen Alles en Geen doen hetzelfde voor de hele torrent. Een map waarvan maar een deel van de bestanden is aangevinkt, toont een vakje met een streepje.
-- Nieuw: een optionele, met qBittorrent compatibele web-API, zodat Sonarr, Radarr en andere tools voor qBittorrent NanoTorrent kunnen bedienen. Zet deze aan in Voorkeuren, onder Webinterface.
-- Opgelost: de kolommen Seeds en Peers tonen nu tussen haakjes de grootte van de swarm, zoals de trackers die melden, de volgorde die met bestandsprioriteiten is ingesteld, blijft behouden als een torrent wordt gepauzeerd en weer gestart, en Voorkeuren een tweede keer openen terwijl het al open is, gooit niet langer niet-opgeslagen wijzigingen weg.
-- Opgelost: bij het wijzigen van de taal worden nu alle open vensters opnieuw getekend, en een IP-filterbestand met een spatie, # of % in het pad wordt nu geladen.
-- Beveiliging: de webinterface gebruikt een bijgewerkte HTTP-bibliotheek, die verbetert hoe een misvormd verzoek wordt gelezen.
-- Verwijderd: de opdrachtregeloptie --webui-set. --set web-bind, web-port, web-username en de andere web-*-instellingen doen hetzelfde.
+- Nieuw: het venster Toevoegen kan een torrent bovenaan de wachtrij zetten of laten stoppen zodra de metadata binnen is of de bestanden gecontroleerd zijn, en toont hoeveel ruimte er vrij is op de schijf waarop wordt opgeslagen.
+- Nieuw: Naam wijzigen in het rechtermuisknopmenu geeft een torrent een eigen naam en kan de map met de bestanden ook zo noemen.
+- Nieuw: een optie om de download- en uploadsnelheid in de titelbalk te tonen, en het venster opent nu met de grootte en positie die het had toen het werd gesloten.
+- Nieuw: Magnet link(s) toevoegen vult zich vanzelf in als er een magnetlink op het klembord staat.
+- Opgelost: met het donkere thema is nu ook de titelbalk van het venster donker.
+- Beveiliging: de met qBittorrent compatibele web-API telt inlogpogingen die tegelijk worden verstuurd nu mee voor de blokkering, en verwerkt te grote uploads en antwoorden van webseeds veilig.
+- Bijgewerkt: de downloadengine en alle andere onderdelen. Peers waarvan de verbinding in stukjes binnenkomt, wat achter proxy's vaak gebeurt, kunnen nu verbinden.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

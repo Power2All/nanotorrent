@@ -84,7 +84,7 @@ Nothing currently claimed is false. The gap is the other way round.
 
 ## Also needed for the submission, and not in this folder
 
-- **Screenshots** — `images/*.png` in the repository root. All seven meet the
+- **Screenshots** — `images/*.png` in the repository root. All eight meet the
   1366×768 minimum, and the release workflow now pushes them to **every**
   language on each submission, so they no longer have to be attached by hand
   and cannot drift out of date per language. See `installer/store-images.ps1`
@@ -106,7 +106,7 @@ banner at the top and on the first line of that block. The word for "Version"
 is translated in each file; only the number changes.
 
 Screenshots are **not** in these files. They come from `images/*.png` and are
-the same seven for every language, which is why they are pushed by a script
+the same eight for every language, which is why they are pushed by a script
 rather than pasted per listing. If a language ever needs its own screenshots -
 a localised window, say - that is the point at which this folder would grow an
 image list, and `store-images.ps1` would read it instead of the folder.

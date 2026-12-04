@@ -196,9 +196,11 @@ fn forwardable(args: &[String]) -> Vec<String> {
 /// silently end single-instance handling for the rest of the session.
 fn accept_loop(listener: TcpListener, tx: Sender<Vec<String>>) {
     for stream in listener.incoming().flatten() {
+        // A hand-off is a few paths written at once. Bounded in time and size,
+        // so one connection that never closes cannot stall every later one.
+        let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
         let mut buf = Vec::new();
-        let mut stream = stream;
-        if stream.read_to_end(&mut buf).is_ok()
+        if stream.take(1 << 20).read_to_end(&mut buf).is_ok()
             && let Ok(args) = serde_json::from_slice::<Vec<String>>(&buf)
         {
             let _ = tx.send(args);

@@ -18,10 +18,10 @@ index 9ebf02a..e3eb68e 100644
      #[allow(dead_code)]
      pub fn inflight_count(&self) -> usize {
 diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
-index c053f79..87d6f47 100644
+index 7f2deaa..24e0781 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -300,6 +300,25 @@ impl TorrentStateLive {
+@@ -308,6 +308,25 @@ impl TorrentStateLive {
          *self.availability.write() = counts;
      }
  

@@ -1,6 +1,8 @@
+diff --git a/src/piece_tracker.rs b/src/piece_tracker.rs
+index 7d87287..e4c2f57 100644
 --- a/src/piece_tracker.rs
 +++ b/src/piece_tracker.rs
-@@ -243,6 +243,22 @@
+@@ -243,6 +243,22 @@ impl PieceTracker {
      ///
      /// Moves all pieces owned by the peer from IN_FLIGHT back to QUEUED.
      /// Returns the number of pieces released.
@@ -23,9 +25,11 @@
      pub fn release_pieces_owned_by(&mut self, peer: PeerHandle) -> usize {
          // Collect pieces to release (can't modify while iterating)
          let pieces_to_release: Vec<_> = self
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index 97e495e..26f2813 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -1093,6 +1093,13 @@
+@@ -1105,6 +1105,13 @@ impl PeerConnectionHandler for &'_ PeerHandler {
                  .on_bitfield(b.clone_to_owned(None))
                  .context("on_bitfield")?,
              Message::Choke => self.on_i_am_choked(),
@@ -39,7 +43,7 @@
              Message::Unchoke => self.on_i_am_unchoked(),
              Message::Interested => self.on_peer_interested(),
              Message::Piece(piece) => self
-@@ -1549,10 +1556,16 @@
+@@ -1561,10 +1568,16 @@ impl PeerHandler {
              .get_chunks()?
              .is_chunk_ready_to_upload(&chunk_info)
          {
@@ -60,7 +64,7 @@
          }
  
          self.state
-@@ -1595,6 +1608,34 @@
+@@ -1606,6 +1619,38 @@ impl PeerHandler {
          self.on_bitfield_notify.notify_waiters();
      }
  
@@ -72,7 +76,11 @@
 +            bf.fill(true);
 +        }
 +        trace!(all, "peer sent have_all/have_none");
-+        self.state.peers.update_bitfield(self.addr, bf);
++        self.state.peers.update_bitfield(
++            self.addr,
++            bf,
++            self.state.lengths.total_pieces() as usize,
++        );
 +        self.on_bitfield_notify.notify_waiters();
 +    }
 +

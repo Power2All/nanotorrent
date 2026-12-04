@@ -48,6 +48,18 @@ fn headless() -> bool {
     !cfg!(feature = "ui-slint") || HEADLESS_FLAG.load(Ordering::Relaxed)
 }
 
+/// Set by `--autostart`, which only the login item passes: this start is the
+/// system's, so the window shows itself as `ui.startup_window` says.
+pub static AUTOSTART_FLAG: AtomicBool = AtomicBool::new(false);
+
+/// `--renderer cpu|gpu`: how to draw the window for this run, over the
+/// `ui.renderer` setting. Unset without the flag.
+pub static RENDERER_FLAG: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Set by `--reset-window`: ignore the saved window size and position, for a
+/// window that was last left somewhere it can no longer be seen.
+pub static RESET_WINDOW_FLAG: AtomicBool = AtomicBool::new(false);
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -116,6 +128,9 @@ pub fn help_text(tr: &Translator) -> String {
             "{}\n",
             "\n",
             "  nanotorrent --portable            {}\n",
+            "  nanotorrent --reset-window        {}\n",
+            "  nanotorrent --autostart           {}\n",
+            "  nanotorrent --renderer cpu|gpu    {}\n",
             "\n",
             "{}\n",
             "\n",
@@ -140,6 +155,9 @@ pub fn help_text(tr: &Translator) -> String {
         tr.i18n("cli_forwarded_note"),
         tr.i18n("cli_portable_header"),
         tr.i18n("cli_flag_portable"),
+        tr.i18n("cli_flag_reset_window"),
+        tr.i18n("cli_flag_autostart"),
+        tr.i18n("cli_flag_renderer"),
         tr.i18n("cli_portable_note"),
         tr.i18n("cli_headless_header"),
         tr.i18n("cli_flag_headless"),
@@ -166,21 +184,26 @@ const DEFAULT_LOG_FILTER: &str = "info,nanotorrent=debug";
 /// RUST_LOG's syntax, passed on as it is, for when a dependency is the thing
 /// to watch. A bare word that is neither is refused rather than read as a
 /// module name, which is what `EnvFilter` would make of a misspelt level.
-fn take_log_level(args: &mut Vec<String>) -> anyhow::Result<Option<String>> {
-    const LEVELS: [&str; 6] = ["off", "error", "warn", "info", "debug", "trace"];
-    let Some(at) = args
-        .iter()
-        .position(|a| a == "--log-level" || a.starts_with("--log-level="))
-    else {
-        return Ok(None);
-    };
-    let flag = args.remove(at);
-    let value = match flag.strip_prefix("--log-level=") {
+/// Take `--flag VALUE` or `--flag=VALUE` out of the arguments: the value,
+/// trimmed and lower-cased (empty when it is missing), or `None` without the
+/// flag.
+fn take_flag_value(args: &mut Vec<String>, flag: &str) -> Option<String> {
+    let with_eq = format!("{flag}=");
+    let at = args.iter().position(|a| a == flag || a.starts_with(&with_eq))?;
+    let taken = args.remove(at);
+    let value = match taken.strip_prefix(&with_eq) {
         Some(value) => value.to_owned(),
         None if at < args.len() => args.remove(at),
         None => String::new(),
     };
-    let value = value.trim().to_ascii_lowercase();
+    Some(value.trim().to_ascii_lowercase())
+}
+
+fn take_log_level(args: &mut Vec<String>) -> anyhow::Result<Option<String>> {
+    const LEVELS: [&str; 6] = ["off", "error", "warn", "info", "debug", "trace"];
+    let Some(value) = take_flag_value(args, "--log-level") else {
+        return Ok(None);
+    };
 
     let spec = match value.as_str() {
         "debug" | "trace" => format!("info,nanotorrent={value}"),
@@ -322,10 +345,23 @@ fn run() -> anyhow::Result<()> {
         args.remove(at);
         HEADLESS_FLAG.store(true, Ordering::Relaxed);
     }
+    for (flag, set) in [("--autostart", &AUTOSTART_FLAG), ("--reset-window", &RESET_WINDOW_FLAG)] {
+        if let Some(at) = args.iter().position(|a| a == flag) {
+            args.remove(at);
+            set.store(true, Ordering::Relaxed);
+        }
+    }
 
     // `--log-level LEVEL` or `--log-level=LEVEL`: for this run only, and
     // taken out for the same reason. A bad value is a usage error, said
     // before anything has started.
+    if let Some(renderer) = take_flag_value(&mut args, "--renderer") {
+        if !cli::RENDERERS.contains(&renderer.as_str()) {
+            eprintln!("--renderer takes one of {} - not {renderer:?}", cli::RENDERERS.join(", "));
+            std::process::exit(2);
+        }
+        let _ = RENDERER_FLAG.set(renderer);
+    }
     let log_spec = match take_log_level(&mut args) {
         Ok(spec) => spec,
         Err(err) => {

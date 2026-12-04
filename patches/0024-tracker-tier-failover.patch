@@ -1,8 +1,8 @@
 diff --git a/src/session.rs b/src/session.rs
-index cc4a22c..d3cea46 100644
+index fa1ee70..1a248da 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -1968,10 +1968,27 @@ impl Session {
+@@ -1982,10 +1982,27 @@ impl Session {
              .lock()
              .map(|mut m| m.entry(info_hash).or_default().clone())
              .unwrap_or_default();

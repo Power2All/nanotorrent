@@ -19,6 +19,8 @@ export component ConfirmDialog inherits Dialog {
     in property <string> body;
     in property <string> no-text;
     in property <string> yes-text;
+    /// Shown as is under the question, untranslated: an OS error message.
+    in property <string> detail;
     /// The window's width. Pinned - nothing here reflows horizontally.
     in property <length> fixed-width: 470px;
 
@@ -35,7 +37,10 @@ export component ConfirmDialog inherits Dialog {
     callback chosen(bool);
 
     ScrollView {
-        vertical-scrollbar-policy: as-needed;
+        // Only when the screen clamp above actually cut the window short:
+        // sized to its content, it fits, and as-needed still drew a bar
+        // over a sub-pixel of rounding.
+        vertical-scrollbar-policy: content.preferred-height > Screen.limit ? ScrollBarPolicy.as-needed : ScrollBarPolicy.always-off;
         content := VerticalLayout {
             padding: 18px;
             spacing: 14px;
@@ -53,6 +58,12 @@ export component ConfirmDialog inherits Dialog {
                 wrap: word-wrap;
                 vertical-stretch: 1;
                 color: Palette.foreground;
+            }
+
+            if root.detail != "": Text {
+                text: root.detail;
+                wrap: word-wrap;
+                color: Palette.foreground.transparentize(0.25);
             }
 
             HorizontalLayout {

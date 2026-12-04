@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: 简体中文 (中国) - app locale zh-CN - Partner Center: Chinese (Simplified) (zh-Hans)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.4.7
+版本 0.4.8
 
-- 新功能：在“添加种子”对话框中，每个文件夹都有自己的复选框，可一次勾选或取消勾选其中的全部内容（包括子文件夹）；“全部”和“无”按钮则对整个种子执行相同操作。只勾选了部分文件的文件夹会显示带短横线的复选框。
-- 新功能：可选的 qBittorrent 兼容 Web API，让 Sonarr、Radarr 等为 qBittorrent 打造的工具也能控制 NanoTorrent。可在“设置”的“网页界面”中开启。
-- 修复：“种子”和“用户”列现在会在括号中显示 Tracker 报告的整个群体规模；用文件优先级设定的顺序在种子暂停后重新开始时会保留；在“设置”已打开时再次打开它，不再丢弃未保存的更改。
-- 修复：切换语言后，所有已打开的对话框现在都会重新绘制；路径中含有空格、# 或 % 的 IP 过滤器文件现在可以正常加载。
-- 安全：Web 界面使用了更新后的 HTTP 库，修正了其读取格式错误请求的方式。
-- 移除：命令行选项 --webui-set。--set web-bind、web-port、web-username 以及其他 web-* 设置可实现相同功能。
+- 新功能：“添加种子”对话框可将种子添加到队列顶部，或在收到元数据、检查完文件后停止，并显示保存位置所在磁盘的可用空间。
+- 新功能：右键菜单中的“重命名”可为种子设置自己的名称，还可同时重命名其文件所在的文件夹。
+- 新功能：可在标题栏显示下载和上传速度；窗口现在会以关闭时的大小和位置打开。
+- 新功能：剪贴板中有磁力链接时，“添加磁力链接”会自动填入。
+- 修复：使用深色主题时，窗口标题栏现在也是深色的。
+- 安全：兼容 qBittorrent 的 Web API 现在会把同时发出的登录尝试也计入锁定次数，并能安全处理过大的上传和 Web 种子响应。
+- 更新：下载引擎及所有其他组件。连接分段到达的用户（在代理后面很常见）现在也能连接。
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

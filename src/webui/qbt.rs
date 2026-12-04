@@ -39,7 +39,7 @@ use super::AppState;
 use super::auth::{self, Attempts, Credentials};
 use crate::bittorrent::session::{
     AddParams, AddTorrentSource, FileEntry, PRIORITY_HIGH, PRIORITY_MAX, PRIORITY_NORMAL,
-    PRIORITY_SKIP, QueueMove,
+    PRIORITY_SKIP, QueueMove, StopCondition,
 };
 use crate::bittorrent::torrentstatus::{State, TorrentStatus};
 
@@ -65,9 +65,10 @@ const BANNED: &str = "Your IP address has been banned after too many failed auth
 /// Logged-in `SID` cookies and when each was last used.
 ///
 /// In memory only, and per server start: restarting the web interface logs
-/// every client out, which they handle by logging in again.
+/// every client out, which they handle by logging in again. The flag is
+/// whether the server speaks TLS, which marks the cookie `Secure`.
 #[derive(Default)]
-pub struct Sids(Mutex<HashMap<String, Instant>>);
+pub struct Sids(pub(super) Mutex<HashMap<String, Instant>>, pub(super) bool);
 
 impl Sids {
     fn start(&self) -> String {
@@ -188,11 +189,16 @@ impl Params {
     }
 }
 
+/// A save path given but not absolute, which would resolve against wherever
+/// NanoTorrent happened to be started from.
+fn relative(path: &str) -> bool {
+    !path.is_empty() && !std::path::Path::new(path).is_absolute()
+}
+
+/// Linear time whatever the needle: the boundary is the client's choice, and a
+/// naive scan for a long one through an 8 MB body stalls a worker for seconds.
 fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
-    hay.get(from..)?
-        .windows(needle.len())
-        .position(|w| w == needle)
-        .map(|i| i + from)
+    memchr::memmem::find(hay.get(from..)?, needle).map(|i| i + from)
 }
 
 /// The boundary of a `multipart/form-data` content type.
@@ -303,7 +309,11 @@ async fn h_login(
         Ok(auth::Login::Ok) => HttpResponse::Ok()
             .insert_header((
                 "Set-Cookie",
-                format!("SID={}; HttpOnly; Path=/; SameSite=Strict", sids.start()),
+                format!(
+                    "SID={}; HttpOnly; Path=/; SameSite=Strict{}",
+                    sids.start(),
+                    if sids.1 { "; Secure" } else { "" }
+                ),
             ))
             .content_type("text/plain; charset=UTF-8")
             .body("Ok."),
@@ -899,7 +909,9 @@ fn maindata(st: &AppState, p: &Params) -> Value {
         s.insert("queueing".into(), json!(true));
         s.insert("use_alt_speed_limits".into(), json!(st.cfg.get_bool("speed.alt_enabled")));
         s.insert("refresh_interval".into(), json!(1500));
-        s.insert("free_space_on_disk".into(), json!(0));
+        let free = crate::core::utils::disk_space(&crate::bittorrent::session::default_save_path(&st.cfg))
+            .map_or(0, |(free, _)| free);
+        s.insert("free_space_on_disk".into(), json!(free));
         s.insert("use_subcategories".into(), json!(false));
     }
 
@@ -1061,7 +1073,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             if to.is_empty() {
                 return Some(fail(StatusCode::BAD_REQUEST, "Save path cannot be empty"));
             }
-            if !std::path::Path::new(&to).is_absolute() {
+            if relative(&to) {
                 return Some(fail(StatusCode::BAD_REQUEST, "Save path must be absolute"));
             }
             each(st, &p, |s, h| s.move_storage(h, &to))
@@ -1131,6 +1143,9 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
                 return Some(fail(StatusCode::CONFLICT, "Category name is invalid"));
             }
             let path = p.get("savePath").trim();
+            if relative(path) {
+                return Some(fail(StatusCode::BAD_REQUEST, "Save path must be absolute"));
+            }
             st.cfg.upsert_label(&crate::core::configuration::Label {
                 name: name.to_owned(),
                 save_path: path.to_owned(),
@@ -1149,6 +1164,9 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
                 return Some(fail(StatusCode::CONFLICT, "Category editing failed"));
             };
             let path = p.get("savePath").trim();
+            if relative(path) {
+                return Some(fail(StatusCode::BAD_REQUEST, "Save path must be absolute"));
+            }
             label.save_path = path.to_owned();
             label.save_path_enabled = !path.is_empty();
             st.cfg.upsert_label(&label);
@@ -1224,6 +1242,36 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
                 fail(StatusCode::CONFLICT, "Tracker not found or new URL invalid")
             }
         }
+        ("torrents", "rename") => {
+            let hash = p.get("hash").to_ascii_lowercase();
+            if !st.session.exists(&hash) {
+                return Some(not_found());
+            }
+            let name = p.get("name").trim();
+            if name.is_empty() {
+                return Some(fail(StatusCode::CONFLICT, "Incorrect torrent name"));
+            }
+            st.session.rename(&hash, name);
+            ok()
+        }
+        // Only the torrent's own top folder, which is all that can be renamed
+        // without rewriting the metadata: `oldPath` its current name, `newPath`
+        // a plain new one. A folder further down is refused.
+        ("torrents", "renameFolder") => {
+            let hash = p.get("hash").to_ascii_lowercase();
+            if !st.session.exists(&hash) {
+                return Some(not_found());
+            }
+            let (old, new) = (p.get("oldPath").trim_matches('/'), p.get("newPath").trim_matches('/'));
+            let top = st.session.rename_folder_target(&hash);
+            if top.as_ref().and_then(|t| t.file_name()).is_none_or(|n| n != old) {
+                return Some(fail(StatusCode::CONFLICT, "Only the torrent's top folder can be renamed"));
+            }
+            match st.session.rename_folder(&hash, new) {
+                Ok(_) => ok(),
+                Err(err) => fail(StatusCode::CONFLICT, &err),
+            }
+        }
         ("torrents", "removeTrackers") => {
             let hash = p.get("hash").to_ascii_lowercase();
             if !st.session.exists(&hash) {
@@ -1244,6 +1292,9 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
 /// rule as qBittorrent. An upload that is not a torrent is a 415, also as
 /// there.
 fn add(st: &web::Data<AppState>, p: Params) -> Reply {
+    if relative(p.get("savepath").trim()) {
+        return fail(StatusCode::BAD_REQUEST, "Save path must be absolute");
+    }
     let mut sources = Vec::new();
     for bytes in p.files.iter() {
         if crate::ui::torrentfile::parse(bytes).is_err() {
@@ -1285,6 +1336,12 @@ fn add(st: &web::Data<AppState>, p: Params) -> Reply {
         start_torrent: !(p.flag("stopped") || p.flag("paused")),
         only_files: None,
         label_id: label.map(|l| l.id),
+        top_of_queue: p.flag("addToTopOfQueue"),
+        stop_condition: match p.get("stopCondition") {
+            "MetadataReceived" => StopCondition::MetadataReceived,
+            "FilesChecked" => StopCondition::FilesChecked,
+            _ => StopCondition::None,
+        },
     };
     let tags = names(p.get("tags"), ',');
 

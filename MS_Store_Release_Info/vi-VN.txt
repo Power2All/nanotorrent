@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Tiếng Việt (Việt Nam) - Partner Center: Vietnamese (Vietnam) (vi-VN)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Phiên bản 0.4.7
+Phiên bản 0.4.8
 
-- Mới: trong hộp thoại “Thêm file torrent”, mỗi thư mục có ô đánh dấu riêng để chọn hoặc bỏ chọn mọi thứ bên trong, kể cả thư mục con, còn các nút “Tất cả” và “Không có” làm điều tương tự cho cả torrent. Thư mục chỉ có một số tệp được chọn sẽ hiện ô có dấu gạch ngang.
-- Mới: API web tùy chọn, tương thích với qBittorrent, để Sonarr, Radarr và các công cụ khác dành cho qBittorrent có thể điều khiển NanoTorrent. Bật trong “Cài đặt”, mục “Giao diện web”.
-- Sửa lỗi: cột “Nguồn” và “Peer” giờ hiển thị trong ngoặc quy mô của cả swarm theo báo cáo của tracker, thứ tự đặt bằng mức ưu tiên tệp được giữ nguyên khi tạm dừng rồi chạy lại torrent, và mở “Cài đặt” lần thứ hai khi cửa sổ đang mở không còn làm mất các thay đổi chưa lưu.
-- Sửa lỗi: đổi ngôn ngữ giờ sẽ vẽ lại mọi hộp thoại đang mở, và tệp bộ lọc IP có đường dẫn chứa dấu cách, # hoặc % giờ đã tải được.
-- Bảo mật: giao diện web dùng thư viện HTTP đã cập nhật, khắc phục cách đọc một yêu cầu sai định dạng.
-- Đã gỡ bỏ: tùy chọn dòng lệnh --webui-set. --set web-bind, web-port, web-username và các thiết lập web-* khác làm được điều tương tự.
+- Mới: hộp thoại “Thêm file torrent” có thể đưa torrent lên đầu hàng đợi hoặc dừng nó ngay khi nhận được siêu dữ liệu hay khi kiểm tra xong tệp, và hiển thị dung lượng trống trên ổ đĩa lưu torrent.
+- Mới: “Đổi tên” trong menu chuột phải đặt cho torrent một tên riêng, và có thể đổi tên thư mục chứa tệp cho khớp.
+- Mới: tùy chọn hiển thị tốc độ tải xuống và tải lên trên thanh tiêu đề, và cửa sổ giờ mở ra đúng kích thước và vị trí như lúc đóng.
+- Mới: “Thêm liên kết magnet” tự điền khi trong bộ nhớ tạm có liên kết magnet.
+- Sửa lỗi: với giao diện tối, thanh tiêu đề của cửa sổ giờ cũng tối.
+- Bảo mật: API web tương thích qBittorrent giờ tính cả các lần đăng nhập gửi cùng lúc vào cơ chế khóa, và xử lý an toàn các tệp tải lên quá lớn cũng như phản hồi của web seed.
+- Cập nhật: công cụ tải xuống và mọi thành phần khác. Các peer có kết nối đến từng phần, thường gặp khi ở sau proxy, giờ đã kết nối được.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

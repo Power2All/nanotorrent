@@ -392,6 +392,15 @@ pub(super) fn login(
     user: &str,
     pass: &str,
 ) -> Login {
+    // One login at a time, so the lockout is checked and the failure recorded
+    // as one step. Without it, parallel requests from one address all pass the
+    // check before the first failure lands - hundreds of guesses per round
+    // instead of five, each holding Argon2's ~19 MiB.
+    // ponytail: one global lock - per-address locks if logins ever queue.
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if attempts.locked_for(who).is_some() {
         return Login::Banned;
     }
@@ -820,5 +829,27 @@ mod tests {
         // the same as the vectors above.
         let salt = hash.split('$').nth(4).expect("a salt field");
         assert_eq!(salt.len(), 22, "salt length changed: {hash}");
+    }
+
+    /// Twenty wrong guesses at once from one address: the lockout lets five
+    /// through and refuses the rest. Unserialized, every one of them passed the
+    /// lockout check before the first failure was recorded.
+    #[test]
+    fn parallel_form_logins_cannot_outrun_the_lockout() {
+        let (creds, attempts) = (creds(), Attempts::new(Limits::default()));
+        let fails = std::thread::scope(|s| {
+            let guesses: Vec<_> = (0..20)
+                .map(|i| {
+                    let (c, a) = (&creds, &attempts);
+                    s.spawn(move || login(c, a, "203.0.113.9", "nanotorrent", &format!("guess {i}")))
+                })
+                .collect();
+            guesses
+                .into_iter()
+                .map(|g| g.join().unwrap())
+                .filter(|r| matches!(r, Login::Fails))
+                .count()
+        });
+        assert_eq!(fails, 5, "only the lockout's five may reach the password check");
     }
 }

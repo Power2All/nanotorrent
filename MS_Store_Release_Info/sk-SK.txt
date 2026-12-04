@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Slovenčina (Slovensko) - Partner Center: Slovak (Slovakia) (sk-SK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzia 0.4.7
+Verzia 0.4.8
 
-- Novinka: v okne Pridať má každý priečinok vlastné začiarkavacie políčko, ktoré označí alebo zruší označenie všetkého v ňom vrátane podpriečinkov, a tlačidlá Všetko a Žiadne robia to isté pre celý torrent. Priečinok, v ktorom sú označené len niektoré súbory, zobrazuje políčko s pomlčkou.
-- Novinka: voliteľné webové API kompatibilné s qBittorrentom, vďaka ktorému môžu Sonarr, Radarr a ďalšie nástroje pre qBittorrent ovládať NanoTorrent. Zapína sa v Nastaveniach, v časti Webové rozhranie.
-- Opravy: stĺpce „Seedy“ a „Peery“ teraz v zátvorke ukazujú veľkosť roja podľa údajov z trackerov, poradie nastavené prioritami súborov sa zachová, keď sa torrent pozastaví a znova spustí, a opätovné otvorenie Nastavení, keď sú už otvorené, už nezahodí neuložené zmeny.
-- Opravy: zmena jazyka teraz prekreslí všetky otvorené dialógové okná a súbor IP filtra, ktorého cesta obsahuje medzeru, # alebo %, sa teraz načíta.
-- Zabezpečenie: webové rozhranie používa aktualizovanú knižnicu HTTP, ktorá opravuje spôsob, akým číta chybne vytvorenú požiadavku.
-- Odstránené: voľba príkazového riadka --webui-set. To isté robia --set web-bind, web-port, web-username a ostatné nastavenia web-*.
+- Novinka: okno Pridať môže torrent zaradiť na začiatok frontu alebo ho zastaviť, keď prídu jeho metadáta alebo sa skontrolujú súbory, a ukazuje, koľko voľného miesta je na disku, kam sa ukladá.
+- Novinka: Premenovať v kontextovej ponuke dá torrentu vlastný názov a môže podľa neho premenovať aj priečinok s jeho súbormi.
+- Novinka: voľba na zobrazenie rýchlosti sťahovania a odosielania v záhlaví okna; okno sa teraz otvára s veľkosťou a polohou, ktoré malo pri zatvorení.
+- Novinka: Pridať magnet linky sa vyplní samo, keď je v schránke magnet odkaz.
+- Opravy: pri tmavom motíve je teraz tmavé aj záhlavie okna.
+- Zabezpečenie: webové API kompatibilné s qBittorrentom teraz do blokovania započíta aj pokusy o prihlásenie odoslané naraz a bezpečne spracuje príliš veľké nahrávania a odpovede webových seedov.
+- Aktualizované: sťahovací engine a všetky ostatné súčasti. Pripojiť sa teraz môžu aj peery, ktorých spojenie prichádza po častiach, čo je za proxy bežné.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

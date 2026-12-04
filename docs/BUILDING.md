@@ -126,8 +126,33 @@ The app logs it and carries on without one, which is the intended fallback.
 
 ## Screenshotting a dialog
 
-Dialog layout is the one thing here that neither the compiler nor a test can
-check. Two environment variables make it verifiable without driving the menus
+### Every window, offscreen
+
+```
+cargo test window_screenshots -- --ignored
+```
+
+writes `images/tests/*.png`: the main window in light and dark, each details
+tab, each menu, the context menu, and every dialog the menus open, the
+Preferences tabs one by one (`src/ui_slint/shots.rs`). It runs the real
+program against a scratch session with three torrents in it, on a Slint
+platform of its own that draws each window into memory with the software
+renderer - no OS window is created, so it neither takes the screen nor moves
+the mouse, and can run while you work. Ignored by default because it writes
+into the tree. What it cannot show: the title bar (the OS draws it), native
+file pickers, and dialogs in the dark theme (they follow the system scheme).
+
+On all three platforms at once: Actions ▸ Visual check ▸ Run workflow
+(`.github/workflows/visual.yml`), which also runs by
+itself on any push that changes that file. Each platform's artifact, `visual-<OS>`,
+holds this test's images plus the release build photographed on the runner's
+real desktop in both themes. Artifacts expire after the `keep_days` input; a
+run with `cleanup` ticked deletes every `visual-*` artifact straight away.
+
+### One dialog, on screen (Windows)
+
+Dialog layout is the one thing here that neither the compiler nor a unit test
+can check. Two environment variables make it verifiable without driving the menus
 by hand - they exist because getting the Preferences window to size correctly
 took several blind attempts before it was checked visually.
 

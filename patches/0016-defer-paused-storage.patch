@@ -1,6 +1,8 @@
+diff --git a/src/session.rs b/src/session.rs
+index 91fa1c7..953dbcc 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -1553,13 +1553,27 @@ impl Session {
+@@ -1567,13 +1567,27 @@ impl Session {
                  client_name_and_version: self.client_name_and_version.clone(),
              });
  
@@ -30,6 +32,8 @@
              ));
              let handle = Arc::new(ManagedTorrent {
                  locked: RwLock::new(ManagedTorrentLocked {
+diff --git a/src/torrent_state/initializing.rs b/src/torrent_state/initializing.rs
+index b6ce953..6fe2d49 100644
 --- a/src/torrent_state/initializing.rs
 +++ b/src/torrent_state/initializing.rs
 @@ -34,6 +34,10 @@ pub struct TorrentStateInitializing {
@@ -118,9 +122,11 @@
          };
          Ok(paused)
      }
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index 1843241..156c42f 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -814,6 +814,9 @@ impl TorrentStateLive {
+@@ -822,6 +822,9 @@ impl TorrentStateLive {
              files: self.files.take()?,
              chunk_tracker,
              streams: self.streams.clone(),
@@ -130,9 +136,11 @@
          })
      }
  
+diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
+index ddb964b..a51d905 100644
 --- a/src/torrent_state/mod.rs
 +++ b/src/torrent_state/mod.rs
-@@ -433,6 +433,26 @@ impl ManagedTorrent {
+@@ -434,6 +434,26 @@ impl ManagedTorrent {
                      if start_paused {
                          return Ok(());
                      }
@@ -159,7 +167,7 @@
                      let paused = g.state.take().assert_paused();
                      let (tx, rx) = tokio::sync::oneshot::channel();
                      let live = TorrentStateLive::new(paused, tx, token.clone())?;
-@@ -455,6 +475,7 @@ impl ManagedTorrent {
+@@ -456,6 +476,7 @@ impl ManagedTorrent {
                              .storage_factory
                              .create_and_init(t.shared(), &metadata)?,
                          true,
@@ -167,6 +175,8 @@
                      ));
                      g.state = ManagedTorrentState::Initializing(initializing.clone());
                      t.state_change_notify.notify_waiters();
+diff --git a/src/torrent_state/paused.rs b/src/torrent_state/paused.rs
+index 0bcda9f..8377d60 100644
 --- a/src/torrent_state/paused.rs
 +++ b/src/torrent_state/paused.rs
 @@ -13,6 +13,9 @@ pub struct TorrentStatePaused {

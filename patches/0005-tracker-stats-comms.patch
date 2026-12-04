@@ -1,6 +1,8 @@
+diff --git a/src/tracker_comms.rs b/src/tracker_comms.rs
+index 7614b1d..05b696c 100644
 --- a/src/tracker_comms.rs
 +++ b/src/tracker_comms.rs
-@@ -36,8 +36,29 @@
+@@ -36,8 +36,29 @@ pub struct TrackerComms {
      announce_port: u16,
      reqwest_client: reqwest::Client,
      key: u32,
@@ -30,7 +32,7 @@
  #[derive(Default)]
  pub enum TrackerCommsStatsState {
      #[default]
-@@ -149,6 +170,7 @@
+@@ -149,6 +170,7 @@ impl TrackerComms {
          announce_port: u16,
          reqwest_client: reqwest::Client,
          udp_client: UdpTrackerClient,
@@ -38,7 +40,7 @@
      ) -> Option<BoxStream<'static, SocketAddr>> {
          let trackers = trackers
              .into_iter()
-@@ -181,6 +203,7 @@
+@@ -181,6 +203,7 @@ impl TrackerComms {
                  announce_port,
                  reqwest_client,
                  key: rand::random(),
@@ -46,7 +48,7 @@
              });
              let mut futures = FuturesUnordered::new();
              for tracker in trackers {
-@@ -205,6 +228,13 @@
+@@ -205,6 +228,13 @@ impl TrackerComms {
          Some(s.boxed())
      }
  
@@ -60,7 +62,7 @@
      fn add_tracker(
          &self,
          url: SupportedTracker,
-@@ -249,7 +279,15 @@
+@@ -249,7 +279,15 @@ impl TrackerComms {
                          .with_min_delay(Duration::from_secs(10))
                          .with_max_delay(Duration::from_secs(600)),
                  )
@@ -77,7 +79,7 @@
                  .await
                  .context("this shouldn't fail")?;
  
-@@ -313,9 +351,15 @@
+@@ -313,9 +351,15 @@ impl TrackerComms {
          for peer in response.iter_peers() {
              self.tx.send(peer).await?;
          }
@@ -96,7 +98,7 @@
      }
  
      async fn task_single_tracker_monitor_udp(
-@@ -361,7 +405,7 @@
+@@ -361,7 +405,7 @@ impl TrackerComms {
              match addrs {
                  UdpTrackerResolveResult::One(addr) => {
                      match self
@@ -105,7 +107,7 @@
                          .instrument(trace_span!("udp request", ?addr))
                          .await
                      {
-@@ -373,9 +417,9 @@
+@@ -373,9 +417,9 @@ impl TrackerComms {
                  }
                  UdpTrackerResolveResult::Two(v4, v6) => {
                      let (r4, r6) = tokio::join!(
@@ -117,7 +119,7 @@
                              .instrument(trace_span!("udp request", addr=?v6))
                      );
                      sleep_interval = Some(
-@@ -391,6 +435,10 @@
+@@ -391,6 +435,10 @@ impl TrackerComms {
  
      async fn tracker_one_request_udp(
          &self,
@@ -128,7 +130,7 @@
          addr: SocketAddr,
          client: &UdpTrackerClient,
      ) -> anyhow::Result<Duration> {
-@@ -422,15 +470,28 @@
+@@ -422,15 +470,28 @@ impl TrackerComms {
          match client.announce(addr, request).await {
              Ok(response) => {
                  trace!(len = response.addrs.len(), "received announce response");

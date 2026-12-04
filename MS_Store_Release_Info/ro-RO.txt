@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.4.7
+Versiunea 0.4.8
 
-- Nou: în fereastra Adaugă, fiecare folder are propria casetă de bifare, care bifează sau debifează tot ce conține, inclusiv subfolderele, iar butoanele Tot și Nimic fac același lucru pentru întregul torrent. Un folder cu doar o parte din fișiere bifate afișează o casetă cu o liniuță.
-- Nou: un API web opțional, compatibil cu qBittorrent, prin care Sonarr, Radarr și alte unelte făcute pentru qBittorrent pot controla NanoTorrent. Se activează din Preferințe, secțiunea Interfață web.
-- Remedieri: coloanele Semințe și Perechi afișează acum între paranteze dimensiunea roiului, așa cum o raportează tracker-ele, ordinea stabilită prin prioritățile fișierelor se păstrează când un torrent este pus în pauză și pornit din nou, iar deschiderea Preferințelor a doua oară, cât timp sunt deja deschise, nu mai aruncă modificările nesalvate.
-- Remedieri: schimbarea limbii redesenează acum toate dialogurile deschise, iar un fișier de filtru IP a cărui cale conține un spațiu, # sau % se încarcă acum.
-- Securitate: interfața web folosește o bibliotecă HTTP actualizată, care corectează modul în care citește o cerere malformată.
-- Eliminat: opțiunea de linie de comandă --webui-set. --set web-bind, web-port, web-username și celelalte setări web-* fac același lucru.
+- Nou: fereastra Adaugă poate pune un torrent în capul cozii sau îl poate opri imediat ce i-au sosit metadatele ori i-au fost verificate fișierele, și arată cât spațiu liber are discul pe care se salvează.
+- Nou: Redenumește din meniul de clic dreapta dă unui torrent un nume propriu și poate redenumi la fel folderul în care se află fișierele sale.
+- Nou: o opțiune de a afișa vitezele de descărcare și de urcare în bara de titlu, iar fereastra se deschide acum la dimensiunea și poziția pe care le avea la închidere.
+- Nou: Adaugă link-uri magnet se completează singur când în clipboard se află un link magnet.
+- Remedieri: cu tema întunecată, bara de titlu a ferestrei este acum și ea întunecată.
+- Securitate: API-ul web compatibil cu qBittorrent numără acum pentru blocare și încercările de autentificare trimise toate odată și tratează în siguranță încărcările și răspunsurile web seed prea mari.
+- Actualizat: motorul de descărcare și toate celelalte componente. Perechile a căror conexiune sosește pe bucăți, cum se întâmplă des în spatele proxy-urilor, se pot conecta acum.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

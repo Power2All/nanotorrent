@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Magyar (Magyarország) - Partner Center: Hungarian (Hungary) (hu-HU)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ A NanoTorrent Viktor Elofsson PicoTorrentjének Rust nyelvű átirata.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.7-s verzió
+0.4.8-as verzió
 
-- Újdonság: a Hozzáadás ablakban minden mappának saját jelölőnégyzete van, amely a mappa teljes tartalmát – az almappákat is – be- vagy kijelöli, a Mind és a Nincs gomb pedig ugyanezt teszi az egész torrenttel. Az a mappa, amelynek csak néhány fájlja van bejelölve, kötőjeles négyzetet mutat.
-- Újdonság: választható, qBittorrenttel kompatibilis webes API, amellyel a Sonarr, a Radarr és más, qBittorrenthez készült eszközök vezérelhetik a NanoTorrentet. A Beállítások Webes felület részén kapcsolható be.
-- Javítások: a Seedek és a Peerek oszlop mostantól zárójelben mutatja a raj méretét, ahogy a trackerek jelentik; a fájlprioritásokkal beállított sorrend megmarad, ha egy torrentet szüneteltetnek, majd újraindítanak; és a Beállítások második megnyitása, miközben már nyitva van, többé nem dobja el a nem mentett módosításokat.
-- Javítások: a nyelv váltása mostantól minden nyitott párbeszédablakot újrarajzol, és betöltődik az az IP-szűrőfájl is, amelynek elérési útjában szóköz, # vagy % jel szerepel.
-- Biztonság: a webes felület frissített HTTP-könyvtárat használ, amely javítja a hibás formátumú kérések beolvasását.
-- Eltávolítva: a --webui-set parancssori kapcsoló. Ugyanezt teszi a --set web-bind, web-port, web-username és a többi web-* beállítás.
+- Újdonság: a Hozzáadás ablak a sor elejére tehet egy torrentet, vagy leállíthatja, amint megérkeztek a metaadatai vagy ellenőrizte a fájljait, és mutatja, mennyi szabad hely van a céllemezen.
+- Újdonság: a jobb gombos menü Átnevezés pontja saját nevet ad egy torrentnek, és ehhez igazítva a fájljait tartalmazó mappát is átnevezheti.
+- Újdonság: beállítás a letöltési és feltöltési sebesség címsorban való megjelenítéséhez, és az ablak mostantól abban a méretben és helyzetben nyílik meg, amelyben bezárták.
+- Újdonság: a Mágnes link hozzáadása magától kitöltődik, ha mágnes link van a vágólapon.
+- Javítások: sötét témánál mostantól az ablak címsora is sötét.
+- Biztonság: a qBittorrenttel kompatibilis webes API mostantól a kizárásba beszámítja az egyszerre elküldött bejelentkezési kísérleteket is, és biztonságosan kezeli a túl nagy feltöltéseket és a webes seedek válaszait.
+- Frissítve: a letöltőmotor és minden más összetevő. Mostantól csatlakozhatnak azok a peerek is, akiknek a kapcsolata darabokban érkezik, ami proxy mögött gyakori.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

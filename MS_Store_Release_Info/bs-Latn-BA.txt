@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Bosanski (Bosna i Hercegovina) - Partner Center: Bosnian (Bosnia and Herzegovina) (bs-Latn-BA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent je Rust port PicoTorrenta autora Viktora Elofssona.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzija 0.4.7
+Verzija 0.4.8
 
-- Novo: u dijalogu „Dodaj torrente“ svaki folder ima vlastito polje za označavanje koje označava ili poništava oznaku za sve u njemu, uključujući podfoldere, a dugmad „Sve“ i „Ništa“ rade isto za cijeli torrent. Folder u kojem su označene samo neke datoteke prikazuje polje s crticom.
-- Novo: opcionalni web API kompatibilan s programom qBittorrent, pa Sonarr, Radarr i drugi alati napravljeni za qBittorrent mogu upravljati programom NanoTorrent. Uključite ga u „Postavkama“, u odjeljku „Web interfejs“.
-- Ispravke: kolone „Sijači“ i „Vršnjaci“ sada u zagradama prikazuju veličinu roja prema podacima trackera, redoslijed postavljen prioritetima datoteka zadržava se kada se torrent pauzira i ponovo pokrene, a ponovno otvaranje „Postavki“ dok su već otvorene više ne odbacuje nesačuvane promjene.
-- Ispravke: promjena jezika sada ponovo iscrtava svaki otvoreni dijalog, a datoteka IP filtera čija putanja sadrži razmak, # ili % sada se učitava.
-- Sigurnost: web interfejs koristi ažuriranu HTTP biblioteku, što ispravlja način na koji čita neispravan zahtjev.
-- Uklonjeno: opcija komandne linije --webui-set. --set web-bind, web-port, web-username i ostale web-* postavke rade isto.
+- Novo: dijalog „Dodaj torrente“ može staviti torrent na vrh reda ili ga zaustaviti čim stignu njegovi metapodaci ili se provjere njegove datoteke, a prikazuje i koliko je slobodnog prostora na disku na koji sprema.
+- Novo: „Preimenuj“ u meniju desnog klika daje torrentu vlastito ime, a može i preimenovati folder s njegovim datotekama da se podudara.
+- Novo: opcija za prikaz brzina preuzimanja i slanja u naslovnoj traci, a prozor se sada otvara u veličini i na položaju koje je imao kada je zatvoren.
+- Novo: „Dodaj magnet linkove“ se sam popunjava kada je u međuspremniku magnet link.
+- Ispravke: uz tamnu temu i naslovna traka prozora je sada tamna.
+- Sigurnost: web API kompatibilan s qBittorrentom sada uračunava u zaključavanje i pokušaje prijave poslane odjednom te sigurno obrađuje prevelika slanja i odgovore web seedova.
+- Ažurirano: pogon za preuzimanje i sve ostale komponente. Vršnjaci čija veza stiže u dijelovima, što je često iza proxy servera, sada se mogu povezati.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,8 +1,8 @@
 diff --git a/src/session.rs b/src/session.rs
-index d3cea46..b1bd5a9 100644
+index 1a248da..38c9991 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -368,6 +368,16 @@ pub struct AddTorrentOptions {
+@@ -375,6 +375,16 @@ pub struct AddTorrentOptions {
      /// the caller is what makes it work for a magnet, whose name nobody knows
      /// until the metadata arrives.
      pub output_folder_subfolder: bool,
@@ -19,7 +19,7 @@ index d3cea46..b1bd5a9 100644
  }
  
  pub struct ListOnlyResponse {
-@@ -1687,8 +1697,11 @@ impl Session {
+@@ -1701,8 +1711,11 @@ impl Session {
              // including ones whose data had been deleted or moved to another
              // drive, which then failed their check against the empty files that
              // had just been made for them and lost their progress.
@@ -32,7 +32,7 @@ index d3cea46..b1bd5a9 100644
                      minfo.storage_factory.create(&minfo, &metadata)
                  } else {
                      minfo.storage_factory.create_and_init(&minfo, &metadata)
-@@ -1700,7 +1713,7 @@ impl Session {
+@@ -1714,7 +1727,7 @@ impl Session {
                  only_files.clone(),
                  storage,
                  false,
@@ -42,10 +42,10 @@ index d3cea46..b1bd5a9 100644
              let handle = Arc::new(ManagedTorrent {
                  locked: RwLock::new(ManagedTorrentLocked {
 diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
-index 38d2f99..7cd8683 100644
+index dc142d1..f667eb4 100644
 --- a/src/torrent_state/mod.rs
 +++ b/src/torrent_state/mod.rs
-@@ -450,6 +450,18 @@ impl ManagedTorrent {
+@@ -451,6 +451,18 @@ impl ManagedTorrent {
                                          return Ok(());
                                      }
  

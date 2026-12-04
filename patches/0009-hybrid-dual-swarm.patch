@@ -1,6 +1,8 @@
+diff --git a/src/session.rs b/src/session.rs
+index 76f63a9..18d86a7 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -317,6 +317,12 @@
+@@ -324,6 +324,12 @@ pub struct AddTorrentOptions {
      #[serde(skip)]
      pub override_info_bytes: Option<Bytes>,
  
@@ -13,7 +15,7 @@
      /// NanoTorrent seam: takes over metadata verification, the BEP 52 hash
      /// exchange and the info dict the engine parses, for a v2 magnet.
      #[serde(skip)]
-@@ -1053,7 +1059,11 @@
+@@ -1060,7 +1066,11 @@ impl Session {
              .read()
              .torrents
              .iter()
@@ -26,7 +28,7 @@
              .map(|(id, t)| (*id, t.clone()))
              .with_context(|| format!("didn't find a matching torrent {:?}", h.info_hash))?;
  
-@@ -1488,6 +1498,7 @@
+@@ -1501,6 +1511,7 @@ impl Session {
                  id,
                  span,
                  info_hash,
@@ -34,7 +36,7 @@
                  trackers: trackers.into_iter().collect(),
                  spawner: self.spawner.clone(),
                  peer_id: self.peer_id,
-@@ -1697,14 +1708,30 @@
+@@ -1711,14 +1722,30 @@ impl Session {
          announce: bool,
      ) -> Option<PeerStream> {
          let is_private = t.with_metadata(|m| m.info.info().private).unwrap_or(false);
@@ -68,9 +70,11 @@
      }
  
      // Get a peer stream from both DHT and trackers.
+diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
+index 8f13f94..ddb964b 100644
 --- a/src/torrent_state/mod.rs
 +++ b/src/torrent_state/mod.rs
-@@ -187,6 +187,10 @@
+@@ -188,6 +188,10 @@ impl TorrentMetadata {
  pub struct ManagedTorrentShared {
      pub id: TorrentId,
      pub info_hash: Id20,
@@ -81,7 +85,7 @@
      pub(crate) spawner: BlockingSpawner,
      pub trackers: HashSet<url::Url>,
      pub peer_id: Id20,
-@@ -255,6 +259,11 @@
+@@ -256,6 +260,11 @@ impl ManagedTorrent {
          self.shared.info_hash
      }
  

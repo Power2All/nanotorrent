@@ -1,3 +1,4 @@
+pub mod autostart;
 pub mod bencode;
 pub mod configuration;
 pub mod database;

@@ -1109,6 +1109,7 @@ fn add_url(
             }
             id
         }),
+        ..Default::default()
     };
 
     if url.trim().to_ascii_lowercase().starts_with("magnet:") {

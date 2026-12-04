@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Suomi (Suomi) - Partner Center: Finnish (Finland) (fi-FI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent on Rust-käännös Viktor Elofssonin PicoTorrentista.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versio 0.4.7
+Versio 0.4.8
 
-- Uutta: lisäysikkunassa jokaisella kansiolla on oma valintaruutu, joka valitsee kaiken kansion sisällön alikansioineen tai poistaa valinnan, ja Kaikki- ja Ei mitään -painikkeet tekevät saman koko torrentille. Kansio, jonka tiedostoista vain osa on valittu, näyttää ruudun, jossa on viiva.
-- Uutta: valinnainen qBittorrent-yhteensopiva verkko-API, jonka avulla Sonarr, Radarr ja muut qBittorrentille tehdyt työkalut voivat ohjata NanoTorrentia. Ota se käyttöön Lisäasetusten kohdassa Verkkokäyttöliittymä.
-- Korjaukset: Jakajat- ja Lataajat-sarakkeet näyttävät nyt sulkeissa parven koon seurantapalvelinten ilmoittamana, tiedostojen prioriteeteilla asetettu järjestys säilyy, kun torrent keskeytetään ja käynnistetään uudelleen, ja Lisäasetusten avaaminen toiseen kertaan niiden ollessa jo auki ei enää hävitä tallentamattomia muutoksia.
-- Korjaukset: kielen vaihtaminen piirtää nyt kaikki avoimet ikkunat uudelleen, ja IP-suodatintiedosto, jonka polussa on välilyönti, # tai %, latautuu nyt.
-- Tietoturva: verkkokäyttöliittymä käyttää päivitettyä HTTP-kirjastoa, joka korjaa virheellisen pyynnön lukemisen.
-- Poistettu: komentorivivalitsin --webui-set. Saman tekevät --set web-bind, web-port, web-username ja muut web-*-asetukset.
+- Uutta: lisäysikkuna voi asettaa torrentin jonon kärkeen tai pysäyttää sen heti, kun sen metadata on saapunut tai tiedostot on tarkistettu, ja se näyttää, paljonko levyllä, jolle se tallentaa, on vapaata tilaa.
+- Uutta: hiiren oikean painikkeen valikon ”Nimeä uudelleen” antaa torrentille oman nimen ja voi nimetä myös sen tiedostojen kansion vastaavasti.
+- Uutta: asetus, joka näyttää lataus- ja lähetysnopeuden otsikkorivillä, ja ikkuna avautuu nyt siihen kokoon ja kohtaan, jossa se oli suljettaessa.
+- Uutta: ”Lisää magnet-linkki” täyttyy itsestään, kun leikepöydällä on magnet-linkki.
+- Korjaukset: tummalla teemalla myös ikkunan otsikkorivi on nyt tumma.
+- Tietoturva: qBittorrent-yhteensopiva verkko-API laskee nyt lukitukseen myös yhtä aikaa lähetetyt kirjautumisyritykset ja käsittelee liian suuret lähetykset ja verkkojakajien vastaukset turvallisesti.
+- Päivitetty: latausmoottori ja kaikki muut osat. Vertaiset, joiden yhteys saapuu paloina, kuten välityspalvelinten takana on tavallista, voivat nyt muodostaa yhteyden.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

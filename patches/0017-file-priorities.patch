@@ -1,8 +1,8 @@
 diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
-index c70e215..c60fb61 100644
+index 156c42f..5925a1c 100644
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
-@@ -833,6 +833,39 @@ impl TorrentStateLive {
+@@ -841,6 +841,39 @@ impl TorrentStateLive {
          Err(res)
      }
  
@@ -40,13 +40,13 @@ index c70e215..c60fb61 100644
 +    }
 +
      pub(crate) fn update_only_files(&self, only_files: &HashSet<usize>) -> anyhow::Result<()> {
-         let mut g = self.lock_write("update_only_files");
-         let pt = g.get_pieces_mut()?;
+         let hns = self
+             .lock_write("update_only_files")
 diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
-index a343cda..0b58257 100644
+index a51d905..648f1b0 100644
 --- a/src/torrent_state/mod.rs
 +++ b/src/torrent_state/mod.rs
-@@ -651,6 +651,18 @@ impl ManagedTorrent {
+@@ -652,6 +652,18 @@ impl ManagedTorrent {
          .boxed()
      }
  

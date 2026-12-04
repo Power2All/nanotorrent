@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Català (Espanya) - Partner Center: Catalan (Spain) (ca-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ El NanoTorrent és una adaptació en Rust del PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versió 0.4.7
+Versió 0.4.8
 
-- Novetat: al diàleg «Afegeix torrent(s)», cada carpeta té la seva pròpia casella que marca o desmarca tot el que conté, subcarpetes incloses, i els botons «Tot» i «Cap» fan el mateix per a tot el torrent. Una carpeta amb només alguns fitxers marcats mostra una casella amb un guionet.
-- Novetat: una API web opcional compatible amb qBittorrent, perquè Sonarr, Radarr i altres eines fetes per a qBittorrent puguin controlar NanoTorrent. Activeu-la a «Preferències», a l'apartat «Interfície web».
-- Correccions: les columnes «Llavors» i «Parells» ara mostren entre parèntesis la mida de l'eixam segons els rastrejadors, l'ordre establert amb les prioritats dels fitxers es conserva quan un torrent es posa en pausa i es torna a iniciar, i obrir «Preferències» una segona vegada mentre ja és obert ja no descarta els canvis no desats.
-- Correccions: canviar l'idioma ara redibuixa tots els diàlegs oberts, i un fitxer de filtre d'IP amb un camí que conté un espai, # o % ara es carrega.
-- Seguretat: la interfície web fa servir una biblioteca HTTP actualitzada, que corregeix com llegeix una petició mal formada.
-- Eliminat: l'opció de línia d'ordres --webui-set. --set web-bind, web-port, web-username i la resta de paràmetres web-* fan el mateix.
+- Novetat: el diàleg «Afegeix torrent(s)» pot posar un torrent al principi de la cua o fer que s'aturi quan n'arribin les metadades o se'n comprovin els fitxers, i mostra quant espai lliure hi ha al disc on desa.
+- Novetat: «Canvia el nom», al menú del botó dret, dona a un torrent un nom propi i pot canviar el nom de la carpeta dels seus fitxers perquè hi coincideixi.
+- Novetat: una opció per mostrar les velocitats de baixada i pujada a la barra de títol, i ara la finestra s'obre amb la mida i la posició que tenia quan es va tancar.
+- Novetat: «Afegeix enllaç(os) magnètic(s)» s'omple sol quan hi ha un enllaç magnètic al porta-retalls.
+- Correccions: amb el tema fosc, la barra de títol de la finestra ara també és fosca.
+- Seguretat: l'API web compatible amb qBittorrent ara compta per al bloqueig els intents d'inici de sessió enviats tots alhora, i gestiona amb seguretat les pujades massa grans i les respostes de llavors web.
+- Actualitzat: el motor de baixada i tots els altres components. Els parells amb una connexió que arriba a trossos, com és habitual darrere de servidors intermediaris, ara es poden connectar.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

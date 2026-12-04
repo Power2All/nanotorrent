@@ -76,6 +76,9 @@ const MIGRATIONS: &[(&str, &str)] = &[
     migration!("20260917000000_confirmation_prompts"),
     migration!("20261008000000_drop_webui_tuning_settings"),
     migration!("20261120000000_qbittorrent_api"),
+    migration!("20261204000000_title_speed_and_autostart"),
+    migration!("20261204010000_torrent_display_name"),
+    migration!("20261204020000_renderer"),
 ];
 
 /// The settings database, open.

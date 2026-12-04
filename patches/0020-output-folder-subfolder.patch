@@ -1,8 +1,8 @@
 diff --git a/src/session.rs b/src/session.rs
-index 1eaa4c4..cc4a22c 100644
+index 0df7f9b..fa1ee70 100644
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -356,6 +356,18 @@ pub struct AddTorrentOptions {
+@@ -363,6 +363,18 @@ pub struct AddTorrentOptions {
      /// list has to be able to say how it is grouped - otherwise editing a
      /// torrent silently flattens the fallback order the file asked for.
      pub tracker_tiers: Option<Vec<Vec<String>>>,
@@ -21,7 +21,7 @@ index 1eaa4c4..cc4a22c 100644
  }
  
  pub struct ListOnlyResponse {
-@@ -1575,7 +1587,19 @@ impl Session {
+@@ -1588,7 +1600,19 @@ impl Session {
                  self.get_default_subfolder_for_torrent(&metadata.info, name.as_deref())?
                      .unwrap_or_default(),
              ),

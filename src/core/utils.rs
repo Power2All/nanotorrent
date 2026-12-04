@@ -228,6 +228,23 @@ pub fn work_area_height_at(x: i32, y: i32) -> Option<f32> {
     (ok != 0).then(|| (info.rcWork.bottom - info.rcWork.top) as f32)
 }
 
+/// Whether any monitor shows the point `(x, y)`, in physical pixels. Off
+/// Windows there is no asking, so the answer is yes and `--reset-window` is
+/// the way back from a window left off screen.
+#[cfg(windows)]
+pub fn on_a_monitor(x: i32, y: i32) -> bool {
+    use winapi::um::winuser::{MONITOR_DEFAULTTONULL, MonitorFromPoint};
+    let point = winapi::shared::windef::POINT { x, y };
+    // SAFETY: a by-value POINT and a documented flag; the handle is only
+    // compared with null.
+    !unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONULL) }.is_null()
+}
+
+#[cfg(not(windows))]
+pub fn on_a_monitor(_x: i32, _y: i32) -> bool {
+    true
+}
+
 /// No equivalent wired up off Windows yet: the dialogs simply size to their
 /// content there, which is what they did before the clamp existed.
 #[cfg(not(windows))]

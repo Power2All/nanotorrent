@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Shqip (Shqipëri) - Partner Center: Albanian (Albania) (sq-AL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent është një port në Rust i PicoTorrent nga Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioni 0.4.7
+Versioni 0.4.8
 
-- E re: në dritaren «Shto torrente», çdo dosje ka kutinë e vet të përzgjedhjes, që shënon ose heq shenjën nga gjithçka brenda saj, përfshirë nëndosjet, ndërsa butonat «Të gjitha» dhe «Asnjë» bëjnë të njëjtën gjë për gjithë torrentin. Një dosje me vetëm disa skedarë të shënuar shfaq një kuti me vizë.
-- E re: një API web opsionale, e përputhshme me qBittorrent, që Sonarr, Radarr dhe mjete të tjera të bëra për qBittorrent të mund të kontrollojnë NanoTorrent. Aktivizojeni te «Parapëlqime», nën «Ndërfaqja web».
-- Rregullime: kolonat «Mbjellës» dhe «Bashkëmoshatarë» tani tregojnë në kllapa madhësinë e tufës, siç e raportojnë gjurmuesit, radha e caktuar me përparësitë e skedarëve ruhet kur një torrent ndalet përkohësisht dhe niset sërish, dhe hapja e «Parapëlqimeve» për herë të dytë, ndërkohë që janë të hapura, nuk i hedh më poshtë ndryshimet e paruajtura.
-- Rregullime: ndryshimi i gjuhës tani rivizaton çdo dritare dialogu të hapur, dhe një skedar i filtrit IP, shtegu i të cilit përmban hapësirë, # ose %, tani ngarkohet.
-- Siguria: ndërfaqja web përdor një bibliotekë HTTP të përditësuar, e cila ndreq mënyrën si lexohet një kërkesë e keqformuar.
-- U hoq: opsioni i rreshtit të komandave --webui-set. Të njëjtën gjë bëjnë --set web-bind, web-port, web-username dhe cilësimet e tjera web-*.
+- E re: dritarja «Shto torrente» mund ta vendosë një torrent në krye të radhës ose ta ndalë sapo të mbërrijnë metadhënat ose të kontrollohen skedarët, dhe tregon sa hapësirë e lirë ka disku ku ruhet.
+- E re: «Riemërto» në menunë e klikimit të djathtë i jep torrentit një emër të vetin dhe mund të riemërtojë edhe dosjen e skedarëve që të përputhet.
+- E re: një opsion për të shfaqur shpejtësitë e shkarkimit dhe dërgimit në shiritin e titullit, dhe dritarja tani hapet me madhësinë dhe pozicionin që kishte kur u mbyll.
+- E re: «Shto lidhje magnet» plotësohet vetë kur në kujtesën e fragmenteve ka një lidhje magnet.
+- Rregullime: me temën e errët, shiriti i titullit të dritares tani është gjithashtu i errët.
+- Siguria: API web e përputhshme me qBittorrent tani i numëron drejt bllokimit edhe përpjekjet për hyrje të dërguara njëherësh, dhe trajton në mënyrë të sigurt ngarkimet tepër të mëdha dhe përgjigjet e web seed-eve.
+- Përditësuar: motori i shkarkimit dhe çdo komponent tjetër. Tani mund të lidhen bashkëmoshatarët, lidhja e të cilëve mbërrin në copa, siç ndodh shpesh pas proxy-ve.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -205,6 +205,9 @@ struct SessionInfo {
     /// Whether the alternative speed limits are on, so the turtle in the
     /// toolbar comes back lit after a reload rather than resetting to off.
     alt_speed: bool,
+    /// Preferences > "Show speed in title bar", which the page's tab title
+    /// follows as the desktop window's does.
+    speed_in_title: bool,
 }
 
 #[derive(Serialize)]
@@ -482,6 +485,7 @@ fn session_info(state: &AppState, torrents: usize) -> SessionInfo {
         torrents,
         clients: connected_clients(),
         alt_speed: state.cfg.get_bool("speed.alt_enabled"),
+        speed_in_title: state.cfg.get_bool("ui.speed_in_title"),
     }
 }
 
@@ -609,6 +613,10 @@ struct AddRequest {
     start: bool,
     label_id: Option<i32>,
     only_files: Option<Vec<usize>>,
+    #[serde(default)]
+    top_of_queue: bool,
+    #[serde(default)]
+    stop_condition: crate::bittorrent::session::StopCondition,
 }
 
 /// One torrent, or a batch of them - the body of `/add` and `/inspect`.
@@ -774,6 +782,8 @@ async fn h_add(
                 start_torrent: req.start,
                 only_files: req.only_files.take(),
                 label_id: req.label_id,
+                top_of_queue: req.top_of_queue,
+                stop_condition: req.stop_condition,
             },
         ));
     }
@@ -1445,6 +1455,49 @@ async fn h_set_location(
     with_torrent(&state, hash.into_inner(), move |s, h| s.set_location(h, &path)).await
 }
 
+#[derive(Deserialize)]
+struct RenameRequest {
+    /// Empty goes back to the name in the torrent's metadata.
+    name: String,
+    /// Also rename the folder the files are in, to the same name.
+    #[serde(default)]
+    folder: bool,
+}
+
+/// `GET /api/torrents/{hash}/rename` - whether the torrent has a folder of
+/// its own that a rename could take along (multi-file torrents only).
+async fn h_rename_info(
+    state: web::Data<AppState>,
+    hash: web::Path<String>,
+) -> actix_web::Result<HttpResponse> {
+    torrent_json(&state, hash.into_inner(), |st, h| {
+        serde_json::json!({ "folder": st.session.rename_folder_target(h).is_some() })
+    })
+    .await
+}
+
+/// `POST /api/torrents/{hash}/rename` - give a torrent a name of its own, and
+/// with `folder` its folder too. The name sticks even if the folder would not
+/// rename; `folder_error` then says why, so the caller can offer to put the
+/// old name back, as the desktop does.
+async fn h_rename(
+    state: web::Data<AppState>,
+    hash: web::Path<String>,
+    body: web::Json<RenameRequest>,
+) -> actix_web::Result<HttpResponse> {
+    let RenameRequest { name, folder } = body.into_inner();
+    if folder && !crate::bittorrent::session::is_plain_name(name.trim()) {
+        return Err(ErrorBadRequest("a folder name cannot contain a path"));
+    }
+    torrent_json(&state, hash.into_inner(), move |st, h| {
+        // The folder first, as on the desktop: see `open_rename`.
+        let folder_error = folder.then(|| st.session.rename_folder(h, &name).err()).flatten();
+        st.session.rename(h, &name);
+        serde_json::json!({ "folder_error": folder_error })
+    })
+    .await
+}
+
 // --- settings ---------------------------------------------------------------
 
 #[derive(Serialize)]
@@ -1739,6 +1792,9 @@ async fn h_set_setting(
 /// by dropping the connection; they take effect when NanoTorrent next starts.
 async fn h_apply_settings(state: web::Data<AppState>) -> actix_web::Result<HttpResponse> {
     state.session.apply_settings(&state.env, &state.cfg);
+    // `start-with-system` is a file or registry value, not engine state.
+    let cfg = state.cfg.clone();
+    web::block(move || crate::core::autostart::sync(&cfg)).await?;
     Ok(HttpResponse::Ok().json(serde_json::json!({ "applied": true })))
 }
 
@@ -1756,6 +1812,21 @@ async fn h_fs_list(query: web::Query<fs::PathRequest>) -> actix_web::Result<impl
     let path = query.into_inner().path;
     let listing = web::block(move || fs::list(&path)).await?.map_err(ErrorBadRequest)?;
     Ok(web::Json(listing))
+}
+
+/// `GET /api/fs/free?path=...` - bytes free on the volume an add would save
+/// to, the default save path when `path` is empty. `null` when it cannot be
+/// told, which the page shows as nothing rather than as zero.
+async fn h_fs_free(
+    state: web::Data<AppState>,
+    query: web::Query<std::collections::HashMap<String, String>>,
+) -> actix_web::Result<impl Responder> {
+    let path = match query.get("path").map(|p| p.trim()).unwrap_or_default() {
+        "" => crate::bittorrent::session::default_save_path(&state.cfg),
+        p => std::path::PathBuf::from(p),
+    };
+    let free = web::block(move || crate::core::utils::disk_space(&path).map(|(free, _)| free)).await?;
+    Ok(web::Json(serde_json::json!({ "free": free })))
 }
 
 /// `POST /api/fs/mkdir` - create a directory so a torrent can be pointed at
@@ -1931,7 +2002,7 @@ fn build(
     let body_limit = MAX_BODY_MB * 1024 * 1024;
     // Present only when the qBittorrent API is on: the auth middleware takes
     // its presence as the switch, so the cookie door does not exist otherwise.
-    let sids = wc.qbittorrent_api.then(|| web::Data::new(qbt::Sids::default()));
+    let sids = wc.qbittorrent_api.then(|| web::Data::new(qbt::Sids(Default::default(), tls_config.is_some())));
 
     // A factory rather than an App: each worker builds its own from it, and the
     // HTTPS listener below needs one too.
@@ -2002,11 +2073,14 @@ fn build(
                     .route("/plugins/{name}", web::get().to(h_plugin))
                     .route("/plugins/{name}/event", web::post().to(h_plugin_event))
                     .route("/torrents/{hash}/location", web::post().to(h_set_location))
+                    .route("/torrents/{hash}/rename", web::get().to(h_rename_info))
+                    .route("/torrents/{hash}/rename", web::post().to(h_rename))
                     .route("/settings", web::get().to(h_settings))
                     .route("/settings", web::post().to(h_set_setting))
                     .route("/settings/apply", web::post().to(h_apply_settings))
                     .route("/fs/roots", web::get().to(h_fs_roots))
                     .route("/fs/list", web::get().to(h_fs_list))
+                    .route("/fs/free", web::get().to(h_fs_free))
                     .route("/fs/mkdir", web::post().to(h_fs_mkdir)),
             )
     };

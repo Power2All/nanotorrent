@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Latviešu (Latvija) - Partner Center: Latvian (Latvia) (lv-LV)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent ir Viktora Elofsona PicoTorrent pārnesums uz Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.4.7
+Versija 0.4.8
 
-- Jaunums: logā „Pievienot torrentu“ katrai mapei ir sava izvēles rūtiņa, kas atzīmē vai noņem atzīmi visam tās saturam, ieskaitot apakšmapes, un pogas „Visi“ un „Nav“ to pašu dara visam torrentam. Mape, kurā atzīmēti tikai daži faili, rāda rūtiņu ar svītriņu.
-- Jaunums: neobligāta ar qBittorrent saderīga tīmekļa API, lai Sonarr, Radarr un citi qBittorrent paredzēti rīki varētu vadīt NanoTorrent. To ieslēdz logā „Konfigurācija“, sadaļā „Tīmekļa saskarne“.
-- Labojumi: kolonnas „Devēji“ un „Iesaistītie“ tagad iekavās rāda kopējo skaitu, ko ziņo izsekotāji; ar failu prioritātēm iestatītā secība saglabājas, kad torrents tiek pauzēts un atkal palaists; un, atverot „Konfigurācija“ otrreiz, kamēr tā jau ir atvērta, nesaglabātās izmaiņas vairs netiek zaudētas.
-- Labojumi: mainot valodu, tagad tiek pārzīmēti visi atvērtie logi, un IP filtra fails, kura ceļā ir atstarpe, # vai %, tagad tiek ielādēts.
-- Drošība: tīmekļa saskarne izmanto atjauninātu HTTP bibliotēku, kas labo to, kā tā nolasa nepareizi veidotu pieprasījumu.
-- Noņemts: komandrindas opcija --webui-set. To pašu dara --set web-bind, web-port, web-username un citi web-* iestatījumi.
+- Jaunums: logs „Pievienot torrentu“ var ielikt torrentu rindas sākumā vai apturēt to, tiklīdz saņemti metadati vai pārbaudīti faili, un rāda, cik vietas ir brīvs diskā, kurā tas tiek saglabāts.
+- Jaunums: labā klikšķa izvēlnes vienums „Pārdēvēt“ dod torrentam savu nosaukumu un var atbilstoši pārdēvēt arī mapi, kurā ir tā faili.
+- Jaunums: iespēja rādīt lejupielādes un augšupielādes ātrumu virsrakstjoslā, un logs tagad atveras tādā izmērā un vietā, kāds tas bija aizverot.
+- Jaunums: „Pievienot magnet saites“ aizpildās pats, ja starpliktuvē ir magnet saite.
+- Labojumi: ar tumšo motīvu arī loga virsrakstjosla tagad ir tumša.
+- Drošība: ar qBittorrent saderīgā tīmekļa API tagad bloķēšanas skaitā ieskaita arī vienlaikus sūtītus pieteikšanās mēģinājumus un droši apstrādā pārāk lielas augšupielādes un tīmekļa avotu atbildes.
+- Atjaunināts: lejupielādes dzinējs un visi pārējie komponenti. Iesaistītie, kuru savienojums pienāk pa daļām, kā bieži notiek aiz starpniekserveriem, tagad var pieslēgties.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

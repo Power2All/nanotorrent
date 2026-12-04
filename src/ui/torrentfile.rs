@@ -149,9 +149,29 @@ pub fn parse_magnet_links(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The magnet links in what was copied, for filling the Add magnet box when
+/// it opens. Stricter than [`parse_magnet_links`]: only `magnet:` lines naming
+/// a hash this can read, never a bare 40-character string - from a clipboard
+/// that could be anything.
+pub fn clipboard_magnets(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| crate::bittorrent::v2::magnet_hashes(l).wire_id().is_some())
+        .map(str::to_owned)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_readable_magnet_links_come_off_the_clipboard() {
+        let hash = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+        let copied = format!("see magnet:?xt=urn:btih:{hash}\nmagnet:?xt=urn:btih:{hash}&dn=x\n{hash}\nmagnet:?dn=nohash");
+        assert_eq!(clipboard_magnets(&copied), [format!("magnet:?xt=urn:btih:{hash}&dn=x")]);
+        assert!(clipboard_magnets("hello").is_empty());
+    }
 
     /// Minimal single-file v1 metainfo, built by hand so the test does not
     /// depend on a fixture file.

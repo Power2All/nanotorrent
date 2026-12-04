@@ -27,7 +27,7 @@ ignore = [
     #
     # There is also nowhere to go: the fix is ringbuf >= 0.5.2, a semver break
     # that librqbit-utp does not take, and utp is a crates.io dependency of the
-    # vendored engine rather than vendored itself. Last checked 2026-10-06:
+    # vendored engine rather than vendored itself. Last checked 2026-12-04:
     # librqbit-utp 0.7.0 is still the newest release, on ringbuf ^0.4.7.
     #
     # REVISIT when librqbit-utp ships a release on ringbuf 0.5 - or if its ring
@@ -41,7 +41,6 @@ ignore = [
 #
 #   bincode     - build time only, inside Slint's UI compiler (via
 #                 typed-index-collections); it is not in the binary.
-#   smartstring - Rhai, the plugin language.
 #   ttf-parser  - Slint's font handling.
 #   zvariant, zvariant_derive, zbus_names - the D-Bus stack (zbus) under
 #                 Slint's Linux accessibility and notify-rust's notifications.

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Malti (Malta) - Partner Center: Maltese (Malta) (mt-MT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verżjoni 0.4.7
+Verżjoni 0.4.8
 
-- Ġdid: fid-djalogu Żid, kull folder għandu l-kaxxa tal-għażla tiegħu li timmarka jew tneħħi l-marka minn kull ma fih, inklużi s-subfolders, u l-buttuni Kollox u Xejn jagħmlu l-istess għat-torrent kollu. Folder b’xi fajls biss immarkati juri kaxxa b’sing fiha.
-- Ġdid: API tal-web mhux obbligatorja u kompatibbli ma’ qBittorrent, biex Sonarr, Radarr u għodod oħra magħmula għal qBittorrent ikunu jistgħu jikkontrollaw NanoTorrent. Ixgħelha fil-Preferenzi, taħt Interfaċċa web.
-- Tiswijiet: il-kolonni Seeds u Peers issa juru d-daqs tas-swarm bejn parentesi, kif irrappurtat mit-trackers, l-ordni stabbilita bil-prijoritajiet tal-fajls tinżamm meta torrent jiġi ppawżjat u jerġa’ jinbeda, u l-ftuħ tal-Preferenzi għat-tieni darba waqt li jkunu diġà miftuħa ma jibqax jarmi l-bidliet mhux salvati.
-- Tiswijiet: il-bidla tal-lingwa issa terġa’ tpinġi kull djalogu miftuħ, u fajl tal-filtru IP li l-mogħdija tiegħu fiha spazju, # jew % issa jitgħabba.
-- Sigurtà: l-interfaċċja tal-web tuża librerija HTTP aġġornata, li tirranġa kif taqra talba mfassla ħażin.
-- Imneħħi: l-għażla tal-linja tal-kmand --webui-set. --set web-bind, web-port, web-username u l-issettjar l-ieħor web-* jagħmlu l-istess.
+- Ġdid: id-djalogu Żid jista’ jpoġġi torrent fil-bidu tal-kju jew iwaqqfu hekk kif tasal il-metadata tiegħu jew jiġu ċċekkjati l-fajls tiegħu, u juri kemm hemm spazju ħieles fid-diska fejn jissalva.
+- Ġdid: Ibdel l-isem fil-menu tal-klikk lemini jagħti lil torrent isem tiegħu, u jista’ jibdel ukoll l-isem tal-folder tal-fajls tiegħu biex jaqbel.
+- Ġdid: għażla biex jintwerew il-veloċitajiet tad-download u tal-upload fil-bar tat-titlu, u t-tieqa issa tiftaħ bid-daqs u l-pożizzjoni li kellha meta ngħalqet.
+- Ġdid: Żid links magnet jimtela waħdu meta jkun hemm link magnet fil-clipboard.
+- Tiswijiet: bit-tema skura, il-bar tat-titlu tat-tieqa issa jkun skur ukoll.
+- Sigurtà: l-API tal-web kompatibbli ma’ qBittorrent issa tgħodd it-tentattivi ta’ login mibgħuta f’daqqa lejn l-imblukkar, u timmaniġġja b’mod sigur uploads u tweġibiet ta’ web seed kbar wisq.
+- Aġġornat: il-magna tad-download u l-komponenti l-oħra kollha. Peers li l-konnessjoni tagħhom tasal biċċa biċċa, kif jiġri spiss wara proxy, issa jistgħu jikkonnettjaw.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

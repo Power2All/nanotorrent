@@ -314,7 +314,9 @@ pub fn download_complete(title: &str, name: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::TOAST_ICON_PNG;
+    // Read here rather than imported: the toast copy is configured out on
+    // macOS, and the packaging check below applies there too.
+    const TOAST_ICON_PNG: &[u8] = include_bytes!("../../res/app-256.png");
 
     /// Read a PNG's dimensions out of its IHDR, which is at a fixed offset:
     /// 8-byte signature, 4-byte chunk length, the tag, then width and height

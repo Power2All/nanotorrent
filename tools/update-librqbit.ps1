@@ -39,7 +39,7 @@ New-Item -ItemType Directory -Path $work | Out-Null
 # --- 2. Download and extract both published crates --------------------------
 # A .crate is a tar.gz; Windows 10+ ships bsdtar.
 # librqbit-dualstack-sockets is versioned SEPARATELY from the librqbit family
-# (0.7.0, not 9.0.1), so it is re-vendored by hand rather than by -Version.
+# (0.7.0, not 9.1.0), so it is re-vendored by hand rather than by -Version.
 foreach ($crate in @("librqbit", "librqbit-tracker-comms", "librqbit-peer-protocol")) {
     $crateFile = Join-Path $work "$crate.crate"
     Invoke-WebRequest "https://static.crates.io/crates/$crate/$crate-$Version.crate" `

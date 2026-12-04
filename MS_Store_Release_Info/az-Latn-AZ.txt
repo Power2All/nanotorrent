@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Azərbaycan dili (Azərbaycan) - Partner Center: Azerbaijani (Azerbaijan) (az-Latn-AZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.4.7
+Versiya 0.4.8
 
-- Yeni: «Torrent əlavə et» pəncərəsində hər qovluğun öz qeyd xanası var; o, alt qovluqlar da daxil olmaqla içindəki hər şeyi işarələyir və ya işarəni götürür, «Hamısı» və «Heç biri» düymələri isə bütün torrent üçün eyni işi görür. Fayllarının yalnız bir qismi işarələnmiş qovluq tireli xana ilə göstərilir.
-- Yeni: qBittorrent ilə uyğun gələn ixtiyari veb API; onun sayəsində Sonarr, Radarr və qBittorrent üçün hazırlanmış digər alətlər NanoTorrent-i idarə edə bilər. Onu «Nizamlamalar» bölməsində, «Veb interfeys» altında yandırın.
-- Düzəlişlər: «Paylaşanlar» və «Həmyaşıdlar» sütunları indi izləyicilərin bildirdiyi kimi sürünün ölçüsünü mötərizədə göstərir, fayl prioritetləri ilə təyin edilən sıra torrent fasilə verilib yenidən başladılanda qorunur, «Nizamlamalar» açıq ikən onu ikinci dəfə açmaq isə artıq yadda saxlanılmamış dəyişiklikləri itirmir.
-- Düzəlişlər: dili dəyişmək indi bütün açıq dialoq pəncərələrini yenidən çəkir, yolunda boşluq, # və ya % olan IP süzgəci faylı isə indi yüklənir.
-- Təhlükəsizlik: veb interfeys yenilənmiş HTTP kitabxanasından istifadə edir və bu, onun səhv formalaşmış sorğunu oxuma qaydasını düzəldir.
-- Silindi: --webui-set komanda sətri seçimi. --set web-bind, web-port, web-username və digər web-* ayarları eyni işi görür.
+- Yeni: «Torrent əlavə et» pəncərəsi torrenti növbənin ən yuxarısına qoya və ya metadatası gələn, yaxud faylları yoxlanılan kimi onu dayandıra bilər, həmçinin saxladığı diskdə nə qədər boş yer olduğunu göstərir.
+- Yeni: sağ klik menyusundakı «Adını dəyiş» torrentə öz adını verir və fayllarının olduğu qovluğun adını da uyğun olaraq dəyişə bilər.
+- Yeni: endirmə və göndərmə sürətlərini başlıq zolağında göstərmək üçün seçim; pəncərə isə indi bağlandığı andakı ölçü və mövqedə açılır.
+- Yeni: mübadilə buferində magnet keçidi olanda «Magnet keçidləri əlavə et» özü doldurulur.
+- Düzəlişlər: qaranlıq mövzuda pəncərənin başlıq zolağı da indi qaranlıqdır.
+- Təhlükəsizlik: qBittorrent ilə uyğun veb API indi eyni anda göndərilən giriş cəhdlərini də bloklama limitinə hesablayır, həddən artıq böyük yükləmələri və veb sid cavablarını təhlükəsiz emal edir.
+- Yeniləndi: endirmə mühərriki və bütün digər komponentlər. Bağlantısı hissə-hissə gələn həmyaşıdlar, proksilərin arxasında tez-tez olduğu kimi, indi qoşula bilir.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

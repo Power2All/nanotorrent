@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.7 - Microsoft Store listing
+NanoTorrent 0.4.8 - Microsoft Store listing
 Language: Gaeilge (Éire) - Partner Center: Irish (Ireland) (ga-IE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,14 +28,15 @@ Is leagan Rust de PicoTorrent le Viktor Elofsson é NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Leagan 0.4.7
+Leagan 0.4.8
 
-- Nua: sa bhosca dialóige “Cuir torrentanna leis”, tá a ticbhosca féin ag gach fillteán a chuireann tic le gach rud atá ann, fofhillteáin san áireamh, nó a bhaineann an tic díobh, agus déanann na cnaipí “Gach rud” agus “Faic” an rud céanna don torrent ar fad. Taispeánann fillteán nach bhfuil tic ach le cuid dá chomhaid bosca le fleiscín ann.
-- Nua: API gréasáin roghnach atá comhoiriúnach le qBittorrent, ionas gur féidir le Sonarr, Radarr agus uirlisí eile a rinneadh do qBittorrent NanoTorrent a rialú. Cuir ar siúl é in “Sainroghanna”, faoi “Comhéadan gréasáin”.
-- Ceartúcháin: taispeánann na colúin “Síolaitheoirí” agus “Piaraí” méid an tsaithe idir lúibíní anois, de réir mar a thuairiscíonn na rianaitheoirí é; coinnítear an t-ord a shocraítear le tosaíochtaí comhad nuair a chuirtear torrent ar sos agus nuair a thosaítear arís é; agus ní chailltear athruithe nár sábháladh a thuilleadh nuair a osclaítear “Sainroghanna” an dara huair agus é oscailte cheana.
-- Ceartúcháin: nuair a athraítear an teanga, atarraingítear gach bosca dialóige oscailte anois, agus luchtaítear anois comhad scagaire IP a bhfuil spás, # nó % ina chonair.
-- Slándáil: úsáideann an comhéadan gréasáin leabharlann HTTP nuashonraithe, a cheartaíonn an chaoi a léann sé iarratas míchumtha.
-- Bainte: an rogha líne ordaithe --webui-set. Déanann --set web-bind, web-port, web-username agus na socruithe web-* eile an rud céanna.
+- Nua: is féidir leis an mbosca “Cuir torrentanna leis” torrent a chur ag barr na scuaine, nó é a stopadh nuair a bhíonn a mheiteashonraí faighte nó a chomhaid seiceáilte, agus taispeánann sé an spás saor ar an diosca a sábháiltear air.
+- Nua: tugann “Athainmnigh” sa roghchlár deaschliceála a ainm féin do thorrent, agus is féidir leis an fillteán ina bhfuil a chomhaid a athainmniú dá réir.
+- Nua: rogha chun na luasanna íoslódála agus uaslódála a thaispeáint sa bharra teidil, agus osclaíonn an fhuinneog anois ag an méid agus ag an ionad a bhí aici nuair a dúnadh í.
+- Nua: líontar “Cuir naisc magnet leis” go huathoibríoch nuair atá nasc magnet ar an ngearrthaisce.
+- Ceartúcháin: leis an téama dorcha, tá barra teidil na fuinneoige dorcha freisin anois.
+- Slándáil: áiríonn an API gréasáin atá comhoiriúnach le qBittorrent iarrachtaí logála isteach a sheoltar d’aon iarraidh i dtreo a ghlasála anois, agus láimhseálann sé uaslódálacha rómhóra agus freagraí síol gréasáin go sábháilte.
+- Nuashonraithe: an t-inneall íoslódála agus gach comhpháirt eile. Is féidir le piaraí a dtagann a nasc ina phíosaí, rud atá coitianta taobh thiar de sheachfhreastalaithe, ceangal anois.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

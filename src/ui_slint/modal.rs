@@ -79,6 +79,92 @@ fn enable_native(window: &MainWindow, enabled: bool) {
     }
 }
 
+/// The app's theme for winit: `None` follows the system. 0 system, 1 dark, 2 light.
+#[cfg(any(windows, target_os = "macos"))]
+static THEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+#[cfg(any(windows, target_os = "macos"))]
+fn winit_theme() -> Option<slint::winit_030::winit::window::Theme> {
+    use slint::winit_030::winit::window::Theme;
+    match THEME.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => Some(Theme::Dark),
+        2 => Some(Theme::Light),
+        _ => None,
+    }
+}
+
+/// Pick Slint's backend now, with every window it creates born in the app's
+/// theme (see `theme_title_bar`). Honours `SLINT_BACKEND`, which is how the
+/// renderer choice reaches it. Once per process; a second call - or one after
+/// a test has installed its own platform - finds one set and changes nothing.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn install_backend() {
+    if let Err(e) = slint::BackendSelector::new()
+        .with_winit_window_attributes_hook(|attrs| attrs.with_theme(winit_theme()))
+        .select()
+    {
+        tracing::debug!("Slint backend not installed here: {e}");
+    }
+}
+
+/// Give a window's title bar - and every window created after it - the app's
+/// theme rather than the system's.
+///
+/// Windows draws the title bar itself and paints it light unless told
+/// otherwise, so with NanoTorrent set to Dark every window had a white strip
+/// across the top. `theme_id` is the setting: "dark", "light", or "system".
+///
+/// Through winit rather than DwmSetWindowAttribute: winit owns that state and
+/// re-applies the system theme on every WM_SETTINGCHANGE unless the window was
+/// created with a theme of its own - which the hook in `install_backend` gives
+/// it. `set_theme` covers a window that already exists.
+/// ponytail: a window that was born "system" and is switched to light or dark
+/// while open can drift back on a settings broadcast; restart fixes it.
+///
+/// macOS the same way: winit sets the window's NSAppearance, so the title
+/// bar - and Slint's palette, which follows the window's theme - match the
+/// setting rather than System Settings.
+///
+/// A no-op on Linux: the window manager draws the decorations there, and has
+/// no per-window say in their colour.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+pub fn theme_title_bar<T: ComponentHandle>(window: &T, theme_id: &str) {
+    remember_theme(theme_id);
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        use slint::winit_030::WinitWindowAccessor;
+        window.window().with_winit_window(|w| w.set_theme(winit_theme()));
+    }
+}
+
+/// The theme windows created from now on are born in; see `theme_title_bar`.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+pub fn remember_theme(theme_id: &str) {
+    #[cfg(any(windows, target_os = "macos"))]
+    THEME.store(
+        match theme_id {
+            "dark" => 1,
+            "light" => 2,
+            _ => 0,
+        },
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+/// Minimise a window that was just shown. Slint creates the native window
+/// when its event loop gets there, which can be after `show()` returned, and
+/// drops a minimise asked for before then ("winit is missing attributes"), so
+/// this waits for it - 50 tries of 20 ms.
+pub fn minimize_once_created<T: ComponentHandle + 'static>(weak: slint::Weak<T>, tries: u32) {
+    use slint::winit_030::WinitWindowAccessor;
+    let Some(c) = weak.upgrade() else { return };
+    if c.window().with_winit_window(|w| w.set_minimized(true)).is_none() && tries > 0 {
+        slint::Timer::single_shot(std::time::Duration::from_millis(20), move || {
+            minimize_once_created(weak, tries - 1)
+        });
+    }
+}
+
 /// The Win32 handle behind a Slint window, or `None` before it is shown.
 #[cfg(windows)]
 fn hwnd<T: ComponentHandle>(component: &T) -> Option<winapi::shared::windef::HWND> {

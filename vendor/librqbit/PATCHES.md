@@ -1,7 +1,7 @@
 # NanoTorrent patches on librqbit
 
-Currently vendored: **librqbit 9.0.1**, **librqbit-tracker-comms 9.0.1**,
-**librqbit-peer-protocol 9.0.1** and **librqbit-dualstack-sockets 0.7.0**.
+Currently vendored: **librqbit 9.1.0**, **librqbit-tracker-comms 9.1.0**,
+**librqbit-peer-protocol 9.1.0** and **librqbit-dualstack-sockets 0.7.0**.
 
 The first three share librqbit's version number; the sockets crate is
 versioned separately and moves on its own schedule.
@@ -445,7 +445,7 @@ same conclusion a round trip earlier, without needing a bitfield at all.
 
 Applies to **`vendor/librqbit-dualstack-sockets`**, a fourth vendored crate -
 and note it is versioned separately from the librqbit family (0.7.0, not
-9.0.1), so `update-librqbit.ps1 -Version` does not cover it.
+9.1.0), so `update-librqbit.ps1 -Version` does not cover it.
 
 On Windows a UDP socket that provokes an ICMP error fails the **next**
 `recv_from` with a connection error, on a connectionless socket. Unix does not
@@ -787,6 +787,22 @@ the job itself - that is how 0010 and 0011 were retired. Then regenerate the
 rewriting the paths to `a/` and `b/`. Remember that the patches are sequential:
 regenerating one means diffing against the state after its predecessor, not
 against pristine.
+
+**9.0.1 → 9.1.0 (NanoTorrent 0.4.8).** Re-cut by rebasing the patches, one
+commit each, from pristine 9.0.1 onto pristine 9.1.0 and diffing each commit
+again - a three-way merge, where plain `git apply` reported 21 of 30 failing
+because each failure cascades into everything after it. Four real conflicts,
+all neighbouring additions, and one API change:
+
+- 0019: upstream fixed the incoming handshake path to read the *peer's*
+  handshake for the extension bits instead of our own, renaming ours to
+  `my_handshake`. The v2 bit now sets on `my_handshake`.
+- 0010: 9.1.0 caches a per-peer `seeder` flag that must be refreshed on every
+  bitfield change, so `update_bitfield` takes the piece count. BEP 6 `have
+  all`/`have none` passes it.
+- 0021's file had been a diff against an earlier revision of itself since it
+  was committed, so the chain could not be replayed past 0020 even on 9.0.1.
+  It was recovered as the vendored tree minus 0022-0026, reverse-applied.
 
 Long term these should be submitted upstream as PRs so this folder can be
 deleted again. 0006 and 0007 are ordinary bug fixes and should go first.

@@ -31,7 +31,10 @@ export component AboutDialog inherits Dialog {
     // Scrolls rather than clipping when the clamp above wins on a
     // screen too short for the content.
     ScrollView {
-        vertical-scrollbar-policy: as-needed;
+        // Only when the screen clamp above actually cut the window short:
+        // sized to its content, it fits, and as-needed still drew a bar
+        // over a sub-pixel of rounding.
+        vertical-scrollbar-policy: body.preferred-height > Screen.limit ? ScrollBarPolicy.as-needed : ScrollBarPolicy.always-off;
         body := VerticalLayout {
             padding: 20px;
             spacing: 8px;
@@ -98,6 +101,9 @@ export component AboutDialog inherits Dialog {
             Text {
                 text: L.s(L.revision, "app_description");
                 font-size: 13px;
+                // Wraps: unwrapped, a wider font or a longer translation
+                // outgrows the window and the ScrollView draws a sideways bar.
+                wrap: word-wrap;
                 color: Palette.foreground;
             }
 
@@ -125,6 +131,9 @@ export component AboutDialog inherits Dialog {
             Text {
                 text: L.s(L.revision, "app_credit");
                 font-size: 12px;
+                // Wraps: unwrapped, a wider font or a longer translation
+                // outgrows the window and the ScrollView draws a sideways bar.
+                wrap: word-wrap;
                 color: #888;
             }
 

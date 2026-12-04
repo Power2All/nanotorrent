@@ -33,17 +33,17 @@ use crate::core::environment::Environment;
 const PATIENCE: Duration = Duration::from_secs(30);
 
 /// One isolated session and the folders it owns.
-struct Live {
+pub(crate) struct Live {
     /// `None` only between the two halves of [`Live::restart`].
-    session: Option<Session>,
-    db: Arc<Database>,
+    pub(crate) session: Option<Session>,
+    pub(crate) db: Arc<Database>,
     cfg: Configuration,
     env: Environment,
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 impl Live {
-    fn start(tag: &str) -> Live {
+    pub(crate) fn start(tag: &str) -> Live {
         let root = std::env::temp_dir().join(format!("nt-live-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("data")).unwrap();
@@ -69,12 +69,12 @@ impl Live {
         }
     }
 
-    fn s(&self) -> &Session {
+    pub(crate) fn s(&self) -> &Session {
         self.session.as_ref().unwrap()
     }
 
     /// Where test data lives - also the default save path.
-    fn data(&self) -> PathBuf {
+    pub(crate) fn data(&self) -> PathBuf {
         self.root.join("data")
     }
 
@@ -137,7 +137,7 @@ impl Live {
     /// Add `bytes` the way the window's Add dialog does, and return the hash
     /// the session announced it under. For a v2-only torrent that is the hash
     /// the engine drives it by, which is what every other call takes.
-    fn add(&self, bytes: Vec<u8>, save_path: &Path, start: bool) -> String {
+    pub(crate) fn add(&self, bytes: Vec<u8>, save_path: &Path, start: bool) -> String {
         let events = self.s().subscribe();
         assert!(
             self.s().add_torrent(
@@ -147,6 +147,7 @@ impl Live {
                     start_torrent: start,
                     only_files: None,
                     label_id: None,
+                    ..Default::default()
                 },
             ),
             "the add was refused before the engine saw it"
@@ -163,7 +164,7 @@ impl Live {
     /// Make a torrent of `source` and add it, saved where the data already
     /// is - the create dialog's "add to session" - then wait for the engine
     /// to verify it and start seeding.
-    fn seed(&self, source: &Path, version: TorrentVersion) -> String {
+    pub(crate) fn seed(&self, source: &Path, version: TorrentVersion) -> String {
         let bytes = make(source, version);
         let hash = self.add(bytes, source.parent().unwrap(), true);
         self.wait(&hash, "the data to verify and seed", |t| {
@@ -232,14 +233,14 @@ fn copy_tree(from: &Path, to: &Path) {
 }
 
 /// A three-file folder, nested, with sizes that do not line up with a piece.
-fn folder(at: &Path) -> PathBuf {
+pub(crate) fn folder(at: &Path) -> PathBuf {
     put(&at.join("a.bin"), 40_000, 1);
     put(&at.join("sub/b.bin"), 70_001, 2);
     put(&at.join("sub/c.bin"), 5, 3);
     at.to_path_buf()
 }
 
-fn make(source: &Path, version: TorrentVersion) -> Vec<u8> {
+pub(crate) fn make(source: &Path, version: TorrentVersion) -> Vec<u8> {
     build(&CreateInput {
         source: source.to_path_buf(),
         version,
@@ -497,4 +498,41 @@ fn set_location_finds_data_moved_by_hand() {
         !live.data().join("new-home/a.bin").exists(),
         "files were created in the folder above instead of the data being found"
     );
+}
+
+/// Renaming a torrent's folder moves the data out from under the engine and
+/// back: the torrent comes back complete and still paused at the new path, a
+/// name already taken is refused without touching anything, and a torrent
+/// pointed at a folder not named after it has nothing to rename.
+#[test]
+fn renaming_the_folder_keeps_the_data() {
+    let live = Live::start("rename");
+    let source = folder(&live.data().join("before"));
+    let hash = live.seed(&source, TorrentVersion::V1);
+    live.s().pause(&hash);
+    live.wait(&hash, "the pause", |t| t.paused);
+
+    live.s().rename(&hash, "after");
+    let renamed = live.s().rename_folder(&hash, "after").expect("the folder renames");
+    assert_eq!(renamed, live.data().join("after"));
+    assert!(!source.exists(), "the old folder is still there");
+    let t = live.wait(&hash, "the renamed data to verify", |t| {
+        Path::new(&t.save_path) == renamed && t.progress >= 1.0 && t.state != State::CheckingFiles
+    });
+    assert!(t.paused, "renaming the folder started a paused torrent");
+    assert_eq!(t.name, "after");
+
+    std::fs::create_dir(live.data().join("taken")).unwrap();
+    assert!(live.s().rename_folder(&hash, "taken").is_err());
+    assert!(renamed.join("a.bin").exists(), "a refused rename moved the data");
+
+    // Shown under another name now, but the folder holds only the torrent's
+    // files, so it is still the torrent's own.
+    live.s().rename(&hash, "something else");
+    assert_eq!(live.s().rename_folder_target(&hash), Some(renamed.clone()));
+
+    // Named after neither, with something else in it - the shape of a shared
+    // folder Set Location pointed the torrent at. Not the torrent's to rename.
+    std::fs::write(renamed.join("notes.txt"), b"mine").unwrap();
+    assert!(live.s().rename_folder_target(&hash).is_none());
 }

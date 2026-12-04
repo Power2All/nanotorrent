@@ -1,3 +1,5 @@
+diff --git a/src/bind_device.rs b/src/bind_device.rs
+index 44e4256..31ba302 100644
 --- a/src/bind_device.rs
 +++ b/src/bind_device.rs
 @@ -2,7 +2,11 @@
@@ -130,6 +132,8 @@
      }
  }
  
+diff --git a/src/connect.rs b/src/connect.rs
+index 61badbd..5f29423 100644
 --- a/src/connect.rs
 +++ b/src/connect.rs
 @@ -31,7 +31,29 @@ pub async fn tcp_connect<'a>(
@@ -163,6 +167,8 @@
          #[cfg(not(windows))]
          sref.set_reuse_port(true).map_err(Error::ReusePort)?;
          sref.set_reuse_address(true).map_err(Error::ReuseAddress)?;
+diff --git a/src/socket.rs b/src/socket.rs
+index 19d38a6..3d7d328 100644
 --- a/src/socket.rs
 +++ b/src/socket.rs
 @@ -85,6 +85,29 @@ impl<S> MaybeDualstackSocket<S> {

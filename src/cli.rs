@@ -80,6 +80,11 @@ pub struct Setting {
 
 const THEMES: &[&str] = &["system", "light", "dark"];
 const CLOSE_ACTIONS: &[&str] = &["ask", "minimize", "exit"];
+/// How the window is drawn - see `ui.renderer`.
+pub(crate) const RENDERERS: &[&str] = &["cpu", "gpu"];
+
+/// How a start at login shows itself - see `ui.startup_window`.
+pub(crate) const STARTUP_WINDOWS: &[&str] = &["normal", "minimized", "tray"];
 const TLS_MODES: &[&str] = &["self-signed", "custom", "off"];
 /// What happens to a torrent that has met its share limit. Pause is first
 /// because it is the default, and the only one that destroys nothing.
@@ -121,6 +126,10 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "confirm-tracker-change", key: "ui.confirm_tracker_change", section: "general", kind: Kind::Bool },
     Setting { name: "tray-icon", key: "show_in_notification_area", section: "general", kind: Kind::Bool },
     Setting { name: "minimize-to-tray", key: "minimize_to_notification_area", section: "general", kind: Kind::Bool },
+    Setting { name: "speed-in-title", key: "ui.speed_in_title", section: "general", kind: Kind::Bool },
+    Setting { name: "start-with-system", key: "ui.autostart", section: "general", kind: Kind::Bool },
+    Setting { name: "startup-window", key: "ui.startup_window", section: "general", kind: Kind::Choice(STARTUP_WINDOWS) },
+    Setting { name: "renderer", key: "ui.renderer", section: "general", kind: Kind::Choice(RENDERERS) },
     Setting { name: "notify-complete", key: crate::core::toast::ENABLED_KEY, section: "general", kind: Kind::Bool },
     Setting { name: "check-updates", key: "update_checks.enabled", section: "general", kind: Kind::Bool },
     // No `update-url`: see `updatechecker::RELEASES_URL` for why the endpoint
