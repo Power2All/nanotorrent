@@ -41,9 +41,11 @@ here is drawn by Slint, so it is the same window on Windows, Linux and macOS.
 | <img src="images/02-main-window-light.webp" alt="The light theme"> | <img src="images/03-details-files.webp" alt="The Files tab"> |
 | **Light theme.** Follows the OS by default, or is pinned in Preferences. The toolbar glyphs are drawn rather than shipped as images, so one set works on both. | **Details ▸ Files.** Per-file size, progress and an include toggle, as a tree for multi-file torrents. Peers and Trackers sit beside it. |
 | <img src="images/04-preferences.webp" alt="Preferences"> | <img src="images/07-web-preferences.webp" alt="The web interface's Preferences drawer"> |
-| **Preferences.** Six tabs, applied live on OK - the session is rebuilt rather than requiring a restart. | **The same settings, remotely.** The web interface's drawer is generated from the command line's settings registry, so all three surfaces share one list and one validator. |
+| **Preferences.** Ten tabs - General, Downloads, Speed, Queue and seeding, Connection, Proxy, Web interface, Plugins, Labels and filters, and Database - applied live on OK: the session is rebuilt rather than requiring a restart. The renderer is the exception and is marked as such. | **The same settings, remotely.** The web interface's drawer is generated from the command line's settings registry, so all three surfaces share one list and one validator. |
 | <img src="images/05-web-interface-dark.webp" alt="The web interface, dark"> | <img src="images/06-web-interface-light.webp" alt="The web interface, light"> |
 | **Web interface.** An authenticated HTTPS remote: add, watch, pause, resume, remove, set a location, order the queue, and a per-torrent panel for files, trackers, tags and share limits. | **It follows the theme too**, and renders in the configured language. |
+| <img src="images/08-add-torrent.webp" alt="The Add torrent dialog"> |  |
+| **Adding a torrent.** Where to save it, whether to start it or put it at the top of the queue, when to stop it, and the free space on that disk - then which files to include. |  |
 
 <sub>The torrents shown are Linux distribution images, used as sample data.</sub>
 
@@ -952,8 +954,29 @@ fixes what a security pass over the network-facing code turned up.
   - A GPU renderer, opt-in (`ui.renderer`, `--renderer cpu|gpu`); see
     *Rendering*.
 - `cargo test window_screenshots -- --ignored` draws every window offscreen
-  into `images/tests/` (see `docs/BUILDING.md`). Writing it turned up nothing
-  broken in the new dialogs, but it is how they were checked.
+  into `images/tests/` (see `docs/BUILDING.md`), and Actions > Visual check
+  (`.github/workflows/visual.yml`) runs it on Windows, Linux and macOS and
+  photographs the real window on each runner's desktop, uploading both as
+  artifacts. What those turned up:
+  - The unsorted list came out of librqbit's `HashMap` in a different order
+    on every start; `Session::torrents` now returns it in queue order.
+  - Dialogs sized to their content still drew a scrollbar over a sub-pixel of
+    rounding; the bar now appears only when the screen clamp cut the window
+    short. About's description and credit wrap instead of pushing out a
+    sideways bar under wider fonts, and the Preferences caption column is
+    220px, not 190, so the longest English captions fit with DejaVu.
+  - The test target did not compile on macOS: the icon-size test imported a
+    constant `toast.rs` configures out there.
+- Tested by hand on a Windows 11 VM, which found three more:
+  - Renaming the folder after the display name meant the folder no longer
+    matched the name it was looked up by. The folder goes first now, and one
+    that holds nothing but the torrent's own files counts as its own, so a
+    torrent renamed once stays renameable.
+  - The light theme still got a dark title bar: winit re-applies the system
+    theme unless the window was created with one, hence the attributes hook.
+  - Start minimized did nothing: Slint creates the native window lazily and
+    its `set_minimized` before then is a no-op, so the minimize now waits for
+    the window to exist (`modal::minimize_once_created`).
 
 **v0.4.7** gives the Add dialog's folders a checkbox (issue #31), adds an
 optional qBittorrent-compatible API, fixes five quiet bugs and removes about

@@ -242,7 +242,7 @@ on the machine after the first sign-in. The workflow and this script run the
 same sequence and share both `store-whatsnew.ps1` and `store-images.ps1`, so a
 listing that submits from one submits from the other. Pass `-KeepScreenshots`
 to leave the images alone - worth it for a submission that is only a rebuild,
-since replacing them sends seven pictures back through certification.
+since replacing them sends eight pictures back through certification.
 
 ### From Linux
 
@@ -410,7 +410,7 @@ It also checks the images before any of that — PNG, at least 1366×768, under
 later that names the file and nothing else. `.webp` is ignored: the Store does
 not take it, and `images/` holds both.
 
-The same seven screenshots go to every language. If one ever needs its own —
+The same eight screenshots go to every language. If one ever needs its own —
 a localised window — that is when `MS_Store_Release_Info` would grow an image
 list per language and this script would read that instead of the folder.
 

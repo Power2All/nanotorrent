@@ -92,6 +92,10 @@
       <image>https://raw.githubusercontent.com/Power2All/nanotorrent/master/images/05-web-interface-dark.png</image>
       <caption>The web interface, for controlling it from another device</caption>
     </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Power2All/nanotorrent/master/images/08-add-torrent.png</image>
+      <caption>Adding a torrent: where it goes, the queue, a stop condition and the free space</caption>
+    </screenshot>
   </screenshots>
 
   <releases>
@@ -99,6 +103,7 @@
       <description>
         <p>The Add dialog can put a torrent at the top of the queue, stop it once its metadata has arrived or its files are checked, and shows the free space on the target disk. Add magnet link fills itself in from the clipboard.</p>
         <p>Torrents can be renamed from the right-click menu, along with their folder. NanoTorrent can start when you log in - shown, minimized or in the notification area only - can show the transfer speeds in the title bar, and remembers the window's size and position. The window can optionally be drawn on the GPU.</p>
+        <p>The torrent list keeps queue order until a column is sorted, instead of a different order on every start, and the About and Preferences windows no longer cut text short with wider fonts.</p>
         <p>The download engine is updated: peers that send their first message in several parts can connect, and a piece is no longer downloaded twice when its file is ticked again while the piece is being checked.</p>
         <p>Security fixes for the web interface's qBittorrent-compatible API and for web seeds, and updated components throughout.</p>
       </description>
