@@ -81,6 +81,8 @@ const MIGRATIONS: &[(&str, &str)] = &[
     migration!("20261204020000_renderer"),
     migration!("20261205000000_state_colors"),
     migration!("20261205010000_incomplete_extension"),
+    migration!("20261205020000_quote_choice_defaults"),
+    migration!("20261205030000_state_color_choices"),
 ];
 
 /// The settings database, open.
@@ -778,6 +780,27 @@ mod tests {
     /// they became constants. The settings inherited from PicoTorrent are left
     /// out on purpose - most configure libtorrent and mean nothing here, but
     /// the original client still reads them from a database this build shares.
+    /// Every default is JSON, or empty for "unset": the reader parses it, and a
+    /// bare word - 'normal' rather than '"normal"' - reads back as nothing.
+    /// ui.startup_window and ui.renderer shipped like that in 0.4.8.
+    #[test]
+    fn every_setting_default_parses() {
+        let db = Database::open_in_memory().unwrap();
+        db.migrate().unwrap();
+        let rows: Vec<(String, String)> = db
+            .with(|c| {
+                let mut stmt = c.prepare("select key, coalesce(default_value, '') from setting")?;
+                let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                rows.collect()
+            })
+            .unwrap();
+        let bad: Vec<_> = rows
+            .iter()
+            .filter(|(_, v)| !v.is_empty() && serde_json::from_str::<serde_json::Value>(v).is_err())
+            .collect();
+        assert!(bad.is_empty(), "defaults that are not JSON: {bad:?}");
+    }
+
     #[test]
     fn every_setting_of_our_own_is_read_somewhere() {
         fn keys(db: &Database) -> std::collections::BTreeSet<String> {

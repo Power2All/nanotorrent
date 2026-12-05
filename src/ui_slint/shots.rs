@@ -321,7 +321,10 @@ fn script() {
         w.dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x as f32, 82.0) });
         pump(10);
     }
+    // Mid-drag: the caption follows the mouse and a line shows where it lands.
+    shoot(window.window(), "main-column-drag", Some(MAIN));
     w.dispatch_event(WindowEvent::PointerReleased { position: LogicalPosition::new(600.0, 82.0), button: PointerEventButton::Left });
+    assert!(window.global::<super::Cols>().get_drop_x() < 0.0, "the drop line stayed after letting go");
     pump(200);
     let order: Vec<i32> = slint::Model::iter(&window.global::<super::Cols>().get_order()).collect();
     assert_ne!(order.first(), Some(&0), "dragging the Name header did not move it: {order:?}");
@@ -362,6 +365,9 @@ fn script() {
     super::ask_keep_rename(&ui, &hash, "Old name", "Permission denied (os error 13)");
     shoot_slot(&ui.rename_prompt, "rename-folder-failed");
 
+    super::ask_restart(&ui, "cpu");
+    shoot_slot(&ui.restart_prompt, "restart-renderer");
+
     super::open_remove_prompt(&ui, None);
     shoot_slot(&ui.remove_dialog, "remove");
 
@@ -373,6 +379,40 @@ fn script() {
         pump(200);
         shoot(prefs.window(), &format!("preferences-{:02}", tab + 1), None);
     }
+    // The colour chooser, from the Downloading swatch on the General tab.
+    // Shot again first, for the window to take this tab's height - a popup is
+    // kept inside the window, and the last tab's is shorter.
+    prefs.set_current_tab(0);
+    pump(200);
+    shoot(prefs.window(), "preferences-01", None);
+    click(prefs.window(), LogicalPosition::new(266.0, 414.0), PointerEventButton::Left);
+    pump(200);
+    shoot(prefs.window(), "preferences-color-chooser", None);
+    // A swatch in the chooser fills in its code: the top-left one, dark red.
+    click(prefs.window(), LogicalPosition::new(264.0, 444.0), PointerEventButton::Left);
+    pump(200);
+    let picked = slint::Model::row_data(&prefs.get_state_color_texts(), 0).unwrap_or_default();
+    assert_eq!(picked, "#800000", "picking a colour did not fill in its code");
+    shoot(prefs.window(), "preferences-color-picked", None);
+    // Typed into the Seeding field: only "#" and hex digits get in.
+    click(prefs.window(), LogicalPosition::new(345.0, 456.0), PointerEventButton::Left);
+    pump(100);
+    for ch in "zz12AB#34gg56".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        prefs.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        prefs.window().dispatch_event(WindowEvent::KeyReleased { text });
+    }
+    pump(100);
+    let typed = slint::Model::row_data(&prefs.get_state_color_texts(), 1).unwrap_or_default();
+    assert_eq!(typed, "#12ab34", "the colour field let something other than # and hex digits in");
+    // A paste - several characters in one go - of a colour in another
+    // spelling replaces what is there.
+    let pasted: slint::SharedString = "rgb(163, 113, 247)".into();
+    prefs.window().dispatch_event(WindowEvent::KeyPressed { text: pasted.clone() });
+    prefs.window().dispatch_event(WindowEvent::KeyReleased { text: pasted });
+    pump(100);
+    let after = slint::Model::row_data(&prefs.get_state_color_texts(), 1).unwrap_or_default();
+    assert_eq!(after, "#a371f7", "a pasted colour did not replace the field");
     let _ = prefs.hide();
 
     window.invoke_action("about".into());

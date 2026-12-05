@@ -38,9 +38,26 @@ export global Screen {
 
 // What every dialog window shares: the app icon on its title bar, and the
 // palette's background behind its content.
+// Flipped from Rust (the modal poll in mod.rs) when a window's scale changes -
+// moved to a screen with another scaling. The Skia software renderer redraws
+// only what changed and keeps the rest of its last frame, drawn at the old
+// scale; this covers the whole window, so all of it is redrawn. Per window, as
+// every global is.
+export global Repaint {
+    in-out property <bool> flip;
+    in-out property <float> scale;
+}
+
 export component Dialog inherits Window {
     icon: @image-url("../../res/app-256.png");
     background: Palette.background;
+    // See Repaint. A 1/255 black wash is below what a screen shows, and a
+    // Rectangle takes no input; as MainWindow's repaint-all.
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Repaint.flip ? #00000001 : transparent;
+    }
 }
 
 // What a hover tip shows: one line of text in a bordered box. The content of
@@ -66,4 +83,43 @@ export component TipBox inherits Rectangle {
             max-width: root.wrap ? 320px : 100000px;
         }
     }
+}
+
+// The colour for each torrent state (TorrentStatus::state as an int: 1 error,
+// 2 checking, 3 and 4 downloading, 5 stopped, 6 seeding, 7 finished), as
+// qBittorrent's "Use different text colours for torrent states" (issue #44).
+// The built-in colours differ per theme; Preferences can set one of its own
+// per state, which Rust puts in `custom` and `overridden`.
+export global States {
+    in property <[color]> custom;
+    in property <[bool]> overridden;
+    pure function pick(dark: color, light: color) -> color {
+        Palette.color-scheme == ColorScheme.dark ? dark : light
+    }
+    public pure function default-ink(state: int) -> color {
+        if (state == 1) { return pick(#f85149, #d1242f); }
+        if (state == 2) { return pick(#d29922, #9a6700); }
+        if (state == 3 || state == 4) { return pick(#3fb950, #1a7f37); }
+        if (state == 5) { return pick(#8b949e, #656d76); }
+        if (state == 6) { return pick(#4493f8, #0969da); }
+        if (state == 7) { return pick(#a371f7, #8250df); }
+        return Palette.foreground;
+    }
+    public pure function ink(state: int) -> color {
+        return root.overridden[state] ? root.custom[state] : root.default-ink(state);
+    }
+}
+
+// Colours as "#a371f7" text, for Preferences' state colours - Slint cannot
+// convert between the two itself.
+export global ColorText {
+    pure callback is-color(string) -> bool;
+    pure callback parse(string) -> color;
+    pure callback hex(color) -> string;
+    /// What the field holds after an edit from the first text to the second:
+    /// a whole colour pasted in replaces it, anything else is kept to "#" and
+    /// hex digits, lowercased, at most 7.
+    pure callback after-edit(string, string) -> string;
+    /// The colour chooser's swatches, set from Rust: rows of 12.
+    in property <[color]> palette;
 }

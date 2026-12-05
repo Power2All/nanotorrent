@@ -50,7 +50,7 @@ pub fn sync(cfg: &Configuration) {
 /// The program a login should run: the AppImage when this is one - the
 /// executable inside it lives in a mount that is gone after a reboot - and
 /// this executable otherwise.
-fn program() -> anyhow::Result<std::path::PathBuf> {
+pub fn program() -> anyhow::Result<std::path::PathBuf> {
     if let Some(image) = std::env::var_os("APPIMAGE") {
         return Ok(image.into());
     }

@@ -115,6 +115,14 @@ fn select_default_renderer(cfg: Option<&crate::core::configuration::Configuratio
     modal::install_backend();
 }
 
+/// The renderer this run uses ("cpu" or "gpu"), when NanoTorrent picked it -
+/// unset when SLINT_BACKEND chose. Preferences compares a new choice with it.
+static RUNNING_RENDERER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Set when the user asked to restart; main.rs starts the new copy after this
+/// one has shut down.
+pub static RESTART: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn choose_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
     let choice = crate::RENDERER_FLAG
         .get()
@@ -135,6 +143,7 @@ fn choose_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
     } else {
         "winit-skia-software"
     };
+    let _ = RUNNING_RENDERER.set(if choice == "gpu" { choice } else { String::from("cpu") });
     tracing::info!("renderer: {backend}");
     // SAFETY: as above.
     unsafe { std::env::set_var("SLINT_BACKEND", backend) };
@@ -222,6 +231,8 @@ struct Ui {
     rename_dialog: RefCell<Option<RenameDialog>>,
     /// "The folder could not be renamed: keep the new name or go back?"
     rename_prompt: RefCell<Option<ConfirmDialog>>,
+    /// "Restart now?" after the renderer was changed in Preferences.
+    restart_prompt: RefCell<Option<ConfirmDialog>>,
     pico_dialog: RefCell<Option<PicoImportDialog>>,
     migrate_dialog: RefCell<Option<MigrateProgressDialog>>,
     /// True while a migration's torrents are still arriving. The per-add
@@ -461,6 +472,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         remove_dialog: RefCell::new(None),
         rename_dialog: RefCell::new(None),
         rename_prompt: RefCell::new(None),
+        restart_prompt: RefCell::new(None),
         pico_dialog: RefCell::new(None),
         migrate_dialog: RefCell::new(None),
         migrating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -553,6 +565,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     {
         let (w, u) = (window.as_weak(), ui.clone());
         let away = std::cell::Cell::new(true);
+        let scale = std::cell::Cell::new(window.window().scale_factor());
         modal_timer.start(
             slint::TimerMode::Repeated,
 			std::time::Duration::from_millis(100),
@@ -570,9 +583,12 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
                 // whatever had been behind it wherever nothing had changed.
                 // Slint has no public "repaint everything", so this flips a
                 // near-invisible full-window overlay (`repaint-all`).
+                // The same on a move to a screen with another scaling: the
+                // parts that had not changed stayed drawn at the old scale.
                 let handle = window.window();
                 let gone = handle.is_minimized() || !handle.is_visible();
-                if away.replace(gone) && !gone {
+                let rescaled = scale.replace(handle.scale_factor()) != handle.scale_factor();
+                if (away.replace(gone) && !gone) || rescaled {
                     window.set_repaint_all(!window.get_repaint_all());
                 }
             },
@@ -1082,6 +1098,86 @@ fn move_column(order: &[i32], col: i32, pos: usize) -> Vec<i32> {
     order
 }
 
+/// Preferences' colour per torrent state, in the order it lists them, with
+/// the `States` ids each one colours (downloading is two states).
+const STATE_COLOR_SETTINGS: [(&str, &[usize]); 6] = [
+    ("color-downloading", &[3, 4]),
+    ("color-seeding", &[6]),
+    ("color-completed", &[7]),
+    ("color-stopped", &[5]),
+    ("color-checking", &[2]),
+    ("color-error", &[1]),
+];
+
+/// The colours set for torrent states, indexed by `States` id, and which of
+/// them are set at all - the rest keep the built-in colour of the theme.
+fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::Color>, Vec<bool>) {
+    let mut custom = vec![slint::Color::default(); 8];
+    let mut overridden = vec![false; 8];
+    for (name, ids) in STATE_COLOR_SETTINGS {
+        let Some((r, g, b)) = crate::cli::find(name)
+            .and_then(|s| cfg.get_string(s.key))
+            .and_then(|v| crate::cli::parse_color(&v))
+        else {
+            continue;
+        };
+        for &i in ids {
+            custom[i] = slint::Color::from_rgb_u8(r, g, b);
+            overridden[i] = true;
+        }
+    }
+    (custom, overridden)
+}
+
+/// The colour chooser's swatches: 12 hues across, from dark to light down,
+/// then a row of greys.
+fn color_palette() -> Vec<slint::Color> {
+    // HSL to RGB, for s = 1.
+    fn hsl(h: f32, l: f32) -> slint::Color {
+        let c = 1.0 - (2.0 * l - 1.0).abs();
+        let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+        let (r, g, b) = match (h / 60.0) as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+        let m = l - c / 2.0;
+        let byte = |v: f32| ((v + m) * 255.0).round() as u8;
+        slint::Color::from_rgb_u8(byte(r), byte(g), byte(b))
+    }
+    let mut out = Vec::new();
+    for l in [0.25, 0.35, 0.45, 0.55, 0.65, 0.78] {
+        out.extend((0..12).map(|i| hsl(i as f32 * 30.0, l)));
+    }
+    out.extend((0..12).map(|i| {
+        let v = (i * 255 / 11) as u8;
+        slint::Color::from_rgb_u8(v, v, v)
+    }));
+    out
+}
+
+/// Where column `col`, dragged to `x` along the header, would land: its
+/// position once moved (what `move_column` takes), and the edge between two
+/// columns as they are laid out now, for the line drawn while dragging.
+fn drop_target(widths: &[f32], order: &[i32], col: i32, x: f32) -> (usize, f32) {
+    let width = |c: i32| widths.get(c as usize).copied().unwrap_or(0.0);
+    let mut left = 0.0;
+    let mut pos = 0;
+    for &c in order {
+        if c != col {
+            if x < left + width(c) / 2.0 {
+                return (pos, left);
+            }
+            pos += 1;
+        }
+        left += width(c);
+    }
+    (pos, left)
+}
+
 /// Show and remember a new column order for the torrent list.
 fn set_column_order(window: &MainWindow, ui: &Ui, order: Vec<i32>) {
     let text = order.iter().map(i32::to_string).collect::<Vec<_>>().join(",");
@@ -1476,10 +1572,11 @@ fn dismiss<T: slint::ComponentHandle>(ui: &Rc<Ui>, dialog: &T) {
 /// site covers every route out of a dialog - Ok, Cancel, Escape, the X - with
 /// one rule, and the 100ms tick this runs on lands well after the close
 /// animation has started, so nothing is cut short.
-fn dialog_visible<T: slint::ComponentHandle>(
-    slot: &RefCell<Option<T>>,
-    owner: &MainWindow,
-) -> bool {
+fn dialog_visible<T>(slot: &RefCell<Option<T>>, owner: &MainWindow) -> bool
+where
+    T: slint::ComponentHandle,
+    for<'a> Repaint<'a>: slint::Global<'a, T>,
+{
     {
         let borrowed = slot.borrow();
         let Some(dialog) = borrowed.as_ref() else {
@@ -1490,6 +1587,14 @@ fn dialog_visible<T: slint::ComponentHandle>(
         // does not destroy a window the user only put away for a moment.
         if dialog.window().is_visible() {
             modal::own(dialog, owner);
+            // Moved to a screen with another scaling: repaint all of it - see
+            // Repaint in globals.slint.
+            let repaint = dialog.global::<Repaint>();
+            let scale = dialog.window().scale_factor();
+            if repaint.get_scale() != scale {
+                repaint.set_scale(scale);
+                repaint.set_flip(!repaint.get_flip());
+            }
             return true;
         }
     }
@@ -1509,7 +1614,8 @@ macro_rules! for_each_dialog {
     ($ui:ident, |$slot:ident| $body:expr) => {
         for_each_dialog!(@ $ui, $slot, $body; magnet_dialog, prefs_dialog, about_dialog,
             cli_help_dialog, update_dialog, create_dialog, torrent_dialog, close_prompt,
-            db_prompt, remove_dialog, rename_dialog, rename_prompt, pico_dialog, migrate_dialog)
+            db_prompt, remove_dialog, rename_dialog, rename_prompt, restart_prompt, pico_dialog,
+            migrate_dialog)
     };
     (@ $ui:ident, $slot:ident, $body:expr; $($field:ident),*) => {
         $({
@@ -1732,6 +1838,10 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     // Read each tick rather than pushed on save: Preferences, `--set` and the
     // web interface all change it, and this is the one place all three reach.
     window.set_state_colors(ui.cfg.get_bool("ui.state_colors"));
+    let (custom, overridden) = state_colors(&ui.cfg);
+    let states = window.global::<States>();
+    states.set_custom(ModelRc::new(VecModel::from(custom)));
+    states.set_overridden(ModelRc::new(VecModel::from(overridden)));
 
     let selected = ui.selected.borrow().clone();
     let mapped: Vec<Row> = rows
@@ -3396,21 +3506,18 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
             let cols = window.global::<Cols>();
             let widths: Vec<f32> = cols.get_w().iter().collect();
             let current: Vec<i32> = cols.get_order().iter().collect();
-            // The position whose column the point is over, counted without the
-            // dragged column itself - which is what `move_column` inserts into.
-            let mut left = 0.0;
-            let mut pos = 0;
-            for &c in &current {
-                let w = widths.get(c as usize).copied().unwrap_or(0.0);
-                if c != col {
-                    if x < left + w / 2.0 {
-                        break;
-                    }
-                    pos += 1;
-                }
-                left += w;
-            }
+            let (pos, _) = drop_target(&widths, &current, col, x);
             set_column_order(&window, &u, move_column(&current, col, pos));
+        });
+    }
+    {
+        let w = window.as_weak();
+        window.on_column_drag(move |col, x| {
+            let Some(window) = w.upgrade() else { return };
+            let cols = window.global::<Cols>();
+            let widths: Vec<f32> = cols.get_w().iter().collect();
+            let current: Vec<i32> = cols.get_order().iter().collect();
+            cols.set_drop_x(drop_target(&widths, &current, col, x).1);
         });
     }
 
@@ -4870,12 +4977,26 @@ fn open_preferences(ui: &Rc<Ui>) {
     };
 
     fill_preferences(&dialog, ui);
+    {
+        let colors = dialog.global::<ColorText>();
+        colors.on_is_color(|t| crate::cli::parse_color(&t).is_some());
+        colors.on_hex(|c| format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue()).into());
+        colors.on_after_edit(|old, new| crate::cli::color_after_edit(&old, &new).into());
+        colors.set_palette(ModelRc::new(VecModel::from(color_palette())));
+        colors.on_parse(|t| {
+            crate::cli::parse_color(&t)
+                .map(|(r, g, b)| slint::Color::from_rgb_u8(r, g, b))
+                .unwrap_or_default()
+        });
+    }
 
     {
         let (weak, u) = (dialog.as_weak(), ui.clone());
         dialog.on_accepted(move || {
             let Some(d) = weak.upgrade() else { return };
+            let renderer_before = u.cfg.get_string("ui.renderer").unwrap_or_default();
             save_preferences(&d, &u);
+            let renderer_now = u.cfg.get_string("ui.renderer").unwrap_or_default();
             // After the settings are written, not before: restart reads them
             // back from the database.
             let web_ok = apply_web(&d, &u);
@@ -4896,6 +5017,13 @@ fn open_preferences(ui: &Rc<Ui>) {
             // only setting here that can be refused outright.
             if web_ok {
                 dismiss(&u, &d);
+            }
+            // Last, so the question comes up over the main window rather than
+            // under a Preferences about to close.
+            if renderer_now != renderer_before
+                && RUNNING_RENDERER.get().is_none_or(|running| *running != renderer_now)
+            {
+                ask_restart(&u, &renderer_before);
             }
         });
     }
@@ -5085,6 +5213,16 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     d.set_show_padding_files(cfg.get_bool("ui.show_padding_files"));
     d.set_speed_in_title(cfg.get_bool("ui.speed_in_title"));
     d.set_state_colors(cfg.get_bool("ui.state_colors"));
+    let texts: Vec<SharedString> = STATE_COLOR_SETTINGS
+        .iter()
+        .map(|(name, _)| {
+            crate::cli::find(name)
+                .and_then(|s| cfg.get_string(s.key))
+                .unwrap_or_default()
+                .into()
+        })
+        .collect();
+    d.set_state_color_texts(ModelRc::new(VecModel::from(texts)));
     d.set_start_with_system(cfg.get_bool("ui.autostart"));
     d.set_autostart_available(crate::core::autostart::available());
     let startup = cfg.get_string("ui.startup_window").unwrap_or_default();
@@ -5543,6 +5681,15 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     cfg.set("ui.show_padding_files", &d.get_show_padding_files());
     cfg.set("ui.speed_in_title", &d.get_speed_in_title());
     cfg.set("ui.state_colors", &d.get_state_colors());
+    // Through the CLI's own setter, so a colour typed as "A371F7" is stored as
+    // "#a371f7" and one that is not a colour is refused, keeping the old one.
+    for ((name, _), text) in STATE_COLOR_SETTINGS.iter().zip(d.get_state_color_texts().iter()) {
+        if let Some(s) = crate::cli::find(name)
+            && let Err(err) = crate::cli::set(cfg, s, &text, &ui.tr.borrow())
+        {
+            tracing::warn!("{err:#}");
+        }
+    }
     cfg.set("ui.startup_window", &pick(crate::cli::STARTUP_WINDOWS, d.get_startup_window_index()).to_string());
     cfg.set("ui.renderer", &pick(crate::cli::RENDERERS, d.get_renderer_index()).to_string());
     cfg.set("ui.autostart", &d.get_start_with_system());
@@ -5696,6 +5843,12 @@ mod tests {
         assert_eq!(move_column(&[0, 1, 2, 3], 1, 3), vec![0, 2, 3, 1]);
         assert_eq!(move_column(&[0, 1, 2, 3], 3, 0), vec![3, 0, 1, 2]);
         assert_eq!(move_column(&[0, 1, 2, 3], 2, 99), vec![0, 1, 3, 2]);
+        // Four 100px columns; 1 dragged. Over 0's left half: to the front, line
+        // at 0. Over 3's right half: to the end, line at the right edge.
+        let w = [100.0; 4];
+        assert_eq!(drop_target(&w, &[0, 1, 2, 3], 1, 20.0), (0, 0.0));
+        assert_eq!(drop_target(&w, &[0, 1, 2, 3], 1, 390.0), (3, 400.0));
+        assert_eq!(drop_target(&w, &[0, 1, 2, 3], 1, 260.0), (2, 300.0));
     }
 
     /// The stored window geometry reads back as it was written, and a value
@@ -5988,6 +6141,41 @@ fn open_rename(ui: &Rc<Ui>, hash: &str) {
     });
     dialog.on_cancelled(closer(&dialog, ui));
     present(ui, &ui.rename_dialog, dialog);
+}
+
+/// The renderer was changed in Preferences, and is only picked at start-up:
+/// restart now, keep the change for the next start, or take it back.
+fn ask_restart(ui: &Rc<Ui>, renderer_before: &str) {
+    let Ok(dialog) = ConfirmDialog::new()
+        .inspect_err(|e| tracing::error!("cannot create the restart question: {e}"))
+    else {
+        return;
+    };
+    dialog.set_title_key("renderer_restart_title".into());
+    dialog.set_heading("renderer_restart_title".into());
+    dialog.set_body("renderer_restart_body".into());
+    dialog.set_other_text("cancel".into());
+    dialog.set_no_text("database_not_now".into());
+    dialog.set_yes_text("renderer_restart_now".into());
+    let (weak, u) = (dialog.as_weak(), ui.clone());
+    dialog.on_chosen(move |now| {
+        if let Some(d) = weak.upgrade() {
+            dismiss(&u, &d);
+        }
+        if now {
+            // main.rs starts the new copy once this one has shut down.
+            RESTART.store(true, std::sync::atomic::Ordering::Relaxed);
+            let _ = slint::quit_event_loop();
+        }
+    });
+    let (weak, u, before) = (dialog.as_weak(), ui.clone(), renderer_before.to_owned());
+    dialog.on_other(move || {
+        u.cfg.set("ui.renderer", &before);
+        if let Some(d) = weak.upgrade() {
+            dismiss(&u, &d);
+        }
+    });
+    present(ui, &ui.restart_prompt, dialog);
 }
 
 /// The folder would not rename: say why, and keep the new name or go back.

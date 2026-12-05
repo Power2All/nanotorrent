@@ -199,6 +199,17 @@ impl Credentials {
     /// it, and hiding it would mean hashing the username too - real cost for a
     /// secret nobody is keeping.
     fn verify(&self, username: &str, password: &str) -> bool {
+        // The same credentials as the last ones that passed, not long ago:
+        // in, without another Argon2 hash. See REMEMBERED.
+        let fingerprint = self.fingerprint(username, password);
+        let remembered = REMEMBERED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some_and(|(known, at)| at.elapsed() < REMEMBER_FOR && bool::from(known.ct_eq(&fingerprint)));
+        if remembered {
+            return true;
+        }
+
         // Both checks always run, and only then are combined. Returning early
         // on a bad username would make a wrong-user request measurably faster
         // than a wrong-password one, which tells an attacker when they have
@@ -215,9 +226,52 @@ impl Credentials {
             Err(_) => false,
         };
 
-        user_ok & pass_ok
+        let ok = user_ok & pass_ok;
+        if ok {
+            *REMEMBERED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some((fingerprint, std::time::Instant::now()));
+        }
+        ok
+    }
+
+    /// What REMEMBERED keeps of a login: a salted SHA-256 over the account as
+    /// configured and the pair supplied - so a changed password, or another
+    /// account's, can never match what was remembered for this one. The salt
+    /// is random per run and never stored.
+    fn fingerprint(&self, username: &str, password: &str) -> [u8; 32] {
+        use sha2::Digest;
+        static SALT: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
+        let salt = SALT.get_or_init(|| {
+            let mut salt = [0u8; 32];
+            rand::fill(&mut salt[..]);
+            salt
+        });
+        let mut h = sha2::Sha256::new();
+        h.update(salt);
+        // Length-prefixed, so no two different sets of parts hash the same.
+        for part in [&self.username, &self.password_hash, username, password] {
+            h.update((part.len() as u64).to_le_bytes());
+            h.update(part.as_bytes());
+        }
+        h.finalize().into()
     }
 }
+
+/// The last credentials that passed, and when.
+///
+/// The web interface signs in with HTTP Basic, so the browser sends the
+/// password with every request - and each one used to cost a full Argon2
+/// verification: ~19 MiB and tens of milliseconds, on the request's worker
+/// thread, every second the page refreshed. The allocator then kept those
+/// 19 MiB for every worker thread that had done one. Now the first request
+/// pays, and the same credentials coming back within REMEMBER_FOR are matched
+/// against a fingerprint in constant time. Anything else - a wrong password,
+/// another user, a changed password - is the full hash and the lockout, as
+/// before. One slot: there is one account.
+static REMEMBERED: std::sync::Mutex<Option<([u8; 32], std::time::Instant)>> = std::sync::Mutex::new(None);
+
+/// How long a login is remembered before the next request is hashed again.
+const REMEMBER_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 /// Split a `Basic <base64>` header into its user and password halves.
 fn parse_basic(header: &str) -> Option<(String, String)> {
@@ -653,6 +707,33 @@ mod tests {
         assert!(!c.verify("nanotorrent", "wrong"));
         assert!(!c.verify("someone-else", "correct horse battery"));
         assert!(!c.verify("", ""));
+    }
+
+    /// A login that passed is remembered, so the next request with the same
+    /// credentials skips Argon2 - and nothing else gets in on the back of it.
+    #[test]
+    fn a_login_is_remembered_and_nothing_else_is() {
+        let c = Credentials {
+            username: String::from("remembered"),
+            password_hash: Credentials::hash_password("first password").unwrap(),
+        };
+        let first = std::time::Instant::now();
+        assert!(c.verify("remembered", "first password"));
+        let hashed = first.elapsed();
+        let again = std::time::Instant::now();
+        assert!(c.verify("remembered", "first password"));
+        let skipped = again.elapsed();
+        assert!(skipped * 10 < hashed, "remembered {skipped:?}, hashed {hashed:?}");
+
+        assert!(!c.verify("remembered", "wrong"));
+        assert!(!c.verify("someone-else", "first password"));
+        // The password changed: the remembered one no longer opens it.
+        let changed = Credentials {
+            username: String::from("remembered"),
+            password_hash: Credentials::hash_password("second password").unwrap(),
+        };
+        assert!(!changed.verify("remembered", "first password"));
+        assert!(changed.verify("remembered", "second password"));
     }
 
     #[test]

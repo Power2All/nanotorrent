@@ -11,9 +11,9 @@
 //
 // The layout this was matched against is captured in docs/ui-baseline/.
 
-import { Clip, L, TipBox, Dialog, Screen } from "globals.slint";
+import { Clip, L, TipBox, Dialog, Screen, States, ColorText, Repaint } from "globals.slint";
 import { DetailTab, TabStrip, PathIcon, GearIcon, WebTabIcon, ConnectionIcon } from "tabs.slint";
-export { Clip, L, Screen }
+export { Clip, L, Screen, States, ColorText, Repaint }
 
 import { PreferencesDialog } from "preferences.slint";
 import { CliHelpDialog } from "clihelp.slint";
@@ -153,6 +153,10 @@ export global Cols {
     // index into `w` and `titles`). Rust loads and saves it; the header's drag
     // and menu ask Rust to change it.
     in property <[int]> order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    // While a header is being dragged: where it would land if let go, from
+    // the start of the header. Negative when nothing is being dragged. Rust
+    // sets it, because finding it means summing the widths.
+    in-out property <length> drop-x: -1px;
     // Kept clear at the right of the list for the ListView's vertical
     // scrollbar, which is drawn inside the list rather than beside it - so
     // without this it sits on top of the last column's values.
@@ -905,20 +909,6 @@ component TrashIcon inherits Rectangle {
 //
 // The colours are qBittorrent's (GitHub's Primer set), in a light and a dark
 // shade: one shade cannot be both readable on white and readable on #1c1c1c.
-global States {
-    pure function pick(dark: color, light: color) -> color {
-        Palette.color-scheme == ColorScheme.dark ? dark : light
-    }
-    public pure function ink(state: int) -> color {
-        if (state == 1) { return pick(#f85149, #d1242f); }
-        if (state == 2) { return pick(#d29922, #9a6700); }
-        if (state == 3 || state == 4) { return pick(#3fb950, #1a7f37); }
-        if (state == 5) { return pick(#8b949e, #656d76); }
-        if (state == 6) { return pick(#4493f8, #0969da); }
-        if (state == 7) { return pick(#a371f7, #8250df); }
-        return Palette.foreground;
-    }
-}
 
 // The glyph in front of a torrent's name: arrows down while downloading, up
 // while seeding, a square when stopped, a tick when finished, an hourglass
@@ -1878,6 +1868,8 @@ export component MainWindow inherits Window {
     /// Column `col` of the torrent list was dragged and let go at `x`,
     /// measured from the start of the header.
     callback column-dropped(int, length);
+    /// Column `col` is being dragged and is at `x`: Rust sets `Cols.drop-x`.
+    callback column-drag(int, length);
     /// Fit every column in this list to its content, once.
     callback columns-reset(int);
     /// Fit ONE column to its content: which list, which column. The list index
@@ -2302,6 +2294,14 @@ export component MainWindow inherits Window {
                 header := Rectangle {
                     height: 28px;
                     background: Palette.alternate-background;
+                    // Where a dragged column will land - and the same line down
+                    // the list, below.
+                    if Cols.drop-x >= 0: Rectangle {
+                        x: Cols.drop-x - 1px;
+                        width: 3px;
+                        z: 20;
+                        background: Palette.accent-background;
+                    }
                     HorizontalLayout {
                         alignment: start;
                         // A Rectangle with an explicit width, with the
@@ -2330,6 +2330,9 @@ export component MainWindow inherits Window {
                                     if (self.pressed && abs(self.mouse-x - self.press-x) > 8px) {
                                         self.dragging = true;
                                     }
+                                    if (self.dragging) {
+                                        root.column-drag(c, self.absolute-position.x + self.mouse-x - header.absolute-position.x);
+                                    }
                                 }
                                 pointer-event(e) => {
                                     if (e.button == PointerEventButton.right
@@ -2348,12 +2351,24 @@ export component MainWindow inherits Window {
                                     } else if (e.kind == PointerEventKind.up) {
                                         if (self.dragging) {
                                             self.dragging = false;
+                                            Cols.drop-x = -1px;
                                             root.column-dropped(c, self.absolute-position.x + self.mouse-x - header.absolute-position.x);
                                         } else if (self.has-hover) {
                                             root.sort(c);
                                         }
                                     }
                                 }
+                            }
+                            // The caption being dragged, on a chip of its own,
+                            // so it does not run into the one it passes over.
+                            if head-ta.dragging: Rectangle {
+                                x: head-ta.mouse-x - head-ta.press-x;
+                                width: parent.width;
+                                height: parent.height;
+                                background: Palette.background;
+                                border-width: 1px;
+                                border-color: Palette.accent-background;
+                                border-radius: 3px;
                             }
                             Text {
                                 // The arrow goes in the caption rather than a
@@ -2396,6 +2411,12 @@ export component MainWindow inherits Window {
                   // whole list rather than per row: rows come and go on every
                   // refresh tick, and focus that lives on one would be lost
                   // the moment the model updated.
+                  if Cols.drop-x >= 0: Rectangle {
+                      x: Cols.drop-x - 1px;
+                      width: 3px;
+                      z: 20;
+                      background: Palette.accent-background;
+                  }
                   list-keys := FocusScope {
                     // Focused up front, not just on click: otherwise Ctrl+A or
                     // Delete on a freshly opened window go nowhere, and there

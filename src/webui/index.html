@@ -229,12 +229,13 @@ td.name { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-spa
 /* Issue #44: a torrent's state as a colour and a glyph, the same ones the
    desktop list draws (States and StateIcon in app.slint). light-dark() picks
    the shade by the colour-scheme the theme blocks above already set. */
-.st-error { color: light-dark(#d1242f, #f85149); }
-.st-checking_files { color: light-dark(#9a6700, #d29922); }
-.st-downloading, .st-downloading_metadata { color: light-dark(#1a7f37, #3fb950); }
-.st-downloading_paused { color: light-dark(#656d76, #8b949e); }
-.st-uploading { color: light-dark(#0969da, #4493f8); }
-.st-uploading_paused { color: light-dark(#8250df, #a371f7); }
+/* --st-*: the colours set in Preferences, when there are any. */
+.st-error { color: var(--st-error, light-dark(#d1242f, #f85149)); }
+.st-checking_files { color: var(--st-checking, light-dark(#9a6700, #d29922)); }
+.st-downloading, .st-downloading_metadata { color: var(--st-downloading, light-dark(#1a7f37, #3fb950)); }
+.st-downloading_paused { color: var(--st-stopped, light-dark(#656d76, #8b949e)); }
+.st-uploading { color: var(--st-seeding, light-dark(#0969da, #4493f8)); }
+.st-uploading_paused { color: var(--st-completed, light-dark(#8250df, #a371f7)); }
 .st-icon { width: .9em; height: .9em; vertical-align: -.1em; margin-right: .4em; fill: currentColor; }
 .state { font-size: .8rem; color: var(--muted); }
 .state.err { color: var(--danger); }
@@ -508,6 +509,11 @@ input[type=file]::file-selector-button:hover { border-color: var(--accent); colo
 }
 .ctxmenu button:hover { background: var(--bar-bg); }
 .ctxmenu button:disabled { opacity: .45; cursor: default; background: none; }
+/* Where a dragged column header will land: a line on that edge of the header
+   under the pointer. Inset shadows, so the table's layout does not move. */
+#head th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
+#head th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
+#head th.dragging { opacity: .5; }
 .trk-tier { font-weight: 600; color: var(--muted); }
 .trk-src { color: var(--muted); font-style: italic; }
 /* Tags are checkboxes in a row, so `label`'s global grid has to be undone. */
@@ -995,6 +1001,37 @@ STATE_ICONS.downloading_metadata = STATE_ICONS.downloading;
 let stateColors = true;
 
 function stateKey(t) { return t.error ? "error" : t.state; }
+
+// "#A371F7", "a371f7", "0xa371f7", "#fff" or "rgb(163, 113, 247)" as
+// "#a371f7"; null for anything else. The same as cli::pasted_color.
+function pastedColor(text) {
+  const t = text.trim();
+  const rgb = /^rgba?\(([^)]*)\)$/i.exec(t);
+  if (rgb) {
+    const v = rgb[1].split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number);
+    if (v.length !== 3 || v.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    return "#" + v.map((n) => n.toString(16).padStart(2, "0")).join("");
+  }
+  const hex = t.replace(/^(#|0x)/i, "");
+  if (/^[0-9a-f]{6}$/i.test(hex)) return "#" + hex.toLowerCase();
+  if (/^[0-9a-f]{3}$/i.test(hex)) return "#" + [...hex.toLowerCase()].map((c) => c + c).join("");
+  return null;
+}
+
+// The built-in colour of a state setting ("seeding"), as "#rrggbb", in the
+// current theme: a probe with the state's class and its --st-* override unset,
+// so the stylesheet's fallback is what it gets.
+function defaultStateColor(name) {
+  const cls = { downloading: "downloading", seeding: "uploading", completed: "uploading_paused",
+    stopped: "downloading_paused", checking: "checking_files", error: "error" }[name];
+  const probe = document.createElement("span");
+  probe.className = "st-" + cls;
+  probe.style.setProperty("--st-" + name, "initial");
+  document.body.append(probe);
+  const rgb = getComputedStyle(probe).color.match(/\d+/g) || [128, 128, 128];
+  probe.remove();
+  return "#" + rgb.slice(0, 3).map((v) => Number(v).toString(16).padStart(2, "0")).join("");
+}
 
 function stateIcon(t) {
   const d = STATE_ICONS[stateKey(t)];
@@ -1567,6 +1604,40 @@ function prefControl(s) {
     u.textContent = s.unit;
     row.append(u);
   }
+  // A colour: the text box stays (empty means the built-in colour, which a
+  // colour input cannot say), with the browser's own picker beside it.
+  if (s.kind === "color") {
+    // The colour used now, as its code: the built-in one for this state.
+    const builtIn = defaultStateColor(s.name.replace("color-", ""));
+    input.placeholder = builtIn;
+    input.maxLength = 7;
+    const pick = document.createElement("input");
+    pick.type = "color";
+    const valid = (v) => /^#[0-9a-f]{6}$/i.test(v);
+    pick.value = valid(input.value) ? input.value : builtIn;
+    pick.addEventListener("input", () => {
+      input.value = pick.value;
+      input.dispatchEvent(new Event("change"));
+    });
+    // A whole colour pasted in replaces what was there, in any of the usual
+    // spellings - as on the desktop (cli::pasted_color).
+    input.addEventListener("paste", (e) => {
+      const c = pastedColor(e.clipboardData ? e.clipboardData.getData("text") : "");
+      if (!c) return;
+      e.preventDefault();
+      input.value = c;
+      pick.value = c;
+      input.dispatchEvent(new Event("change"));
+    });
+    input.addEventListener("input", () => {
+      // Only "#" and hex digits get in, as on the desktop.
+      const digits = input.value.replace(/[^0-9a-f]/gi, "").slice(0, 6).toLowerCase();
+      const clean = digits || input.value.includes("#") ? "#" + digits : "";
+      if (clean !== input.value) input.value = clean;
+      pick.value = valid(clean) ? clean : builtIn;
+    });
+    row.append(pick);
+  }
   // A folder setting gets the same picker the Add dialog uses.
   if (s.kind === "dir") {
     const browse = document.createElement("button");
@@ -1836,6 +1907,11 @@ function applySnapshot(info, list, errors) {
   $("dl").textContent = speed(info.download_rate);
   $("ul").textContent = speed(info.upload_rate);
   stateColors = info.state_colors;
+  for (const n of ["downloading", "seeding", "completed", "stopped", "checking", "error"]) {
+    const v = (info.state_color_overrides || {})[n];
+    if (v) document.documentElement.style.setProperty("--st-" + n, v);
+    else document.documentElement.style.removeProperty("--st-" + n);
+  }
   document.title = info.speed_in_title
     ? T.title_speeds.replace("{0}", speed(info.download_rate)).replace("{1}", speed(info.upload_rate)) + " NanoTorrent"
     : "NanoTorrent";
@@ -3217,17 +3293,38 @@ function wireColumnMoves() {
       if (document.body.classList.contains("resizing")) { e.preventDefault(); return; }
       dragged = c;
       e.dataTransfer.effectAllowed = "move";
+      th.classList.add("dragging");
     });
-    th.addEventListener("dragover", (e) => { if (dragged !== null) e.preventDefault(); });
+    // On enter as well as over: a browser may not send the first dragover
+    // until the pointer moves again.
+    const mark = (e) => {
+      if (dragged === null) return;
+      e.preventDefault();
+      const box = th.getBoundingClientRect();
+      const after = e.clientX > box.left + box.width / 2;
+      th.classList.toggle("drop-after", dragged !== c && after);
+      th.classList.toggle("drop-before", dragged !== c && !after);
+    };
+    th.addEventListener("dragenter", mark);
+    th.addEventListener("dragover", mark);
+    // Not when the pointer only moved onto something inside the header, such
+    // as its resize grip - that fires dragleave on the header too.
+    th.addEventListener("dragleave", (e) => {
+      if (!th.contains(e.relatedTarget)) th.classList.remove("drop-before", "drop-after");
+    });
     th.addEventListener("drop", (e) => {
       e.preventDefault();
+      th.classList.remove("drop-before", "drop-after");
       if (dragged === null || dragged === c) return;
       const box = th.getBoundingClientRect();
       const after = e.clientX > box.left + box.width / 2;
       const rest = colOrder.filter((x) => x !== dragged);
       moveColumn(dragged, rest.indexOf(c) + (after ? 1 : 0));
     });
-    th.addEventListener("dragend", () => { dragged = null; });
+    th.addEventListener("dragend", () => {
+      dragged = null;
+      document.querySelectorAll("#head th").forEach((h) => h.classList.remove("dragging", "drop-before", "drop-after"));
+    });
     th.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       showColMenu(e.clientX, e.clientY, c);

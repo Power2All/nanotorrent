@@ -39,6 +39,8 @@ pub enum Kind {
     /// hashed. Writing works exactly as `Text` does; reading reports only
     /// whether there is one.
     Secret,
+    /// A colour as `#rrggbb`, or empty for the built-in one.
+    Color,
     /// A filesystem path that has to exist as a directory.
     Dir,
     /// A filesystem path that has to exist as a file. The sibling of `Dir`,
@@ -128,6 +130,12 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "minimize-to-tray", key: "minimize_to_notification_area", section: "general", kind: Kind::Bool },
     Setting { name: "speed-in-title", key: "ui.speed_in_title", section: "general", kind: Kind::Bool },
     Setting { name: "state-colors", key: "ui.state_colors", section: "general", kind: Kind::Bool },
+    Setting { name: "color-downloading", key: "ui.state_color.downloading", section: "general", kind: Kind::Color },
+    Setting { name: "color-seeding", key: "ui.state_color.seeding", section: "general", kind: Kind::Color },
+    Setting { name: "color-completed", key: "ui.state_color.completed", section: "general", kind: Kind::Color },
+    Setting { name: "color-stopped", key: "ui.state_color.stopped", section: "general", kind: Kind::Color },
+    Setting { name: "color-checking", key: "ui.state_color.checking", section: "general", kind: Kind::Color },
+    Setting { name: "color-error", key: "ui.state_color.error", section: "general", kind: Kind::Color },
     Setting { name: "start-with-system", key: "ui.autostart", section: "general", kind: Kind::Bool },
     Setting { name: "startup-window", key: "ui.startup_window", section: "general", kind: Kind::Choice(STARTUP_WINDOWS) },
     Setting { name: "renderer", key: "ui.renderer", section: "general", kind: Kind::Choice(RENDERERS) },
@@ -271,6 +279,81 @@ pub fn settings_help(tr: &Translator) -> String {
     out
 }
 
+/// `#rrggbb` (the `#` optional) as its three components.
+pub fn parse_color(text: &str) -> Option<(u8, u8, u8)> {
+    let hex = text.trim().strip_prefix('#').unwrap_or(text.trim());
+    if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    Some((byte(0)?, byte(2)?, byte(4)?))
+}
+
+/// What a colour field lets through as it is typed: one leading "#" (added if
+/// missing) and up to six hex digits, lowercased. Anything else is dropped.
+pub fn clean_color_input(text: &str) -> String {
+    let digits: String = text
+        .chars()
+        .filter(char::is_ascii_hexdigit)
+        .take(6)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if digits.is_empty() && !text.contains('#') {
+        String::new()
+    } else {
+        format!("#{digits}")
+    }
+}
+
+/// A colour pasted in one of the usual spellings - "#A371F7", "a371f7",
+/// "0xa371f7", "#fff", "rgb(163, 113, 247)" - as "#a371f7".
+pub fn pasted_color(text: &str) -> Option<String> {
+    let t = text.trim();
+    let rgb = t.strip_prefix("rgb(").or_else(|| t.strip_prefix("rgba("));
+    if let Some(inner) = rgb.and_then(|r| r.strip_suffix(')')) {
+        let parts: Vec<u8> = inner
+            .split([',', ' ', '/'])
+            .filter(|p| !p.is_empty())
+            .take(3)
+            .map(|p| p.parse().ok())
+            .collect::<Option<_>>()?;
+        let [r, g, b] = parts[..] else { return None };
+        return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+    }
+    let hex = t
+        .strip_prefix('#')
+        .or_else(|| t.strip_prefix("0x"))
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
+    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let hex = match hex.len() {
+        6 => hex.to_owned(),
+        3 => hex.chars().flat_map(|c| [c, c]).collect(),
+        _ => return None,
+    };
+    Some(format!("#{}", hex.to_ascii_lowercase()))
+}
+
+/// What a colour field holds after an edit from `old` to `new`: a whole colour
+/// pasted in replaces what was there - pasted onto "#ff00ff" it would
+/// otherwise lose to the digits already in front of it - and anything else is
+/// cleaned as typed.
+pub fn color_after_edit(old: &str, new: &str) -> String {
+    let (o, n): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
+    let front = o.iter().zip(&n).take_while(|(a, b)| a == b).count();
+    let room = o.len().min(n.len()) - front;
+    let back = o.iter().rev().zip(n.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
+    let inserted: String = n[front..n.len() - back].iter().collect();
+    if inserted.chars().count() > 1
+        && let Some(color) = pasted_color(&inserted)
+    {
+        return color;
+    }
+    clean_color_input(new)
+}
+
 /// The locale key holding a setting's description.
 ///
 /// Derived from the name rather than stored, so adding a setting cannot leave
@@ -327,6 +410,7 @@ pub fn field(s: &Setting) -> Field {
             plain("text")
         }
         Kind::Dir => plain("dir"),
+        Kind::Color => plain("color"),
         Kind::Choice(v) | Kind::Index(v) | Kind::Persist(v) => choice(v),
         // The picker is worth more than free text here: a typo in a locale
         // code is rejected, and the list is exactly what this build embeds.
@@ -368,6 +452,7 @@ pub fn show(cfg: &Configuration, s: &Setting) -> String {
         Kind::Bool => cfg.get_bool(s.key).to_string(),
         Kind::Int { .. } => or_unset(cfg.get_int(s.key).map(|v| v.to_string())),
         Kind::Text
+        | Kind::Color
         | Kind::Dir
         | Kind::File
         | Kind::Locale
@@ -409,6 +494,8 @@ fn accepts(s: &Setting, tr: &Translator) -> String {
         }
         Kind::Text | Kind::Secret | Kind::Web(_) => tr.i18n("cli_accepts_text"),
         Kind::Dir => tr.i18n("cli_accepts_dir"),
+        // Not translated: it is the notation, the same in every language.
+        Kind::Color => String::from("#rrggbb|\"\""),
         Kind::Locale => tr.i18n("cli_accepts_locale"),
         Kind::Choice(v) | Kind::Index(v) | Kind::Persist(v) => v.join("|"),
         Kind::ListenAddress => tr.i18n("cli_accepts_address"),
@@ -448,6 +535,18 @@ pub fn set(cfg: &Configuration, s: &Setting, value: &str, tr: &Translator) -> Re
             cfg.set(s.key, &v);
         }
         Kind::Text => cfg.set(s.key, &value),
+        Kind::Color => {
+            let value = value.trim();
+            let v = if value.is_empty() {
+                String::new()
+            } else {
+                let (r, g, b) = parse_color(value).with_context(|| {
+                    format!("{} takes a colour like #a371f7, or nothing for the default", s.name)
+                })?;
+                format!("#{r:02x}{g:02x}{b:02x}")
+            };
+            cfg.set(s.key, &v);
+        }
         Kind::Secret => {
             // The mask is not a password. Sending back what `show` printed is
             // what a client replaying a whole settings blob does, and it must
@@ -650,6 +749,42 @@ mod tests {
                 s.name
             );
         }
+    }
+
+    #[test]
+    fn colors_parse_and_are_stored_lowercase() {
+        assert_eq!(parse_color("#A371f7"), Some((0xa3, 0x71, 0xf7)));
+        assert_eq!(parse_color(" a371f7 "), Some((0xa3, 0x71, 0xf7)));
+        for bad in ["", "#a371f", "#a371f7ff", "#gg0000", "red", "#+12345"] {
+            assert_eq!(parse_color(bad), None, "{bad:?}");
+        }
+        assert_eq!(clean_color_input("A3z7#1F7ff"), "#a371f7");
+        assert_eq!(clean_color_input("#"), "#");
+        assert_eq!(clean_color_input("xyz"), "");
+        assert_eq!(clean_color_input(""), "");
+
+        for (pasted, want) in [
+            ("#A371F7", "#a371f7"),
+            ("  a371f7\n", "#a371f7"),
+            ("0xA371F7", "#a371f7"),
+            ("#fff", "#ffffff"),
+            ("rgb(163, 113, 247)", "#a371f7"),
+            ("rgba(163,113,247,0.5)", "#a371f7"),
+            ("rgb(163 113 247 / 50%)", "#a371f7"),
+        ] {
+            assert_eq!(pasted_color(pasted).as_deref(), Some(want), "{pasted:?}");
+        }
+        for not in ["", "#a371f", "red", "rgb(300, 0, 0)", "rgb(1, 2)"] {
+            assert_eq!(pasted_color(not), None, "{not:?}");
+        }
+        // A paste onto a colour replaces it, wherever the cursor was.
+        assert_eq!(color_after_edit("#ff00ff", "#ff00ff#A371F7"), "#a371f7");
+        assert_eq!(color_after_edit("#ff00ff", "#A371F7#ff00ff"), "#a371f7");
+        assert_eq!(color_after_edit("#ff00ff", "#ff0rgb(1, 2, 3)0ff"), "#010203");
+        // Typing, and pasting something that is not a colour, is cleaned.
+        assert_eq!(color_after_edit("#12", "#12a"), "#12a");
+        assert_eq!(color_after_edit("#12", "#12zz"), "#12");
+        assert_eq!(color_after_edit("", "hello"), "#e");
     }
 
     #[test]

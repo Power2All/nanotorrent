@@ -210,6 +210,9 @@ struct SessionInfo {
     speed_in_title: bool,
     /// Preferences > "Use different text colours for torrent states".
     state_colors: bool,
+    /// The colours set per state ("seeding" -> "#4493f8"); a state missing
+    /// here keeps the page's built-in colour.
+    state_color_overrides: HashMap<&'static str, String>,
 }
 
 #[derive(Serialize)]
@@ -489,6 +492,14 @@ fn session_info(state: &AppState, torrents: usize) -> SessionInfo {
         alt_speed: state.cfg.get_bool("speed.alt_enabled"),
         speed_in_title: state.cfg.get_bool("ui.speed_in_title"),
         state_colors: state.cfg.get_bool("ui.state_colors"),
+        state_color_overrides: ["downloading", "seeding", "completed", "stopped", "checking", "error"]
+            .into_iter()
+            .filter_map(|n| {
+                let v = state.cfg.get_string(&format!("ui.state_color.{n}"))?;
+                let (r, g, b) = crate::cli::parse_color(&v)?;
+                Some((n, format!("#{r:02x}{g:02x}{b:02x}")))
+            })
+            .collect(),
     }
 }
 
@@ -621,10 +632,12 @@ struct AddRequest {
     #[serde(default)]
     stop_condition: crate::bittorrent::session::StopCondition,
     /// File index -> level, for anything but Normal - see
-    /// `AddParams::file_priorities`. JSON keys are strings; serde reads them
-    /// back as numbers.
+    /// `AddParams::file_priorities`. Keyed by string, as JSON keys are: serde
+    /// can turn "3" into a number for a plain body, but not inside the
+    /// untagged `OneOrMany` below, which refused every add that changed a
+    /// priority. Parsed into indices in `h_add`.
     #[serde(default)]
-    file_priorities: std::collections::HashMap<usize, i64>,
+    file_priorities: std::collections::HashMap<String, i64>,
 }
 
 /// One torrent, or a batch of them - the body of `/add` and `/inspect`.
@@ -792,7 +805,11 @@ async fn h_add(
                 label_id: req.label_id,
                 top_of_queue: req.top_of_queue,
                 stop_condition: req.stop_condition,
-                file_priorities: std::mem::take(&mut req.file_priorities),
+                file_priorities: req
+                    .file_priorities
+                    .iter()
+                    .filter_map(|(k, v)| Some((k.parse().ok()?, *v)))
+                    .collect(),
             },
         ));
     }
@@ -2302,6 +2319,15 @@ mod tests {
 
         // `start` defaults to true whichever form it arrives in.
         assert!(reqs[0].start);
+
+        // What the page sends when a file's priority was changed in the Add
+        // dialog: string keys, inside the untagged body. This was a 400.
+        let with_levels: OneOrMany<AddRequest> = serde_json::from_str(
+            r#"{"magnet":"magnet:?xt=1","stop_condition":"None","file_priorities":{"0":3,"2":0}}"#,
+        )
+        .unwrap();
+        let OneOrMany::One(req) = with_levels else { panic!("an object should parse as One") };
+        assert_eq!(req.file_priorities.get("0"), Some(&3));
 
         // Validation is per entry, and rejects the same shapes it always has.
         let mut bad = match serde_json::from_str::<OneOrMany<AddRequest>>(r#"{"magnet":"http://x/y"}"#).unwrap() {

@@ -12,6 +12,20 @@
 #   Evidence, not a verdict: a runner may refuse the capture (macOS wants
 #   Screen Recording consent), so this step cannot fail the job. Linux gets an
 #   Xvfb display with no window manager, so no title bar there.
+# * web/*.png - the web interface in the runner's own browser (Edge on
+#   Windows, Chrome on Linux and macOS), driven by tools/visual-web.mjs: a
+#   torrent added through the Add dialog, the column menu and dragging, the
+#   details dialog and Preferences. Its checks fail the job, like the
+#   offscreen test.
+# * copies/ - two copies on one profile (tools/visual-copies.sh): a second
+#   launch handing its magnet link to the running copy, and a copy started by
+#   "Restart now" waiting for the old one and taking over. Fails the job.
+# * memory/ - NanoTorrent with its window through three identical rounds of
+#   adding and removing torrents over the web interface
+#   (tools/visual-memory.mjs). Memory that keeps climbing after the first
+#   round is a leak, and fails the job; report.txt has the numbers.
+# * desktop/gpu.png - the GPU renderer started once, evidence like the rest
+#   of desktop/.
 #
 # Manual, plus once on any push that changes this file. That push also gets
 # it registered: GitHub only offers "Run workflow" for a workflow_dispatch
@@ -103,7 +117,75 @@ jobs:
             stop "$pid" || true
             sleep 2
           done
+          # The GPU renderer once: does it come up on this runner, or fall
+          # back to the CPU by itself (the log says which).
+          $G --renderer gpu > desktop/gpu.log 2>&1 &
+          pid=$!
+          sleep 12
+          capture desktop/gpu.png || echo "capture failed (gpu)"
+          stop "$pid" || true
+          sleep 2
           ls -la desktop
+
+      - name: In the browser
+        shell: bash
+        env:
+          BROWSER_CHANNEL: ${{ runner.os == 'Windows' && 'msedge' || 'chrome' }}
+          WEB_URL: http://127.0.0.1:18080/
+          WEB_USER: visual
+          WEB_PASS: visual-check-only
+          PW_DIR: ${{ runner.temp }}/pw
+        run: |
+          G=./target/release/nanotorrent-gui
+          if [ "$RUNNER_OS" = Linux ]; then
+            Xvfb :98 -screen 0 1366x768x24 &
+            export DISPLAY=:98
+            sleep 2
+          fi
+          npm install --silent --no-audit --no-fund --prefix "$PW_DIR" playwright-core@1
+          # Loopback without TLS: the one combination the server allows in the
+          # clear, and a throwaway password on a machine thrown away after.
+          $G --set web-bind 127.0.0.1
+          $G --set web-port 18080
+          $G --set web-tls-mode off
+          $G --set web-username "$WEB_USER"
+          $G --set color-downloading "#ff00ff"
+          printf %s "$WEB_PASS" | $G --set-web-password
+          $G --webui on
+          mkdir -p web
+          $G > web/app.log 2>&1 &
+          for _ in $(seq 60); do
+            curl -s -o /dev/null -u "$WEB_USER:$WEB_PASS" "$WEB_URL" && break
+            sleep 1
+          done
+          status=0
+          node tools/visual-web.mjs || status=$?
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM nanotorrent-gui.exe || true; else pkill -f nanotorrent-gui || true; fi
+          exit $status
+
+      - name: Two copies
+        shell: bash
+        env:
+          WEB_URL: http://127.0.0.1:18080/
+          WEB_USER: visual
+          WEB_PASS: visual-check-only
+          G: ./target/release/nanotorrent-gui
+        run: bash tools/visual-copies.sh
+
+      - name: Memory
+        shell: bash
+        env:
+          WEB_URL: http://127.0.0.1:18080/
+          WEB_USER: visual
+          WEB_PASS: visual-check-only
+          G: ./target/release/nanotorrent-gui
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            Xvfb :97 -screen 0 1366x768x24 &
+            export DISPLAY=:97
+            sleep 2
+          fi
+          node tools/visual-memory.mjs
 
       - name: Upload
         if: always()
@@ -113,6 +195,9 @@ jobs:
           path: |
             images/tests/*.png
             desktop/
+            web/
+            copies/
+            memory/
           retention-days: ${{ inputs.keep_days || 7 }}
           if-no-files-found: warn
 
