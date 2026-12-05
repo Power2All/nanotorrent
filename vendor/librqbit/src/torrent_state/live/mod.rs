@@ -1122,6 +1122,13 @@ impl TorrentStateLive {
         // files and the state lock is on the hot path.
         for idx in completed_files {
             self.release_storage_write_access(Some(idx));
+            // NanoTorrent patch 0027: the file can have its real name now.
+            if let Err(e) = self.files.on_file_completeness(idx, true) {
+                warn!(
+                    id = self.shared.id, info_hash = ?self.shared.info_hash, file = idx,
+                    "error renaming the finished file: {e:#}"
+                );
+            }
         }
         // Belt for the whole torrent. Every selected file was released above as
         // it completed, so this is mostly redundant - it costs one sweep at a

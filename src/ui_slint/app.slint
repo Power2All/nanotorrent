@@ -126,6 +126,8 @@ export struct Row {
     completed: string,
     label: string,
     selected: bool,
+    /// `State` as a number - see `state-ink` and `StateIcon`.
+    state: int,
 }
 
 // One place for the column widths, so the header and the rows cannot drift.
@@ -893,6 +895,44 @@ component TrashIcon inherits Rectangle {
     Rectangle { x: 10.5px; y: 10.5px; width: 1.5px; height: 5px; background: root.ink; }
 }
 
+// Torrent states, as `Row.state` numbers them - the order of `State` in
+// torrentstatus.rs: 0 unknown, 1 error, 2 checking, 3 downloading,
+// 4 fetching metadata, 5 stopped, 6 seeding, 7 completed and stopped.
+//
+// The colours are qBittorrent's (GitHub's Primer set), in a light and a dark
+// shade: one shade cannot be both readable on white and readable on #1c1c1c.
+global States {
+    pure function pick(dark: color, light: color) -> color {
+        Palette.color-scheme == ColorScheme.dark ? dark : light
+    }
+    public pure function ink(state: int) -> color {
+        if (state == 1) { return pick(#f85149, #d1242f); }
+        if (state == 2) { return pick(#d29922, #9a6700); }
+        if (state == 3 || state == 4) { return pick(#3fb950, #1a7f37); }
+        if (state == 5) { return pick(#8b949e, #656d76); }
+        if (state == 6) { return pick(#4493f8, #0969da); }
+        if (state == 7) { return pick(#a371f7, #8250df); }
+        return Palette.foreground;
+    }
+}
+
+// The glyph in front of a torrent's name: arrows down while downloading, up
+// while seeding, a square when stopped, a tick when finished, an hourglass
+// while checking, "!" on an error. Always in the state's colour - the text
+// colour is the optional part.
+component StateIcon inherits PathIcon {
+    in property <int> state;
+    size: 14px;
+    ink: States.ink(root.state);
+    d: root.state == 1 ? "M 8 2 L 12 2 L 11 13 L 9 13 Z M 8 15 L 12 15 L 12 18 L 8 18 Z"
+        : root.state == 2 ? "M 4 2 L 16 2 L 16 4 L 11.5 10 L 16 16 L 16 18 L 4 18 L 4 16 L 8.5 10 L 4 4 Z"
+        : root.state == 3 || root.state == 4 ? "M 3 2 L 10 8 L 17 2 L 17 6 L 10 12 L 3 6 Z M 3 8 L 10 14 L 17 8 L 17 12 L 10 18 L 3 12 Z"
+        : root.state == 5 ? "M 4 4 L 16 4 L 16 16 L 4 16 Z"
+        : root.state == 6 ? "M 3 18 L 10 12 L 17 18 L 17 14 L 10 8 L 3 14 Z M 3 12 L 10 6 L 17 12 L 17 8 L 10 2 L 3 8 Z"
+        : root.state == 7 ? "M 1 10 L 4 7 L 8 11 L 16 3 L 19 6 L 8 17 Z"
+        : "";
+}
+
 // A play triangle, for "start / resume".
 component PlayIcon inherits PathIcon {
     size: 20px;
@@ -1284,6 +1324,8 @@ export component MainWindow inherits Window {
     background: Palette.background;
 
     in property <[Row]> rows;
+    /// Colour each torrent's text by its state (Preferences > General).
+    in property <bool> state-colors: true;
     // Which column the list is sorted by, and which way, so the header can say
     // so. -1 means the session's own order.
     in property <int> sort-column: -1;
@@ -1358,6 +1400,7 @@ export component MainWindow inherits Window {
     /// because the popup is shared and outlives the row that opened it.
     private property <int> file-menu-index: -1;
     private property <string> file-menu-name;
+    private property <int> file-menu-priority;
     /// The selected row in the Files tab, as a row number.
     ///
     /// A row number and not a file index because folder rows are selectable
@@ -1390,7 +1433,9 @@ export component MainWindow inherits Window {
     callback tab-changed();
     /// A file's priority cell was clicked in the details Files tab: step that
     /// file to the next level.
-    callback cycle-file-priority(int);
+    /// A file's priority was picked: its index in the torrent, then the level
+    /// (0 skip, 1 normal, 2 high, 3 maximum).
+    callback set-file-priority(int, int);
     /// A folder row in the details Files tab was clicked; fold or unfold it.
     callback toggle-detail-folder(string);
     /// The tracker typed into the Trackers tab, and the button that adds it.
@@ -1530,10 +1575,9 @@ export component MainWindow inherits Window {
         }
     }
 
-    // A file's context menu: NanoTorrent's one action on a file, then whatever
-    // plugins have added, under a separator. Everything else a file row does is
-    // a click in the row already - the priority cell cycles, the checkbox
-    // includes - which is why there is only ever one of ours here.
+    // A file's context menu: open it, its priority, then whatever plugins
+    // have added, under a separator. Also what a click on the priority cell
+    // opens.
     file-ctx-popup := PopupWindow {
         x: root.menu-x;
         y: root.menu-y;
@@ -1542,10 +1586,7 @@ export component MainWindow inherits Window {
         close-policy: PopupClosePolicy.close-on-click-outside;
 
         file-menu := MenuPanel {
-            // NanoTorrent's own, and the only one it has: hand the file to
-            // whatever this system opens it with. Everything else a file
-            // row does - the priority, the include tick - is a click in the
-            // row itself, so there is nothing else to put here.
+            // Hand the file to whatever this system opens it with.
             MenuRow {
                 label: L.s(L.revision, "open_file");
                 activated => {
@@ -1553,6 +1594,18 @@ export component MainWindow inherits Window {
                     file-ctx-popup.close();
                 }
             }
+            // Issue #40: the levels as a choice, as qBittorrent's Priority
+            // submenu - the priority cell used to step through them one
+            // click at a time, with no way back but all the way round.
+            MenuSep { }
+            MenuRow { label: L.s(L.revision, "priority_max"); checkable: true; checked: root.file-menu-priority == 3;
+                activated => { root.set-file-priority(root.file-menu-index, 3); file-ctx-popup.close(); } }
+            MenuRow { label: L.s(L.revision, "priority_high"); checkable: true; checked: root.file-menu-priority == 2;
+                activated => { root.set-file-priority(root.file-menu-index, 2); file-ctx-popup.close(); } }
+            MenuRow { label: L.s(L.revision, "priority_normal"); checkable: true; checked: root.file-menu-priority == 1;
+                activated => { root.set-file-priority(root.file-menu-index, 1); file-ctx-popup.close(); } }
+            MenuRow { label: L.s(L.revision, "priority_skip"); checkable: true; checked: root.file-menu-priority == 0;
+                activated => { root.set-file-priority(root.file-menu-index, 0); file-ctx-popup.close(); } }
             if root.file-menu-items.length > 0: MenuSep { }
             for item[i] in root.file-menu-items: MenuRow {
                 // The plugin's name is part of the label, not a tooltip:
@@ -2248,6 +2301,12 @@ export component MainWindow inherits Window {
                         background: row.selected
                             ? Palette.selection-background
                             : (mod(i, 2) == 0 ? transparent : Palette.alternate-background);
+                        // Issue #44, as qBittorrent's "Use different text
+                        // colours for torrent states". Not on a selected row:
+                        // green or purple on the blue selection is unreadable.
+                        property <brush> ink: root.state-colors && !row.selected
+                            ? States.ink(row.state)
+                            : Palette.foreground;
 
                         ta := TouchArea {
                             pointer-event(e) => {
@@ -2282,11 +2341,20 @@ export component MainWindow inherits Window {
 
                         HorizontalLayout {
                             alignment: start;
-                            DCell { font-size: 13px; w: Cols.w[0]; text: row.name; fg: row.selected ? Palette.selection-foreground : Palette.foreground; }
-                            DCell { font-size: 13px; w: Cols.w[1]; text: row.queue; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[2]; text: row.size; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[3]; text: row.remaining; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[4]; text: row.status; }
+                            Rectangle {
+                                width: Cols.w[0];
+                                StateIcon {
+                                    x: 6px; y: (parent.height - self.height) / 2;
+                                    state: row.state;
+                                    // Blue on the blue selection disappears.
+                                    ink: row.selected ? Palette.foreground : States.ink(row.state);
+                                }
+                                DCell { font-size: 13px; w: Cols.w[0]; indent: 18px; text: row.name; fg: ink; }
+                            }
+                            DCell { font-size: 13px; w: Cols.w[1]; fg: ink; text: row.queue; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[2]; fg: ink; text: row.size; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[3]; fg: ink; text: row.remaining; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[4]; fg: ink; text: row.status; }
 
                             // The cell StandardTableView could never draw.
                             Rectangle {
@@ -2324,16 +2392,16 @@ export component MainWindow inherits Window {
                                 }
                             }
 
-                            DCell { font-size: 13px; w: Cols.w[6]; text: row.eta; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[7]; text: row.dl; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[8]; text: row.ul; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[9]; text: row.availability; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[10]; text: row.ratio; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[11]; text: row.seeds; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[12]; text: row.peers; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[13]; text: row.added; }
-                            DCell { font-size: 13px; w: Cols.w[14]; text: row.completed; }
-                            DCell { font-size: 13px; w: Cols.w[15]; text: row.label; }
+                            DCell { font-size: 13px; w: Cols.w[6]; fg: ink; text: row.eta; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[7]; fg: ink; text: row.dl; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[8]; fg: ink; text: row.ul; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[9]; fg: ink; text: row.availability; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[10]; fg: ink; text: row.ratio; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[11]; fg: ink; text: row.seeds; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[12]; fg: ink; text: row.peers; align: right; }
+                            DCell { font-size: 13px; w: Cols.w[13]; fg: ink; text: row.added; }
+                            DCell { font-size: 13px; w: Cols.w[14]; fg: ink; text: row.completed; }
+                            DCell { font-size: 13px; w: Cols.w[15]; fg: ink; text: row.label; }
                         }
                     }
                   }
@@ -2685,6 +2753,7 @@ export component MainWindow inherits Window {
                                                 && f.index >= 0) {
                                                 root.file-menu-index = f.index;
                                                 root.file-menu-name = f.name;
+                                                root.file-menu-priority = f.priority;
                                                 root.menu-x = file-ta.absolute-position.x + file-ta.mouse-x;
                                                 root.menu-y = file-ta.absolute-position.y + file-ta.mouse-y;
                                                 file-ctx-popup.show();
@@ -2705,9 +2774,7 @@ export component MainWindow inherits Window {
                                             expanded: f.expanded;
                                             kind: f.kind;
                                             text: f.name;
-                                            fg: i == root.file-row
-                                                ? Palette.selection-foreground
-                                                : Palette.foreground;
+                                            fg: Palette.foreground;
                                         }
                                         DCell { w: DCols.files[1]; text: f.size; align: right; }
                                         DCell {
@@ -2720,12 +2787,14 @@ export component MainWindow inherits Window {
                                                     ? "100 %"
                                                     : floor(f.progress * 1000) / 10 + " %");
                                         }
-                                        // Clicking steps through the four
-                                        // levels. A combo box per row would be
-                                        // the obvious control and the wrong one
-                                        // here: this list is virtualised and
-                                        // rebuilt every second, and a popup
-                                        // inside it would close under the user.
+                                        // Clicking opens the file's menu,
+                                        // which holds the four levels. A combo
+                                        // box per row would be the obvious
+                                        // control and the wrong one here: this
+                                        // list is virtualised and rebuilt every
+                                        // second, and a popup inside it would
+                                        // close under the user. The menu is the
+                                        // window's, so it does not.
                                         Rectangle {
                                             width: DCols.files[3];
                                             background: prio-touch.has-hover && f.index >= 0
@@ -2734,7 +2803,15 @@ export component MainWindow inherits Window {
                                             prio-touch := TouchArea {
                                                 enabled: f.index >= 0;
                                                 mouse-cursor: pointer;
-                                                clicked => { root.cycle-file-priority(f.index); }
+                                                clicked => {
+                                                    root.file-row = i;
+                                                    root.file-menu-index = f.index;
+                                                    root.file-menu-name = f.name;
+                                                    root.file-menu-priority = f.priority;
+                                                    root.menu-x = prio-touch.absolute-position.x;
+                                                    root.menu-y = prio-touch.absolute-position.y + prio-touch.height;
+                                                    file-ctx-popup.show();
+                                                }
                                             }
                                             DCell {
                                                 w: DCols.files[3];
@@ -3468,6 +3545,35 @@ export component AddTorrentDialog inherits Dialog {
     /// whole torrent, which is what the All / None buttons send.
     callback include-files(string, bool);
     callback select-torrent(int);
+    /// A priority was picked for a file (its index) or, with index -1, for
+    /// every file under a folder's path. 0 skip, 1 normal, 2 high, 3 maximum.
+    callback set-priority(int, string, int);
+    private property <length> prio-x;
+    private property <length> prio-y;
+    private property <int> prio-index;
+    private property <string> prio-path;
+    private property <int> prio-level;
+
+    // Issue #40: qBittorrent's per-file priority, before the torrent is added.
+    // A menu, not a cycling click - a click that only goes forwards has no way
+    // back to the level just passed.
+    prio-popup := PopupWindow {
+        x: root.prio-x;
+        y: root.prio-y;
+        width: 190px;
+        height: prio-menu.height;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        prio-menu := MenuPanel {
+            MenuRow { label: L.s(L.revision, "priority_max"); checkable: true; checked: root.prio-level == 3;
+                activated => { root.set-priority(root.prio-index, root.prio-path, 3); prio-popup.close(); } }
+            MenuRow { label: L.s(L.revision, "priority_high"); checkable: true; checked: root.prio-level == 2;
+                activated => { root.set-priority(root.prio-index, root.prio-path, 2); prio-popup.close(); } }
+            MenuRow { label: L.s(L.revision, "priority_normal"); checkable: true; checked: root.prio-level == 1;
+                activated => { root.set-priority(root.prio-index, root.prio-path, 1); prio-popup.close(); } }
+            MenuRow { label: L.s(L.revision, "priority_skip"); checkable: true; checked: root.prio-level == 0;
+                activated => { root.set-priority(root.prio-index, root.prio-path, 0); prio-popup.close(); } }
+        }
+    }
 
     /// Width of the queue column. Rust seeds it from the last time and stores
     /// it again when a drag ends - a batch add is short-lived, so re-dragging
@@ -3656,17 +3762,31 @@ export component AddTorrentDialog inherits Dialog {
                         Text { text: L.s(L.revision, "include"); font-weight: 700; font-size: 12px; width: 70px; vertical-alignment: center; }
                         Text { text: L.s(L.revision, "name"); font-weight: 700; font-size: 12px; horizontal-stretch: 1; vertical-alignment: center; }
                         Text { text: L.s(L.revision, "size"); font-weight: 700; font-size: 12px; width: 100px; horizontal-alignment: right; vertical-alignment: center; }
+                        Text { text: L.s(L.revision, "priority"); font-weight: 700; font-size: 12px; width: 110px; vertical-alignment: center; }
                     }
                 }
                 ListView {
                     for f[i] in root.files: Rectangle {
                         height: 24px;
                         background: mod(i, 2) == 0 ? transparent : Palette.alternate-background;
-                        // Folder rows only: they fold when clicked anywhere
-                        // but their checkbox, which sits above this.
-                        if f.index < 0: TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.toggle-folder(f.path); }
+                        // Folder rows fold when clicked anywhere but their
+                        // checkbox, which sits above this. Any row offers the
+                        // priority menu on a right-click.
+                        row-ta := TouchArea {
+                            mouse-cursor: f.index < 0 ? pointer : default;
+                            pointer-event(e) => {
+                                if (e.kind != PointerEventKind.down) { return; }
+                                if (e.button == PointerEventButton.left && f.index < 0) {
+                                    root.toggle-folder(f.path);
+                                } else if (e.button == PointerEventButton.right) {
+                                    root.prio-index = f.index;
+                                    root.prio-path = f.path;
+                                    root.prio-level = f.priority;
+                                    root.prio-x = row-ta.absolute-position.x + row-ta.mouse-x;
+                                    root.prio-y = row-ta.absolute-position.y + row-ta.mouse-y;
+                                    prio-popup.show();
+                                }
+                            }
                         }
                         HorizontalLayout {
                             // The indent belongs to the name cell, not to the
@@ -3727,6 +3847,32 @@ export component AddTorrentDialog inherits Dialog {
                                 text: f.name;
                             }
                             DataText { text: f.size; width: 100px; align: right; }
+                            Rectangle {
+                                width: 110px;
+                                background: cell-ta.has-hover ? Palette.alternate-background : transparent;
+                                cell-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.prio-index = f.index;
+                                        root.prio-path = f.path;
+                                        root.prio-level = f.priority;
+                                        root.prio-x = cell-ta.absolute-position.x;
+                                        root.prio-y = cell-ta.absolute-position.y + cell-ta.height;
+                                        prio-popup.show();
+                                    }
+                                }
+                                Text {
+                                    // A folder's files can each be different,
+                                    // so it shows a level only when they agree.
+                                    text: f.priority-name;
+                                    x: 0;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                    color: f.priority == 0 ? Palette.foreground.mix(Palette.background, 0.55) : Palette.foreground;
+                                }
+                            }
                         }
                     }
                 }

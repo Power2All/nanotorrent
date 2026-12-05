@@ -208,6 +208,8 @@ struct SessionInfo {
     /// Preferences > "Show speed in title bar", which the page's tab title
     /// follows as the desktop window's does.
     speed_in_title: bool,
+    /// Preferences > "Use different text colours for torrent states".
+    state_colors: bool,
 }
 
 #[derive(Serialize)]
@@ -486,6 +488,7 @@ fn session_info(state: &AppState, torrents: usize) -> SessionInfo {
         clients: connected_clients(),
         alt_speed: state.cfg.get_bool("speed.alt_enabled"),
         speed_in_title: state.cfg.get_bool("ui.speed_in_title"),
+        state_colors: state.cfg.get_bool("ui.state_colors"),
     }
 }
 
@@ -617,6 +620,11 @@ struct AddRequest {
     top_of_queue: bool,
     #[serde(default)]
     stop_condition: crate::bittorrent::session::StopCondition,
+    /// File index -> level, for anything but Normal - see
+    /// `AddParams::file_priorities`. JSON keys are strings; serde reads them
+    /// back as numbers.
+    #[serde(default)]
+    file_priorities: std::collections::HashMap<usize, i64>,
 }
 
 /// One torrent, or a batch of them - the body of `/add` and `/inspect`.
@@ -784,6 +792,7 @@ async fn h_add(
                 label_id: req.label_id,
                 top_of_queue: req.top_of_queue,
                 stop_condition: req.stop_condition,
+                file_priorities: std::mem::take(&mut req.file_priorities),
             },
         ));
     }

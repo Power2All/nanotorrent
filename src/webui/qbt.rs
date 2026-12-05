@@ -949,6 +949,7 @@ fn preferences(st: &AppState) -> Value {
         "save_path": default_save_path(st),
         "temp_path_enabled": cfg.get_bool("downloads.incomplete_enabled"),
         "temp_path": cfg.get_string("downloads.incomplete_path").unwrap_or_default(),
+        "incomplete_files_ext": cfg.get_bool("downloads.incomplete_extension"),
         "auto_tmm_enabled": false,
         "create_subfolder_enabled": true,
         "start_paused_enabled": false,
@@ -1342,6 +1343,7 @@ fn add(st: &web::Data<AppState>, p: Params) -> Reply {
             "FilesChecked" => StopCondition::FilesChecked,
             _ => StopCondition::None,
         },
+        file_priorities: Default::default(),
     };
     let tags = names(p.get("tags"), ',');
 

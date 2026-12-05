@@ -127,6 +127,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "tray-icon", key: "show_in_notification_area", section: "general", kind: Kind::Bool },
     Setting { name: "minimize-to-tray", key: "minimize_to_notification_area", section: "general", kind: Kind::Bool },
     Setting { name: "speed-in-title", key: "ui.speed_in_title", section: "general", kind: Kind::Bool },
+    Setting { name: "state-colors", key: "ui.state_colors", section: "general", kind: Kind::Bool },
     Setting { name: "start-with-system", key: "ui.autostart", section: "general", kind: Kind::Bool },
     Setting { name: "startup-window", key: "ui.startup_window", section: "general", kind: Kind::Choice(STARTUP_WINDOWS) },
     Setting { name: "renderer", key: "ui.renderer", section: "general", kind: Kind::Choice(RENDERERS) },
@@ -152,6 +153,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "move-completed-path", key: "move_completed_downloads_path", section: "downloads", kind: Kind::Dir },
     Setting { name: "incomplete-folder", key: "downloads.incomplete_enabled", section: "downloads", kind: Kind::Bool },
     Setting { name: "incomplete-path", key: "downloads.incomplete_path", section: "downloads", kind: Kind::Dir },
+    Setting { name: "incomplete-extension", key: "downloads.incomplete_extension", section: "downloads", kind: Kind::Bool },
 
     // --- Share limits ----------------------------------------------------
     // Off by default: the inherited ratio limit is 200 and nothing read it

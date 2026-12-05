@@ -30,6 +30,8 @@ pub(crate) fn piece(id: u32) -> ValidPieceIndex {
 pub(crate) struct Probe {
     /// The pieces on_piece_completed() was called for, in order.
     pub completed: Mutex<Vec<u32>>,
+    /// NanoTorrent patch 0027: what on_file_completeness() was told, in order.
+    pub completeness: Mutex<Vec<(usize, bool)>>,
 }
 
 impl TorrentStorage for Probe {
@@ -69,6 +71,11 @@ impl TorrentStorage for Probe {
         self.completed.lock().push(piece_index.get());
         Ok(())
     }
+
+    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
+        self.completeness.lock().push((file_id, complete));
+        Ok(())
+    }
 }
 
 // Everything a wrapper has to pass through to the storage it wraps and can't decide on
@@ -80,5 +87,12 @@ pub(crate) fn assert_forwards_defaults<S: TorrentStorage>(storage: &S, probe: &P
         vec![1],
         "on_piece_completed() didn't reach the storage: a store that makes a piece \
          visible there never gets told"
+    );
+    storage.on_file_completeness(3, true).unwrap();
+    assert_eq!(
+        *probe.completeness.lock(),
+        vec![(3, true)],
+        "on_file_completeness() didn't reach the storage: a file finished under a \
+         middleware would keep its incomplete name"
     );
 }

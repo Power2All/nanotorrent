@@ -345,6 +345,7 @@ fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
         completed: format::opt_date_text(&status.completed_on).into(),
         label: status.label_name.as_str().into(),
         selected,
+        state: status.state as i32,
     }
 }
 
@@ -697,6 +698,16 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
             if let Some(window) = w.upgrade() {
                 window.invoke_action(which.into());
             }
+        });
+    }
+
+    // Start listening to the Wayland clipboard now rather than when Add magnet
+    // first reads it: the compositor sends what is on it when the client gets
+    // focus, and a listener made at that moment can ask before it has heard.
+    {
+        let u = ui.clone();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            let _ = with_clipboard(&u, |_| Ok(()));
         });
     }
 
@@ -1254,15 +1265,68 @@ where
         .on_s(move |_revision, key| ui_string(&u.tr.borrow(), key.as_str()));
 }
 
-/// Put text on the system clipboard.
-///
-/// A fresh context per call rather than one held open: X11 hands the selection
-/// to whoever asked last, and keeping a provider alive there means owning it
-/// for the process lifetime, which is not what a one-shot copy wants.
-fn copy_to_clipboard(window: &MainWindow, ui: &Rc<Ui>, text: String) {
-    use copypasta::ClipboardProvider;
+type ClipResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync + 'static>>;
 
-    let result = copypasta::ClipboardContext::new().and_then(|mut ctx| ctx.set_contents(text));
+#[cfg(all(unix, not(target_os = "macos")))]
+thread_local! {
+    /// The Wayland clipboard, made once from the main window's connection and
+    /// kept: Wayland only tells a client what is on the clipboard while it is
+    /// listening, and a copy is served from here for as long as it lives.
+    ///
+    /// Leaked rather than owned: dropping it at exit would wind down its
+    /// worker against a display the backend may already have closed.
+    static WAYLAND_CLIPBOARD: RefCell<Option<&'static mut copypasta::wayland_clipboard::Clipboard>> =
+        const { RefCell::new(None) };
+}
+
+/// Run `f` against the system clipboard.
+///
+/// On Wayland it is read natively. The X11 one is not a fallback there: KWin
+/// only brings the X11 clipboard up to date while an X11 window has focus, so
+/// a native Wayland window reading it got a stale copy - a magnet link copied
+/// in the browser never reached the Add magnet box.
+///
+/// Elsewhere, a fresh context per call rather than one held open: X11 hands
+/// the selection to whoever asked last, and keeping a provider alive there
+/// means owning it for the process lifetime, which a one-shot copy does not want.
+fn with_clipboard<R>(
+    ui: &Ui,
+    f: impl FnOnce(&mut dyn copypasta::ClipboardProvider) -> ClipResult<R>,
+) -> ClipResult<R> {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(display) = wayland_display(ui) {
+        return WAYLAND_CLIPBOARD.with_borrow_mut(|clip| {
+            // SAFETY: the main window's wl_display is the backend's one
+            // connection, open until the process exits.
+            let clip = clip.get_or_insert_with(|| {
+                Box::leak(Box::new(unsafe {
+                    copypasta::wayland_clipboard::create_clipboards_from_external(display).1
+                }))
+            });
+            f(&mut **clip)
+        });
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    let _ = ui;
+    f(&mut copypasta::ClipboardContext::new()?)
+}
+
+/// The main window's wl_display, when it is on Wayland and has been shown.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn wayland_display(ui: &Ui) -> Option<*mut std::ffi::c_void> {
+    use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+
+    let window = ui.main.borrow().as_ref()?.upgrade()?;
+    let handle = window.window().window_handle();
+    match handle.display_handle().ok()?.as_raw() {
+        RawDisplayHandle::Wayland(wayland) => Some(wayland.display.as_ptr()),
+        _ => None,
+    }
+}
+
+/// Put text on the system clipboard.
+fn copy_to_clipboard(window: &MainWindow, ui: &Rc<Ui>, text: String) {
+    let result = with_clipboard(ui, |clip| clip.set_contents(text));
     match result {
         // Confirming here rather than at each call site: the clipboard gives
         // no visible feedback of its own, so a copy that says nothing looks
@@ -1627,6 +1691,10 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
             .borrow_mut()
             .retain(|h| live.contains(h.as_str()));
     }
+
+    // Read each tick rather than pushed on save: Preferences, `--set` and the
+    // web interface all change it, and this is the one place all three reach.
+    window.set_state_colors(ui.cfg.get_bool("ui.state_colors"));
 
     let selected = ui.selected.borrow().clone();
     let mapped: Vec<Row> = rows
@@ -2666,9 +2734,6 @@ fn wire_selection(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
         });
     }
     {
-        // Clicking a file's priority steps it to the next level and redraws.
-        // The redraw is immediate rather than waiting for the one-second tick:
-        // a cell that does not change when clicked reads as a dead control.
         let w = window.as_weak();
         window.on_edit_tracker(move || {
             let Some(window) = w.upgrade() else { return };
@@ -2755,25 +2820,14 @@ fn wire_selection(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     }
     {
         let (w, u) = (window.as_weak(), ui.clone());
-        window.on_cycle_file_priority(move |index| {
+        // A file's priority, picked from its menu. Redrawn now rather than on
+        // the one-second tick: a cell that does not change when clicked reads
+        // as a dead control.
+        window.on_set_file_priority(move |index, level| {
             let (Some(window), Some(hash)) = (w.upgrade(), u.detail_hash.borrow().clone()) else {
                 return;
             };
-            let index = index.max(0) as usize;
-            let now = u
-                .session
-                .file_priorities(&hash)
-                .get(&index)
-                .copied()
-                .unwrap_or(session::PRIORITY_NORMAL);
-            // Skip -> Normal -> High -> Maximum -> Skip. Wrapping rather than
-            // stopping at either end, or there would be no way back with one
-            // control.
-            let next = match now {
-                session::PRIORITY_MAX => session::PRIORITY_SKIP,
-                level => level + 1,
-            };
-            u.session.set_file_priority(&hash, index, next);
+            u.session.set_file_priority(&hash, index.max(0) as usize, level.into());
             refresh_detail_tab(&window, &u, &hash);
         });
     }
@@ -3357,9 +3411,8 @@ fn open_add_magnet(ui: &Rc<Ui>) {
 
     // A magnet link on the clipboard is almost always why this was opened.
     {
-        use copypasta::ClipboardProvider;
-        let copied = copypasta::ClipboardContext::new()
-            .and_then(|mut ctx| ctx.get_contents())
+        let copied = with_clipboard(ui, |clip| clip.get_contents())
+            .inspect_err(|err| tracing::debug!("cannot read the clipboard: {err}"))
             .unwrap_or_default();
         let links = crate::ui::torrentfile::clipboard_magnets(&copied);
         if !links.is_empty() {
@@ -3493,6 +3546,11 @@ struct AddBatch {
     dialog: slint::Weak<AddTorrentDialog>,
     entries: RefCell<Vec<AddEntry>>,
     excluded: Vec<RefCell<HashSet<usize>>>,
+    /// Files set to High or Maximum, by index. Skip is `excluded` - the tick
+    /// and the priority are one setting - and Normal is not storing one.
+    levels: Vec<RefCell<HashMap<usize, i64>>>,
+    /// The four level names, translated once for the life of the dialog.
+    level_names: [SharedString; 4],
     shut: Vec<RefCell<HashSet<String>>>,
     /// One file model per torrent, kept for the life of the dialog so ticking
     /// files in one, looking at another and coming back keeps the first one's
@@ -3521,19 +3579,36 @@ impl AddBatch {
         let shown: Vec<&crate::ui::torrentfile::ParsedFile> =
             t.files.iter().filter(|f| !f.padding).collect();
         let out = self.excluded[i].borrow();
+        let levels = self.levels[i].borrow();
+        let level_of = |index: usize| {
+            if out.contains(&index) {
+                session::PRIORITY_SKIP
+            } else {
+                levels.get(&index).copied().unwrap_or(session::PRIORITY_NORMAL)
+            }
+        };
         let folded = self.shut[i].borrow();
         // Every folder holding an unticked file, and every folder holding a
         // ticked one, at any depth. In the first only: unticked. In the second
         // only: ticked. In both: partly, drawn as a box with a dash - and
         // ticking it takes the whole folder back.
         let (mut off, mut on) = (HashSet::new(), HashSet::new());
+        // Each folder's level when all its files share one, None when they
+        // differ - a folder shows a level only when it has a single one.
+        let mut folder_level: HashMap<String, Option<i64>> = HashMap::new();
         for f in &shown {
             let set = if out.contains(&f.index) { &mut off } else { &mut on };
             let parts: Vec<&str> = f.path.split(['/', '\\']).collect();
             for d in 1..parts.len() {
                 set.insert(parts[..d].join("/"));
+                let level = level_of(f.index);
+                folder_level
+                    .entry(parts[..d].join("/"))
+                    .and_modify(|l| if *l != Some(level) { *l = None })
+                    .or_insert(Some(level));
             }
         }
+        let name_of = |level: i64| self.level_names[level.clamp(0, 3) as usize].clone();
         // The details tab's row type; progress and priority stay at their
         // defaults, which this dialog never draws.
         let rows: Vec<FileEntryRow> = prune(file_tree(shown.iter().map(|f| f.path.as_str())), &folded)
@@ -3545,6 +3620,8 @@ impl AddBatch {
                     name: row.name.into(),
                     size: utils::to_human_file_size(shown[at].size as i64).into(),
                     included: !out.contains(&shown[at].index),
+                    priority: level_of(shown[at].index) as i32,
+                    priority_name: name_of(level_of(shown[at].index)),
                     guides: row.guides as i32,
                     last: row.last,
                     kind: file_kind(row.name) as i32,
@@ -3556,6 +3633,13 @@ impl AddBatch {
                     name: row.name.into(),
                     included: !off.contains(&row.path),
                     partial: off.contains(&row.path) && on.contains(&row.path),
+                    priority: folder_level.get(&row.path).copied().flatten().map_or(-1, |l| l as i32),
+                    priority_name: folder_level
+                        .get(&row.path)
+                        .copied()
+                        .flatten()
+                        .map(name_of)
+                        .unwrap_or_default(),
                     expanded: !folded.contains(&row.path),
                     guides: row.guides as i32,
                     last: row.last,
@@ -3753,6 +3837,11 @@ fn show_next_pending(ui: &Rc<Ui>) {
     let batch = Rc::new(AddBatch {
         dialog: dialog.as_weak(),
         excluded: entries.iter().map(|_| RefCell::new(HashSet::new())).collect(),
+        levels: entries.iter().map(|_| RefCell::new(HashMap::new())).collect(),
+        level_names: {
+            let tr = ui.tr.borrow();
+            [0, 1, 2, 3].map(|l| ui_string(&tr, priority_key(l)))
+        },
         shut: entries.iter().map(|_| RefCell::new(HashSet::new())).collect(),
         file_models: entries.iter().map(|_| Rc::new(VecModel::default())).collect(),
         entries: RefCell::new(entries),
@@ -3839,6 +3928,44 @@ fn show_next_pending(ui: &Rc<Ui>) {
         });
     }
 
+    {
+        let (weak, b) = (dialog.as_weak(), batch.clone());
+        dialog.on_set_priority(move |index, folder, level| {
+            let Some(d) = weak.upgrade() else { return };
+            let Ok(sel) = usize::try_from(d.get_selected_torrent()) else {
+                return;
+            };
+            {
+                let entries = b.entries.borrow();
+                let (Some(AddEntry { source: AddSource::Torrent(_, t), .. }), Some(out), Some(levels)) =
+                    (entries.get(sel), b.excluded.get(sel), b.levels.get(sel))
+                else {
+                    return;
+                };
+                let (mut out, mut levels) = (out.borrow_mut(), levels.borrow_mut());
+                let level = i64::from(level);
+                // One file, or every file under the folder that was clicked.
+                for f in t.files.iter().filter(|f| {
+                    !f.padding
+                        && (usize::try_from(index) == Ok(f.index)
+                            || (index < 0 && in_folder(&f.path, &folder)))
+                }) {
+                    if level == session::PRIORITY_SKIP {
+                        out.insert(f.index);
+                    } else {
+                        out.remove(&f.index);
+                    }
+                    if level > session::PRIORITY_NORMAL {
+                        levels.insert(f.index, level);
+                    } else {
+                        levels.remove(&f.index);
+                    }
+                }
+            }
+            b.redraw(sel);
+        });
+    }
+
     dialog.on_browse(browse(&dialog, ui, "save_torrent_to", AddTorrentDialog::set_save_path));
 
     // `changed save-path` does not fire for the value set above, before the
@@ -3897,6 +4024,11 @@ fn show_next_pending(ui: &Rc<Ui>) {
                     }
                     AddSource::Magnet(_) => None,
                 };
+                // Every level other than Normal, skipped files included, so
+                // the Files tab and a later priority change start from what
+                // was picked here (see AddParams::file_priorities).
+                let mut file_priorities = b.levels[i].borrow().clone();
+                file_priorities.extend(b.excluded[i].borrow().iter().map(|&f| (f, session::PRIORITY_SKIP)));
 
                 entry.add(
                     &u,
@@ -3904,6 +4036,7 @@ fn show_next_pending(ui: &Rc<Ui>) {
                         save_path: save_path.clone(),
                         start_torrent: start,
                         only_files,
+                        file_priorities,
                         top_of_queue,
                         stop_condition,
                         ..Default::default()
@@ -4873,6 +5006,7 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     d.set_check_updates(cfg.get_bool("update_checks.enabled"));
     d.set_show_padding_files(cfg.get_bool("ui.show_padding_files"));
     d.set_speed_in_title(cfg.get_bool("ui.speed_in_title"));
+    d.set_state_colors(cfg.get_bool("ui.state_colors"));
     d.set_start_with_system(cfg.get_bool("ui.autostart"));
     d.set_autostart_available(crate::core::autostart::available());
     let startup = cfg.get_string("ui.startup_window").unwrap_or_default();
@@ -4945,6 +5079,7 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
 
     // Downloads: the two staging folders and the watched one.
     d.set_incomplete_enabled(cfg.get_bool("downloads.incomplete_enabled"));
+    d.set_incomplete_extension(cfg.get_bool("downloads.incomplete_extension"));
     d.set_incomplete_path(text("downloads.incomplete_path"));
     d.set_move_completed(cfg.get_bool("move_completed_downloads"));
     d.set_move_completed_path(text("move_completed_downloads_path"));
@@ -5197,6 +5332,7 @@ fn minutes_past_midnight(text: &str) -> Option<i64> {
 /// rather than writing a zero over it.
 fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Configuration) {
     cfg.set("downloads.incomplete_enabled", &d.get_incomplete_enabled());
+    cfg.set("downloads.incomplete_extension", &d.get_incomplete_extension());
     cfg.set("downloads.incomplete_path", &d.get_incomplete_path().to_string());
     cfg.set("move_completed_downloads", &d.get_move_completed());
     cfg.set(
@@ -5328,6 +5464,7 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     cfg.set("update_checks.enabled", &d.get_check_updates());
     cfg.set("ui.show_padding_files", &d.get_show_padding_files());
     cfg.set("ui.speed_in_title", &d.get_speed_in_title());
+    cfg.set("ui.state_colors", &d.get_state_colors());
     cfg.set("ui.startup_window", &pick(crate::cli::STARTUP_WINDOWS, d.get_startup_window_index()).to_string());
     cfg.set("ui.renderer", &pick(crate::cli::RENDERERS, d.get_renderer_index()).to_string());
     cfg.set("ui.autostart", &d.get_start_with_system());

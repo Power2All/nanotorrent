@@ -322,6 +322,22 @@ impl TorrentStateInitializing {
                         }
                     }
                 }
+                // NanoTorrent patch 0027: every file's name to match what the
+                // check found - finished ones lose an incomplete suffix left by
+                // an earlier run, unfinished ones gain it if that is switched
+                // on, and all of them lose it if it was switched off.
+                for (idx, fi) in self.metadata.file_infos.iter().enumerate() {
+                    if fi.attrs.padding {
+                        continue;
+                    }
+                    let complete = chunk_tracker.is_file_finished(fi);
+                    if let Err(err) = self.files.on_file_completeness(idx, complete) {
+                        warn!(
+                            id=?self.shared.id, info_hash = ?self.shared.info_hash,
+                            "Error renaming {:?}: {:#}", fi.relative_filename, err
+                        );
+                    }
+                }
                 Ok::<_, anyhow::Error>(())
             })
             .await?;

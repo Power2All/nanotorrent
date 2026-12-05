@@ -79,6 +79,8 @@ const MIGRATIONS: &[(&str, &str)] = &[
     migration!("20261204000000_title_speed_and_autostart"),
     migration!("20261204010000_torrent_display_name"),
     migration!("20261204020000_renderer"),
+    migration!("20261205000000_state_colors"),
+    migration!("20261205010000_incomplete_extension"),
 ];
 
 /// The settings database, open.

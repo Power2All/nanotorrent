@@ -1213,3 +1213,41 @@ one opened nothing.
 
 Covered by `recheck_reads_the_disk` and `set_location_finds_data_moved_by_hand`
 in `src/bittorrent/session_live_tests.rs`, which drive a real session.
+
+## 0027 - ".!nT" on files that are not complete yet
+
+NanoTorrent issue #43 asked for qBittorrent's "Append .!qB extension to
+incomplete files": a file still downloading carries a suffix, so nothing
+mistakes half a file for a whole one. librqbit names a file once, in `init`,
+and never again.
+
+`0027-incomplete-extension.patch` adds:
+
+- `TorrentStorage::on_file_completeness(file_id, complete)`, a no-op by default,
+  forwarded by the three middlewares (and covered by `assert_forwards_defaults`).
+  The engine calls it in two places: for every file at the end of the initial
+  check (`initializing.rs`), and for a file whose last piece just completed
+  (`live/mod.rs`, next to 0021's per-file write release).
+- `FilesystemStorageFactory::incomplete_extension`. With it on, `init` creates
+  a missing file as `<name>.!nT`; with it on or off, `init` opens a file under
+  whichever name it has on disk, the real one first. `on_file_completeness`
+  then renames it to what it should be: the real name when complete or when the
+  option is off, `.!nT` otherwise. So switching the option either way corrects
+  every torrent at its next check, and a recheck that finds damage in a
+  finished file gives it the suffix back.
+- `OpenedFile::rename`, which renames the file on disk while it stays open and
+  stores the new path for the next reopen (0021 reopens by path). Renaming an
+  open file works on unix, and on Windows because std opens with
+  FILE_SHARE_DELETE. A name already taken is refused, not overwritten.
+- `remove_file` deletes under either name.
+
+Everything outside the storage that joins `relative_filename` itself - Open
+file, Move storage, Set location, the folder rename - looks for the `.!nT` name
+as well; that is NanoTorrent's side (`on_disk` in `src/bittorrent/session.rs`).
+The engine's own HTTP API and streaming are not used by NanoTorrent and were
+not changed.
+
+Tests: three in `storage/filesystem/fs.rs` (rename while open, back again,
+switched off, name taken) that, like 0021's, do not run under this repo's
+`cargo test`; and `incomplete_files_carry_the_extension_until_complete` in
+`src/bittorrent/session_live_tests.rs`, which does, against a real session.

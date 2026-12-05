@@ -42,6 +42,11 @@ pub struct AddParams {
     pub top_of_queue: bool,
     /// When a started add stops by itself. Ignored when `start_torrent` is off.
     pub stop_condition: StopCondition,
+    /// File priorities picked before adding, by file index: anything but
+    /// Normal, which is the default and stored by not storing it. Skipped files
+    /// belong here as well as out of `only_files` - the Files tab reads the
+    /// table, and a priority changed later rebuilds `only_files` from it.
+    pub file_priorities: HashMap<usize, i64>,
 }
 
 /// qBittorrent's "stop condition" for an add that is started. Serialized as
@@ -1199,8 +1204,23 @@ fn build_session_options(
         incoming_transform: Some(Arc::new(crate::bittorrent::mse::IncomingMseTransform {
             require: cfg.get_bool("libtorrent.require_incoming_encryption"),
         })),
+        // Issue #43: ".!nT" on files that are not complete yet, as qBittorrent's
+        // "Append .!qB extension to incomplete files" (patch 0027).
+        default_storage_factory: Some(
+            librqbit::storage::StorageFactoryExt::boxed(librqbit::storage::filesystem::FilesystemStorageFactory {
+                incomplete_extension: cfg.get_bool("downloads.incomplete_extension"),
+            }),
+        ),
         ..Default::default()
     }
+}
+
+/// Where a torrent's file is on disk: under its own name, or - while it is not
+/// finished, and ".!nT" is on or was when it was written - under that name.
+/// The path as given when neither exists.
+fn on_disk(path: PathBuf) -> PathBuf {
+    let part = librqbit::storage::filesystem::incomplete_path(&path);
+    if !path.exists() && part.exists() { part } else { path }
 }
 
 /// Move an unreadable `session.json` aside so startup can continue.
@@ -1279,11 +1299,15 @@ fn reset_dht_port(path: &std::path::Path) {
 /// cross-drive moves.
 fn move_files(old_folder: &str, new_folder: &str, files: &[PathBuf]) -> std::io::Result<()> {
     for rel in files {
-        let from = std::path::Path::new(old_folder).join(rel);
+        let named = std::path::Path::new(old_folder).join(rel);
+        let from = on_disk(named.clone());
         if !from.exists() {
             continue;
         }
+        // Under the name it has now: an unfinished ".!nT" file stays one, and
+        // is renamed when it finishes, wherever it is by then.
         let to = std::path::Path::new(new_folder).join(rel);
+        let to = if from == named { to } else { librqbit::storage::filesystem::incomplete_path(&to) };
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -1760,7 +1784,7 @@ impl Session {
                 // is not lost.
             }
 
-            let target = if std::path::Path::new(&new_folder).join(&files[0]).exists() {
+            let target = if on_disk(std::path::Path::new(&new_folder).join(&files[0])).exists() {
                 new_folder
             } else {
                 old_folder
@@ -1810,10 +1834,10 @@ impl Session {
         let mut first_missing = false;
 
         if let Some(rel) = &first
-            && !picked.join(rel).exists()
+            && !on_disk(picked.join(rel)).exists()
         {
             let nested = handle.name().map(|n| picked.join(n));
-            match nested.filter(|n| n.join(rel).exists()) {
+            match nested.filter(|n| on_disk(n.join(rel)).exists()) {
                 Some(n) => {
                     tracing::info!("data is one level down; using {}", n.display());
                     new_folder = n.to_string_lossy().into_owned();
@@ -1891,9 +1915,18 @@ impl Session {
             .filter_map(|f| f.relative_filename.components().next())
             .map(|c| c.as_os_str())
             .collect();
+        // A top-level file still downloading can carry ".!nT" (patch 0027).
+        let ours = |name: &std::ffi::OsStr| {
+            tops.contains(name)
+                || name
+                    .as_encoded_bytes()
+                    .strip_suffix(librqbit::storage::filesystem::INCOMPLETE_SUFFIX.as_bytes())
+                    // SAFETY: cut just before an ASCII suffix.
+                    .is_some_and(|b| tops.contains(unsafe { std::ffi::OsStr::from_encoded_bytes_unchecked(b) }))
+        };
         let only_ours = || {
             std::fs::read_dir(&folder)
-                .map(|entries| entries.flatten().all(|e| tops.contains(e.file_name().as_os_str())))
+                .map(|entries| entries.flatten().all(|e| ours(&e.file_name())))
                 .unwrap_or(false)
         };
         (named || only_ours()).then_some(folder)
@@ -2569,7 +2602,7 @@ fn on_torrent_added(
 
         // Only a NEW row goes to the top: this runs again for a magnet once
         // its metadata is in, and by then it may have been moved by hand.
-        let to_top = {
+        let (to_top, fresh) = {
             let mut meta = meta.lock().unwrap();
             let fresh = !meta.contains_key(&hash);
             let to_top = fresh && params.top_of_queue;
@@ -2581,7 +2614,7 @@ fn on_torrent_added(
             let queue_position = if to_top { 0 } else { meta.len() as i64 };
             meta.entry(hash.clone())
                 .or_insert(TorrentMeta::new(now, params.label_id, queue_position));
-            to_top
+            (to_top, fresh)
         };
 
         let _ = db.with(|conn| {
@@ -2593,7 +2626,19 @@ fn on_torrent_added(
                  values (?1, case when ?4 then 0 else (select count(*) from torrent) end, ?2, ?3) \
                  on conflict (info_hash) do nothing",
                 rusqlite::params![hash, params.label_id, now.timestamp(), to_top],
-            )
+            )?;
+            // The scan task hands these to the engine when the torrent goes
+            // live, as it does a stored priority after a restart.
+            if fresh {
+                for (index, level) in &params.file_priorities {
+                    conn.execute(
+                        "insert or replace into torrent_file_priority (info_hash, file_index, priority) \
+                         values (?1, ?2, ?3)",
+                        rusqlite::params![hash, *index as i64, level.clamp(&PRIORITY_SKIP, &PRIORITY_MAX)],
+                    )?;
+                }
+            }
+            Ok(())
         });
 
         // Port of the torrent_magnet_uri table behaviour.
@@ -3935,7 +3980,7 @@ fn on_torrent_added(
         let handle = self.find(hash)?;
         let metadata = handle.metadata.load_full()?;
         let relative = &metadata.file_infos.get(index)?.relative_filename;
-        Some(handle.output_folder().join(relative))
+        Some(on_disk(handle.output_folder().join(relative)))
     }
 
     /// File list for the Files tab.

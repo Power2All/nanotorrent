@@ -226,6 +226,16 @@ td.name { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-spa
   font-size: .75rem; line-height: 1.1rem;
   text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg);
 }
+/* Issue #44: a torrent's state as a colour and a glyph, the same ones the
+   desktop list draws (States and StateIcon in app.slint). light-dark() picks
+   the shade by the colour-scheme the theme blocks above already set. */
+.st-error { color: light-dark(#d1242f, #f85149); }
+.st-checking_files { color: light-dark(#9a6700, #d29922); }
+.st-downloading, .st-downloading_metadata { color: light-dark(#1a7f37, #3fb950); }
+.st-downloading_paused { color: light-dark(#656d76, #8b949e); }
+.st-uploading { color: light-dark(#0969da, #4493f8); }
+.st-uploading_paused { color: light-dark(#8250df, #a371f7); }
+.st-icon { width: .9em; height: .9em; vertical-align: -.1em; margin-right: .4em; fill: currentColor; }
 .state { font-size: .8rem; color: var(--muted); }
 .state.err { color: var(--danger); }
 .state.up { color: var(--ok); }
@@ -304,6 +314,7 @@ textarea { resize: vertical; min-height: 2.4rem; }
 .f-item:nth-child(odd) { background: var(--panel); }
 .f-item .f-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .f-item .f-size { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.f-item .f-prio { font-size: .75rem; height: auto; padding: .1rem .2rem; }
 /* A folder row, in either list. The whole row folds - there is nothing else on
    it to click, so a twisty would only be a smaller target for the same act. */
 .f-dir, .lrow.f-dir { cursor: pointer; font-weight: 600; }
@@ -968,6 +979,36 @@ function eta(s) {
 // lookup in prose here would ask for a key by that name.
 let STATES = null;
 
+// The glyph in front of a torrent's name - StateIcon's paths in app.slint, on
+// the same 20-unit grid. Always coloured; the row's text only when the
+// "different text colours" preference is on.
+const STATE_ICONS = {
+  error: "M 8 2 L 12 2 L 11 13 L 9 13 Z M 8 15 L 12 15 L 12 18 L 8 18 Z",
+  checking_files: "M 4 2 L 16 2 L 16 4 L 11.5 10 L 16 16 L 16 18 L 4 18 L 4 16 L 8.5 10 L 4 4 Z",
+  downloading: "M 3 2 L 10 8 L 17 2 L 17 6 L 10 12 L 3 6 Z M 3 8 L 10 14 L 17 8 L 17 12 L 10 18 L 3 12 Z",
+  downloading_paused: "M 4 4 L 16 4 L 16 16 L 4 16 Z",
+  uploading: "M 3 18 L 10 12 L 17 18 L 17 14 L 10 8 L 3 14 Z M 3 12 L 10 6 L 17 12 L 17 8 L 10 2 L 3 8 Z",
+  uploading_paused: "M 1 10 L 4 7 L 8 11 L 16 3 L 19 6 L 8 17 Z",
+};
+STATE_ICONS.downloading_metadata = STATE_ICONS.downloading;
+let stateColors = true;
+
+function stateKey(t) { return t.error ? "error" : t.state; }
+
+function stateIcon(t) {
+  const d = STATE_ICONS[stateKey(t)];
+  if (!d) return null;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("class", "st-icon st-" + stateKey(t));
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
 function stateText(t) {
   if (t.error) return T.state_error.replace("{0}", t.error);
   STATES ??= {
@@ -1314,6 +1355,9 @@ function renderRows(all) {
     });
     const name = cell(row, t.name, "name");
     name.title = t.name + "\n" + t.save_path;
+    if (stateColors) row.classList.add("st-" + stateKey(t));
+    const icon = stateIcon(t);
+    if (icon) name.prepend(icon);
 
     cell(row, bytes(t.size), "num");
 
@@ -1789,6 +1833,7 @@ function applySnapshot(info, list, errors) {
   $("version").textContent = "v" + info.version;
   $("dl").textContent = speed(info.download_rate);
   $("ul").textContent = speed(info.upload_rate);
+  stateColors = info.state_colors;
   document.title = info.speed_in_title
     ? T.title_speeds.replace("{0}", speed(info.download_rate)).replace("{1}", speed(info.upload_rate)) + " NanoTorrent"
     : "NanoTorrent";
@@ -2062,7 +2107,7 @@ const readAsBase64 = (file) => new Promise((resolve, reject) => {
 // Magnets are not inspected: there is nothing to look at until their metadata
 // resolves, which is exactly why the desktop resolves them first and this does
 // not try to.
-let inspected = [];   // { b64, name, total_size, files, included[] }
+let inspected = [];   // { b64, name, total_size, files, included[], levels[] }
 let selected = 0;
 
 function clearInspection() {
@@ -2131,6 +2176,9 @@ function renderFiles() {
     cb.checked = t.included[r.index];
     cb.addEventListener("change", () => {
       t.included[r.index] = cb.checked;
+      // Skip and the tick are one setting: ticking a skipped file back in
+      // brings it back at Normal.
+      if (cb.checked && t.levels[r.index] === 0) t.levels[r.index] = 1;
       // Re-render for the count in the header; the list is small enough that
       // rebuilding it is cheaper to write than to patch in place.
       renderFiles();
@@ -2142,10 +2190,23 @@ function renderFiles() {
     const size = document.createElement("span");
     size.className = "f-size";
     size.textContent = bytes(f.size);
+    // Issue #40: the priority before adding, as the details panel offers it
+    // after. Skip is the unticked box, so the two always agree.
+    const pick = document.createElement("select");
+    pick.className = "f-prio";
+    const level = t.included[r.index] ? t.levels[r.index] : 0;
+    for (const [value, text] of PRIORITIES) {
+      pick.append(new Option(text, value, false, value === level));
+    }
+    pick.addEventListener("change", () => {
+      t.levels[r.index] = Number(pick.value);
+      t.included[r.index] = t.levels[r.index] !== 0;
+      renderFiles();
+    });
     // The checkbox stays in its own column: indenting the whole row used to
     // carry it along with the name, so a deeply nested file put its box
     // somewhere else entirely.
-    row.append(cb, treeGutter(r), twig(fileKind(r.name), "ficon"), name, size);
+    row.append(cb, treeGutter(r), twig(fileKind(r.name), "ficon"), name, size, pick);
     list.append(row);
   }
 }
@@ -2166,6 +2227,7 @@ $("add-file").addEventListener("change", async () => {
       total_size: m.total_size,
       files: m.files,
       included: m.files.map(() => true),
+      levels: m.files.map(() => 1),
     }));
     $("add-inspect").hidden = false;
     renderQueue();
@@ -2207,6 +2269,14 @@ $("add").addEventListener("close", async () => {
           const keep = t.included.flatMap((on, i) => (on ? [t.files[i].index] : []));
           const item = { ...common, torrent_file: t.b64 };
           if (keep.length !== t.files.length) item.only_files = keep;
+          // Everything but Normal, skipped files too - see
+          // AddParams::file_priorities.
+          const levels = {};
+          t.files.forEach((f, i) => {
+            const level = t.included[i] ? t.levels[i] : 0;
+            if (level !== 1) levels[f.index] = level;
+          });
+          if (Object.keys(levels).length) item.file_priorities = levels;
           return item;
         });
 

@@ -180,6 +180,12 @@ fn verify_librqbit_patches() {
             "patches/0001-engine-visibility.patch (per-peer have-pieces)",
         ),
         (
+            "vendor/librqbit/src/storage/filesystem/fs.rs",
+            "pub incomplete_extension: bool",
+            "patches/0027-incomplete-extension.patch (without it the \
+             \".!nT on incomplete files\" option does nothing)",
+        ),
+        (
             "vendor/librqbit/src/session.rs",
             "pub verify_paused: bool",
             "patches/0026-verify-while-paused.patch (without it a recheck of a \

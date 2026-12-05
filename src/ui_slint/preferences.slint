@@ -263,6 +263,7 @@ export component PreferencesDialog inherits Dialog {
     in-out property <bool> check-updates;
     in-out property <bool> show-padding-files;
     in-out property <bool> speed-in-title;
+    in-out property <bool> state-colors;
     in-out property <bool> start-with-system;
     /// False in the Store build, which cannot register a login item.
     in property <bool> autostart-available: true;
@@ -287,6 +288,7 @@ export component PreferencesDialog inherits Dialog {
 
     // --- Downloads, continued --------------------------------------------
     in-out property <bool> incomplete-enabled;
+    in-out property <bool> incomplete-extension;
     in-out property <string> incomplete-path;
     in-out property <bool> move-completed;
     in-out property <string> move-completed-path;
@@ -591,6 +593,7 @@ export component PreferencesDialog inherits Dialog {
 
                 CheckBox { text: L.s(L.revision, "minimize_to_notification_area"); checked <=> root.minimize-to-tray; }
                 CheckBox { text: L.s(L.revision, "show_speed_in_title_bar"); checked <=> root.speed-in-title; }
+                CheckBox { text: L.s(L.revision, "use_state_colors"); checked <=> root.state-colors; }
                 CheckBox { text: L.s(L.revision, "start_with_system"); checked <=> root.start-with-system; enabled: root.autostart-available; }
                 Labelled {
                     label: L.s(L.revision, "startup_window");
@@ -675,6 +678,13 @@ export component PreferencesDialog inherits Dialog {
                         enabled: root.incomplete-enabled;
                         clicked => { root.browse-incomplete(); }
                     }
+                }
+
+                // Issue #43: qBittorrent's ".!qB" - a file that is not
+                // finished cannot be mistaken for one that is.
+                CheckBox {
+                    text: L.s(L.revision, "incomplete_extension");
+                    checked <=> root.incomplete-extension;
                 }
 
                 CheckBox {
@@ -1185,9 +1195,7 @@ export component PreferencesDialog inherits Dialog {
                                         height: parent.height;
                                         vertical-alignment: center;
                                         font-size: 13px;
-                                        color: i == root.label-index
-                                            ? Palette.selection-foreground
-                                            : Palette.foreground;
+                                        color: Palette.foreground;
                                     }
                                 }
                             }
@@ -1247,9 +1255,7 @@ export component PreferencesDialog inherits Dialog {
                                         height: parent.height;
                                         vertical-alignment: center;
                                         font-size: 13px;
-                                        color: i == root.filter-index
-                                            ? Palette.selection-foreground
-                                            : Palette.foreground;
+                                        color: Palette.foreground;
                                     }
                                 }
                             }
