@@ -36,6 +36,16 @@ gone_within() { for _ in $(seq "$2"); do alive "$1" || return 0; sleep 1; done; 
 # copy would refuse to start. Its local port (src/ipc) is the profile's lock.
 taken() { (exec 3<>/dev/tcp/127.0.0.1/37549) 2>/dev/null; }
 for _ in $(seq 60); do taken || break; sleep 1; done
+# Still taken a minute on: a copy that did not stop when asked. Say which,
+# so it can be looked into, and clear it so these checks still run.
+if taken; then
+  echo "note: the profile is still in use a minute after the last step stopped its copy:"
+  ps -A -o pid,ppid,stat,etime,command 2>/dev/null | grep -i '[n]anotorrent' || tasklist 2>/dev/null | grep -i nanotorrent
+  if [ "$(uname -s)" = Linux ]; then ss -ltnp 2>/dev/null | grep 37549; fi
+  if command -v lsof > /dev/null; then lsof -nP -iTCP:37549 -sTCP:LISTEN 2>/dev/null; fi
+  pkill -9 -f nanotorrent-gui 2>/dev/null || taskkill //F //IM nanotorrent-gui.exe > /dev/null 2>&1 || true
+  for _ in $(seq 10); do taken || break; sleep 1; done
+fi
 
 mkdir -p copies
 "$G" --headless > copies/first.log 2>&1 &
