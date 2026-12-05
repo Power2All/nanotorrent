@@ -26,10 +26,9 @@ schemas and the release's real installer hash.
    scope, and add it to this repo as the Actions secret `WINGET_TOKEN`.
 2. Set `winget=true` in `deploy.conf` and push it.
 
-From then on, publishing a GitHub release opens the pull request for the new
-version from your fork, with the URL and hash filled in from the release.
-To send a release that is already out, run *Publish to AUR, itch.io and Winget*
-by hand with its tag.
+From then on, running *STEP 2: Release to stores* after publishing a release
+opens the pull request for the new version from your fork, with the URL and
+hash filled in from the release.
 
 The `0.4.8/` folder is only needed for the first submission; later versions
 are written by the workflow and never land in this repo.

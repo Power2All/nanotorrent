@@ -1,5 +1,9 @@
 # Publish a new version to the Microsoft Store.
 #
+# Also the last step of "STEP 2: Release to stores" (publish.yml), which
+# calls it with the release tag - still started by hand, so the note below
+# holds.
+#
 # MANUAL ONLY, and deliberately so. Submissions are made from a developer
 # machine with `installer\store-submit.ps1`; this exists as a fallback and as
 # the worked example of the same sequence in CI.
@@ -34,6 +38,12 @@ name: Publish to Microsoft Store
 # side effect of publishing a release. See the note above.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Tag to build the package from"
+        type: string
+        required: true
 
 # Nothing is written back to the repository. The MSIX goes to the Store, not to
 # the release: release.yml deliberately refuses to change a published release's
@@ -53,6 +63,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The release tag when STEP 2 calls this; empty (the branch it was
+          # started on) when it is run on its own.
+          ref: ${{ inputs.ref }}
 
       # Fails with a readable message rather than a confusing one from msstore
       # halfway through, which is what an unset secret otherwise produces.

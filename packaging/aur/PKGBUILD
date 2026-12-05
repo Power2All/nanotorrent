@@ -1,10 +1,11 @@
 # Maintainer: Power2All <power2all@users.noreply.github.com>
 #
-# The AUR's nanotorrent-bin: the release .deb, unpacked. pkgver and the
-# checksum are rewritten by .github/workflows/publish.yml on every published
-# GitHub release, which also regenerates .SRCINFO and pushes to the AUR.
+# The AUR's nanotorrent-bin: the release .deb, unpacked. This file is the
+# template: .github/workflows/publish.yml ("STEP 2: Release to stores") sets
+# pkgver from the release tag, fills in the checksums, regenerates .SRCINFO and
+# pushes to the AUR. The pkgver below is a placeholder and need not be bumped.
 pkgname=nanotorrent-bin
-pkgver=0.4.5
+pkgver=0.4.9
 pkgrel=1
 pkgdesc="Tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
 arch=('x86_64')
