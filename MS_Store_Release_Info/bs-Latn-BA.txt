@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Bosanski (Bosna i Hercegovina) - Partner Center: Bosnian (Bosnia and Herzegovina) (bs-Latn-BA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent je Rust port PicoTorrenta autora Viktora Elofssona.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzija 0.4.8
+Verzija 0.4.9
 
 - Novo: dijalog „Dodaj torrente“ može staviti torrent na vrh reda ili ga zaustaviti čim stignu njegovi metapodaci ili se provjere njegove datoteke, a prikazuje i koliko je slobodnog prostora na disku na koji sprema.
 - Novo: „Preimenuj“ u meniju desnog klika daje torrentu vlastito ime, a može i preimenovati folder s njegovim datotekama da se podudara.

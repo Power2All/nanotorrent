@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: 繁體中文 (台灣) - app locale zh-TW - Partner Center: Chinese (Traditional) (zh-Hant)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.4.8
+版本 0.4.9
 
 - 新功能：「添加種子」對話方塊可將種子加入佇列最上方，或在收到中繼資料、檢查完檔案後停止，並顯示儲存位置所在磁碟的可用空間。
 - 新功能：右鍵選單中的「重新命名」可為種子設定專屬名稱，還可同時重新命名其檔案所在的資料夾。

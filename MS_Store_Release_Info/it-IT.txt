@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Italiano (Italia) - Partner Center: Italian (Italy) (it-IT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent è un port in Rust di PicoTorrent, di Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versione 0.4.8
+Versione 0.4.9
 
 - Novità: la finestra «Aggiungi torrent» può mettere un torrent in cima alla coda o fermarlo appena arrivano i metadati o appena i file sono controllati, e mostra quanto spazio è libero sul disco di destinazione.
 - Novità: «Rinomina» nel menu del tasto destro dà a un torrent un nome tutto suo e può rinominare di conseguenza la cartella che ne contiene i file.

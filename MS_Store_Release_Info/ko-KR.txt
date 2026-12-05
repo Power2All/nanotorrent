@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: 한국어 (대한민국) - Partner Center: Korean (Korea) (ko-KR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent은 Viktor Elofsson의 PicoTorrent을 Rust로 이식한 것입니다.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-버전 0.4.8
+버전 0.4.9
 
 - 새 기능: '토렌트 추가' 대화 상자에서 토렌트를 대기열 맨 위에 넣거나, 메타데이터를 받았을 때 또는 파일 확인이 끝났을 때 멈추게 할 수 있으며, 저장할 디스크의 여유 공간도 표시합니다.
 - 새 기능: 마우스 오른쪽 버튼 메뉴의 '이름 바꾸기'로 토렌트에 원하는 이름을 붙이고, 파일이 들어 있는 폴더 이름도 함께 바꿀 수 있습니다.

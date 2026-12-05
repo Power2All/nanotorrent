@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.8 bertsioa
+0.4.9 bertsioa
 
 - Berria: «Gehitu torrentak» leihoak torrent bat ilararen hasieran jar dezake, edo gelditu metadatuak iritsi edo fitxategiak egiaztatu bezain laster, eta gordetzen duen diskoan zenbat leku libre dagoen erakusten du.
 - Berria: eskuineko klikaren menuko «Aldatu izena» aukerak torrentari izen propioa ematen dio, eta bere fitxategien karpetaren izena ere alda dezake, bat etor dadin.

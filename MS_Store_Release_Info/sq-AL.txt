@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Shqip (Shqipëri) - Partner Center: Albanian (Albania) (sq-AL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent është një port në Rust i PicoTorrent nga Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioni 0.4.8
+Versioni 0.4.9
 
 - E re: dritarja «Shto torrente» mund ta vendosë një torrent në krye të radhës ose ta ndalë sapo të mbërrijnë metadhënat ose të kontrollohen skedarët, dhe tregon sa hapësirë e lirë ka disku ku ruhet.
 - E re: «Riemërto» në menunë e klikimit të djathtë i jep torrentit një emër të vetin dhe mund të riemërtojë edhe dosjen e skedarëve që të përputhet.

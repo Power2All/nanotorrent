@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Oʻzbekcha (Oʻzbekiston) - Partner Center: Uzbek (Uzbekistan) (uz-Latn-UZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.4.8
+Versiya 0.4.9
 
 - Yangi: “Torrent qoʻshish” oynasi torrentni navbatning eng boshiga qoʻya oladi yoki metamaʼlumotlari kelishi yoxud fayllari tekshirilishi bilan toʻxtata oladi, shuningdek saqlanadigan diskda qancha boʻsh joy borligini koʻrsatadi.
 - Yangi: oʻng tugma menyusidagi “Qayta nomlash” torrentga oʻz nomini beradi va uning fayllari turgan jildni ham mos ravishda qayta nomlay oladi.

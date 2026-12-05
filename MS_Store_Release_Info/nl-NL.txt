@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Nederlands (Nederland) - Partner Center: Dutch (Netherlands) (nl-NL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versie 0.4.8
+Versie 0.4.9
 
 - Nieuw: het venster Toevoegen kan een torrent bovenaan de wachtrij zetten of laten stoppen zodra de metadata binnen is of de bestanden gecontroleerd zijn, en toont hoeveel ruimte er vrij is op de schijf waarop wordt opgeslagen.
 - Nieuw: Naam wijzigen in het rechtermuisknopmenu geeft een torrent een eigen naam en kan de map met de bestanden ook zo noemen.

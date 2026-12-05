@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Magyar (Magyarország) - Partner Center: Hungarian (Hungary) (hu-HU)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ A NanoTorrent Viktor Elofsson PicoTorrentjének Rust nyelvű átirata.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.8-as verzió
+0.4.9-as verzió
 
 - Újdonság: a Hozzáadás ablak a sor elejére tehet egy torrentet, vagy leállíthatja, amint megérkeztek a metaadatai vagy ellenőrizte a fájljait, és mutatja, mennyi szabad hely van a céllemezen.
 - Újdonság: a jobb gombos menü Átnevezés pontja saját nevet ad egy torrentnek, és ehhez igazítva a fájljait tartalmazó mappát is átnevezheti.

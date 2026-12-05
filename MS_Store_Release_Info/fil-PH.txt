@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Filipino (Pilipinas) - Partner Center: Filipino (Philippines) (fil-PH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Bersyon 0.4.8
+Bersyon 0.4.9
 
 - Bago: sa dialog na “Magdagdag ng torrent”, maaari nang ilagay ang torrent sa pinakatuktok ng pila o ipahinto ito kapag dumating na ang metadata nito o nasuri na ang mga file nito, at ipinapakita nito ang libreng espasyo sa disk na pinagse-save-an.
 - Bago: ang “Palitan ang pangalan” sa right-click menu ay nagbibigay sa torrent ng sarili nitong pangalan, at maaari ring palitan ang pangalan ng folder ng mga file nito para tumugma.

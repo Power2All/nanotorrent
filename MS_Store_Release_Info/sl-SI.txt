@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.4.8
+Različica 0.4.9
 
 - Novo: okno »Dodaj torrente« lahko torrent postavi na začetek vrste ali ga ustavi, ko prispejo njegovi metapodatki ali so datoteke preverjene, in pokaže, koliko prostora je prostega na disku, kamor se shranjuje.
 - Novo: »Preimenuj« v priročnem meniju da torrentu lastno ime in lahko temu primerno preimenuje tudi mapo z njegovimi datotekami.

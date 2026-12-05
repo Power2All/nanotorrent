@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.4.8
+Versioon 0.4.9
 
 - Uus: aken „Lisa torrent(id)“ saab panna torrenti järjekorra algusesse või peatada selle kohe, kui selle metadata on saabunud või failid kontrollitud, ning näitab, kui palju ruumi on vaba kettal, kuhu see salvestab.
 - Uus: paremklõpsumenüü käsk „Nimeta ümber“ annab torrentile oma nime ja võib sellega sobivalt ümber nimetada ka kausta, kus on selle failid.

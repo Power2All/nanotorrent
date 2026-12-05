@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Čeština (Česko) - Partner Center: Czech (Czechia) (cs-CZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verze 0.4.8
+Verze 0.4.9
 
 - Novinka: dialog „Přidat torrent(y)“ umí zařadit torrent na začátek fronty nebo ho zastavit, jakmile dorazí jeho metadata či se zkontrolují jeho soubory, a ukazuje, kolik místa je volné na disku, kam ukládá.
 - Novinka: „Přejmenovat“ v kontextové nabídce dá torrentu vlastní název a může podle něj přejmenovat i složku s jeho soubory.

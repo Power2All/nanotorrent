@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Lietuvių (Lietuva) - Partner Center: Lithuanian (Lithuania) (lt-LT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.4.8
+Versija 0.4.9
 
 - Nauja: pridėjimo langas gali įdėti torrentą į eilės viršų arba sustabdyti jį, kai gaunami metaduomenys ar patikrinami failai, ir rodo, kiek laisvos vietos yra diske, į kurį įrašoma.
 - Nauja: dešiniojo spustelėjimo meniu punktas „Pervadinti“ suteikia torrentui savą pavadinimą ir gali atitinkamai pervadinti aplanką, kuriame yra jo failai.

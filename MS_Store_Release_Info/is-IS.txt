@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Íslenska (Ísland) - Partner Center: Icelandic (Iceland) (is-IS)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Útgáfa 0.4.8
+Útgáfa 0.4.9
 
 - Nýtt: glugginn „Bæta við torrent“ getur sett torrent efst í biðröðina eða stöðvað hann þegar lýsigögnin hafa borist eða skrárnar verið yfirfarnar, og sýnir hve mikið pláss er laust á disknum sem vistað er á.
 - Nýtt: „Endurnefna“ í hægrismellivalmyndinni gefur torrent eigið nafn og getur endurnefnt möppuna með skrám hans til samræmis.

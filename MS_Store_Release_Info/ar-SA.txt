@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: العربية (السعودية) - Partner Center: Arabic (Saudi Arabia) (ar-SA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Store listings > ar-SA. The character limits shown are Microsoft's.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-الإصدار 0.4.8
+الإصدار 0.4.9
 
 - جديد: يمكن لنافذة «إضافة تورنتات» وضع التورنت في أعلى الطابور أو إيقافه فور وصول بيانات الميتا الخاصة به أو اكتمال فحص ملفاته، وهي تعرض المساحة الحرة على القرص الذي تحفظ إليه.
 - جديد: يمنح خيار «إعادة تسمية» في قائمة النقر بزر الماوس الأيمن التورنتَ اسمًا خاصًا به، ويمكنه إعادة تسمية مجلد ملفاته ليطابقه.

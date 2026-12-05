@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: 日本語 (日本) - Partner Center: Japanese (Japan) (ja-JP)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent は Viktor Elofsson 氏による PicoTorrent の Rust 移植版で�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-バージョン 0.4.8
+バージョン 0.4.9
 
 - 新機能: 「torrent を追加」ダイアログで、torrent をキューの先頭に置いたり、メタデータの受信後やファイルのチェック後に停止させたりできるようになりました。保存先ディスクの空き容量も表示されます。
 - 新機能: 右クリックメニューの「名前の変更」で torrent に独自の名前を付けられ、ファイルが入っているフォルダーの名前もそれに合わせて変更できます。

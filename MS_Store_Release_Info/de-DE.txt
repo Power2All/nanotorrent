@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Deutsch (Deutschland) - Partner Center: German (Germany) (de-DE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent ist eine Rust-Portierung von PicoTorrent von Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.8
+Version 0.4.9
 
 - Neu: Der Dialog „Torrent(s) hinzufügen“ kann einen Torrent ganz oben in die Warteschlange setzen oder ihn anhalten lassen, sobald seine Metadaten eingetroffen oder seine Dateien geprüft sind, und zeigt, wie viel Platz auf dem Ziel-Datenträger frei ist.
 - Neu: „Umbenennen“ im Kontextmenü gibt einem Torrent einen eigenen Namen und kann den Ordner mit seinen Dateien passend mit umbenennen.

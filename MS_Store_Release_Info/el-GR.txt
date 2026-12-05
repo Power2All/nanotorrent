@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Ελληνικά (Ελλάδα) - Partner Center: Greek (Greece) (el-GR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Store listings > el-GR. The character limits shown are Microsoft's.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Έκδοση 0.4.8
+Έκδοση 0.4.9
 
 - Νέο: το παράθυρο «Προσθήκη torrent(s)» μπορεί να βάλει ένα torrent στην κορυφή της ουράς ή να το σταματήσει μόλις φτάσουν τα μεταδεδομένα του ή ελεγχθούν τα αρχεία του, και δείχνει πόσος χώρος είναι ελεύθερος στον δίσκο αποθήκευσης.
 - Νέο: η «Μετονομασία» στο μενού δεξιού κλικ δίνει σε ένα torrent δικό του όνομα και μπορεί να μετονομάσει αντίστοιχα και τον φάκελο με τα αρχεία του.

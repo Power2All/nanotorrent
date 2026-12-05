@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: ខ្មែរ (កម្ពុជា) - Partner Center: Khmer (Cambodia) (km-KH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent គឺជាកំណែ Rust នៃ PicoTorrent ដោយ Viktor El
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-កំណែ 0.4.8
+កំណែ 0.4.9
 
 - ថ្មី៖ ប្រអប់ «បន្ថែម torrent» អាចដាក់ torrent នៅលើបំផុតនៃជួរ ឬបញ្ឈប់វានៅពេលទិន្នន័យមេតាមកដល់ ឬឯកសាររបស់វាត្រូវបានពិនិត្យរួច ហើយបង្ហាញទំហំទំនេរនៅលើថាសដែលវារក្សាទុក។
 - ថ្មី៖ «ប្តូរឈ្មោះ» ក្នុងម៉ឺនុយចុចខាងស្តាំ ផ្តល់ឈ្មោះផ្ទាល់ខ្លួនដល់ torrent ហើយអាចប្តូរឈ្មោះថតដែលមានឯកសាររបស់វាឱ្យត្រូវគ្នាផងដែរ។

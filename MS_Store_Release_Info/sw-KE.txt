@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Kiswahili (Kenya) - Partner Center: Swahili (Kenya) (sw-KE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent ni toleo la Rust la PicoTorrent ya Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Toleo 0.4.8
+Toleo 0.4.9
 
 - Mpya: kidirisha cha “Ongeza torrent” kinaweza kuweka torrent juu kabisa ya foleni au kuisimamisha mara metadata yake inapowasili au faili zake zinapokaguliwa, na kinaonyesha nafasi huru iliyopo kwenye diski inapohifadhiwa.
 - Mpya: “Badilisha jina” kwenye menyu ya kubofya kulia huipa torrent jina lake yenyewe, na inaweza kubadilisha jina la folda ya faili zake ili zilingane.

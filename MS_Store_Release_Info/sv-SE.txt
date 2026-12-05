@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.8
+Version 0.4.9
 
 - Nytt: dialogrutan ”Lägg till torrent(er)” kan lägga en torrent överst i kön eller stoppa den när dess metadata har kommit eller filerna är kontrollerade, och visar hur mycket ledigt utrymme som finns på disken den sparar till.
 - Nytt: ”Byt namn” i högerklicksmenyn ger en torrent ett eget namn och kan byta namn på mappen med dess filer så att de stämmer överens.

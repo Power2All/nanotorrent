@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Azərbaycan dili (Azərbaycan) - Partner Center: Azerbaijani (Azerbaijan) (az-Latn-AZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.4.8
+Versiya 0.4.9
 
 - Yeni: «Torrent əlavə et» pəncərəsi torrenti növbənin ən yuxarısına qoya və ya metadatası gələn, yaxud faylları yoxlanılan kimi onu dayandıra bilər, həmçinin saxladığı diskdə nə qədər boş yer olduğunu göstərir.
 - Yeni: sağ klik menyusundakı «Adını dəyiş» torrentə öz adını verir və fayllarının olduğu qovluğun adını da uyğun olaraq dəyişə bilər.

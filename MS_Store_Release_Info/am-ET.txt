@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: አማርኛ (ኢትዮጵያ) - Partner Center: Amharic (Ethiopia) (am-ET)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent የViktor Elofsson PicoTorrent የRust ዓይነት ነው።
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-ስሪት 0.4.8
+ስሪት 0.4.9
 
 - አዲስ፦ የ«ቶረንቶችን ጨምር» መስኮት ቶረንቱን በሰልፉ መጀመሪያ ላይ ሊያስቀምጥ ወይም ሜታዳታው እንደደረሰ ወይም ፋይሎቹ እንደተረጋገጡ እንዲቆም ሊያደርግ ይችላል፤ የሚያስቀምጥበት ዲስክ ላይ ምን ያህል ነፃ ቦታ እንዳለም ያሳያል።
 - አዲስ፦ በቀኝ ጠቅታ ምናሌው ውስጥ ያለው «ዳግም ሰይም» ለቶረንቱ የራሱን ስም ይሰጣል፤ ፋይሎቹ ያሉበትን አቃፊም እንዲመሳሰል ዳግም ሊሰይም ይችላል።

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Afrikaans (Suid-Afrika) - Partner Center: Afrikaans (South Africa) (af-ZA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent is 'n Rust-oordrag van PicoTorrent deur Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Weergawe 0.4.8
+Weergawe 0.4.9
 
 - Nuut: die venster “Voeg torrent(s) by” kan 'n torrent heel bo in die tou plaas of dit laat stop sodra sy metadata aangekom het of sy lêers nagegaan is, en dit wys hoeveel spasie vry is op die skyf waarheen dit stoor.
 - Nuut: “Hernoem” in die regskliekkieslys gee 'n torrent 'n eie naam en kan ook die vouer met sy lêers hernoem om te pas.

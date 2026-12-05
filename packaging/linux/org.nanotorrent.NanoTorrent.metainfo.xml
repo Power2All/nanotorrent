@@ -99,6 +99,7 @@
   </screenshots>
 
   <releases>
+    <release version="0.4.9" date="2026-12-05" type="development"/>
     <release version="0.4.8" date="2026-12-04">
       <description>
         <p>The Add dialog can put a torrent at the top of the queue, stop it once its metadata has arrived or its files are checked, and shows the free space on the target disk. Add magnet link fills itself in from the clipboard.</p>

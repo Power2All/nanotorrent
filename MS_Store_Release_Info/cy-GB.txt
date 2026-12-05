@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Cymraeg (Y Deyrnas Unedig) - Partner Center: Welsh (United Kingdom) (cy-GB)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Trosiad Rust o PicoTorrent gan Viktor Elofsson yw NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Fersiwn 0.4.8
+Fersiwn 0.4.9
 
 - Newydd: gall y deialog “Ychwanegu torrentau” roi torrent ar frig y ciw neu ei stopio unwaith y bydd ei fetadata wedi cyrraedd neu ei ffeiliau wedi’u gwirio, ac mae’n dangos faint o le sy’n rhydd ar y ddisg y mae’n cadw iddi.
 - Newydd: mae “Ailenwi” yn y ddewislen clic-de yn rhoi enw ei hun i dorrent, a gall ailenwi’r ffolder sy’n dal ei ffeiliau i gyd-fynd.

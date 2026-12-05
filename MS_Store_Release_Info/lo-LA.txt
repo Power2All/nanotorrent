@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: ລາວ (ລາວ) - Partner Center: Lao (Laos) (lo-LA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent ເປັນສະບັບ Rust ຂອງ PicoTorrent ໂດຍ Vik
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-ສະບັບ 0.4.8
+ສະບັບ 0.4.9
 
 - ໃໝ່: ກ່ອງໂຕ້ຕອບ “ເພີ່ມ torrent” ສາມາດໃສ່ torrent ໄວ້ເທິງສຸດຂອງຄິວ ຫຼື ໃຫ້ມັນຢຸດເມື່ອໄດ້ຮັບເມຕາດາຕາ ຫຼື ກວດສອບໄຟລ໌ແລ້ວ, ແລະ ສະແດງບ່ອນວ່າງໃນດິສທີ່ມັນຈະບັນທຶກໃສ່.
 - ໃໝ່: “ປ່ຽນຊື່” ໃນເມນູຄລິກຂວາ ໃຫ້ torrent ມີຊື່ຂອງຕົນເອງ ແລະ ສາມາດປ່ຽນຊື່ໂຟນເດີທີ່ເກັບໄຟລ໌ຂອງມັນໃຫ້ກົງກັນໄດ້.

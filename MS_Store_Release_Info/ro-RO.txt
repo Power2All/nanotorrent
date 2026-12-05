@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.4.8
+Versiunea 0.4.9
 
 - Nou: fereastra Adaugă poate pune un torrent în capul cozii sau îl poate opri imediat ce i-au sosit metadatele ori i-au fost verificate fișierele, și arată cât spațiu liber are discul pe care se salvează.
 - Nou: Redenumește din meniul de clic dreapta dă unui torrent un nume propriu și poate redenumi la fel folderul în care se află fișierele sale.

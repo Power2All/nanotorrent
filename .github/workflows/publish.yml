@@ -1,4 +1,4 @@
-# Passes a published GitHub release on to the AUR and itch.io.
+# Passes a published GitHub release on to the AUR, itch.io and Winget.
 #
 # Runs when a release is published (pressing Publish on the draft that
 # release.yml made), or by hand for a tag that already is. Which of the two it
@@ -6,12 +6,16 @@
 #
 #   AUR      AUR_SSH_PRIVATE_KEY (its public half is on your AUR account)
 #   itch.io  BUTLER_API_KEY (itch.io > Settings > API keys)
+#   Winget   WINGET_TOKEN (classic token with public_repo; see packaging/winget/README.md)
 #
 # Flathub is not here: its rules forbid automation opening its pull requests.
 # Once the app is accepted, Flathub's own checker (x-checker-data in the
 # manifest) opens the update pull request when a release appears.
+#
+# Homebrew and Scoop are not here either: the Power2All/homebrew-nanotorrent
+# and Power2All/scoop-nanotorrent repos follow the latest release themselves.
 
-name: Publish to AUR and itch.io
+name: Publish to AUR, itch.io and Winget
 
 on:
   release:
@@ -35,6 +39,7 @@ jobs:
       aur: ${{ steps.read.outputs.aur }}
       itch: ${{ steps.read.outputs.itch }}
       itch_game: ${{ steps.read.outputs.itch_game }}
+      winget: ${{ steps.read.outputs.winget }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,7 +48,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - id: read
         run: |
-          grep -E '^(aur|itch|itch_game)=' deploy.conf | tr -d ' \r"' | tee -a "$GITHUB_OUTPUT"
+          grep -E '^(aur|itch|itch_game|winget)=' deploy.conf | tr -d ' \r"' | tee -a "$GITHUB_OUTPUT"
 
   aur:
     name: AUR (nanotorrent-bin)
@@ -121,3 +126,19 @@ jobs:
           push dist/*.deb       linux-deb
           push dist/*.rpm       linux-rpm
           push dist/*.dmg       mac
+
+  # Opens the pull request for the new version in microsoft/winget-pkgs, from
+  # Power2All's fork of it. Only updates: the package has to exist there
+  # already, which packaging/winget/README.md covers.
+  winget:
+    name: Winget (Power2All.NanoTorrent)
+    needs: config
+    if: needs.config.outputs.winget == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: Power2All.NanoTorrent
+          release-tag: ${{ env.TAG }}
+          installers-regex: '-Setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

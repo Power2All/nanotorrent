@@ -62,6 +62,30 @@ or build one yourself:
 | Any Linux (glibc 2.35+) | `nanotorrent-<ver>-x86_64.AppImage` | `linuxdeploy` — one file, no install |
 | macOS | `nanotorrent-<ver>.dmg` | `hdiutil`, from a hand-assembled `.app` |
 
+Or install it with a package manager, which also keeps it up to date:
+
+| Platform | Package manager | Command |
+| --- | --- | --- |
+| Windows | Winget | `winget install Power2All.NanoTorrent` |
+| Windows | Scoop | `scoop bucket add nanotorrent https://github.com/Power2All/scoop-nanotorrent`<br>`scoop install nanotorrent/nanotorrent` |
+| macOS (Apple Silicon) | Homebrew | `brew install --cask power2all/nanotorrent/nanotorrent` |
+
+- **Winget** runs the same installer as the download above, so it asks for
+  administrator rights and claims `.torrent` files and magnet links.
+- **Scoop** unpacks the installer into Scoop's folder without running it: no
+  administrator rights, nothing in Program Files, and `.torrent` files and
+  magnet links stay with whatever had them. Preferences ▸ General ▸ *Set as
+  default for .torrent files & magnet links* claims them.
+- **Homebrew** installs `NanoTorrent.app` into `/Applications` and a
+  `nanotorrent` command for the command-line options. The first launch needs
+  right-click ▸ Open, as below.
+
+The Scoop bucket and the Homebrew tap live in their own repositories,
+[scoop-nanotorrent](https://github.com/Power2All/scoop-nanotorrent) and
+[homebrew-nanotorrent](https://github.com/Power2All/homebrew-nanotorrent), and
+pick up each new release by themselves. Winget is updated by the release
+workflow; see [packaging/winget/README.md](packaging/winget/README.md).
+
 There is also an **MSIX** for the Microsoft Store — `installer/build-msix.ps1`
 builds it, and a GitHub release can publish it automatically. See
 [docs/MICROSOFT-STORE.md](docs/MICROSOFT-STORE.md), which also covers what

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Tiếng Việt (Việt Nam) - Partner Center: Vietnamese (Vietnam) (vi-VN)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Phiên bản 0.4.8
+Phiên bản 0.4.9
 
 - Mới: hộp thoại “Thêm file torrent” có thể đưa torrent lên đầu hàng đợi hoặc dừng nó ngay khi nhận được siêu dữ liệu hay khi kiểm tra xong tệp, và hiển thị dung lượng trống trên ổ đĩa lưu torrent.
 - Mới: “Đổi tên” trong menu chuột phải đặt cho torrent một tên riêng, và có thể đổi tên thư mục chứa tệp cho khớp.

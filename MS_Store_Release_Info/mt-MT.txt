@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Malti (Malta) - Partner Center: Maltese (Malta) (mt-MT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verżjoni 0.4.8
+Verżjoni 0.4.9
 
 - Ġdid: id-djalogu Żid jista’ jpoġġi torrent fil-bidu tal-kju jew iwaqqfu hekk kif tasal il-metadata tiegħu jew jiġu ċċekkjati l-fajls tiegħu, u juri kemm hemm spazju ħieles fid-diska fejn jissalva.
 - Ġdid: Ibdel l-isem fil-menu tal-klikk lemini jagħti lil torrent isem tiegħu, u jista’ jibdel ukoll l-isem tal-folder tal-fajls tiegħu biex jaqbel.

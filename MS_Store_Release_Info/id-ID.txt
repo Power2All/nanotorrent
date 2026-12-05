@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Bahasa Indonesia (Indonesia) - Partner Center: Indonesian (Indonesia) (id-ID)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.8
+Versi 0.4.9
 
 - Baru: dialog “Tambah torrent” dapat menaruh torrent di paling atas antrean atau menghentikannya begitu metadatanya tiba atau filenya selesai diperiksa, dan menampilkan sisa ruang kosong di disk tempat menyimpan.
 - Baru: “Ganti nama” di menu klik kanan memberi torrent nama sendiri, dan dapat sekaligus mengganti nama folder tempat filenya berada agar sesuai.

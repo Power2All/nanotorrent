@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Català (Espanya) - Partner Center: Catalan (Spain) (ca-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ El NanoTorrent és una adaptació en Rust del PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versió 0.4.8
+Versió 0.4.9
 
 - Novetat: el diàleg «Afegeix torrent(s)» pot posar un torrent al principi de la cua o fer que s'aturi quan n'arribin les metadades o se'n comprovin els fitxers, i mostra quant espai lliure hi ha al disc on desa.
 - Novetat: «Canvia el nom», al menú del botó dret, dona a un torrent un nom propi i pot canviar el nom de la carpeta dels seus fitxers perquè hi coincideixi.

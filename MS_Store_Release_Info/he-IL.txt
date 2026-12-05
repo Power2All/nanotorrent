@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: עברית (ישראל) - Partner Center: Hebrew (Israel) (he-IL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Store listings > he-IL. The character limits shown are Microsoft's.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-גרסה 0.4.8
+גרסה 0.4.9
 
 - חדש: חלון „הוסף טורנט/ים” יכול לשים טורנט בראש התור או לעצור אותו ברגע שה־metadata שלו הגיע או שהקבצים שלו נבדקו, והוא מציג כמה מקום פנוי יש בדיסק שאליו הוא שומר.
 - חדש: „שנה שם” בתפריט הלחיצה הימנית נותן לטורנט שם משלו, ויכול לשנות בהתאם גם את שם התיקייה שבה נמצאים הקבצים שלו.

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Galego (España) - Partner Center: Galician (Spain) (gl-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent é un porte a Rust de PicoTorrent de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versión 0.4.8
+Versión 0.4.9
 
 - Novidade: o diálogo «Engadir torrents» pode poñer un torrent ao principio da cola ou detelo cando cheguen os seus metadatos ou se comproben os seus ficheiros, e amosa canto espazo libre hai no disco onde garda.
 - Novidade: «Renomear» no menú do botón dereito dálle a un torrent un nome propio, e pode renomear tamén o cartafol dos seus ficheiros para que coincida.

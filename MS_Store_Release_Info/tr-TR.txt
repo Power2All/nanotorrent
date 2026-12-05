@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Türkçe (Türkiye) - Partner Center: Turkish (Turkey) (tr-TR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sürüm 0.4.8
+Sürüm 0.4.9
 
 - Yeni: “Torrent(ler) ekle” penceresi bir torrenti sıranın en üstüne koyabilir ya da metadata'sı geldiğinde veya dosyaları denetlendiğinde durdurabilir; ayrıca kaydedileceği diskte ne kadar boş alan olduğunu gösterir.
 - Yeni: sağ tık menüsündeki “Yeniden adlandır” torrente kendine ait bir ad verir ve dosyalarının bulunduğu klasörü de buna göre yeniden adlandırabilir.
