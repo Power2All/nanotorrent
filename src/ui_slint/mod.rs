@@ -1055,8 +1055,45 @@ fn sized_columns(
     (widths, titles, total)
 }
 
+/// Where the torrent list's column order is kept, as comma-separated column ids.
+const COLUMN_ORDER_KEY: &str = "ui.torrent_columns";
+
+/// The saved column order, made whole: unknown or repeated ids dropped, and
+/// any column it does not mention - a newer build's - added at the end.
+fn column_order(saved: Option<&str>, count: usize) -> Vec<i32> {
+    let mut order: Vec<i32> = Vec::with_capacity(count);
+    for id in saved.unwrap_or("").split(',').filter_map(|s| s.trim().parse::<i32>().ok()) {
+        if (0..count as i32).contains(&id) && !order.contains(&id) {
+            order.push(id);
+        }
+    }
+    let missing: Vec<i32> = (0..count as i32).filter(|id| !order.contains(id)).collect();
+    order.extend(missing);
+    order
+}
+
+/// `order` with column `col` moved to position `pos` (clamped).
+fn move_column(order: &[i32], col: i32, pos: usize) -> Vec<i32> {
+    let mut order = order.to_vec();
+    if let Some(from) = order.iter().position(|&c| c == col) {
+        order.remove(from);
+        order.insert(pos.min(order.len()), col);
+    }
+    order
+}
+
+/// Show and remember a new column order for the torrent list.
+fn set_column_order(window: &MainWindow, ui: &Ui, order: Vec<i32>) {
+    let text = order.iter().map(i32::to_string).collect::<Vec<_>>().join(",");
+    ui.cfg.set_persistent(COLUMN_ORDER_KEY, &text);
+    window.global::<Cols>().set_order(ModelRc::new(VecModel::from(order)));
+}
+
 /// Push every list's columns into `Cols` and `DCols`.
 fn apply_columns(window: &MainWindow, ui: &Rc<Ui>) {
+    let count = window.global::<Cols>().get_titles().row_count().max(16);
+    let order = column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), count);
+    window.global::<Cols>().set_order(ModelRc::new(VecModel::from(order)));
     let d = window.global::<DCols>();
     for (list, name) in RESIZABLE_LISTS.iter().enumerate() {
         let (widths, titles, _) = columns(&ui.tr.borrow(), list, &ui.cfg.get_column_widths(name));
@@ -3336,6 +3373,47 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
         });
     }
 
+    // Moving a torrent-list column: from the header menu (a position), or by
+    // dragging it (a point along the header, turned into a position here,
+    // where the widths can be summed).
+    {
+        let (w, u) = (window.as_weak(), ui.clone());
+        window.on_column_move_to(move |col, pos| {
+            let Some(window) = w.upgrade() else { return };
+            let current: Vec<i32> = window.global::<Cols>().get_order().iter().collect();
+            let order = if col < 0 {
+                (0..current.len() as i32).collect()
+            } else {
+                move_column(&current, col, pos.max(0) as usize)
+            };
+            set_column_order(&window, &u, order);
+        });
+    }
+    {
+        let (w, u) = (window.as_weak(), ui.clone());
+        window.on_column_dropped(move |col, x| {
+            let Some(window) = w.upgrade() else { return };
+            let cols = window.global::<Cols>();
+            let widths: Vec<f32> = cols.get_w().iter().collect();
+            let current: Vec<i32> = cols.get_order().iter().collect();
+            // The position whose column the point is over, counted without the
+            // dragged column itself - which is what `move_column` inserts into.
+            let mut left = 0.0;
+            let mut pos = 0;
+            for &c in &current {
+                let w = widths.get(c as usize).copied().unwrap_or(0.0);
+                if c != col {
+                    if x < left + w / 2.0 {
+                        break;
+                    }
+                    pos += 1;
+                }
+                left += w;
+            }
+            set_column_order(&window, &u, move_column(&current, col, pos));
+        });
+    }
+
     {
         let u = ui.clone();
         window.on_column_resized(move |list, column, width| {
@@ -5608,6 +5686,17 @@ fn sort_rows(rows: &mut [TorrentStatus], column: usize, ascending: bool) {
 mod tests {
     use super::*;
     use crate::bittorrent::torrentstatus::State;
+
+    /// A saved column order is made whole, and a move lands where asked.
+    #[test]
+    fn column_order_survives_bad_input_and_moves() {
+        assert_eq!(column_order(None, 4), vec![0, 1, 2, 3]);
+        // Unknown, repeated and junk ids dropped; the missing one appended.
+        assert_eq!(column_order(Some("3, 1,1,9,x,-2,0"), 4), vec![3, 1, 0, 2]);
+        assert_eq!(move_column(&[0, 1, 2, 3], 1, 3), vec![0, 2, 3, 1]);
+        assert_eq!(move_column(&[0, 1, 2, 3], 3, 0), vec![3, 0, 1, 2]);
+        assert_eq!(move_column(&[0, 1, 2, 3], 2, 99), vec![0, 1, 3, 2]);
+    }
 
     /// The stored window geometry reads back as it was written, and a value
     /// no real window could have is refused rather than restored.

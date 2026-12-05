@@ -149,6 +149,10 @@ export global Cols {
     in-out property <[length]> w;
     in property <[string]> titles;
     in-out property <length> total;
+    // The order the torrent list shows its columns in, as column ids (the
+    // index into `w` and `titles`). Rust loads and saves it; the header's drag
+    // and menu ask Rust to change it.
+    in property <[int]> order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
     // Kept clear at the right of the list for the ListView's vertical
     // scrollbar, which is drawn inside the list rather than beside it - so
     // without this it sits on top of the last column's values.
@@ -933,6 +937,77 @@ component StateIcon inherits PathIcon {
         : "";
 }
 
+// One cell of the torrent list, for column `col` - whichever position the
+// user has moved that column to (`Cols.order`).
+component TorrentCell inherits Rectangle {
+    in property <int> column;
+    in property <Row> data;
+    in property <brush> ink;
+    width: Cols.w[root.column];
+
+    if root.column == 0: Rectangle {
+        StateIcon {
+            x: 6px; y: (parent.height - self.height) / 2;
+            state: root.data.state;
+            // Blue on the blue selection disappears.
+            ink: root.data.selected ? Palette.foreground : States.ink(root.data.state);
+        }
+        DCell { font-size: 13px; w: Cols.w[0]; indent: 18px; text: root.data.name; fg: root.ink; }
+    }
+
+    // The cell StandardTableView could never draw.
+    if root.column == 5: Rectangle {
+        x: 4px;
+        width: parent.width - 8px;
+        height: 14px;
+        y: (parent.height - self.height) / 2;
+        background: #00000022;
+        border-radius: 3px;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.data.progress;
+            height: parent.height;
+            background: #2f6fb5;
+            border-radius: 3px;
+        }
+        Text {
+            // floor, not round: round() turns a torrent that is 99.98% done
+            // into "100 %" while the Status column still - correctly - says
+            // Downloading. Never claim 100 until it is.
+            text: root.data.progress >= 1.0
+                ? "100 %"
+                : floor(root.data.progress * 1000) / 10 + " %";
+            font-size: 11px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+
+    if root.column != 0 && root.column != 5: DCell {
+        font-size: 13px;
+        w: Cols.w[root.column];
+        fg: root.ink;
+        // Status, Added on, Completed on and Label read left to right.
+        align: root.column == 4 || root.column >= 13 ? left : right;
+        text: root.column == 1 ? root.data.queue
+            : root.column == 2 ? root.data.size
+            : root.column == 3 ? root.data.remaining
+            : root.column == 4 ? root.data.status
+            : root.column == 6 ? root.data.eta
+            : root.column == 7 ? root.data.dl
+            : root.column == 8 ? root.data.ul
+            : root.column == 9 ? root.data.availability
+            : root.column == 10 ? root.data.ratio
+            : root.column == 11 ? root.data.seeds
+            : root.column == 12 ? root.data.peers
+            : root.column == 13 ? root.data.added
+            : root.column == 14 ? root.data.completed
+            : root.data.label;
+    }
+}
+
 // A play triangle, for "start / resume".
 component PlayIcon inherits PathIcon {
     size: 20px;
@@ -1398,7 +1473,9 @@ export component MainWindow inherits Window {
     in property <[PluginFileMenuItem]> file-menu-items;
     /// Which file the open context menu belongs to. Recorded on right-click
     /// because the popup is shared and outlives the row that opened it.
-    private property <int> file-menu-index: -1;
+    // in-out, not private: the screenshot test resets it to tell whether a
+    // right-click it sent opened a file's menu (shots.rs).
+    in-out property <int> file-menu-index: -1;
     private property <string> file-menu-name;
     private property <int> file-menu-priority;
     /// The selected row in the Files tab, as a row number.
@@ -1537,6 +1614,32 @@ export component MainWindow inherits Window {
         col-menu := MenuPanel {
             background: Palette.background;
             border-radius: 4px;
+            // Moving is the torrent list's only: the detail tabs keep their
+            // fixed order.
+            if root.header-menu-list == 0: MenuRow {
+                label: L.s(L.revision, "move_column_left");
+                enabled: root.header-menu-pos > 0;
+                activated => {
+                    root.column-move-to(root.header-menu-col, root.header-menu-pos - 1);
+                    col-popup.close();
+                }
+            }
+            if root.header-menu-list == 0: MenuRow {
+                label: L.s(L.revision, "move_column_right");
+                enabled: root.header-menu-pos < Cols.order.length - 1;
+                activated => {
+                    root.column-move-to(root.header-menu-col, root.header-menu-pos + 1);
+                    col-popup.close();
+                }
+            }
+            if root.header-menu-list == 0: MenuRow {
+                label: L.s(L.revision, "reset_column_order");
+                activated => {
+                    root.column-move-to(-1, 0);
+                    col-popup.close();
+                }
+            }
+            if root.header-menu-list == 0: MenuSep {}
             MenuRow {
                 label: L.s(L.revision, "reset_column_widths");
                 activated => {
@@ -1765,6 +1868,16 @@ export component MainWindow inherits Window {
     /// Which list the header menu was opened on: 0 torrents, 1 files,
     /// 2 peers, 3 trackers. Matches RESIZABLE_LISTS in Rust.
     private property <int> header-menu-list;
+    /// The torrent-list column the header menu was opened on, and where it is
+    /// shown.
+    private property <int> header-menu-col;
+    private property <int> header-menu-pos;
+    /// Show column `col` at position `pos` of the torrent list; a `col` of -1
+    /// puts every column back in its original order. Rust saves it.
+    callback column-move-to(int, int);
+    /// Column `col` of the torrent list was dragged and let go at `x`,
+    /// measured from the start of the header.
+    callback column-dropped(int, length);
     /// Fit every column in this list to its content, once.
     callback columns-reset(int);
     /// Fit ONE column to its content: which list, which column. The list index
@@ -2199,17 +2312,46 @@ export component MainWindow inherits Window {
                         // real width to elide against: "Size (remaining)" then
                         // ran straight into "Status" on Linux, whose default
                         // font is wider than the Windows one.
-                        for title[i] in Cols.titles: Rectangle {
-                            width: Cols.w[i];
-                            TouchArea {
-                                clicked => { root.sort(i); }
+                        // In the order the user put them in (`Cols.order`);
+                        // `c` is the column, `p` where it is shown.
+                        for c[p] in Cols.order: Rectangle {
+                            width: Cols.w[c];
+                            // Above its neighbours while it is being dragged,
+                            // so the caption can follow the mouse over them.
+                            z: head-ta.dragging ? 10 : 0;
+                            background: head-ta.dragging ? Palette.selection-background.with-alpha(0.25) : transparent;
+                            head-ta := TouchArea {
+                                // Press and drag sideways to move the column,
+                                // as in qBittorrent; a press without a drag
+                                // sorts, as a click always has.
+                                in-out property <bool> dragging;
+                                property <length> press-x;
+                                moved => {
+                                    if (self.pressed && abs(self.mouse-x - self.press-x) > 8px) {
+                                        self.dragging = true;
+                                    }
+                                }
                                 pointer-event(e) => {
                                     if (e.button == PointerEventButton.right
                                         && e.kind == PointerEventKind.down) {
                                         root.menu-x = self.absolute-position.x + self.mouse-x;
                                         root.menu-y = self.absolute-position.y + self.mouse-y;
                                         root.header-menu-list = 0;
+                                        root.header-menu-col = c;
+                                        root.header-menu-pos = p;
                                         col-popup.show();
+                                    }
+                                    if (e.button != PointerEventButton.left) { return; }
+                                    if (e.kind == PointerEventKind.down) {
+                                        self.press-x = self.mouse-x;
+                                        self.dragging = false;
+                                    } else if (e.kind == PointerEventKind.up) {
+                                        if (self.dragging) {
+                                            self.dragging = false;
+                                            root.column-dropped(c, self.absolute-position.x + self.mouse-x - header.absolute-position.x);
+                                        } else if (self.has-hover) {
+                                            root.sort(c);
+                                        }
                                     }
                                 }
                             }
@@ -2217,12 +2359,12 @@ export component MainWindow inherits Window {
                                 // The arrow goes in the caption rather than a
                                 // separate element so it cannot drift out of
                                 // the column when widths change.
-                                text: i == root.sort-column
-                                    ? title + (root.sort-ascending ? "  ^" : "  v")
-                                    : title;
+                                text: c == root.sort-column
+                                    ? Cols.titles[c] + (root.sort-ascending ? "  ^" : "  v")
+                                    : Cols.titles[c];
                                 font-size: 13px;
                                 font-weight: 600;
-                                x: 6px;
+                                x: 6px + (head-ta.dragging ? head-ta.mouse-x - head-ta.press-x : 0px);
                                 width: parent.width - 12px;
                                 height: parent.height;
                                 vertical-alignment: center;
@@ -2232,15 +2374,15 @@ export component MainWindow inherits Window {
                             // drag on the edge resizes rather than re-sorting:
                             // later siblings win the hit test.
                             ColResize {
-                                current: Cols.w[i];
+                                current: Cols.w[c];
                                 x: parent.width - 8px;
                                 height: parent.height;
                                 resized(width) => {
-                                    Cols.total += width - Cols.w[i];
-                                    Cols.w[i] = width;
+                                    Cols.total += width - Cols.w[c];
+                                    Cols.w[c] = width;
                                 }
-                                done(width) => { root.column-resized(0, i, width); }
-                                fit() => { root.column-fit(0, i); }
+                                done(width) => { root.column-resized(0, c, width); }
+                                fit() => { root.column-fit(0, c); }
                             }
                         }
                     }
@@ -2341,67 +2483,7 @@ export component MainWindow inherits Window {
 
                         HorizontalLayout {
                             alignment: start;
-                            Rectangle {
-                                width: Cols.w[0];
-                                StateIcon {
-                                    x: 6px; y: (parent.height - self.height) / 2;
-                                    state: row.state;
-                                    // Blue on the blue selection disappears.
-                                    ink: row.selected ? Palette.foreground : States.ink(row.state);
-                                }
-                                DCell { font-size: 13px; w: Cols.w[0]; indent: 18px; text: row.name; fg: ink; }
-                            }
-                            DCell { font-size: 13px; w: Cols.w[1]; fg: ink; text: row.queue; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[2]; fg: ink; text: row.size; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[3]; fg: ink; text: row.remaining; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[4]; fg: ink; text: row.status; }
-
-                            // The cell StandardTableView could never draw.
-                            Rectangle {
-                                width: Cols.w[5];
-                                Rectangle {
-                                    x: 4px;
-                                    width: parent.width - 8px;
-                                    height: 14px;
-                                    y: (parent.height - self.height) / 2;
-                                    background: #00000022;
-                                    border-radius: 3px;
-                                    Rectangle {
-                                        x: 0;
-                                        width: parent.width * row.progress;
-                                        height: parent.height;
-                                        background: #2f6fb5;
-                                        border-radius: 3px;
-                                    }
-                                    Text {
-                                        // floor, not round: round() turns a torrent that is
-                                        // 99.98% done into "100 %" while the Status column
-                                        // still - correctly - says Downloading. The files are
-                                        // preallocated at full size, so on disk it looks
-                                        // finished too, and the only honest reading was the
-                                        // remaining-size column. Never claim 100 until it is.
-                                        text: row.progress >= 1.0
-                                            ? "100 %"
-                                            : floor(row.progress * 1000) / 10 + " %";
-                                        font-size: 11px;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                        width: parent.width;
-                                        height: parent.height;
-                                    }
-                                }
-                            }
-
-                            DCell { font-size: 13px; w: Cols.w[6]; fg: ink; text: row.eta; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[7]; fg: ink; text: row.dl; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[8]; fg: ink; text: row.ul; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[9]; fg: ink; text: row.availability; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[10]; fg: ink; text: row.ratio; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[11]; fg: ink; text: row.seeds; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[12]; fg: ink; text: row.peers; align: right; }
-                            DCell { font-size: 13px; w: Cols.w[13]; fg: ink; text: row.added; }
-                            DCell { font-size: 13px; w: Cols.w[14]; fg: ink; text: row.completed; }
-                            DCell { font-size: 13px; w: Cols.w[15]; fg: ink; text: row.label; }
+                            for c in Cols.order: TorrentCell { column: c; data: row; ink: ink; }
                         }
                     }
                   }
@@ -3549,7 +3631,8 @@ export component AddTorrentDialog inherits Dialog {
     /// every file under a folder's path. 0 skip, 1 normal, 2 high, 3 maximum.
     callback set-priority(int, string, int);
     private property <length> prio-x;
-    private property <length> prio-y;
+    // in-out for the screenshot test, as the main window's menu-y.
+    in-out property <length> prio-y;
     private property <int> prio-index;
     private property <string> prio-path;
     private property <int> prio-level;

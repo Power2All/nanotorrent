@@ -507,6 +507,7 @@ input[type=file]::file-selector-button:hover { border-color: var(--accent); colo
   background: none; border: 0; padding: .4rem .6rem; border-radius: 6px;
 }
 .ctxmenu button:hover { background: var(--bar-bg); }
+.ctxmenu button:disabled { opacity: .45; cursor: default; background: none; }
 .trk-tier { font-weight: 600; color: var(--muted); }
 .trk-src { color: var(--muted); font-style: italic; }
 /* Tags are checkboxes in a row, so `label`'s global grid has to be undone. */
@@ -1425,6 +1426,7 @@ function renderRows(all) {
       }),
     );
     actions.append(box);
+    arrange(row);
   }
   sizeActionsColumn();
 }
@@ -1451,7 +1453,7 @@ function sizeActionsColumn() {
   for (const b of boxes) widest = Math.max(widest, b.scrollWidth);
   if (!widest) return;
 
-  const col = $("cols").children[last];
+  const col = colEl(last);
   // The cell's own left and right padding, which the box inside knows nothing
   // about: .5rem either side, plus a pixel of slack so nothing is clipped.
   if (col) col.style.width = Math.ceil(widest) + 17 + "px";
@@ -3127,31 +3129,143 @@ const store = {
   },
 };
 
+// --- column order -------------------------------------------------------------
+// Which column is shown where, as column numbers (the index into COL_DEFAULTS
+// and SORTS). Every header, <col> and cell carries its column number in
+// data-col, is built in the original order and then put in this one, so
+// nothing else here has to know columns can move. In this browser, like the
+// widths and the sort.
+function loadColOrder() {
+  const n = COL_DEFAULTS.length;
+  const saved = store.get("colOrder", []);
+  const order = (Array.isArray(saved) ? saved : [])
+    .filter((c, i, a) => Number.isInteger(c) && c >= 0 && c < n && a.indexOf(c) === i);
+  for (let c = 0; c < n; c++) if (!order.includes(c)) order.push(c);
+  return order;
+}
+let colOrder = loadColOrder();
+
+// Put `el`'s children (each with a data-col) in `colOrder`.
+function arrange(el) {
+  const kids = Array.from(el.children);
+  kids.forEach((k, i) => { if (k.dataset.col === undefined) k.dataset.col = i; });
+  for (const c of colOrder) {
+    const k = kids.find((k) => Number(k.dataset.col) === c);
+    if (k) el.append(k);
+  }
+}
+
+const colEl = (c) => $("cols").querySelector(`[data-col="${c}"]`);
+
+// Show column `c` at position `pos`; with no `c`, the original order back.
+function moveColumn(c, pos) {
+  if (c === undefined) {
+    colOrder = COL_DEFAULTS.map((_, i) => i);
+  } else {
+    colOrder = colOrder.filter((x) => x !== c);
+    colOrder.splice(Math.max(0, Math.min(pos, colOrder.length)), 0, c);
+  }
+  store.set("colOrder", colOrder);
+  arrange($("cols"));
+  arrange($("head"));
+  renderRows(LAST_TORRENTS || []);
+}
+
+function closeColMenu() {
+  const open = $("col-ctx");
+  if (open) open.remove();
+}
+
+// The header's menu: right-click, or a long press on a touch screen, which is
+// also the only way to reorder there - dragging a header needs a mouse.
+function showColMenu(x, y, c) {
+  closeColMenu();
+  const pos = colOrder.indexOf(c);
+  const menu = document.createElement("div");
+  menu.className = "ctxmenu";
+  menu.id = "col-ctx";
+  menu.style.position = "fixed";
+  for (const [label, enabled, run] of [
+    [T.move_column_left, pos > 0, () => moveColumn(c, pos - 1)],
+    [T.move_column_right, pos < colOrder.length - 1, () => moveColumn(c, pos + 1)],
+    [T.reset_column_order, true, () => moveColumn()],
+  ]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.disabled = !enabled;
+    b.addEventListener("click", () => { closeColMenu(); run(); });
+    menu.append(b);
+  }
+  document.body.append(menu);
+  menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(0, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+  setTimeout(() => document.addEventListener("pointerdown", (e) => {
+    if (!menu.contains(e.target)) closeColMenu();
+  }, { once: true }), 0);
+}
+
+// Drag a header onto another to move it there - before that header when let go
+// on its left half, after it on its right.
+function wireColumnMoves() {
+  let dragged = null;
+  document.querySelectorAll("#head th").forEach((th) => {
+    const c = Number(th.dataset.col);
+    th.draggable = true;
+    th.addEventListener("dragstart", (e) => {
+      // A drag that started on a resize grip is a resize, not a move.
+      if (document.body.classList.contains("resizing")) { e.preventDefault(); return; }
+      dragged = c;
+      e.dataTransfer.effectAllowed = "move";
+    });
+    th.addEventListener("dragover", (e) => { if (dragged !== null) e.preventDefault(); });
+    th.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (dragged === null || dragged === c) return;
+      const box = th.getBoundingClientRect();
+      const after = e.clientX > box.left + box.width / 2;
+      const rest = colOrder.filter((x) => x !== dragged);
+      moveColumn(dragged, rest.indexOf(c) + (after ? 1 : 0));
+    });
+    th.addEventListener("dragend", () => { dragged = null; });
+    th.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      showColMenu(e.clientX, e.clientY, c);
+    });
+  });
+}
+
 function loadColumns() {
   const saved = store.get("cols", {});
   const cg = $("cols");
   cg.textContent = "";
   COL_DEFAULTS.forEach((def, i) => {
     const c = document.createElement("col");
+    c.dataset.col = i;
     const w = saved[i] || def;
     if (w) c.style.width = w + "px";
     cg.append(c);
   });
+  document.querySelectorAll("#head th").forEach((th, i) => { th.dataset.col = i; });
+  arrange(cg);
+  arrange($("head"));
   installGrips();
+  wireColumnMoves();
 }
 
 function installGrips() {
-  const cols = $("cols").children;
-  document.querySelectorAll("#head th").forEach((th, i) => {
-    if (i >= cols.length - 1) return;         // nothing to drag past the last
+  const last = COL_DEFAULTS.length - 1;
+  document.querySelectorAll("#head th").forEach((th) => {
+    const c = Number(th.dataset.col);
+    if (c === last) return;                   // Actions sizes itself
     if (th.querySelector(".grip")) return;
     const grip = document.createElement("div");
     grip.className = "grip";
     // 40px floor: narrower than this and the header caption is gone, so
     // there is nothing left to grab or read.
-    dragWidth(grip, cols[i], (w) => Math.max(40, w), (w) => {
+    dragWidth(grip, colEl(c), (w) => Math.max(40, w), (w) => {
       const saved = store.get("cols", {});
-      saved[i] = w;
+      saved[c] = w;
       store.set("cols", saved);
     });
     th.append(grip);
@@ -3488,7 +3602,8 @@ function sortAll(list) {
 }
 
 function paintHeaders() {
-  document.querySelectorAll("#head th").forEach((th, i) => {
+  document.querySelectorAll("#head th").forEach((th) => {
+    const i = Number(th.dataset.col);
     const s = SORTS[i];
     th.classList.toggle("sortable", !!s);
     const old = th.querySelector(".arrow");
