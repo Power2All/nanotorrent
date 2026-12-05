@@ -722,6 +722,17 @@ fn run_ui(ctx: AppContext) -> anyhow::Result<()> {
         // without `stop` since v0.2.0, leaving the engine's resume state as
         // of its last periodic save rather than as of the exit.
         let session = ctx.session.clone();
+        // A stop signal - a logout, a service manager, Ctrl-C in a terminal -
+        // closes the window the way Quit does, so the session is still stopped
+        // and saved below. Before, the web server's own handler took SIGTERM
+        // once the web interface was on, and the window ran on regardless.
+        let (stop_tx, stop_rx) = std::sync::mpsc::channel();
+        spawn_stop_signals(&session.handle(), stop_tx);
+        std::thread::spawn(move || {
+            if stop_rx.recv().is_ok() {
+                let _ = slint::quit_event_loop();
+            }
+        });
         let result = ui_slint::run(ctx);
         tracing::info!("window closed, shutting down");
         session.stop();

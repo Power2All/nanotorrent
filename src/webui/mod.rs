@@ -2119,6 +2119,9 @@ fn build(
             .max_connections(MAX_CONNECTIONS)
             .workers(WORKERS)
             .shutdown_timeout(SHUTDOWN_TIMEOUT_SECS)
+            // The app's, not actix's: left on, a stop signal stopped only the
+            // web server and the window ran on (see spawn_stop_signals).
+            .disable_signals()
             .bind(addr)
             .with_context(|| format!("cannot bind the web interface to {addr}"))?
             .run(),
@@ -2191,6 +2194,7 @@ where
         .workers(WORKERS)
         .max_concurrent_connections(MAX_CONNECTIONS)
         .shutdown_timeout(SHUTDOWN_TIMEOUT_SECS)
+        .disable_signals()
         .bind("nanotorrent-web", addr, move || {
             let service = app()
                 .into_factory()
