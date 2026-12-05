@@ -31,6 +31,12 @@ stop() {
 }
 gone_within() { for _ in $(seq "$2"); do alive "$1" || return 0; sleep 1; done; return 1; }
 
+# The step before stops its copy with a signal, and a copy takes a few
+# seconds to shut down: until it has, this profile is still taken and a new
+# copy would refuse to start. Its local port (src/ipc) is the profile's lock.
+taken() { (exec 3<>/dev/tcp/127.0.0.1/37549) 2>/dev/null; }
+for _ in $(seq 60); do taken || break; sleep 1; done
+
 mkdir -p copies
 "$G" --headless > copies/first.log 2>&1 &
 first=$!
