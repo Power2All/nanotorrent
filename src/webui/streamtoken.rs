@@ -37,23 +37,25 @@ pub const TTL: Duration = Duration::from_secs(30 * 60);
 /// The torrent and file a token is good for.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct Scope {
-    /// Lowercased, because the info hash reaches this from a URL a person or a
+    /// Parsed, because the info hash reaches this from a URL a person or a
     /// player may have retyped, and `AbC` and `abc` are the same torrent.
-    hash: [u8; 40],
+    hash: librqbit::Id20,
     index: usize,
 }
 
 impl Scope {
     fn new(hash: &str, index: usize) -> Option<Self> {
-        let lower = hash.trim().to_ascii_lowercase();
-        let bytes = lower.as_bytes();
-        if bytes.len() != 40 || !lower.chars().all(|c| c.is_ascii_hexdigit()) {
-            return None;
-        }
-        let mut fixed = [0u8; 40];
-        fixed.copy_from_slice(bytes);
-        Some(Self { hash: fixed, index })
+        Some(Self { hash: hash.trim().parse().ok()?, index })
     }
+}
+
+/// A new token: 32 bytes from the OS generator, hex. Guessing one is not a
+/// threat model anybody needs to think about at that width, and hex keeps it
+/// safe to paste into a URL, a cookie, a playlist and a log line.
+pub(super) fn new_token() -> String {
+    let mut raw = [0u8; 32];
+    rand::rng().fill(&mut raw[..]);
+    raw.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The running server's token store, for callers that are not requests.
@@ -100,13 +102,7 @@ impl StreamTokens {
     /// would only hide the caller's mistake.
     pub fn issue(&self, hash: &str, index: usize) -> Option<String> {
         let scope = Scope::new(hash, index)?;
-
-        // 32 bytes from the OS generator, hex. Guessing one is not a threat
-        // model anybody needs to think about at that width, and hex keeps it
-        // safe to paste into a URL, a playlist and a log line.
-        let mut raw = [0u8; 32];
-        rand::rng().fill(&mut raw[..]);
-        let token: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+        let token = new_token();
 
         let mut live = self.live.lock().unwrap_or_else(|e| e.into_inner());
         // Swept here rather than on a timer: the map is only ever touched from

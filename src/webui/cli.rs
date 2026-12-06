@@ -161,32 +161,6 @@ pub fn handle(args: &[String]) -> Result<bool> {
     Ok(true)
 }
 
-/// The two web settings `--set` delegates here, because each says something
-/// back: `bind_address` warns when it is not loopback, and `username` refuses
-/// to be blank.
-pub(crate) fn set_setting(
-    cfg: &Configuration,
-    key: &str,
-    value: &str,
-    tr: &Translator,
-) -> Result<()> {
-    match key {
-        "bind_address" => {
-            anyhow::ensure!(!value.trim().is_empty(), "bind_address must not be empty");
-            if value != "127.0.0.1" && value != "::1" {
-                println!("{}", tr.i18n1("cli_web_exposed_note", value));
-            }
-            cfg.set("webui.bind_address", &value);
-        }
-        "username" => {
-            anyhow::ensure!(!value.trim().is_empty(), "username must not be empty");
-            cfg.set("webui.username", &value);
-        }
-        _ => anyhow::bail!("{}", tr.i18n1("cli_unknown_setting", key)),
-    }
-    Ok(())
-}
-
 /// Read a password from stdin.
 ///
 /// From stdin rather than an argument so it never lands in shell history or

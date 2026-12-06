@@ -59,14 +59,9 @@ pub enum Kind {
     /// Held in the `listen_interface` table rather than in `setting`.
     ListenAddress,
     ListenPort,
-    /// Delegated to [`crate::webui::cli::set_setting`] under the name given.
-    ///
-    /// Only for the two that say something back: `bind_address` warns when it
-    /// is not loopback, and `username` refuses to be blank. Everything else in
-    /// the web section is an ordinary `Int`, `Choice` or `File` - it was all
-    /// routed through here once, which meant four shapes `Kind` already had
-    /// were spelled twice, in two different match statements.
-    Web(&'static str),
+    /// Text that must not be blank: the web interface's address and user name.
+    /// An address other than loopback is set with a note that it is exposed.
+    Required,
 }
 
 pub struct Setting {
@@ -80,17 +75,17 @@ pub struct Setting {
     pub kind: Kind,
 }
 
-const THEMES: &[&str] = &["system", "light", "dark"];
-const CLOSE_ACTIONS: &[&str] = &["ask", "minimize", "exit"];
+pub(crate) const THEMES: &[&str] = &["system", "light", "dark"];
+pub(crate) const CLOSE_ACTIONS: &[&str] = &["ask", "minimize", "exit"];
 /// How the window is drawn - see `ui.renderer`.
 pub(crate) const RENDERERS: &[&str] = &["cpu", "gpu"];
 
 /// How a start at login shows itself - see `ui.startup_window`.
 pub(crate) const STARTUP_WINDOWS: &[&str] = &["normal", "minimized", "tray"];
-const TLS_MODES: &[&str] = &["self-signed", "custom", "off"];
+pub(crate) const TLS_MODES: &[&str] = &["self-signed", "custom", "off"];
 /// What happens to a torrent that has met its share limit. Pause is first
 /// because it is the default, and the only one that destroys nothing.
-const SHARE_ACTIONS: &[&str] = &["pause", "remove", "remove_with_data"];
+pub(crate) const SHARE_ACTIONS: &[&str] = &["pause", "remove", "remove_with_data"];
 /// Index order is the stored value - see `core::http::proxy_url`. Reordering
 /// this would silently repoint every existing configuration at another
 /// protocol.
@@ -218,9 +213,9 @@ pub const SETTINGS: &[Setting] = &[
 
     // --- Web interface ---------------------------------------------------
     Setting { name: "web-enabled", key: "webui.enabled", section: "web_interface", kind: Kind::Bool },
-    Setting { name: "web-bind", key: "webui.bind_address", section: "web_interface", kind: Kind::Web("bind_address") },
+    Setting { name: "web-bind", key: "webui.bind_address", section: "web_interface", kind: Kind::Required },
     Setting { name: "web-port", key: "webui.port", section: "web_interface", kind: Kind::Int { lo: 1, hi: 65535, unit: "" } },
-    Setting { name: "web-username", key: "webui.username", section: "web_interface", kind: Kind::Web("username") },
+    Setting { name: "web-username", key: "webui.username", section: "web_interface", kind: Kind::Required },
     Setting { name: "web-tls-mode", key: "webui.tls_mode", section: "web_interface", kind: Kind::Choice(TLS_MODES) },
     Setting { name: "web-cert", key: "webui.tls_cert_path", section: "web_interface", kind: Kind::File },
     Setting { name: "web-key", key: "webui.tls_key_path", section: "web_interface", kind: Kind::File },
@@ -406,7 +401,7 @@ pub fn field(s: &Setting) -> Field {
     match &s.kind {
         Kind::Bool => plain("bool"),
         Kind::Int { lo, hi, unit } => int(*lo, *hi, unit),
-        Kind::Text | Kind::Secret | Kind::ListenAddress | Kind::File | Kind::Web(_) => {
+        Kind::Text | Kind::Secret | Kind::ListenAddress | Kind::File | Kind::Required => {
             plain("text")
         }
         Kind::Dir => plain("dir"),
@@ -457,7 +452,7 @@ pub fn show(cfg: &Configuration, s: &Setting) -> String {
         | Kind::File
         | Kind::Locale
         | Kind::Choice(_)
-        | Kind::Web(_) => or_unset(cfg.get_string(s.key)),
+        | Kind::Required => or_unset(cfg.get_string(s.key)),
         // Whether there is one, and nothing more. This is the only reader -
         // the desktop's Preferences dialog fills its field from the
         // configuration directly, so it still shows the real value to someone
@@ -492,7 +487,7 @@ fn accepts(s: &Setting, tr: &Translator) -> String {
                 format!("{lo}-{hi} {unit}")
             }
         }
-        Kind::Text | Kind::Secret | Kind::Web(_) => tr.i18n("cli_accepts_text"),
+        Kind::Text | Kind::Secret | Kind::Required => tr.i18n("cli_accepts_text"),
         Kind::Dir => tr.i18n("cli_accepts_dir"),
         // Not translated: it is the notation, the same in every language.
         Kind::Color => String::from("#rrggbb|\"\""),
@@ -620,7 +615,13 @@ pub fn set(cfg: &Configuration, s: &Setting, value: &str, tr: &Translator) -> Re
             }
             cfg.upsert_listen_interface(&iface);
         }
-        Kind::Web(short) => crate::webui::cli::set_setting(cfg, short, value, tr)?,
+        Kind::Required => {
+            anyhow::ensure!(!value.trim().is_empty(), "{} must not be empty", s.name);
+            if s.key == "webui.bind_address" && value != "127.0.0.1" && value != "::1" {
+                println!("{}", tr.i18n1("cli_web_exposed_note", value));
+            }
+            cfg.set(s.key, &value);
+        }
     }
     Ok(())
 }

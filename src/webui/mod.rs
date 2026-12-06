@@ -946,32 +946,14 @@ pub(crate) fn file_rows(session: &Session, hash: &str) -> Vec<FileRow> {
 /// half-answered. `None` means the header was absent or unusable and the whole
 /// file should be sent.
 fn parse_range(header: &str, len: u64) -> Option<(u64, u64)> {
-    let spec = header.trim().strip_prefix("bytes=")?.trim();
-    if spec.contains(',') {
-        return None;
-    }
-    let (from, to) = spec.split_once('-')?;
-    let last = len.checked_sub(1)?;
-
-    if from.is_empty() {
-        // bytes=-n - the final n bytes.
-        let n: u64 = to.parse().ok()?;
-        if n == 0 {
-            return None;
+    use actix_web::http::header::Range;
+    match header.trim().parse::<Range>().ok()? {
+        Range::Bytes(specs) if specs.len() == 1 => {
+            let (start, end) = specs[0].to_satisfiable_range(len)?;
+            (start <= end).then_some((start, end))
         }
-        return Some((len.saturating_sub(n), last));
+        _ => None,
     }
-
-    let start: u64 = from.parse().ok()?;
-    if start > last {
-        return None;
-    }
-    let end = if to.is_empty() {
-        last
-    } else {
-        to.parse::<u64>().ok()?.min(last)
-    };
-    if start > end { None } else { Some((start, end)) }
 }
 
 /// A torrent filename, safe to put in a header.

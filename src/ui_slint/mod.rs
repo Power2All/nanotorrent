@@ -4270,10 +4270,9 @@ fn close_add_dialog(ui: &Rc<Ui>, d: &AddTorrentDialog) {
     show_next_pending(ui);
 }
 
-/// Themes and close actions, in the order the combo boxes show them. Kept
-/// beside the load/save pair so an index cannot mean one thing going in and
-/// another coming out.
-const THEMES: [&str; 3] = ["system", "light", "dark"];
+// The combo boxes list these in the order of the stored values in cli.rs, so
+// an index means the same thing going in as coming out.
+use crate::cli::{CLOSE_ACTIONS, SHARE_ACTIONS, THEMES, TLS_MODES};
 
 /// The name a combo box's selected index stands for, or the first name when the
 /// index is outside the list.
@@ -4288,7 +4287,11 @@ fn pick<'a>(names: &[&'a str], index: i32) -> &'a str {
         .and_then(|i| names.get(i))
         .unwrap_or(&names[0])
 }
-const CLOSE_ACTIONS: [&str; 3] = ["ask", "minimize", "exit"];
+
+/// The index of a stored name in its list, or the first entry's.
+fn position(names: &[&str], value: Option<&str>) -> i32 {
+    value.and_then(|v| names.iter().position(|n| *n == v)).unwrap_or(0) as i32
+}
 
 /// Bump one component's `L.revision`, which re-evaluates every caption bound
 /// through `L.s(L.revision, ...)` in it.
@@ -4366,10 +4369,6 @@ fn apply_language(window: &MainWindow, ui: &Rc<Ui>) {
     }
 }
 
-/// TLS modes in the order the combo box lists them, and the values stored in
-/// `webui.tls_mode`.
-const TLS_MODES: [&str; 3] = ["self-signed", "custom", "off"];
-
 /// Why the current web-interface settings would be refused at startup, or an
 /// empty string when they are fine.
 ///
@@ -4385,7 +4384,7 @@ fn web_warning(d: &PreferencesDialog, tr: &Translator, password_set: bool) -> St
     }
     let bind = d.get_web_bind();
     let loopback = bind.is_empty() || bind == "127.0.0.1" || bind == "::1" || bind == "localhost";
-    let tls = pick(&TLS_MODES, d.get_web_tls_index());
+    let tls = pick(TLS_MODES, d.get_web_tls_index());
     if tls == "off" && !loopback {
         return tr.i18n("web_needs_tls");
     }
@@ -4553,7 +4552,7 @@ fn save_web(d: &PreferencesDialog, ui: &Rc<Ui>) {
     cfg.set("webui.username", &d.get_web_username().to_string());
     cfg.set(
         "webui.tls_mode",
-        &pick(&TLS_MODES, d.get_web_tls_index()),
+        &pick(TLS_MODES, d.get_web_tls_index()),
     );
     cfg.set("webui.tls_cert_path", &d.get_web_cert_path().to_string());
     cfg.set("webui.tls_key_path", &d.get_web_key_path().to_string());
@@ -5153,12 +5152,58 @@ fn strings(ui: &Ui, keys: &[&str]) -> ModelRc<SharedString> {
     ))
 }
 
+/// The Preferences checkboxes that are one stored setting each: the dialog's
+/// setter and getter, and the key. Written once, so a checkbox cannot be loaded
+/// from one key and saved to another. `$each` gets the rows.
+macro_rules! checkbox_settings {
+    ($each:ident) => {
+        $each! {
+        set_skip_add_dialog get_skip_add_dialog "skip_add_torrent_dialog";
+        set_show_in_tray get_show_in_tray "show_in_notification_area";
+        set_minimize_to_tray get_minimize_to_tray "minimize_to_notification_area";
+        set_check_updates get_check_updates "update_checks.enabled";
+        set_show_padding_files get_show_padding_files "ui.show_padding_files";
+        set_speed_in_title get_speed_in_title "ui.speed_in_title";
+        set_state_colors get_state_colors "ui.state_colors";
+        set_start_with_system get_start_with_system "ui.autostart";
+        set_pause_on_low_disk get_pause_on_low_disk "pause_on_low_disk_space";
+        set_limit_download get_limit_download "libtorrent.enable_download_rate_limit";
+        set_limit_upload get_limit_upload "libtorrent.enable_upload_rate_limit";
+        set_enable_dht get_enable_dht "libtorrent.enable_dht";
+        set_enable_lsd get_enable_lsd "libtorrent.enable_lsd";
+        set_enable_utp get_enable_utp "libtorrent.enable_utp";
+        set_enable_pex get_enable_pex "libtorrent.enable_pex";
+        set_enable_geoip get_enable_geoip "geoip.enabled";
+        set_enable_ipfilter get_enable_ipfilter "ipfilter.enabled";
+        set_require_outgoing_encryption get_require_outgoing_encryption "libtorrent.require_outgoing_encryption";
+        set_require_incoming_encryption get_require_incoming_encryption "libtorrent.require_incoming_encryption";
+        set_anonymous_mode get_anonymous_mode "libtorrent.anonymous_mode";
+        set_strict_network get_strict_network "network.strict";
+        set_proxy_hostnames get_proxy_hostnames "libtorrent.proxy_hostnames";
+        set_proxy_peers get_proxy_peers "libtorrent.proxy_peers";
+        set_proxy_trackers get_proxy_trackers "libtorrent.proxy_trackers";
+        set_incomplete_enabled get_incomplete_enabled "downloads.incomplete_enabled";
+        set_incomplete_extension get_incomplete_extension "downloads.incomplete_extension";
+        set_move_completed get_move_completed "move_completed_downloads";
+        set_watch_enabled get_watch_enabled "watch.enabled";
+        set_watch_start get_watch_start "watch.start";
+        set_alt_enabled get_alt_enabled "speed.alt_enabled";
+        set_schedule_enabled get_schedule_enabled "speed.schedule_enabled";
+        set_share_limits_enabled get_share_limits_enabled "queue.share_limit_enabled";
+        }
+    };
+}
+
 /// Fill the plain settings from the database.
 ///
 /// Called on open and again on re-open: the dialog is kept alive between
 /// showings, so without this it would still hold whatever was typed last time.
 fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     let cfg = &ui.cfg;
+    macro_rules! load {
+        ($($set:ident $get:ident $key:literal;)*) => { $( d.$set(cfg.get_bool($key)); )* };
+    }
+    checkbox_settings!(load);
     // A stored string, or "" when there is none.
     let text = |key: &str| -> SharedString { cfg.get_string(key).unwrap_or_default().into() };
 
@@ -5190,29 +5235,18 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     d.set_language_index(index as i32);
 
     d.set_themes(strings(ui, &["theme_system", "theme_light", "theme_dark"]));
-    let theme = cfg
-        .get_string("theme_id")
-        .unwrap_or_else(|| String::from("system"));
-    d.set_theme_index(THEMES.iter().position(|t| *t == theme).unwrap_or(0) as i32);
+    d.set_theme_index(position(THEMES, cfg.get_string("theme_id").as_deref()));
 
     d.set_close_actions(strings(
         ui,
         &["close_ask_every_time", "close_minimize_short", "close_exit"],
     ));
     // close_action is persistent - it survives restore-defaults, unlike the rest.
-    let close = cfg.get_persistent("ui.close_action").unwrap_or_default();
-    d.set_close_action_index(CLOSE_ACTIONS.iter().position(|a| *a == close).unwrap_or(0) as i32);
+    d.set_close_action_index(position(CLOSE_ACTIONS, cfg.get_persistent("ui.close_action").as_deref()));
 
-    d.set_skip_add_dialog(cfg.get_bool("skip_add_torrent_dialog"));
     d.set_confirm_remove(cfg.get_bool(CONFIRM_REMOVE_KEY));
     d.set_confirm_tracker(cfg.get_bool(CONFIRM_TRACKER_KEY));
-    d.set_show_in_tray(cfg.get_bool("show_in_notification_area"));
-    d.set_minimize_to_tray(cfg.get_bool("minimize_to_notification_area"));
     d.set_notify_complete(cfg.get_bool(crate::core::toast::ENABLED_KEY));
-    d.set_check_updates(cfg.get_bool("update_checks.enabled"));
-    d.set_show_padding_files(cfg.get_bool("ui.show_padding_files"));
-    d.set_speed_in_title(cfg.get_bool("ui.speed_in_title"));
-    d.set_state_colors(cfg.get_bool("ui.state_colors"));
     let texts: Vec<SharedString> = STATE_COLOR_SETTINGS
         .iter()
         .map(|(name, _)| {
@@ -5223,7 +5257,6 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         })
         .collect();
     d.set_state_color_texts(ModelRc::new(VecModel::from(texts)));
-    d.set_start_with_system(cfg.get_bool("ui.autostart"));
     d.set_autostart_available(crate::core::autostart::available());
     let startup = cfg.get_string("ui.startup_window").unwrap_or_default();
     d.set_startup_window_index(
@@ -5238,14 +5271,11 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     d.set_can_associate(cfg!(windows) && crate::core::environment::needs_own_windows_identity());
 
     d.set_save_path(text("default_save_path"));
-    d.set_pause_on_low_disk(cfg.get_bool("pause_on_low_disk_space"));
     d.set_low_disk_limit(num(cfg.get_int("pause_on_low_disk_space_limit")));
     d.set_active_limit(num(cfg.get_int("libtorrent.active_limit")));
     d.set_active_downloads(num(cfg.get_int("libtorrent.active_downloads")));
     d.set_active_seeds(num(cfg.get_int("libtorrent.active_seeds")));
-    d.set_limit_download(cfg.get_bool("libtorrent.enable_download_rate_limit"));
     d.set_download_limit(num(cfg.get_int("libtorrent.download_rate_limit")));
-    d.set_limit_upload(cfg.get_bool("libtorrent.enable_upload_rate_limit"));
     d.set_upload_limit(num(cfg.get_int("libtorrent.upload_rate_limit")));
 
     // Listen interfaces are rows in their own table; the dialog edits the
@@ -5260,16 +5290,7 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     );
     d.set_listen_port(num(iface.as_ref().map(|i| i.port as i64)));
 
-    d.set_enable_dht(cfg.get_bool("libtorrent.enable_dht"));
-    d.set_enable_lsd(cfg.get_bool("libtorrent.enable_lsd"));
-    d.set_enable_utp(cfg.get_bool("libtorrent.enable_utp"));
-    d.set_enable_pex(cfg.get_bool("libtorrent.enable_pex"));
-    d.set_enable_geoip(cfg.get_bool("geoip.enabled"));
-    d.set_enable_ipfilter(cfg.get_bool("ipfilter.enabled"));
     d.set_ipfilter_path(text("ipfilter.file_path"));
-    d.set_require_outgoing_encryption(cfg.get_bool("libtorrent.require_outgoing_encryption"));
-    d.set_require_incoming_encryption(cfg.get_bool("libtorrent.require_incoming_encryption"));
-    d.set_anonymous_mode(cfg.get_bool("libtorrent.anonymous_mode"));
 
     d.set_proxy_types(strings(
         ui,
@@ -5288,20 +5309,11 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     d.set_proxy_username(text("libtorrent.proxy_username"));
     d.set_proxy_password(text("libtorrent.proxy_password"));
     d.set_bind_interface(text("network.bind_interface"));
-    d.set_strict_network(cfg.get_bool("network.strict"));
-    d.set_proxy_hostnames(cfg.get_bool("libtorrent.proxy_hostnames"));
-    d.set_proxy_peers(cfg.get_bool("libtorrent.proxy_peers"));
-    d.set_proxy_trackers(cfg.get_bool("libtorrent.proxy_trackers"));
 
     // Downloads: the two staging folders and the watched one.
-    d.set_incomplete_enabled(cfg.get_bool("downloads.incomplete_enabled"));
-    d.set_incomplete_extension(cfg.get_bool("downloads.incomplete_extension"));
     d.set_incomplete_path(text("downloads.incomplete_path"));
-    d.set_move_completed(cfg.get_bool("move_completed_downloads"));
     d.set_move_completed_path(text("move_completed_downloads_path"));
-    d.set_watch_enabled(cfg.get_bool("watch.enabled"));
     d.set_watch_path(text("watch.path"));
-    d.set_watch_start(cfg.get_bool("watch.start"));
     // "None" first, so index 0 is always the no-label choice and the rest line
     // up with `get_labels()`.
     let labels = cfg.get_labels();
@@ -5318,10 +5330,8 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     );
 
     // Speed.
-    d.set_alt_enabled(cfg.get_bool("speed.alt_enabled"));
     d.set_alt_download_limit(cfg.get_int("speed.alt_download_rate").unwrap_or(0).to_string().into());
     d.set_alt_upload_limit(cfg.get_int("speed.alt_upload_rate").unwrap_or(0).to_string().into());
-    d.set_schedule_enabled(cfg.get_bool("speed.schedule_enabled"));
     d.set_schedule_from(clock(cfg.get_int("speed.schedule_from").unwrap_or(480)).into());
     d.set_schedule_to(clock(cfg.get_int("speed.schedule_to").unwrap_or(1320)).into());
     d.set_weekday_names(ModelRc::new(VecModel::from(
@@ -5336,7 +5346,6 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
 
     // Queue and seeding. The ratio is stored in hundredths and shown as a
     // ratio, which is the whole reason it goes through a string here.
-    d.set_share_limits_enabled(cfg.get_bool("queue.share_limit_enabled"));
     d.set_share_ratio_limit(
         format!("{:.2}", cfg.get_int("libtorrent.share_ratio_limit").unwrap_or(0) as f64 / 100.0)
             .into(),
@@ -5346,11 +5355,7 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         ui,
         &["share_action_pause", "share_action_remove", "share_action_remove_data"],
     ));
-    d.set_share_action_index(match cfg.get_string("queue.share_limit_action").as_deref() {
-        Some("remove") => 1,
-        Some("remove_with_data") => 2,
-        _ => 0,
-    });
+    d.set_share_action_index(position(SHARE_ACTIONS, cfg.get_string("queue.share_limit_action").as_deref()));
 
     show_tags(d, ui);
 
@@ -5547,38 +5552,23 @@ fn minutes_past_midnight(text: &str) -> Option<i64> {
 /// the rest of the dialog: unparseable input leaves the stored setting alone
 /// rather than writing a zero over it.
 fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Configuration) {
-    cfg.set("downloads.incomplete_enabled", &d.get_incomplete_enabled());
-    cfg.set("downloads.incomplete_extension", &d.get_incomplete_extension());
     cfg.set("downloads.incomplete_path", &d.get_incomplete_path().to_string());
-    cfg.set("move_completed_downloads", &d.get_move_completed());
     cfg.set(
         "move_completed_downloads_path",
         &d.get_move_completed_path().to_string(),
     );
-    cfg.set("watch.enabled", &d.get_watch_enabled());
     cfg.set("watch.path", &d.get_watch_path().to_string());
-    cfg.set("watch.start", &d.get_watch_start());
     // Index 0 is "none"; everything after it indexes `get_labels()`.
-    let picked = d.get_watch_label_index();
-    cfg.set(
-        "watch.label_id",
-        &if picked >= 1 {
-            cfg.get_labels()
-                .get(picked as usize - 1)
-                .map_or(-1, |l| i64::from(l.id))
-        } else {
-            -1
-        },
-    );
+    let labels = cfg.get_labels();
+    let picked = menu_pick(d.get_watch_label_index(), &labels).map_or(-1, |l| i64::from(l.id));
+    cfg.set("watch.label_id", &picked);
 
-    cfg.set("speed.alt_enabled", &d.get_alt_enabled());
     if let Ok(kb) = d.get_alt_download_limit().trim().parse::<i64>() {
         cfg.set("speed.alt_download_rate", &kb.max(0));
     }
     if let Ok(kb) = d.get_alt_upload_limit().trim().parse::<i64>() {
         cfg.set("speed.alt_upload_rate", &kb.max(0));
     }
-    cfg.set("speed.schedule_enabled", &d.get_schedule_enabled());
     if let Some(from) = minutes_past_midnight(&d.get_schedule_from()) {
         cfg.set("speed.schedule_from", &from);
     }
@@ -5594,7 +5584,6 @@ fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Config
         .fold(0i64, |mask, (day, _)| mask | (1 << day));
     cfg.set("speed.schedule_days", &mask);
 
-    cfg.set("queue.share_limit_enabled", &d.get_share_limits_enabled());
     // Shown as a ratio, stored in hundredths - see the migration.
     if let Ok(ratio) = d.get_share_ratio_limit().trim().parse::<f64>()
         && ratio.is_finite()
@@ -5605,14 +5594,7 @@ fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Config
     if let Ok(minutes) = d.get_seed_time_limit().trim().parse::<i64>() {
         cfg.set("queue.seed_time_limit", &minutes);
     }
-    cfg.set(
-        "queue.share_limit_action",
-        &match d.get_share_action_index() {
-            1 => "remove",
-            2 => "remove_with_data",
-            _ => "pause",
-        },
-    );
+    cfg.set("queue.share_limit_action", &pick(SHARE_ACTIONS, d.get_share_action_index()));
 }
 
 /// Report what an export or import did, in the tab that asked for it.
@@ -5651,6 +5633,12 @@ fn show_db_state(d: &PreferencesDialog, ui: &Rc<Ui>) {
 /// effect.
 fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     let cfg = &ui.cfg;
+    // First, so everything below - autostart::sync, the session - reads the
+    // new values.
+    macro_rules! save {
+        ($($set:ident $get:ident $key:literal;)*) => { $( cfg.set($key, &d.$get()); )* };
+    }
+    checkbox_settings!(save);
 
     save_web(d, ui);
     save_plugins(d, ui);
@@ -5664,23 +5652,16 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     }
     cfg.set(
         "theme_id",
-        &pick(&THEMES, d.get_theme_index()),
+        &pick(THEMES, d.get_theme_index()),
     );
     cfg.set_persistent(
         "ui.close_action",
-        pick(&CLOSE_ACTIONS, d.get_close_action_index()),
+        pick(CLOSE_ACTIONS, d.get_close_action_index()),
     );
 
-    cfg.set("skip_add_torrent_dialog", &d.get_skip_add_dialog());
     cfg.set(CONFIRM_REMOVE_KEY, &d.get_confirm_remove());
     cfg.set(CONFIRM_TRACKER_KEY, &d.get_confirm_tracker());
-    cfg.set("show_in_notification_area", &d.get_show_in_tray());
-    cfg.set("minimize_to_notification_area", &d.get_minimize_to_tray());
     cfg.set(crate::core::toast::ENABLED_KEY, &d.get_notify_complete());
-    cfg.set("update_checks.enabled", &d.get_check_updates());
-    cfg.set("ui.show_padding_files", &d.get_show_padding_files());
-    cfg.set("ui.speed_in_title", &d.get_speed_in_title());
-    cfg.set("ui.state_colors", &d.get_state_colors());
     // Through the CLI's own setter, so a colour typed as "A371F7" is stored as
     // "#a371f7" and one that is not a colour is refused, keeping the old one.
     for ((name, _), text) in STATE_COLOR_SETTINGS.iter().zip(d.get_state_color_texts().iter()) {
@@ -5692,11 +5673,9 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     }
     cfg.set("ui.startup_window", &pick(crate::cli::STARTUP_WINDOWS, d.get_startup_window_index()).to_string());
     cfg.set("ui.renderer", &pick(crate::cli::RENDERERS, d.get_renderer_index()).to_string());
-    cfg.set("ui.autostart", &d.get_start_with_system());
     crate::core::autostart::sync(cfg);
 
     cfg.set("default_save_path", &d.get_save_path().to_string());
-    cfg.set("pause_on_low_disk_space", &d.get_pause_on_low_disk());
     set_num(
         cfg,
         "pause_on_low_disk_space_limit",
@@ -5709,16 +5688,11 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         &d.get_active_downloads(),
     );
     set_num(cfg, "libtorrent.active_seeds", &d.get_active_seeds());
-    cfg.set(
-        "libtorrent.enable_download_rate_limit",
-        &d.get_limit_download(),
-    );
     set_num(
         cfg,
         "libtorrent.download_rate_limit",
         &d.get_download_limit(),
     );
-    cfg.set("libtorrent.enable_upload_rate_limit", &d.get_limit_upload());
     set_num(cfg, "libtorrent.upload_rate_limit", &d.get_upload_limit());
 
     if let Some(mut iface) = cfg.get_listen_interfaces().into_iter().next() {
@@ -5729,22 +5703,7 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         cfg.upsert_listen_interface(&iface);
     }
 
-    cfg.set("libtorrent.enable_dht", &d.get_enable_dht());
-    cfg.set("libtorrent.enable_lsd", &d.get_enable_lsd());
-    cfg.set("libtorrent.enable_utp", &d.get_enable_utp());
-    cfg.set("libtorrent.enable_pex", &d.get_enable_pex());
-    cfg.set("geoip.enabled", &d.get_enable_geoip());
-    cfg.set("ipfilter.enabled", &d.get_enable_ipfilter());
     cfg.set("ipfilter.file_path", &d.get_ipfilter_path().to_string());
-    cfg.set(
-        "libtorrent.require_outgoing_encryption",
-        &d.get_require_outgoing_encryption(),
-    );
-    cfg.set(
-        "libtorrent.require_incoming_encryption",
-        &d.get_require_incoming_encryption(),
-    );
-    cfg.set("libtorrent.anonymous_mode", &d.get_anonymous_mode());
 
     cfg.set("libtorrent.proxy_type", &(d.get_proxy_type_index() as i64));
     cfg.set("libtorrent.proxy_host", &d.get_proxy_host().to_string());
@@ -5761,10 +5720,6 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         "network.bind_interface",
         &d.get_bind_interface().trim().to_string(),
     );
-    cfg.set("network.strict", &d.get_strict_network());
-    cfg.set("libtorrent.proxy_hostnames", &d.get_proxy_hostnames());
-    cfg.set("libtorrent.proxy_peers", &d.get_proxy_peers());
-    cfg.set("libtorrent.proxy_trackers", &d.get_proxy_trackers());
 }
 
 /// A numeric setting as text for a LineEdit, empty when unset - so a field
