@@ -350,7 +350,8 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
 - **Settings database** — the exact original migration SQL (incl. the custom
   `get_known_folder_path()` / `get_user_default_ui_language()` SQLite
   functions); a pre-existing PicoTorrent DB migrates cleanly.
-- **Main window** — torrent list with all 16 columns, a **rendered progress
+- **Main window** — torrent list with PicoTorrent's 16 columns plus the
+  Downloaded and Uploaded totals (kept across restarts), a **rendered progress
   bar** in the Progress column, click-to-sort, multi-select, context menu
   (pause/resume, remove with/without files, force recheck, move storage,
   **set location** — for data you moved yourself, see below —

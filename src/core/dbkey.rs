@@ -63,7 +63,7 @@
 // Windows DPAPI branch, and importing it here would be an unused import on the
 // Linux and macOS builds.
 use anyhow::{Context, Result};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::XChaCha20Poly1305;
@@ -202,7 +202,7 @@ pub fn create(env: &Environment) -> Result<[u8; 32]> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    write_private(&path, &protect(&key)?)?;
+    crate::core::utils::write_private(&path, &protect(&key)?)?;
     Ok(key)
 }
 
@@ -219,35 +219,6 @@ pub fn forget(env: &Environment) -> Result<()> {
 }
 
 // --- platform key storage ---------------------------------------------------
-
-/// Write with an owner-only mode from the moment the file exists.
-///
-/// Created with the mode rather than chmod'd afterwards: between the two there
-/// is a window in which the key is world-readable, and a key that was briefly
-/// readable is a key that leaked.
-#[cfg(unix)]
-fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)
-        .with_context(|| format!("creating {}", path.display()))?;
-    f.write_all(bytes)?;
-    Ok(())
-}
-
-#[cfg(not(unix))]
-fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
-    // Windows has no mode bits to set here. What stands in for them is DPAPI:
-    // the bytes below are already ciphertext that only this account can undo,
-    // so the file's ACL is not what is protecting anything.
-    std::fs::write(path, bytes).with_context(|| format!("writing {}", path.display()))
-}
 
 /// Windows: hand the key to DPAPI, which ties it to this user account.
 #[cfg(windows)]

@@ -559,7 +559,6 @@ mod slint_key_tests {
             include_str!("../ui_slint/preferences.slint"),
             include_str!("../ui_slint/about.slint"),
             include_str!("../ui_slint/create.slint"),
-            include_str!("../ui_slint/closeprompt.slint"),
             include_str!("../ui_slint/confirm.slint"),
             include_str!("../ui_slint/tray.slint"),
             // Four more that carried keys but were never scanned: the

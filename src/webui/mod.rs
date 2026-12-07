@@ -219,13 +219,17 @@ struct SessionInfo {
 struct TorrentDto {
     info_hash: String,
     name: String,
-    state: &'static str,
+    state: State,
     paused: bool,
     progress: f32,
     size: i64,
     remaining: i64,
     download_rate: i64,
     upload_rate: i64,
+    /// Bytes this torrent has, and has sent, over its whole life - kept
+    /// across restarts.
+    downloaded: i64,
+    uploaded: i64,
     peers: i64,
     peers_total: i64,
     seeds: i64,
@@ -243,25 +247,10 @@ struct TorrentDto {
     error: Option<String>,
 }
 
-/// Stable wire names for the state enum. Not `Debug`, which would change the
-/// moment a variant is renamed.
-fn state_name(state: State) -> &'static str {
-    match state {
-        State::Unknown => "unknown",
-        State::Error => "error",
-        State::CheckingFiles => "checking_files",
-        State::Downloading => "downloading",
-        State::DownloadingMetadata => "downloading_metadata",
-        State::DownloadingPaused => "downloading_paused",
-        State::Uploading => "uploading",
-        State::UploadingPaused => "uploading_paused",
-    }
-}
-
 impl From<TorrentStatus> for TorrentDto {
     fn from(t: TorrentStatus) -> TorrentDto {
         TorrentDto {
-            state: state_name(t.state),
+            state: t.state,
             info_hash: t.info_hash,
             name: t.name,
             paused: t.paused,
@@ -270,6 +259,8 @@ impl From<TorrentStatus> for TorrentDto {
             remaining: t.total_wanted_remaining,
             download_rate: t.download_payload_rate,
             upload_rate: t.upload_payload_rate,
+            downloaded: t.all_time_download,
+            uploaded: t.all_time_upload,
             peers: t.peers_current,
             peers_total: t.peers_total,
             seeds: t.seeds_current,
@@ -2486,20 +2477,6 @@ mod tests {
                 )
             );
         }
-    }
-
-    #[test]
-    fn state_names_are_stable_and_distinct() {
-        let all = [
-            State::Unknown, State::Error, State::CheckingFiles, State::Downloading,
-            State::DownloadingMetadata, State::DownloadingPaused, State::Uploading,
-            State::UploadingPaused,
-        ];
-        let mut names: Vec<&str> = all.iter().copied().map(state_name).collect();
-        names.sort_unstable();
-        let count = names.len();
-        names.dedup();
-        assert_eq!(names.len(), count, "two states share a wire name");
     }
 
     fn sample_status() -> TorrentStatus {

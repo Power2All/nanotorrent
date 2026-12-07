@@ -252,8 +252,75 @@ pub fn work_area_height_at(_x: i32, _y: i32) -> Option<f32> {
     None
 }
 
+/// Are these the same folder?
+///
+/// Compared through the filesystem where possible, so `D:\dl` and `D:\dl\` -
+/// and on Windows `d:\DL` - are one place rather than three. Falls back to
+/// comparing the paths for ones that do not exist yet, which is the honest
+/// answer when there is nothing to canonicalise.
+pub(crate) fn same_folder(a: impl AsRef<std::path::Path>, b: impl AsRef<std::path::Path>) -> bool {
+    let (a, b) = (a.as_ref(), b.as_ref());
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+/// Write a secret - a key - readable by its owner only, from the moment the
+/// file exists.
+///
+/// Created with the mode rather than chmod'd afterwards: between the two there
+/// is a window in which the key is world-readable, and a key that was briefly
+/// readable is a key that leaked. The mode is set again after opening, because
+/// `mode()` only applies to a file it creates, and an older version may have
+/// left one behind readable by everyone.
+#[cfg(unix)]
+pub(crate) fn write_private(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
+    use anyhow::Context;
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)
+        .with_context(|| format!("creating {}", path.display()))?;
+    f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    f.write_all(bytes)?;
+    Ok(())
+}
+
+/// Windows has no mode bits to set: both callers write under the per-user
+/// `%LOCALAPPDATA%`, whose ACL is the owner-only part, and the database key is
+/// DPAPI ciphertext besides.
+#[cfg(not(unix))]
+pub(crate) fn write_private(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
+    use anyhow::Context;
+    std::fs::write(path, bytes).with_context(|| format!("writing {}", path.display()))
+}
+
 #[cfg(test)]
 mod tests {
+    /// A key is owner-only, also when it replaces one an older version left
+    /// readable by everyone.
+    #[cfg(unix)]
+    #[test]
+    fn a_private_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("nt-private-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("key.pem");
+        std::fs::write(&path, b"old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        super::write_private(&path, b"new").unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        let body = std::fs::read(&path).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((mode, body.as_slice()), (0o600, &b"new"[..]));
+    }
+
     /// The probe must agree with itself and stay in range on a path that
     /// certainly exists. Exact figures are the filesystem's business, but a
     /// percentage outside 0-100, or free exceeding total, means the union

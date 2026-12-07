@@ -4,7 +4,12 @@ use chrono::{DateTime, Local};
 
 // The original enum also had queued and resume-data-checking states. librqbit
 // has no equivalent of either, so nothing could ever produce them.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+//
+// Serialized as the web interface's wire names - "downloading_paused" - so a
+// variant rename changes them: the page and the visual-check scripts read
+// these strings.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum State {
     #[default]
     Unknown,
@@ -57,4 +62,22 @@ pub struct TorrentStatus {
     pub total_wanted: i64,
     pub total_wanted_remaining: i64,
     pub upload_payload_rate: i64,
+}
+
+#[cfg(test)]
+mod tests {
+    /// The web interface's names for the states, which the page and the
+    /// visual-check scripts match on.
+    #[test]
+    fn states_have_their_wire_names() {
+        use super::State::*;
+        let names: Vec<String> = [Unknown, Error, CheckingFiles, Downloading, DownloadingMetadata, DownloadingPaused, Uploading, UploadingPaused]
+            .iter()
+            .map(|s| serde_json::to_string(s).unwrap())
+            .collect();
+        assert_eq!(
+            names.join(","),
+            r#""unknown","error","checking_files","downloading","downloading_metadata","downloading_paused","uploading","uploading_paused""#
+        );
+    }
 }

@@ -66,7 +66,7 @@ ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", 
 #
 # The four below are already in the tree under actix-web; naming them costs no
 # new crate.
-actix-web = { version = "4", default-features = false, features = ["macros", "compress-gzip", "unicode", "compat"] }
+actix-web = { version = "4", default-features = false, features = ["macros", "compress-gzip", "unicode"] }
 actix-http = { version = "3", default-features = false, features = ["rustls-0_23"] }
 actix-server = "2"
 actix-service = "2"

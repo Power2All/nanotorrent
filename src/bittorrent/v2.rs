@@ -836,7 +836,7 @@ impl librqbit::MetadataInterceptor for V2Magnet {
         }
         let meta = inner.meta.as_ref().expect("finalise sets it or errors");
         // The info dict, NOT a whole torrent - see synthetic_v1.
-        Ok(synthetic_v1_info(meta))
+        Ok(synthetic_v1_info_ben(meta).to_bytes())
     }
 }
 
@@ -878,10 +878,6 @@ pub fn synthetic_v1(meta: &V2Meta) -> Vec<u8> {
 
 /// Just the info dictionary, which is what BEP 9 delivers and what the engine
 /// parses as `TorrentMetaV1Info`.
-pub fn synthetic_v1_info(meta: &V2Meta) -> Vec<u8> {
-    synthetic_v1_info_ben(meta).to_bytes()
-}
-
 fn synthetic_v1_info_ben(meta: &V2Meta) -> super::torrent_create::Ben {
     use super::torrent_create::Ben;
 

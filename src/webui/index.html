@@ -765,8 +765,9 @@ th .arrow { opacity: .75; font-size: .8em; }
       <colgroup id="cols"></colgroup>
       <thead><tr id="head">
         <th>{{name}}</th><th>{{size}}</th><th>{{progress}}</th><th>{{status}}</th>
-        <th class="num">&darr;</th><th class="num">&uarr;</th>
+        <th class="num">{{dl_speed}}</th><th class="num">{{ul_speed}}</th>
         <th class="num">{{peers}}</th><th class="num">{{ratio}}</th><th>{{actions}}</th>
+        <th class="num">{{downloaded}}</th><th class="num">{{uploaded}}</th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
@@ -1330,11 +1331,9 @@ async function api(method, path, body) {
     let detail = await res.text().catch(() => "");
     throw new Error(detail.trim() || (res.status + " " + res.statusText));
   }
-  // Any empty body, not just 204. A 202 with nothing in it - which is what
-  // "accepted, the plugin runs on its own thread" looks like - used to reach
-  // res.json() and throw "Unexpected end of JSON input", killing the caller
-  // mid-flow. That is how the plugin panel came up blank.
-  if (res.status === 204 || res.headers.get("content-length") === "0") return null;
+  // Any empty body - a 204, or a 202 "accepted, the plugin runs on its own
+  // thread" - is null. res.json() threw "Unexpected end of JSON input" on
+  // those, which is how the plugin panel once came up blank.
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
@@ -1463,6 +1462,10 @@ function renderRows(all) {
       }),
     );
     actions.append(box);
+    // Columns 9 and 10, after Actions in the markup; arrange() shows them
+    // where colOrder says - by the speeds, unless moved.
+    cell(row, bytes(t.downloaded), "num");
+    cell(row, bytes(t.uploaded), "num");
     arrange(row);
   }
   sizeActionsColumn();
@@ -1481,7 +1484,7 @@ function renderRows(all) {
 //
 // A width dragged by hand wins, as everywhere else here.
 function sizeActionsColumn() {
-  const last = COL_DEFAULTS.length - 1;
+  const last = ACTIONS_COL;
   if (store.get("cols", {})[last]) return;
 
   const boxes = $("rows").querySelectorAll(".actions");
@@ -3180,7 +3183,12 @@ function pushRates(down, up) {
 // Size is the one that does not match the desktop: 90px clipped "392.91 MB",
 // because table-layout:fixed gives a column exactly what it is told and no
 // more, where the desktop list sizes itself to its contents.
-const COL_DEFAULTS = [null, 110, 130, 110, 90, 90, 80, 60, 140];
+// Downloaded and Uploaded (9, 10) came after Actions, so a width or an order
+// saved before them still means the same columns; DEFAULT_ORDER shows them by
+// the speeds.
+const COL_DEFAULTS = [null, 110, 130, 110, 90, 90, 80, 60, 140, 120, 120];
+const ACTIONS_COL = 8;
+const DEFAULT_ORDER = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8];
 
 // Widths live in this browser, not on the server.
 //
@@ -3211,12 +3219,17 @@ const store = {
 // data-col, is built in the original order and then put in this one, so
 // nothing else here has to know columns can move. In this browser, like the
 // widths and the sort.
+// A column the saved order does not mention - a newer build's - goes after
+// the column it follows in DEFAULT_ORDER. Same rule as the desktop list.
 function loadColOrder() {
-  const n = COL_DEFAULTS.length;
   const saved = store.get("colOrder", []);
   const order = (Array.isArray(saved) ? saved : [])
-    .filter((c, i, a) => Number.isInteger(c) && c >= 0 && c < n && a.indexOf(c) === i);
-  for (let c = 0; c < n; c++) if (!order.includes(c)) order.push(c);
+    .filter((c, i, a) => DEFAULT_ORDER.includes(c) && a.indexOf(c) === i);
+  DEFAULT_ORDER.forEach((c, i) => {
+    if (order.includes(c)) return;
+    const after = i > 0 ? order.indexOf(DEFAULT_ORDER[i - 1]) : -1;
+    order.splice(after >= 0 ? after + 1 : (i === 0 ? 0 : order.length), 0, c);
+  });
   return order;
 }
 let colOrder = loadColOrder();
@@ -3236,7 +3249,7 @@ const colEl = (c) => $("cols").querySelector(`[data-col="${c}"]`);
 // Show column `c` at position `pos`; with no `c`, the original order back.
 function moveColumn(c, pos) {
   if (c === undefined) {
-    colOrder = COL_DEFAULTS.map((_, i) => i);
+    colOrder = DEFAULT_ORDER.slice();
   } else {
     colOrder = colOrder.filter((x) => x !== c);
     colOrder.splice(Math.max(0, Math.min(pos, colOrder.length)), 0, c);
@@ -3351,7 +3364,7 @@ function loadColumns() {
 }
 
 function installGrips() {
-  const last = COL_DEFAULTS.length - 1;
+  const last = ACTIONS_COL;
   document.querySelectorAll("#head th").forEach((th) => {
     const c = Number(th.dataset.col);
     if (c === last) return;                   // Actions sizes itself
@@ -3670,6 +3683,8 @@ const SORTS = {
   5: { key: "upload_rate" },
   6: { key: "peers" },
   7: { key: "ratio" },
+  9: { key: "downloaded" },
+  10: { key: "uploaded" },
 };
 
 let sortCol = Number(localStorage.getItem("sortCol") ?? 0);

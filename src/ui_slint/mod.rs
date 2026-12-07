@@ -109,7 +109,29 @@ const UI_REFRESH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 /// created, which is what picks the backend.
 fn select_default_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
     if std::env::var_os("SLINT_BACKEND").is_none() {
-        choose_renderer(cfg);
+        let choice = crate::RENDERER_FLAG
+            .get()
+            .cloned()
+            .or_else(|| cfg.and_then(|c| c.get_string("ui.renderer")))
+            .unwrap_or_default();
+        let backend = if choice == "gpu" {
+            // Skia's best GPU surface - wgpu over Direct3D 12, Metal or Vulkan,
+            // then OpenGL on Linux - and its software rasteriser by itself when
+            // none comes up. The low-power adapter: on a machine with two GPUs,
+            // a list repainted once a second has no business waking the big one.
+            if std::env::var_os("WGPU_POWER_PREF").is_none() {
+                // SAFETY: still single-threaded here; nothing else reads the
+                // environment concurrently.
+                unsafe { std::env::set_var("WGPU_POWER_PREF", "low") };
+            }
+            "winit-skia"
+        } else {
+            "winit-skia-software"
+        };
+        let _ = RUNNING_RENDERER.set(if choice == "gpu" { choice } else { String::from("cpu") });
+        tracing::info!("renderer: {backend}");
+        // SAFETY: as above.
+        unsafe { std::env::set_var("SLINT_BACKEND", backend) };
     }
     #[cfg(any(windows, target_os = "macos"))]
     modal::install_backend();
@@ -122,32 +144,6 @@ static RUNNING_RENDERER: std::sync::OnceLock<String> = std::sync::OnceLock::new(
 /// Set when the user asked to restart; main.rs starts the new copy after this
 /// one has shut down.
 pub static RESTART: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-fn choose_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
-    let choice = crate::RENDERER_FLAG
-        .get()
-        .cloned()
-        .or_else(|| cfg.and_then(|c| c.get_string("ui.renderer")))
-        .unwrap_or_default();
-    let backend = if choice == "gpu" {
-        // Skia's best GPU surface - wgpu over Direct3D 12, Metal or Vulkan,
-        // then OpenGL on Linux - and its software rasteriser by itself when
-        // none comes up. The low-power adapter: on a machine with two GPUs,
-        // a list repainted once a second has no business waking the big one.
-        if std::env::var_os("WGPU_POWER_PREF").is_none() {
-            // SAFETY: still single-threaded here; nothing else reads the
-            // environment concurrently.
-            unsafe { std::env::set_var("WGPU_POWER_PREF", "low") };
-        }
-        "winit-skia"
-    } else {
-        "winit-skia-software"
-    };
-    let _ = RUNNING_RENDERER.set(if choice == "gpu" { choice } else { String::from("cpu") });
-    tracing::info!("renderer: {backend}");
-    // SAFETY: as above.
-    unsafe { std::env::set_var("SLINT_BACKEND", backend) };
-}
 
 /// A finished create-torrent run: the .torrent's bytes or why it failed, the
 /// source it hashed, and whether to add it to the session.
@@ -224,7 +220,7 @@ struct Ui {
     create_slot: Arc<std::sync::Mutex<Option<CreateRun>>>,
     env: Arc<crate::core::environment::Environment>,
     torrent_dialog: RefCell<Option<AddTorrentDialog>>,
-    close_prompt: RefCell<Option<ClosePromptDialog>>,
+    close_prompt: RefCell<Option<RemoveDialog>>,
     /// The one-time "shall I encrypt the database?" question.
     db_prompt: RefCell<Option<ConfirmDialog>>,
     remove_dialog: RefCell<Option<RemoveDialog>>,
@@ -303,9 +299,8 @@ impl Ui {
     }
 }
 
-/// One torrent as the UI shows it. Mirrors the 16 columns of
-/// `mainwindow.rs::sync_list`, including its dash-when-paused rules, so the
-/// two UIs cannot drift into disagreeing about the same torrent.
+/// One torrent as the UI shows it: PicoTorrent's 16 columns, including its
+/// dash-when-paused rules, then the Downloaded and Uploaded totals.
 fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
     let paused = matches!(
         status.state,
@@ -355,6 +350,9 @@ fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
         added: format::date_text(&status.added_on).into(),
         completed: format::opt_date_text(&status.completed_on).into(),
         label: status.label_name.as_str().into(),
+        // Totals, not rates: kept across restarts, so never dashed.
+        downloaded: utils::to_human_file_size(status.all_time_download).into(),
+        uploaded: utils::to_human_file_size(status.all_time_upload).into(),
         selected,
         state: status.state as i32,
     }
@@ -975,8 +973,8 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("status", 110.0),
         ("progress", 80.0),
         ("eta", 70.0),
-        ("DL", 90.0),
-        ("UL", 90.0),
+        ("dl_speed", 90.0),
+        ("ul_speed", 90.0),
         ("availability", 90.0),
         ("ratio", 60.0),
         ("seeds", 80.0),
@@ -984,6 +982,11 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("added_on", 130.0),
         ("completed_on", 130.0),
         ("label", 100.0),
+        // Added after the rest, so saved widths and orders - keyed by these
+        // ids - still mean the same columns. DEFAULT_ORDER shows them by the
+        // speeds.
+        ("downloaded", 110.0),
+        ("uploaded", 110.0),
     ],
     &[
         ("name", 260.0),
@@ -1074,17 +1077,30 @@ fn sized_columns(
 /// Where the torrent list's column order is kept, as comma-separated column ids.
 const COLUMN_ORDER_KEY: &str = "ui.torrent_columns";
 
+/// The torrent list's columns as they first appear: the ids in `COLUMNS`
+/// order, except Downloaded and Uploaded (16, 17), which came later and sit
+/// by the speeds.
+const DEFAULT_ORDER: [i32; 18] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 9, 10, 11, 12, 13, 14, 15];
+
 /// The saved column order, made whole: unknown or repeated ids dropped, and
-/// any column it does not mention - a newer build's - added at the end.
-fn column_order(saved: Option<&str>, count: usize) -> Vec<i32> {
-    let mut order: Vec<i32> = Vec::with_capacity(count);
+/// any column it does not mention - a newer build's - put after the column it
+/// follows in `default`.
+fn column_order(saved: Option<&str>, default: &[i32]) -> Vec<i32> {
+    let mut order: Vec<i32> = Vec::with_capacity(default.len());
     for id in saved.unwrap_or("").split(',').filter_map(|s| s.trim().parse::<i32>().ok()) {
-        if (0..count as i32).contains(&id) && !order.contains(&id) {
+        if default.contains(&id) && !order.contains(&id) {
             order.push(id);
         }
     }
-    let missing: Vec<i32> = (0..count as i32).filter(|id| !order.contains(id)).collect();
-    order.extend(missing);
+    for (i, &id) in default.iter().enumerate() {
+        if !order.contains(&id) {
+            let at = i
+                .checked_sub(1)
+                .and_then(|p| order.iter().position(|&c| c == default[p]))
+                .map_or(if i == 0 { 0 } else { order.len() }, |p| p + 1);
+            order.insert(at, id);
+        }
+    }
     order
 }
 
@@ -1187,8 +1203,7 @@ fn set_column_order(window: &MainWindow, ui: &Ui, order: Vec<i32>) {
 
 /// Push every list's columns into `Cols` and `DCols`.
 fn apply_columns(window: &MainWindow, ui: &Rc<Ui>) {
-    let count = window.global::<Cols>().get_titles().row_count().max(16);
-    let order = column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), count);
+    let order = column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), &DEFAULT_ORDER);
     window.global::<Cols>().set_order(ModelRc::new(VecModel::from(order)));
     let d = window.global::<DCols>();
     for (list, name) in RESIZABLE_LISTS.iter().enumerate() {
@@ -1370,7 +1385,7 @@ fn fit_overview(window: &MainWindow) {
 fn columns(tr: &Translator, list: usize, saved: &std::collections::HashMap<i64, f32>)
 -> (Vec<f32>, Vec<SharedString>, f32) {
     let captions = COLUMNS[list].iter().map(|&(key, base)| {
-        let caption = if matches!(key, "#" | "DL" | "UL") { key.into() } else { ui_string(tr, key) };
+        let caption = if key == "#" { key.into() } else { ui_string(tr, key) };
         (caption, base)
     });
     // 12px of cell padding. The torrent list adds room for the "  ^" sort
@@ -3264,8 +3279,11 @@ fn open_confirm(
         dialog.set_heading(heading.into());
         dialog.set_subject(subject.into());
         dialog.set_note(note.into());
-        dialog.set_primary_text(tr.i18n(primary).into());
-        dialog.set_secondary_text(secondary.map(|key| tr.i18n(key)).unwrap_or_default().into());
+        dialog.set_primary_text(ui_string(&tr, primary));
+        dialog.set_secondary_text(secondary.map(|key| ui_string(&tr, key)).unwrap_or_default());
+        if setting_key == CONFIRM_TRACKER_KEY {
+            dialog.set_window_title(ui_string(&tr, "trackers"));
+        }
     }
 
     {
@@ -3492,7 +3510,7 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
             let Some(window) = w.upgrade() else { return };
             let current: Vec<i32> = window.global::<Cols>().get_order().iter().collect();
             let order = if col < 0 {
-                (0..current.len() as i32).collect()
+                DEFAULT_ORDER.to_vec()
             } else {
                 move_column(&current, col, pos.max(0) as usize)
             };
@@ -5190,6 +5208,42 @@ macro_rules! checkbox_settings {
         set_alt_enabled get_alt_enabled "speed.alt_enabled";
         set_schedule_enabled get_schedule_enabled "speed.schedule_enabled";
         set_share_limits_enabled get_share_limits_enabled "queue.share_limit_enabled";
+        set_confirm_remove get_confirm_remove CONFIRM_REMOVE_KEY;
+        set_confirm_tracker get_confirm_tracker CONFIRM_TRACKER_KEY;
+        set_notify_complete get_notify_complete crate::core::toast::ENABLED_KEY;
+        }
+    };
+}
+
+/// Preferences' text fields that are a setting as typed. The network bind
+/// interface is not one: it is trimmed on the way in.
+macro_rules! text_settings {
+    ($each:ident) => {
+        $each! {
+        set_save_path get_save_path "default_save_path";
+        set_ipfilter_path get_ipfilter_path "ipfilter.file_path";
+        set_proxy_host get_proxy_host "libtorrent.proxy_host";
+        set_proxy_username get_proxy_username "libtorrent.proxy_username";
+        set_proxy_password get_proxy_password "libtorrent.proxy_password";
+        set_incomplete_path get_incomplete_path "downloads.incomplete_path";
+        set_move_completed_path get_move_completed_path "move_completed_downloads_path";
+        set_watch_path get_watch_path "watch.path";
+        }
+    };
+}
+
+/// Preferences' number fields: shown empty when unset, and stored only when
+/// what was typed is a number (`set_num`).
+macro_rules! number_settings {
+    ($each:ident) => {
+        $each! {
+        set_low_disk_limit get_low_disk_limit "pause_on_low_disk_space_limit";
+        set_active_limit get_active_limit "libtorrent.active_limit";
+        set_active_downloads get_active_downloads "libtorrent.active_downloads";
+        set_active_seeds get_active_seeds "libtorrent.active_seeds";
+        set_download_limit get_download_limit "libtorrent.download_rate_limit";
+        set_upload_limit get_upload_limit "libtorrent.upload_rate_limit";
+        set_proxy_port get_proxy_port "libtorrent.proxy_port";
         }
     };
 }
@@ -5201,11 +5255,19 @@ macro_rules! checkbox_settings {
 fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     let cfg = &ui.cfg;
     macro_rules! load {
-        ($($set:ident $get:ident $key:literal;)*) => { $( d.$set(cfg.get_bool($key)); )* };
+        ($($set:ident $get:ident $key:expr;)*) => { $( d.$set(cfg.get_bool($key)); )* };
     }
     checkbox_settings!(load);
     // A stored string, or "" when there is none.
     let text = |key: &str| -> SharedString { cfg.get_string(key).unwrap_or_default().into() };
+    macro_rules! load_text {
+        ($($set:ident $get:ident $key:expr;)*) => { $( d.$set(text($key)); )* };
+    }
+    text_settings!(load_text);
+    macro_rules! load_number {
+        ($($set:ident $get:ident $key:expr;)*) => { $( d.$set(num(cfg.get_int($key))); )* };
+    }
+    number_settings!(load_number);
 
     // Translator::languages(), not EMBEDDED_LANGS: that is raw alphabetical
     // (build.rs sorts the filenames), whereas this puts English first and
@@ -5244,9 +5306,6 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     // close_action is persistent - it survives restore-defaults, unlike the rest.
     d.set_close_action_index(position(CLOSE_ACTIONS, cfg.get_persistent("ui.close_action").as_deref()));
 
-    d.set_confirm_remove(cfg.get_bool(CONFIRM_REMOVE_KEY));
-    d.set_confirm_tracker(cfg.get_bool(CONFIRM_TRACKER_KEY));
-    d.set_notify_complete(cfg.get_bool(crate::core::toast::ENABLED_KEY));
     let texts: Vec<SharedString> = STATE_COLOR_SETTINGS
         .iter()
         .map(|(name, _)| {
@@ -5258,25 +5317,13 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         .collect();
     d.set_state_color_texts(ModelRc::new(VecModel::from(texts)));
     d.set_autostart_available(crate::core::autostart::available());
-    let startup = cfg.get_string("ui.startup_window").unwrap_or_default();
-    d.set_startup_window_index(
-        crate::cli::STARTUP_WINDOWS.iter().position(|w| *w == startup).unwrap_or(0) as i32,
-    );
-    let renderer = cfg.get_string("ui.renderer").unwrap_or_default();
-    d.set_renderer_index(crate::cli::RENDERERS.iter().position(|r| *r == renderer).unwrap_or(0) as i32);
+    d.set_startup_window_index(position(crate::cli::STARTUP_WINDOWS, cfg.get_string("ui.startup_window").as_deref()));
+    d.set_renderer_index(position(crate::cli::RENDERERS, cfg.get_string("ui.renderer").as_deref()));
     // Windows only, and not inside the MSIX container: there the writes are
     // virtualised where the shell cannot see them, so the button would claim to
     // do something and do nothing. The manifest declares the associations for a
     // packaged install anyway.
     d.set_can_associate(cfg!(windows) && crate::core::environment::needs_own_windows_identity());
-
-    d.set_save_path(text("default_save_path"));
-    d.set_low_disk_limit(num(cfg.get_int("pause_on_low_disk_space_limit")));
-    d.set_active_limit(num(cfg.get_int("libtorrent.active_limit")));
-    d.set_active_downloads(num(cfg.get_int("libtorrent.active_downloads")));
-    d.set_active_seeds(num(cfg.get_int("libtorrent.active_seeds")));
-    d.set_download_limit(num(cfg.get_int("libtorrent.download_rate_limit")));
-    d.set_upload_limit(num(cfg.get_int("libtorrent.upload_rate_limit")));
 
     // Listen interfaces are rows in their own table; the dialog edits the
     // first, which is what the Win32 one does too.
@@ -5290,8 +5337,6 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     );
     d.set_listen_port(num(iface.as_ref().map(|i| i.port as i64)));
 
-    d.set_ipfilter_path(text("ipfilter.file_path"));
-
     d.set_proxy_types(strings(
         ui,
         &[
@@ -5304,16 +5349,8 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         ],
     ));
     d.set_proxy_type_index(cfg.get_int("libtorrent.proxy_type").unwrap_or(0) as i32);
-    d.set_proxy_host(text("libtorrent.proxy_host"));
-    d.set_proxy_port(num(cfg.get_int("libtorrent.proxy_port")));
-    d.set_proxy_username(text("libtorrent.proxy_username"));
-    d.set_proxy_password(text("libtorrent.proxy_password"));
     d.set_bind_interface(text("network.bind_interface"));
 
-    // Downloads: the two staging folders and the watched one.
-    d.set_incomplete_path(text("downloads.incomplete_path"));
-    d.set_move_completed_path(text("move_completed_downloads_path"));
-    d.set_watch_path(text("watch.path"));
     // "None" first, so index 0 is always the no-label choice and the rest line
     // up with `get_labels()`.
     let labels = cfg.get_labels();
@@ -5552,12 +5589,6 @@ fn minutes_past_midnight(text: &str) -> Option<i64> {
 /// the rest of the dialog: unparseable input leaves the stored setting alone
 /// rather than writing a zero over it.
 fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Configuration) {
-    cfg.set("downloads.incomplete_path", &d.get_incomplete_path().to_string());
-    cfg.set(
-        "move_completed_downloads_path",
-        &d.get_move_completed_path().to_string(),
-    );
-    cfg.set("watch.path", &d.get_watch_path().to_string());
     // Index 0 is "none"; everything after it indexes `get_labels()`.
     let labels = cfg.get_labels();
     let picked = menu_pick(d.get_watch_label_index(), &labels).map_or(-1, |l| i64::from(l.id));
@@ -5636,9 +5667,17 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     // First, so everything below - autostart::sync, the session - reads the
     // new values.
     macro_rules! save {
-        ($($set:ident $get:ident $key:literal;)*) => { $( cfg.set($key, &d.$get()); )* };
+        ($($set:ident $get:ident $key:expr;)*) => { $( cfg.set($key, &d.$get()); )* };
     }
     checkbox_settings!(save);
+    macro_rules! save_text {
+        ($($set:ident $get:ident $key:expr;)*) => { $( cfg.set($key, &d.$get().to_string()); )* };
+    }
+    text_settings!(save_text);
+    macro_rules! save_number {
+        ($($set:ident $get:ident $key:expr;)*) => { $( set_num(cfg, $key, &d.$get()); )* };
+    }
+    number_settings!(save_number);
 
     save_web(d, ui);
     save_plugins(d, ui);
@@ -5659,9 +5698,6 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         pick(CLOSE_ACTIONS, d.get_close_action_index()),
     );
 
-    cfg.set(CONFIRM_REMOVE_KEY, &d.get_confirm_remove());
-    cfg.set(CONFIRM_TRACKER_KEY, &d.get_confirm_tracker());
-    cfg.set(crate::core::toast::ENABLED_KEY, &d.get_notify_complete());
     // Through the CLI's own setter, so a colour typed as "A371F7" is stored as
     // "#a371f7" and one that is not a colour is refused, keeping the old one.
     for ((name, _), text) in STATE_COLOR_SETTINGS.iter().zip(d.get_state_color_texts().iter()) {
@@ -5675,26 +5711,6 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     cfg.set("ui.renderer", &pick(crate::cli::RENDERERS, d.get_renderer_index()).to_string());
     crate::core::autostart::sync(cfg);
 
-    cfg.set("default_save_path", &d.get_save_path().to_string());
-    set_num(
-        cfg,
-        "pause_on_low_disk_space_limit",
-        &d.get_low_disk_limit(),
-    );
-    set_num(cfg, "libtorrent.active_limit", &d.get_active_limit());
-    set_num(
-        cfg,
-        "libtorrent.active_downloads",
-        &d.get_active_downloads(),
-    );
-    set_num(cfg, "libtorrent.active_seeds", &d.get_active_seeds());
-    set_num(
-        cfg,
-        "libtorrent.download_rate_limit",
-        &d.get_download_limit(),
-    );
-    set_num(cfg, "libtorrent.upload_rate_limit", &d.get_upload_limit());
-
     if let Some(mut iface) = cfg.get_listen_interfaces().into_iter().next() {
         iface.address = d.get_listen_address().to_string();
         if let Ok(port) = d.get_listen_port().trim().parse::<i32>() {
@@ -5703,19 +5719,7 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         cfg.upsert_listen_interface(&iface);
     }
 
-    cfg.set("ipfilter.file_path", &d.get_ipfilter_path().to_string());
-
     cfg.set("libtorrent.proxy_type", &(d.get_proxy_type_index() as i64));
-    cfg.set("libtorrent.proxy_host", &d.get_proxy_host().to_string());
-    set_num(cfg, "libtorrent.proxy_port", &d.get_proxy_port());
-    cfg.set(
-        "libtorrent.proxy_username",
-        &d.get_proxy_username().to_string(),
-    );
-    cfg.set(
-        "libtorrent.proxy_password",
-        &d.get_proxy_password().to_string(),
-    );
     cfg.set(
         "network.bind_interface",
         &d.get_bind_interface().trim().to_string(),
@@ -5774,6 +5778,8 @@ fn sort_rows(rows: &mut [TorrentStatus], column: usize, ascending: bool) {
             13 => a.added_on.cmp(&b.added_on),
             14 => a.completed_on.cmp(&b.completed_on),
             15 => s(&a.label_name, &b.label_name),
+            16 => a.all_time_download.cmp(&b.all_time_download),
+            17 => a.all_time_upload.cmp(&b.all_time_upload),
             _ => Ordering::Equal,
         };
         // Name breaks ties, so equal values do not shuffle between ticks -
@@ -5792,9 +5798,18 @@ mod tests {
     /// A saved column order is made whole, and a move lands where asked.
     #[test]
     fn column_order_survives_bad_input_and_moves() {
-        assert_eq!(column_order(None, 4), vec![0, 1, 2, 3]);
-        // Unknown, repeated and junk ids dropped; the missing one appended.
-        assert_eq!(column_order(Some("3, 1,1,9,x,-2,0"), 4), vec![3, 1, 0, 2]);
+        assert_eq!(column_order(None, &[0, 1, 2, 3]), vec![0, 1, 2, 3]);
+        // Unknown, repeated and junk ids dropped; the missing one put back
+        // after the column it follows by default.
+        assert_eq!(column_order(Some("3, 1,1,9,x,-2,0"), &[0, 1, 2, 3]), vec![3, 1, 2, 0]);
+        // A newer build's columns (4, 5 - shown after 1 by default) land after
+        // 1 in an order saved before they existed, wherever 1 was moved to.
+        assert_eq!(column_order(Some("2,1,0,3"), &[0, 1, 4, 5, 2, 3]), vec![2, 1, 4, 5, 0, 3]);
+        assert_eq!(column_order(None, &DEFAULT_ORDER), DEFAULT_ORDER.to_vec());
+        // Every column exactly once.
+        let mut all = DEFAULT_ORDER.to_vec();
+        all.sort_unstable();
+        assert_eq!(all, (0..COLUMNS[0].len() as i32).collect::<Vec<_>>());
         assert_eq!(move_column(&[0, 1, 2, 3], 1, 3), vec![0, 2, 3, 1]);
         assert_eq!(move_column(&[0, 1, 2, 3], 3, 0), vec![3, 0, 1, 2]);
         assert_eq!(move_column(&[0, 1, 2, 3], 2, 99), vec![0, 1, 3, 2]);
@@ -6735,7 +6750,9 @@ fn ask_on_close(window: &MainWindow, ui: &Rc<Ui>) {
         return;
     }
 
-    let dialog = match ClosePromptDialog::new() {
+    // The confirmation dialog, worded for this: exit is the second action,
+    // minimising the safe first one.
+    let dialog = match RemoveDialog::new() {
         Ok(d) => d,
         Err(err) => {
             // Without a prompt the safe answer is to keep running: the tray
@@ -6746,10 +6763,20 @@ fn ask_on_close(window: &MainWindow, ui: &Rc<Ui>) {
     };
 
     {
+        // ui_string, as the markup's L.s would: "&Exit" loses its marker.
+        let tr = ui.tr.borrow();
+        dialog.set_window_title("NanoTorrent".into());
+        dialog.set_subject(ui_string(&tr, "close_prompt_body"));
+        dialog.set_remember_text(ui_string(&tr, "close_remember"));
+        dialog.set_primary_text(ui_string(&tr, "close_minimize"));
+        dialog.set_secondary_text(ui_string(&tr, "amp_exit"));
+    }
+
+    {
         let (weak, u, w) = (dialog.as_weak(), ui.clone(), window.as_weak());
-        dialog.on_chosen(move |exit| {
+        dialog.on_chosen(move |exit, remember| {
             let Some(d) = weak.upgrade() else { return };
-            if d.get_remember() {
+            if remember {
                 u.cfg
                     .set_persistent("ui.close_action", if exit { "exit" } else { "minimize" });
             }
@@ -7279,8 +7306,8 @@ mod column_tests {
     fn total_is_the_sum_of_the_widths() {
         for locale in ["en-US", "nl-NL", "ja-JP", "ru-RU"] {
             let (widths, titles, total) = columns(&tr(locale), 0, &Default::default());
-            assert_eq!(widths.len(), 16, "{locale}");
-            assert_eq!(titles.len(), 16, "{locale}");
+            assert_eq!(widths.len(), super::COLUMNS[0].len(), "{locale}");
+            assert_eq!(titles.len(), super::COLUMNS[0].len(), "{locale}");
             let sum: f32 = widths.iter().sum();
             assert!((total - sum).abs() < 0.01, "{locale}: {total} != {sum}");
         }

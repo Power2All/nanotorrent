@@ -30,7 +30,8 @@ const headOrder = (page) =>
 const firstRowOrder = (page) =>
   page.$$eval('#rows tr:has-text("visual-check-web") td', (tds) => tds.map((td) => Number(td.dataset.col)));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const DEFAULT = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+// Downloaded and Uploaded (9, 10) sit by the speeds.
+const DEFAULT = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8];
 
 // BROWSER_PATH instead, to run this by hand against any Chromium-based browser.
 const browser = await chromium.launch(process.env.BROWSER_PATH
@@ -73,6 +74,8 @@ try {
 
     // --- column order: the header menu ---
     check(same(await headOrder(page), DEFAULT), "columns start in the default order");
+    const totals = await page.$$eval('#rows tr:has-text("visual-check-web") td[data-col="9"], #rows tr:has-text("visual-check-web") td[data-col="10"]', (tds) => tds.map((td) => td.textContent));
+    check(totals.length === 2 && totals.every((t) => /\d/.test(t)), `Downloaded and Uploaded show amounts (${totals})`);
     await page.click('#head th[data-col="1"]', { button: "right" });
     await page.waitForSelector("#col-ctx");
     await page.screenshot({ path: `${out}/header-menu.png` });

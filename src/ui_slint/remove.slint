@@ -4,7 +4,9 @@
 // toolbar's trash button and both context-menu entries - and so does changing
 // or removing a tracker. They want the same shape: a question, what it acts
 // on, one or two actions, and a box that stops it asking next time. Only the
-// wording differs, so the wording is a property rather than three dialogs. It used to be only the
+// wording differs, so the wording is a property rather than three dialogs.
+// Closing the window while the close action is "ask" uses it too: exit or
+// minimise, and remember the answer. It used to be only the
 // first of those, on the reasoning that "Remove torrent and files" already
 // says what it will do and a prompt on top of it is a second click. That
 // reasoning holds right up until the click was a mis-click, and this is the
@@ -21,7 +23,7 @@ import { ScrollView, Button, CheckBox, Palette } from "std-widgets.slint";
 import { L, Dialog, Screen } from "globals.slint";
 
 export component RemoveDialog inherits Dialog {
-    title: L.s(L.revision, "remove_torrent");
+    title: root.window-title;
     // Width is pinned - nothing here reflows horizontally. Height is NOT:
     // the window takes its content's natural height, so it opens exactly
     // fitting and shows no scrollbar. Capping it instead meant a cap even a
@@ -36,7 +38,10 @@ export component RemoveDialog inherits Dialog {
     min-height: min(body.preferred-height, Screen.limit);
     max-height: min(body.preferred-height, Screen.limit);
 
-    /// The question, already worded by the caller.
+    in property <string> window-title: L.s(L.revision, "remove_torrent");
+    /// The checkbox's caption.
+    in property <string> remember-text: L.s(L.revision, "dont_ask_again");
+    /// The question, already worded by the caller. Empty draws none.
     in property <string> heading;
     /// What it acts on: one torrent's name, "N torrents", a tracker's URL.
     in property <string> subject;
@@ -80,7 +85,7 @@ export component RemoveDialog inherits Dialog {
             padding: 16px;
             spacing: 12px;
 
-            Text {
+            if root.heading != "": Text {
                 text: root.heading;
                 font-size: 13px;
                 font-weight: 700;
@@ -107,7 +112,7 @@ export component RemoveDialog inherits Dialog {
             // last answer would turn a deliberate "just this once" into a
             // standing instruction the next time somebody was not reading.
             CheckBox {
-                text: L.s(L.revision, "dont_ask_again");
+                text: root.remember-text;
                 checked: false;
                 toggled => { root.remember = self.checked; }
             }
