@@ -102,8 +102,14 @@ fn display_path(path: &Path) -> String {
 /// Sorted case-insensitively by name, so a picker does not have to re-sort.
 /// Files are left out: this picks somewhere to put them. An entry whose
 /// metadata cannot be read is skipped rather than failing the whole listing.
+///
+/// A path that does not exist yet - the default Downloads on a fresh machine,
+/// a save path typed before creating it - lists the nearest folder above it
+/// that does, rather than an error with no parent to walk up to.
 pub fn list(path: &str) -> Result<Listing, String> {
-    let dir = resolve(path)?;
+    let raw = Path::new(path);
+    let existing = raw.ancestors().find(|p| p.exists()).unwrap_or(raw);
+    let dir = resolve(&existing.to_string_lossy())?;
     if !dir.is_dir() {
         return Err(format!("{} is not a directory", display_path(&dir)));
     }
@@ -232,6 +238,18 @@ mod tests {
         let file = dir.join("f.txt");
         std::fs::write(&file, b"x").unwrap();
         assert!(list(&file.to_string_lossy()).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_folder_lists_the_nearest_one_that_exists() {
+        // The default Downloads is missing on a fresh machine (a CI runner
+        // was the first); the picker must still open somewhere.
+        let dir = temp("missing");
+        std::fs::create_dir_all(dir.join("here")).unwrap();
+        let listing = list(&dir.join("not/yet").to_string_lossy()).unwrap();
+        assert_eq!(listing.path, display_path(&dir.canonicalize().unwrap()));
+        assert_eq!(listing.entries.len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

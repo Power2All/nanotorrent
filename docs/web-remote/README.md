@@ -1,6 +1,6 @@
 # Web remote
 
-The optional HTTP interface (`src/webui/index.html`), rendered by Edge 151
+The optional HTTP interface (`src/webui/index.html`), rendered by Chromium (Brave 158)
 headless against a live headless NanoTorrent with three synthetic torrents in
 three different states. No screen interaction is involved - headless opens no
 window, so these can be regenerated while someone else is using the machine.

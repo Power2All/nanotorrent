@@ -1407,6 +1407,18 @@ function sizeActionsColumn() {
   // The cell's own left and right padding, which the box inside knows nothing
   // about: .5rem either side, plus a pixel of slack so nothing is clipped.
   if (col) col.style.width = Math.ceil(widest) + 17 + "px";
+  floorTable();
+}
+
+// Under table-layout:fixed a column with no width gets what is left over -
+// and once Downloaded and Uploaded joined, below ~1300px that was nothing:
+// the name shrank to its padding, on a phone entirely. A floor under the
+// table keeps NAME_MIN for it, and .tablewrap scrolls sideways instead.
+const NAME_MIN = 200;
+function floorTable() {
+  let sum = 0;
+  for (const c of $("cols").children) sum += parseFloat(c.style.width) || NAME_MIN;
+  $("cols").parentElement.style.minWidth = sum + "px";
 }
 
 // Translations for the strings this script builds. Injected by the server
@@ -3271,6 +3283,7 @@ function loadColumns() {
   arrange($("head"));
   installGrips();
   wireColumnMoves();
+  floorTable();
 }
 
 function installGrips() {
@@ -3287,7 +3300,7 @@ function installGrips() {
       const saved = store.get("cols", {});
       saved[c] = w;
       store.set("cols", saved);
-    });
+    }, floorTable);
     th.append(grip);
   });
 }

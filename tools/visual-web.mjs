@@ -82,6 +82,9 @@ try {
       await page.setViewportSize({ width: 420, height: 800 });
       await page.waitForTimeout(500);
       await page.screenshot({ path: `${out}/mobile.png` });
+      // Fixed-width columns used to leave the name nothing on a phone.
+      const nameWidth = await page.$eval('#head th[data-col="0"]', (th) => th.getBoundingClientRect().width);
+      check(nameWidth >= 150, `on a phone the name column keeps its room (${Math.round(nameWidth)}px)`);
       await page.setViewportSize({ width: 1366, height: 768 });
     }
     if (scheme === "light") { await context.close(); continue; }
