@@ -466,6 +466,11 @@ fn fresh_add_options(db: &Arc<Database>, params: &AddParams) -> AddTorrentOption
 
 /// The engine options for adding a magnet, rebuilt for every attempt because
 /// the v2 interceptor collects state and must not be shared between two.
+///
+/// `uri` is the link as given, not [`crate::bittorrent::v2::normalise_magnet`]'s
+/// rewrite: that drops the `btmh`, after which a v2-only link reads as a v1
+/// one and got the engine's SHA-1 metadata check - "info checksum invalid" -
+/// instead of the SHA-256 one, and a hybrid link lost its v2 identity.
 fn magnet_add_options(
     db: &Arc<Database>,
     uri: &str,
@@ -522,9 +527,9 @@ impl MagnetFetch {
         // its failure before its own handle is stored - which would then
         // overwrite it and leave the row looking busy forever.
         let mut pending = self.pending.lock().unwrap();
+        let opts = magnet_add_options(&self.db, &uri, &params);
         let task = self.rt.spawn(async move {
             let rq = this.inner.read().unwrap().clone();
-            let opts = magnet_add_options(&this.db, &fixed, &params);
             let result = rq.add_torrent(AddTorrent::from_url(fixed), Some(opts)).await;
             let handle = match result {
                 Ok(AddTorrentResponse::Added(_, handle))
@@ -2341,6 +2346,8 @@ impl Session {
         // Same normalisation as the add path, so the dialog and the add agree
         // on which magnets are usable rather than failing at different points.
         let fixed = crate::bittorrent::v2::normalise_magnet(&uri);
+        // Asked of the link as given: the rewrite above no longer names a v2 hash.
+        let v2_only = crate::bittorrent::v2::magnet_hashes(&uri).is_v2_only();
         let inner = self.rq();
         let task = self.rt.spawn(async move {
             let mut opts = AddTorrentOptions {
@@ -2349,7 +2356,7 @@ impl Session {
             };
             // The preview needs the same treatment as the add, or a v2-only
             // magnet would resolve in the Add dialog and then fail on commit.
-            if crate::bittorrent::v2::magnet_hashes(&fixed).is_v2_only() {
+            if v2_only {
                 let magnet = std::sync::Arc::new(crate::bittorrent::v2::V2Magnet::default());
                 opts.metadata_interceptor = Some(magnet);
             }
@@ -3165,12 +3172,24 @@ fn on_torrent_added(
         self.rq().get(id)
     }
 
-    /// Session-wide transfer rates for the status bar.
+    /// Session-wide transfer rates: the status bar, the title bar, the web
+    /// interface and plugins.
+    ///
+    /// The sum of the torrents' own rates rather than librqbit's session
+    /// estimator. That one averages over five seconds, the per-torrent one
+    /// over half a second, so with a single torrent the title read 15 MB/s
+    /// beside a row reading 9.5 (issue #45). Summed, the total is always what
+    /// the rows add up to.
     pub fn session_rates(&self) -> (i64, i64) {
-        let stats = self.rq().stats_snapshot();
+        let rates = self.rq().with_torrents(|torrents| {
+            torrents
+                .filter_map(|(_, h)| h.stats().live)
+                .map(|live| (live.download_speed.mbps, live.upload_speed.mbps))
+                .fold((0.0, 0.0), |(d, u), (ld, lu)| (d + ld, u + lu))
+        });
         (
-            (stats.download_speed.mbps * 1024.0 * 1024.0) as i64,
-            (stats.upload_speed.mbps * 1024.0 * 1024.0) as i64,
+            (rates.0 * 1024.0 * 1024.0) as i64,
+            (rates.1 * 1024.0 * 1024.0) as i64,
         )
     }
 
@@ -6041,7 +6060,7 @@ mod pending_magnet_tests {
     //! The pieces a magnet waiting for metadata is built from. The waiting
     //! itself needs a live engine and a swarm; what it is keyed by, called and
     //! remembered as does not.
-    use super::{magnet_display_name, magnet_label, magnet_wire_hash, parse_pending_magnets};
+    use super::{AddParams, magnet_add_options, magnet_display_name, magnet_label, magnet_wire_hash, parse_pending_magnets};
 
     const HEX: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -6085,6 +6104,18 @@ mod pending_magnet_tests {
     fn a_nameless_magnet_is_labelled_by_its_hash() {
         assert_eq!(magnet_label(&format!("magnet:?xt=urn:btih:{HEX}")), HEX);
         assert_eq!(magnet_label(&format!("magnet:?xt=urn:btih:{HEX}&dn=")), HEX);
+    }
+
+    /// A v2-only magnet gets the SHA-256 interceptor; its normalised rewrite
+    /// would not, which is why the add path must ask of the link as given.
+    #[test]
+    fn a_v2_only_magnet_gets_the_v2_interceptor() {
+        let db = std::sync::Arc::new(crate::core::database::Database::open_in_memory().unwrap());
+        let uri = "magnet:?xt=urn:btmh:1220caf1e1c30e81cb361b9ee167c4aa64228a7fa4fa9f6105232b28ad099f3a302e&dn=x";
+        let opts = magnet_add_options(&db, uri, &AddParams::default());
+        assert!(opts.metadata_interceptor.is_some() && opts.piece_verifier.is_some());
+        let fixed = crate::bittorrent::v2::normalise_magnet(uri);
+        assert!(magnet_add_options(&db, &fixed, &AddParams::default()).metadata_interceptor.is_none());
     }
 
     #[test]

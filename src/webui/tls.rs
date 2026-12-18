@@ -143,7 +143,12 @@ fn build(cert_pem: &[u8], key_pem: &[u8]) -> Result<ServerConfig> {
         Err(err) => return Err(anyhow::Error::new(err).context("private key file is not valid PEM")),
     };
 
-    ServerConfig::builder()
+    // The provider named rather than taken from the process default: rustls
+    // 0.23.49 deprecated the implicit form.
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .context("no TLS protocol version the crypto provider supports")?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .context("certificate and private key do not match")

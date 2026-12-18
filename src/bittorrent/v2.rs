@@ -1990,6 +1990,134 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Three files of one length: the v1 layout gives each of the first two a
+    /// pad of the same size, so two padding entries share the path `.pad/<n>`.
+    /// librqbit-core before 9.1.0 refused that as "duplicate filenames in
+    /// torrent"; libtorrent and Deluge accept it.
+    #[tokio::test]
+    async fn equal_length_files_add_despite_matching_pad_names() {
+        let dir = scratch_dir("v2-equal-pads");
+        let src = dir.join("same");
+        std::fs::create_dir_all(&src).unwrap();
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(src.join(name), b"12345").unwrap();
+        }
+        let built = build(&CreateInput {
+            source: src.clone(),
+            trackers: vec![],
+            comment: String::new(),
+            created_by: "test".into(),
+            private: false,
+            piece_length: None,
+            version: TorrentVersion::V2,
+        })
+        .unwrap();
+        let V2Prep::V2Only(prepared) = prepare(&built).unwrap() else {
+            panic!("not recognised as v2-only");
+        };
+        let session = librqbit::Session::new_with_opts(
+            dir.clone(),
+            librqbit::SessionOptions {
+                dht: None,
+                listen: None,
+                disable_trackers: true,
+                persistence: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let added = session
+            .add_torrent(
+                librqbit::AddTorrent::from_bytes(prepared.synthetic.clone()),
+                Some(librqbit::AddTorrentOptions {
+                    list_only: true,
+                    override_info_hash: Some(prepared.wire_hash),
+                    override_info_bytes: Some(prepared.info_bytes.clone().into()),
+                    piece_verifier: Some(prepared.verifier.clone()),
+                    ..Default::default()
+                }),
+            )
+            .await;
+        assert!(added.is_ok(), "refused: {:#}", added.err().unwrap());
+        session.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Seeds a v2-only torrent of small files on 127.0.0.1:46991 for an
+    /// outside client - libtorrent 2.0.11 - to download, and writes the
+    /// .torrent beside the data. Stops after `NT_SEED_SECS` (default 90).
+    ///
+    ///   cargo test --bin nanotorrent-gui seeds_v2_for_an_outside_client -- --ignored --nocapture
+    #[tokio::test]
+    #[ignore = "waits for an outside client to download from it"]
+    async fn seeds_v2_for_an_outside_client() {
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| "librqbit=debug".into()),
+            )
+            .with_writer(std::io::stderr)
+            .try_init();
+        let dir = scratch_dir("v2-seed-outside");
+        let src = dir.join("small");
+        std::fs::create_dir_all(&src).unwrap();
+        for (name, len) in [("a.txt", 5usize), ("b.txt", 5), ("c.txt", 700), ("d.txt", 5)] {
+            std::fs::write(src.join(name), vec![b'x'; len]).unwrap();
+        }
+        let built = build(&CreateInput {
+            source: src.clone(),
+            trackers: vec![],
+            comment: String::new(),
+            created_by: "test".into(),
+            private: false,
+            piece_length: Some(BLOCK as u32),
+            version: TorrentVersion::V2,
+        })
+        .unwrap();
+        let out = std::env::var("NT_SEED_TORRENT").unwrap_or_else(|_| dir.join("small.torrent").display().to_string());
+        std::fs::write(&out, &built).unwrap();
+        let V2Prep::V2Only(prepared) = prepare(&built).unwrap() else { panic!("not v2-only") };
+        let session = librqbit::Session::new_with_opts(
+            dir.clone(),
+            librqbit::SessionOptions {
+                dht: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                persistence: None,
+                listen: Some(librqbit::ListenerOptions {
+                    listen_addr: (std::net::Ipv4Addr::LOCALHOST, 46991).into(),
+                    enable_upnp_port_forwarding: false,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let handle = session
+            .add_torrent(
+                librqbit::AddTorrent::from_bytes(prepared.synthetic.clone()),
+                Some(librqbit::AddTorrentOptions {
+                    overwrite: true,
+                    override_info_hash: Some(prepared.wire_hash),
+                    override_info_bytes: Some(prepared.info_bytes.clone().into()),
+                    piece_verifier: Some(prepared.verifier.clone()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
+        handle.wait_until_completed().await.unwrap();
+        eprintln!("SEEDING {out}");
+        let secs = std::env::var("NT_SEED_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(90);
+        tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+        session.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// The same, multi-file - which is the case where the layout could go
     /// wrong.
     ///

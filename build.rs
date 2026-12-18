@@ -180,6 +180,25 @@ fn verify_librqbit_patches() {
             "patches/0001-engine-visibility.patch (per-peer have-pieces)",
         ),
         (
+            "vendor/librqbit/src/session.rs",
+            "is already used by a different torrent",
+            "patches/0029-already-managed-by-hash-only.patch (upstream 582a0d9: \
+             an id collision returned another torrent's handle as success)",
+        ),
+        (
+            "vendor/librqbit/src/torrent_state/live/mod.rs",
+            "PeerBanHelper's ProgressCheatBlocker",
+            "patches/0030-have-for-every-piece.patch (upstream 374588c: without \
+             it anti-leech tools take NanoTorrent for a cheating client)",
+        ),
+        (
+            "vendor/librqbit/src/peer_connection.rs",
+            "ReadChunkPadded(ChunkInfo, u32)",
+            "patches/0028-v2-tail-block-request.patch (without it libtorrent \
+             2.0.11 is disconnected at the end of a v2 torrent and never \
+             finishes downloading it from us)",
+        ),
+        (
             "vendor/librqbit/src/storage/filesystem/fs.rs",
             "pub incomplete_extension: bool",
             "patches/0027-incomplete-extension.patch (without it the \

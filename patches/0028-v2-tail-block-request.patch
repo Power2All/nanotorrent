@@ -1,0 +1,140 @@
+diff --git a/src/peer_connection.rs b/src/peer_connection.rs
+index c37f7be..affc15b 100644
+--- a/src/peer_connection.rs
++++ b/src/peer_connection.rs
+@@ -77,6 +77,9 @@ pub enum WriterRequest {
+     UtMetadata(UtMetadata<ByteBufOwned>),
+     UtPex(UtPex<ByteBufOwned>),
+     ReadChunkRequest(ChunkInfo),
++    /// NanoTorrent: the chunk, sent as a block of the given length with zeros
++    /// after the real bytes - the end-of-torrent request libtorrent pads.
++    ReadChunkPadded(ChunkInfo, u32),
+     Disconnect(anyhow::Result<()>),
+ }
+ 
+@@ -476,6 +479,24 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
+                         uploaded_add = Some(chunk.size);
+                         full_len
+                     }
++                    WriterRequest::ReadChunkPadded(chunk, wire_len) => {
++                        let preamble_len = serialize_piece_preamble(
++                            &ChunkInfo { size: wire_len, ..chunk },
++                            &mut *write_buf,
++                        );
++                        let real_end = preamble_len + chunk.size as usize;
++                        let full_len = preamble_len + wire_len as usize;
++                        self.spawner
++                            .block_in_place_with_semaphore(|| {
++                                self.handler
++                                    .read_chunk(&chunk, &mut write_buf[preamble_len..real_end])
++                            })
++                            .await
++                            .map_err(Error::ReadChunk)?;
++                        write_buf[real_end..full_len].fill(0);
++                        uploaded_add = Some(chunk.size);
++                        full_len
++                    }
+                     WriterRequest::Disconnect(res) => {
+                         trace!("disconnect requested, closing writer");
+                         match res {
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index ce16034..2e54e8e 100644
+--- a/src/torrent_state/live/mod.rs
++++ b/src/torrent_state/live/mod.rs
+@@ -212,6 +212,9 @@ pub struct TorrentStateLive {
+     ratelimit_upload_tx: tokio::sync::mpsc::UnboundedSender<(
+         tokio::sync::mpsc::UnboundedSender<WriterRequest>,
+         ChunkInfo,
++        // NanoTorrent: the length to send it as - larger than the chunk only
++        // for the padded end-of-torrent block.
++        u32,
+     )>,
+     ratelimits: Limits,
+ 
+@@ -389,6 +392,7 @@ impl TorrentStateLive {
+         let (ratelimit_upload_tx, ratelimit_upload_rx) = tokio::sync::mpsc::unbounded_channel::<(
+             tokio::sync::mpsc::UnboundedSender<WriterRequest>,
+             ChunkInfo,
++            u32,
+         )>();
+         let ratelimits = Limits::new(paused.shared.options.ratelimits);
+ 
+@@ -595,14 +599,15 @@ impl TorrentStateLive {
+         mut rx: tokio::sync::mpsc::UnboundedReceiver<(
+             tokio::sync::mpsc::UnboundedSender<WriterRequest>,
+             ChunkInfo,
++            u32,
+         )>,
+     ) -> crate::Result<()> {
+-        while let Some((tx, ci)) = rx.recv().await {
++        while let Some((tx, ci, wire_len)) = rx.recv().await {
+             tokio::select! {
+                 _ = tx.closed() => {
+                     continue;
+                 }
+-                res = self.ratelimits.prepare_for_upload(NonZeroU32::new(ci.size).unwrap()) => {
++                res = self.ratelimits.prepare_for_upload(NonZeroU32::new(wire_len).unwrap()) => {
+                     res?;
+                 }
+             };
+@@ -611,12 +616,16 @@ impl TorrentStateLive {
+                     _ = tx.closed() => {
+                         continue;
+                     }
+-                    res = session.ratelimits.prepare_for_upload(NonZeroU32::new(ci.size).unwrap()) => {
++                    res = session.ratelimits.prepare_for_upload(NonZeroU32::new(wire_len).unwrap()) => {
+                         res?;
+                     }
+                 }
+             }
+-            let _ = tx.send(WriterRequest::ReadChunkRequest(ci));
++            let _ = tx.send(if wire_len > ci.size {
++                WriterRequest::ReadChunkPadded(ci, wire_len)
++            } else {
++                WriterRequest::ReadChunkRequest(ci)
++            });
+         }
+         Ok(())
+     }
+@@ -1803,10 +1812,25 @@ impl PeerHandler {
+             }
+         };
+ 
+-        let chunk_info = match self.state.lengths.chunk_info_from_received_data(
++        let lengths = &self.state.lengths;
++        // NanoTorrent: libtorrent 2.0.11 asks for a whole 16 KiB block at the
++        // very end of a v2 torrent, where the data stops sooner - BEP 52 lets a
++        // request be "truncated by the end of a file", libtorrent pads instead.
++        // Refusing it dropped the peer and its download never finished. Serve
++        // the real bytes followed by zeros, only for that one final block.
++        let tail_pad = (piece_index == lengths.last_piece_id()
++            && request.begin % CHUNK_SIZE == 0
++            && request.length <= CHUNK_SIZE)
++            .then(|| lengths.chunk_size(piece_index, request.begin / CHUNK_SIZE))
++            .flatten()
++            .filter(|&real| {
++                real < request.length
++                    && request.begin + real == lengths.piece_length(piece_index)
++            });
++        let chunk_info = match lengths.chunk_info_from_received_data(
+             piece_index,
+             request.begin,
+-            request.length,
++            tail_pad.unwrap_or(request.length),
+         ) {
+             Some(d) => d,
+             None => {
+@@ -1835,9 +1859,12 @@ impl PeerHandler {
+             return Ok(());
+         }
+ 
++        // The padded block goes through the rate limiter like any other, at
++        // its full length on the wire.
++        let wire_len = if tail_pad.is_some() { request.length } else { chunk_info.size };
+         self.state
+             .ratelimit_upload_tx
+-            .send((self.tx.clone(), chunk_info))?;
++            .send((self.tx.clone(), chunk_info, wire_len))?;
+         Ok(())
+     }
+ 

@@ -1251,3 +1251,46 @@ Tests: three in `storage/filesystem/fs.rs` (rename while open, back again,
 switched off, name taken) that, like 0021's, do not run under this repo's
 `cargo test`; and `incomplete_files_carry_the_extension_until_complete` in
 `src/bittorrent/session_live_tests.rs`, which does, against a real session.
+
+## 0028: the end-of-torrent block libtorrent pads
+
+libtorrent 2.0.11 downloading a v2 torrent asks for a full 16 KiB block at the
+very end of the data, where the last file stops sooner. BEP 52 allows a request
+"truncated by the end of a file"; libtorrent pads instead. The engine took the
+oversized request as invalid, `on_download_request` bailed, the peer was
+dropped, and libtorrent never finished. Reproduced with four small files: it
+stalled at 0.7% with `received Request { index: 3, begin: 0, length: 16384 },
+but it is not a valid chunk request`.
+
+`0028-v2-tail-block-request.patch` accepts exactly that request - the last
+piece, block-aligned, at most 16 KiB, ending past the data - and answers it
+with the real bytes followed by zeros, through a new
+`WriterRequest::ReadChunkPadded(chunk, wire_len)`. Every other bad request is
+still refused. The upload scheduler's channel carries the length to send, so
+the padded block is rate-limited at its full size like any other: a peer
+asking for it again and again cannot get past the upload limit.
+
+Test: `seeds_v2_for_an_outside_client` in `src/bittorrent/v2.rs` (ignored)
+seeds such a torrent on 127.0.0.1:46991 for an outside client; libtorrent
+2.0.11 then downloaded and verified all four files.
+
+## 0029, 0030: two fixes from upstream main, after 9.1.0
+
+Both are on rqbit's main branch but in no release yet (9.1.0, 2026-10-29, is
+still the latest). Taken as they are, minus the parts noted.
+
+`0029-already-managed-by-hash-only.patch` is the `session.rs` half of upstream
+582a0d9 ("Fix torrents silently not added when adding many concurrently"). An
+add whose id matched an existing torrent's returned that torrent's handle as
+`AlreadyManaged`, so the add looked successful and nothing was added. Now only
+an info-hash match is "already managed", and an id held by a different torrent
+is an error. The commit's other half, `json.rs` reserving ids atomically, is
+already here as NanoTorrent's own `next_id` fix above; its test needs upstream's
+wire-level harness (4491b61), which is not vendored.
+
+`0030-have-for-every-piece.patch` is upstream 374588c: send HAVE for every
+completed piece, also one the peer's bitfield already claims. Leaving those out
+looked like a client hiding its progress, and anti-leech tools such as
+PeerBanHelper's ProgressCheatBlocker ban that. Uploads disabled still sends
+none. Its e2e test (`tests/e2e_have.rs`) needs the same harness and was left
+out.

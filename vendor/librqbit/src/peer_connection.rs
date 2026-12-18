@@ -77,6 +77,9 @@ pub enum WriterRequest {
     UtMetadata(UtMetadata<ByteBufOwned>),
     UtPex(UtPex<ByteBufOwned>),
     ReadChunkRequest(ChunkInfo),
+    /// NanoTorrent: the chunk, sent as a block of the given length with zeros
+    /// after the real bytes - the end-of-torrent request libtorrent pads.
+    ReadChunkPadded(ChunkInfo, u32),
     Disconnect(anyhow::Result<()>),
 }
 
@@ -473,6 +476,24 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
                                 .map_err(Error::ReadChunk)?;
                         }
 
+                        uploaded_add = Some(chunk.size);
+                        full_len
+                    }
+                    WriterRequest::ReadChunkPadded(chunk, wire_len) => {
+                        let preamble_len = serialize_piece_preamble(
+                            &ChunkInfo { size: wire_len, ..chunk },
+                            &mut *write_buf,
+                        );
+                        let real_end = preamble_len + chunk.size as usize;
+                        let full_len = preamble_len + wire_len as usize;
+                        self.spawner
+                            .block_in_place_with_semaphore(|| {
+                                self.handler
+                                    .read_chunk(&chunk, &mut write_buf[preamble_len..real_end])
+                            })
+                            .await
+                            .map_err(Error::ReadChunk)?;
+                        write_buf[real_end..full_len].fill(0);
                         uploaded_add = Some(chunk.size);
                         full_len
                     }

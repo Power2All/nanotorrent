@@ -135,8 +135,8 @@ pub fn register() {
 #[cfg(all(unix, not(target_os = "macos")))]
 pub fn register() {}
 
-/// Create `%APPDATA%\..\Start Menu\Programs\NanoTorrent.lnk` with the AUMID
-/// property, unless it already exists. This is what lets Windows deliver
+/// Create `%APPDATA%\..\Start Menu\Programs\NanoTorrent\NanoTorrent.lnk` with
+/// the AUMID property, unless it already exists. This is what lets Windows deliver
 /// toasts to an unpackaged app and list it in notification settings.
 #[cfg(windows)]
 fn ensure_shortcut() -> anyhow::Result<()> {
@@ -157,8 +157,16 @@ fn ensure_shortcut() -> anyhow::Result<()> {
     let Some(appdata) = std::env::var_os("APPDATA") else {
         return Ok(());
     };
-    let lnk = std::path::Path::new(&appdata)
-        .join(r"Microsoft\Windows\Start Menu\Programs\NanoTorrent.lnk");
+    // The installer's folder, and the installer's own shortcut in it: the
+    // installer runs in the user's shell context, so this is the same file,
+    // now carrying the AUMID. Up to 0.4.9 this shortcut sat beside the folder
+    // instead. Start deduplicates two shortcuts to one exe, which left the
+    // folder holding only "Uninstall NanoTorrent", and Windows 11 shows a
+    // one-entry folder as that entry: two loose items, no folder (issue #46).
+    let dir = std::path::Path::new(&appdata)
+        .join(r"Microsoft\Windows\Start Menu\Programs\NanoTorrent");
+    let lnk = dir.join("NanoTorrent.lnk");
+    let _ = std::fs::remove_file(dir.with_extension("lnk"));
     let exe = std::env::current_exe()?;
     // Rewrite the shortcut whenever it does not point at the running exe.
     //
@@ -171,15 +179,23 @@ fn ensure_shortcut() -> anyhow::Result<()> {
     // nanotorrent-gui.exe) is exactly the case that broke it.
     //
     // The marker holds the path it was last written for, so the common case is
-    // still one small file read and no COM at all.
+    // still one small file read and no COM at all. A shortcut newer than the
+    // marker was rewritten by someone else - an upgrade's installer, without
+    // the AUMID - and is written again.
     let marker = icon_path().map(|p| p.with_file_name(".shortcut_target"));
     let want = exe.display().to_string();
     let current = marker
         .as_ref()
         .and_then(|m| std::fs::read_to_string(m).ok());
-    if lnk.exists() && current.as_deref() == Some(want.as_str()) {
+    let modified = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let ours = matches!(
+        (modified(&lnk), marker.as_deref().and_then(modified)),
+        (Some(lnk), Some(mark)) if lnk <= mark
+    );
+    if ours && current.as_deref() == Some(want.as_str()) {
         return Ok(());
     }
+    std::fs::create_dir_all(&dir)?;
 
     unsafe {
         CoInitializeEx(std::ptr::null_mut(), COINIT_APARTMENTTHREADED);
