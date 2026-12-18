@@ -65,7 +65,13 @@ try {
       // The server-side folder browser, over the Add dialog. On a runner it
       // lists the runner's own disk - never run this against a real profile's
       // machine and commit the shot unchecked.
+      // A runner's Downloads may be empty, or missing (then the browser opens
+      // at the nearest folder that exists) - either way it says where it is,
+      // and one level up there are folders: home always holds Downloads.
       await page.click("#add-browse");
+      const opened = await page.waitForSelector("#browser-path:not(:empty)", { timeout: 10000 }).catch(() => null);
+      check(!!opened, "the folder browser opens at a folder");
+      if (opened) await page.click("#browser-up");
       const listed = await page.waitForSelector("#browser-list button", { timeout: 10000 }).catch(() => null);
       check(!!listed, "the folder browser lists folders");
       await page.screenshot({ path: `${out}/folder-browser.png` });
