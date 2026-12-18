@@ -511,7 +511,7 @@
     "server_default": "προεπιλογή διακομιστή",
     "set_default_associations": "Ορισμός ως προεπιλογή για αρχεία .torrent && συνδέσμους magnet",
     "set_location": "Ορισμός τοποθεσίας",
-    "show_picotorrent_in_notification_area": "Προβολή PicoTorrent στην περιοχή ειδοποιήσεων",
+    "show_picotorrent_in_notification_area": "Προβολή NanoTorrent στην περιοχή ειδοποιήσεων",
     "size": "Μέγεθος",
     "size_remaining": "Μέγεθος (που απομένει)",
     "skip_add_torrent_dialog": "Παράκαμψη διαλόγου 'Προσθήκη torrent'",

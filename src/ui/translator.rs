@@ -132,20 +132,7 @@ pub struct Translator {
 ///
 /// Malformed entries are skipped rather than failing the load: a translation
 /// with one bad line should lose that line, not the language.
-///
-/// `rebrand` renames the product in the inherited translations, which are
-/// PicoTorrent's originals and say so in a dozen strings. It must be false for
-/// en-US: that file is ours and already says what it means, including the one
-/// place the old name is deliberate - the About box credits the project this
-/// is a port OF, and blanket-renaming turned it into "a Rust port of
-/// NanoTorrent".
-fn parse_lang(json: &str, rebrand: bool) -> HashMap<String, String> {
-    // Never renamed, in any file. Today only en-US defines it, so the flag
-    // above is enough - but the day someone translates the credit, renaming it
-    // would silently restore "a Rust port of NanoTorrent" in that language
-    // alone, which is the hardest kind of bug to notice.
-    const ABOUT_UPSTREAM: [&str; 1] = ["app_credit"];
-
+fn parse_lang(json: &str) -> HashMap<String, String> {
     // serde_json rejects a leading UTF-8 BOM, and some of the original
     // language files carry one (es-ES) - without this they silently parse to
     // nothing and the UI falls back to English.
@@ -153,16 +140,7 @@ fn parse_lang(json: &str, rebrand: bool) -> HashMap<String, String> {
     serde_json::from_str::<HashMap<String, serde_json::Value>>(json)
         .map(|m| {
             m.into_iter()
-                .filter_map(|(k, v)| {
-                    v.as_str().map(|s| {
-                        let s = if rebrand && !ABOUT_UPSTREAM.contains(&k.as_str()) {
-                            s.replace("PicoTorrent", "NanoTorrent")
-                        } else {
-                            s.to_string()
-                        };
-                        (k, s)
-                    })
-                })
+                .filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string())))
                 .collect()
         })
         .unwrap_or_default()
@@ -175,14 +153,12 @@ impl Translator {
     /// Always succeeds: an unknown or unreadable locale falls back to the
     /// embedded en-US, because a missing translation must not stop startup.
     pub fn load(lang_dir: &Path, locale: &str) -> Translator {
-        // Never rebranded: en-US is ours, not an inherited translation.
-        let english = parse_lang(embedded("en-US").unwrap_or("{}"), false);
+        let english = parse_lang(embedded("en-US").unwrap_or("{}"));
 
         // Start from what is compiled in, so a missing lang/ folder is fine.
         let mut locales: Vec<String> = EMBEDDED_LANGS.iter().map(|(l, _)| l.to_string()).collect();
-        let is_english = locale.eq_ignore_ascii_case(crate::DEFAULT_LOCALE);
         let mut strings = embedded(locale)
-            .map(|json| parse_lang(json, !is_english))
+            .map(parse_lang)
             .unwrap_or_default();
 
         // A lang/ directory on disk overrides the embedded copy per locale and
@@ -205,9 +181,7 @@ impl Translator {
                 if loc.eq_ignore_ascii_case(locale)
                     && let Ok(contents) = std::fs::read_to_string(&path)
                 {
-                    // Same rule for a lang/ override as for the embedded
-                    // copy: an en-US.json on disk is a replacement for ours.
-                    strings = parse_lang(&contents, !is_english);
+                    strings = parse_lang(&contents);
                 }
             }
         }
@@ -289,51 +263,19 @@ impl Translator {
 #[cfg(test)]
 mod tests {
     /// The About box credits the project this is a port OF, so that one string
-    /// must keep saying PicoTorrent - a blanket rename turned it into "A Rust
-    /// port of NanoTorrent", which is nonsense. Every other en-US string must
-    /// already say NanoTorrent in the file itself rather than relying on that
-    /// rename, and the inherited translations must still get renamed.
+    /// keeps saying PicoTorrent; every other string, in every language, says
+    /// NanoTorrent in the file itself. The inherited translations were renamed
+    /// at load time until 0.4.9; now the files are simply right.
     #[test]
     fn only_the_credit_still_names_picotorrent() {
-        let english = super::parse_lang(super::embedded("en-US").expect("en-US is embedded"), false);
-
-        let credit = english.get("app_credit").expect("app_credit exists");
-        assert!(credit.contains("PicoTorrent"), "the credit lost its subject: {credit}");
-        assert!(!credit.contains("NanoTorrent"), "the credit was rebranded: {credit}");
-
-        let stray: Vec<&String> = english
-            .iter()
-            .filter(|(k, v)| k.as_str() != "app_credit" && v.contains("PicoTorrent"))
-            .map(|(k, _)| k)
-            .collect();
-        assert!(stray.is_empty(), "en-US should say NanoTorrent itself: {stray:?}");
-
-        // A translated credit keeps its subject: every locale now translates
-        // app_credit, and renaming it there would say "a Rust port of
-        // NanoTorrent" in that language alone - the hardest kind of bug to
-        // notice, because the English build stays right.
-        let translated = super::parse_lang(
-            r#"{"app_credit": "Een Rust-port van PicoTorrent.", "about_picotorrent": "Over PicoTorrent"}"#,
-            true,
-        );
-        assert!(translated["app_credit"].contains("PicoTorrent"), "credit renamed");
-        assert!(translated["about_picotorrent"].contains("NanoTorrent"), "title not renamed");
-
-        // Every inherited translation is rebranded EXCEPT the credit - that is
-        // what the flag is for, and 40 files depend on it. Checked across all
-        // of them rather than one: a single file was the weaker guard, and the
-        // credit is now translated in each.
         for (locale, json) in super::EMBEDDED_LANGS {
-            let map = super::parse_lang(json, true);
+            let map = super::parse_lang(json);
             let stray: Vec<&String> = map
                 .iter()
                 .filter(|(k, v)| k.as_str() != "app_credit" && v.contains("PicoTorrent"))
                 .map(|(k, _)| k)
                 .collect();
-            assert!(stray.is_empty(), "{locale} was not rebranded: {stray:?}");
-
-            // And where the credit is translated, it still names the project
-            // it is crediting.
+            assert!(stray.is_empty(), "{locale} still says PicoTorrent: {stray:?}");
             if let Some(credit) = map.get("app_credit") {
                 assert!(
                     credit.contains("PicoTorrent"),
@@ -351,15 +293,8 @@ mod tests {
     }
 
     #[test]
-    fn rebrands_product_name() {
-        let m = parse_lang(r#"{"a": "About PicoTorrent", "b": "no brand"}"#, true);
-        assert_eq!(m.get("a").unwrap(), "About NanoTorrent");
-        assert_eq!(m.get("b").unwrap(), "no brand");
-    }
-
-    #[test]
     fn parse_lang_ignores_non_strings() {
-        let m = parse_lang(r#"{"a": "x", "n": 5, "o": {"k": "v"}}"#, true);
+        let m = parse_lang(r#"{"a": "x", "n": 5, "o": {"k": "v"}}"#);
         assert_eq!(m.len(), 1);
         assert!(m.contains_key("a"));
     }
@@ -385,12 +320,12 @@ mod tests {
         // files are identical sets now, so the test can say so and keep it that
         // way; a new key has to land in all 76 or this fails.
         let english: std::collections::BTreeSet<String> =
-            parse_lang(embedded("en-US").unwrap(), false)
+            parse_lang(embedded("en-US").unwrap())
                 .into_keys()
                 .collect();
         for (locale, json) in EMBEDDED_LANGS {
             let keys: std::collections::BTreeSet<String> =
-                parse_lang(json, true).into_keys().collect();
+                parse_lang(json).into_keys().collect();
             let missing: Vec<&String> = english.difference(&keys).collect();
             let extra: Vec<&String> = keys.difference(&english).collect();
             assert!(
@@ -445,13 +380,13 @@ mod tests {
     #[test]
     fn bom_prefixed_language_file_still_parses() {
         assert_eq!(
-            parse_lang("\u{feff}{\"a\": \"x\"}", true)
+            parse_lang("\u{feff}{\"a\": \"x\"}")
                 .get("a")
                 .map(String::as_str),
             Some("x")
         );
         // es-ES is the one that actually carries a BOM on disk.
-        assert!(parse_lang(embedded("es-ES").unwrap(), true).len() > 100);
+        assert!(parse_lang(embedded("es-ES").unwrap()).len() > 100);
     }
 
     #[test]
@@ -550,7 +485,7 @@ mod slint_key_tests {
     /// only thing that catches that.
     #[test]
     fn every_key_used_in_markup_exists() {
-        let english = super::parse_lang(super::embedded("en-US").expect("en-US is embedded"), false);
+        let english = super::parse_lang(super::embedded("en-US").expect("en-US is embedded"));
 
         let mut missing: Vec<String> = Vec::new();
         let mut found = 0usize;

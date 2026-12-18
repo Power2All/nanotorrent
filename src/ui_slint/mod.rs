@@ -880,31 +880,24 @@ const TOAST_DURATION: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Show a transient confirmation at the bottom of the window.
 ///
-/// The counter is what makes rapid copies behave: without it the timer from an
-/// earlier toast would clear a later one early, so each toast only clears the
-/// message if it is still the newest.
+/// One timer for every toast, restarted by each: a rapid second copy gets its
+/// full five seconds rather than being cleared by the first one's timer.
 ///
 /// `is_error` shows it in red, for something that did not work.
 fn toast(window: &MainWindow, text: &str, is_error: bool) {
     thread_local! {
-        static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+        static TIMER: slint::Timer = slint::Timer::default();
     }
 
     window.set_toast(text.into());
     window.set_toast_error(is_error);
-    let mine = GENERATION.with(|g| {
-        g.set(g.get().wrapping_add(1));
-        g.get()
-    });
-
     let weak = window.as_weak();
-    slint::Timer::single_shot(TOAST_DURATION, move || {
-        if GENERATION.with(|g| g.get()) != mine {
-            return;
-        }
-        if let Some(window) = weak.upgrade() {
-            window.set_toast(SharedString::new());
-        }
+    TIMER.with(|t| {
+        t.start(slint::TimerMode::SingleShot, TOAST_DURATION, move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_toast(SharedString::new());
+            }
+        })
     });
 }
 
@@ -1148,21 +1141,10 @@ fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::
 /// The colour chooser's swatches: 12 hues across, from dark to light down,
 /// then a row of greys.
 fn color_palette() -> Vec<slint::Color> {
-    // HSL to RGB, for s = 1.
+    // HSL at full saturation, by way of the HSV Slint takes.
     fn hsl(h: f32, l: f32) -> slint::Color {
-        let c = 1.0 - (2.0 * l - 1.0).abs();
-        let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-        let (r, g, b) = match (h / 60.0) as u32 {
-            0 => (c, x, 0.0),
-            1 => (x, c, 0.0),
-            2 => (0.0, c, x),
-            3 => (0.0, x, c),
-            4 => (x, 0.0, c),
-            _ => (c, 0.0, x),
-        };
-        let m = l - c / 2.0;
-        let byte = |v: f32| ((v + m) * 255.0).round() as u8;
-        slint::Color::from_rgb_u8(byte(r), byte(g), byte(b))
+        let v = l + l.min(1.0 - l);
+        slint::Color::from_hsva(h, 2.0 * (1.0 - l / v), v, 1.0)
     }
     let mut out = Vec::new();
     for l in [0.25, 0.35, 0.45, 0.55, 0.65, 0.78] {
@@ -2259,204 +2241,7 @@ fn drain_notifications(window: &MainWindow, ui: &Rc<Ui>) {
     }
 }
 
-/// One row of a flattened file tree.
-struct TreeRow<'a> {
-    /// Position in the list of paths handed in, or `None` for a folder row.
-    /// Only real files map back to the torrent's file list, which is what the
-    /// include checkboxes and the priority column act on.
-    index: Option<usize>,
-    /// Nesting level, drawn as indentation - Slint has no tree widget.
-    depth: usize,
-    /// The leaf: a file name, or the last component of a folder.
-    name: &'a str,
-    /// A folder's full path, and the key under which "this one is shut" is
-    /// remembered. Empty on a file row.
-    ///
-    /// The full path rather than the leaf, because leaf names repeat - two
-    /// seasons each holding a `Subs` folder would otherwise fold together -
-    /// and because the details panel rebuilds this list once a second, so a
-    /// folder has to be recognisable across a rebuild to stay open.
-    path: String,
-    /// Which ancestor columns still have a guide line running through this
-    /// row: bit `l` set means the folder at level `l` has more entries below
-    /// this one, so its line carries on down past it.
-    ///
-    /// A bitmask rather than a `Vec<bool>` per row because this list is
-    /// rebuilt once a second and handed straight to the markup, which has no
-    /// bit operators and reads it back with a divide - one int marshals far
-    /// more cheaply than a nested model would.
-    ///
-    /// Filled by [`connectors`], not by the tree walk.
-    guides: u32,
-    /// Last entry in its folder, so its connector is an elbow rather than a
-    /// tee and the guide stops at it. Filled by [`connectors`].
-    last: bool,
-}
-
-/// Group torrent file paths into a directory tree, flattened back out into
-/// rows.
-fn file_tree<'a>(paths: impl Iterator<Item = &'a str>) -> Vec<TreeRow<'a>> {
-    // A BTreeMap so sibling folders come out sorted rather than in whatever
-    // order the metainfo happened to use. The empty path sorts first, which
-    // puts root-level files above the folders.
-    let mut tree: std::collections::BTreeMap<Vec<&str>, Vec<(usize, &str)>> =
-        std::collections::BTreeMap::new();
-    for (index, path) in paths.enumerate() {
-        let mut parts: Vec<&str> = path.split(['/', '\\']).collect();
-        let leaf = parts.pop().unwrap_or("");
-        tree.entry(parts).or_default().push((index, leaf));
-    }
-
-    let mut rows = Vec::new();
-    let mut open_dirs: Vec<&str> = Vec::new();
-    for (dir, entries) in tree {
-        // Emit only the folder components this path does not already share
-        // with the previous one, so a deep tree does not repeat its parents.
-        let shared = dir
-            .iter()
-            .zip(open_dirs.iter())
-            .take_while(|(a, b)| a == b)
-            .count();
-        for (depth, name) in dir.iter().enumerate().skip(shared) {
-            rows.push(TreeRow {
-                index: None,
-                depth,
-                name,
-                path: dir[..=depth].join("/"),
-                guides: 0,
-                last: false,
-            });
-        }
-        for (index, leaf) in entries {
-            rows.push(TreeRow {
-                index: Some(index),
-                depth: dir.len(),
-                name: leaf,
-                path: String::new(),
-                guides: 0,
-                last: false,
-            });
-        }
-        open_dirs = dir;
-    }
-    connectors(&mut rows);
-    rows
-}
-
-/// Which icon a file row draws, chosen from its extension.
-///
-/// Kept in step with `FileGlyph` in app.slint, which draws one shape per
-/// value. The matching lives here rather than in the markup because Slint has
-/// no string handling worth the name - the answer crosses as an int, and these
-/// discriminants are that int, so they must not be renumbered on one side
-/// only.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(i32)]
-enum FileKind {
-    Generic = 0,
-    Video = 1,
-    Audio = 2,
-    Image = 3,
-    Archive = 4,
-    Disc = 5,
-    Document = 6,
-    Subtitle = 7,
-    Program = 8,
-    Code = 9,
-}
-
-/// Pick a file's icon from the end of its name.
-///
-/// A name with no dot, or a dotfile like `.gitignore` whose whole name is the
-/// "extension", falls through to [`FileKind::Generic`] rather than being
-/// matched on something that is not a type.
-fn file_kind(name: &str) -> FileKind {
-    let Some((stem, ext)) = name.rsplit_once('.') else {
-        return FileKind::Generic;
-    };
-    if stem.is_empty() {
-        return FileKind::Generic;
-    }
-    match ext.to_ascii_lowercase().as_str() {
-        // `ts` is a transport stream here, not TypeScript: this list is read
-        // against what actually turns up inside torrents.
-        "mkv" | "mp4" | "avi" | "mov" | "wmv" | "m4v" | "mpg" | "mpeg" | "flv" | "webm" | "ts"
-        | "m2ts" | "mts" | "vob" | "ogv" | "divx" | "rm" | "rmvb" | "asf" | "3gp" => {
-            FileKind::Video
-        }
-        "mp3" | "flac" | "wav" | "aac" | "ogg" | "oga" | "opus" | "m4a" | "wma" | "alac" | "ape"
-        | "aiff" | "aif" | "mid" | "midi" | "mka" | "wv" | "dsf" => FileKind::Audio,
-        "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "svg" | "heic"
-        | "avif" | "jxl" | "psd" => FileKind::Image,
-        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "zst" | "tgz" | "tbz" | "cab"
-        | "arj" | "ace" | "lzh" | "r00" | "r01" => FileKind::Archive,
-        "iso" | "img" | "bin" | "cue" | "mdf" | "mds" | "nrg" | "ccd" => FileKind::Disc,
-        "pdf" | "epub" | "mobi" | "azw" | "azw3" | "djvu" | "cbz" | "cbr" | "doc" | "docx"
-        | "odt" | "rtf" | "txt" | "md" | "nfo" | "log" | "xls" | "xlsx" | "ods" | "ppt"
-        | "pptx" | "odp" => FileKind::Document,
-        "srt" | "sub" | "idx" | "ass" | "ssa" | "vtt" | "sup" | "smi" => FileKind::Subtitle,
-        "exe" | "msi" | "msix" | "appx" | "bat" | "cmd" | "ps1" | "sh" | "apk" | "dmg" | "deb"
-        | "rpm" | "appimage" | "jar" => FileKind::Program,
-        "json" | "xml" | "html" | "htm" | "css" | "js" | "py" | "rs" | "c" | "cpp" | "cc" | "h"
-        | "hpp" | "java" | "cs" | "go" | "rb" | "php" | "sql" | "yml" | "yaml" | "toml" | "ini"
-        | "cfg" | "conf" | "csv" | "tsv" | "db" | "sqlite" => FileKind::Code,
-        _ => FileKind::Generic,
-    }
-}
-
-/// Deepest level that still gets a guide line drawn.
-///
-/// The mask is 32 bits and a torrent nesting deeper than this has bigger
-/// problems than its indentation; rows past it keep their ancestors' lines and
-/// simply stop gaining new ones, which beats shifting off the end of the int.
-const MAX_GUIDE_DEPTH: usize = 31;
-
-/// Work out each row's connector: which ancestor columns carry a line through
-/// it, and whether it is the last of its siblings.
-///
-/// Both are properties of the whole tree, so this runs before [`prune`] and
-/// survives it: folding a folder removes its children from the list but
-/// changes nothing about who its own next sibling is, and a row whose ancestor
-/// is folded is not on screen to be drawn.
-fn connectors(rows: &mut [TreeRow<'_>]) {
-    // Backwards: a row has a later sibling if another row at the same depth
-    // follows it before anything shallower does. `resize` on the way past is
-    // what scopes that to one folder - stepping out to depth d throws away
-    // everything deeper, which belonged to the row being left.
-    let mut later = vec![false; rows.len()];
-    let mut seen: Vec<bool> = Vec::new();
-    for (i, row) in rows.iter().enumerate().rev() {
-        let depth = row.depth.min(MAX_GUIDE_DEPTH);
-        seen.resize(depth + 1, false);
-        later[i] = seen[depth];
-        seen[depth] = true;
-    }
-
-    // Forwards, carrying the mask down: a row inherits its ancestors' columns,
-    // then records its own for the rows beneath it.
-    let mut mask: u32 = 0;
-    for (i, row) in rows.iter_mut().enumerate() {
-        let depth = row.depth.min(MAX_GUIDE_DEPTH) as u32;
-        // Shifted down one, because a column belongs to the node whose elbow
-        // is drawn in it: column `l` carries the chain of the ancestor at depth
-        // `l + 1`, and the row's own column, `depth - 1`, is the elbow itself
-        // and comes from `last` instead. Reading the ancestor at depth `l`
-        // there instead is off by one and shows a folder's line continuing
-        // down past its own last child.
-        row.guides = match depth {
-            0 => 0,
-            _ => (mask >> 1) & ((1u32 << (depth - 1)) - 1),
-        };
-        row.last = !later[i];
-        if later[i] {
-            mask |= 1u32 << depth;
-        } else {
-            mask &= !(1u32 << depth);
-        }
-        // Deeper bits belonged to the subtree just left behind.
-        mask &= (1u32 << depth).wrapping_mul(2).wrapping_sub(1);
-    }
-}
+use crate::ui::filetree::{TreeRow, file_kind, file_tree};
 
 /// Drop every row under a folder that is shut.
 ///
@@ -5573,13 +5358,9 @@ fn clock(minutes: i64) -> String {
 /// what `None` means to the caller - a half-typed "1" must not be read as
 /// one minute past midnight and saved.
 fn minutes_past_midnight(text: &str) -> Option<i64> {
-    let (hours, minutes) = text.trim().split_once(':')?;
-    let hours: i64 = hours.trim().parse().ok()?;
-    let minutes: i64 = minutes.trim().parse().ok()?;
-    if !(0..24).contains(&hours) || !(0..60).contains(&minutes) {
-        return None;
-    }
-    Some(hours * 60 + minutes)
+    use chrono::Timelike;
+    let t = chrono::NaiveTime::parse_from_str(text.trim(), "%H:%M").ok()?;
+    Some(i64::from(t.hour() * 60 + t.minute()))
 }
 
 /// Write back the Downloads, Speed and Queue tabs.
@@ -6885,7 +6666,7 @@ mod file_tree_tests {
     /// The icon comes off the extension, case and all.
     #[test]
     fn an_extension_picks_the_icon() {
-        use super::{FileKind, file_kind};
+        use crate::ui::filetree::{FileKind, file_kind};
         for (name, want) in [
             ("The.Show.S01E01.1080p.mkv", FileKind::Video),
             ("01 - track.FLAC", FileKind::Audio),
@@ -6907,7 +6688,7 @@ mod file_tree_tests {
     /// a name ending in a dot has an empty one.
     #[test]
     fn a_name_without_an_extension_stays_generic() {
-        use super::{FileKind, file_kind};
+        use crate::ui::filetree::{FileKind, file_kind};
         for name in ["README", ".gitignore", "trailing.", "no_dot_at_all"] {
             assert_eq!(file_kind(name), FileKind::Generic, "{name}");
         }
@@ -6917,7 +6698,7 @@ mod file_tree_tests {
     /// it is the one extension in the table where the obvious reading is wrong.
     #[test]
     fn ts_is_video_here() {
-        use super::{FileKind, file_kind};
+        use crate::ui::filetree::{FileKind, file_kind};
         assert_eq!(file_kind("episode.ts"), FileKind::Video);
     }
 
@@ -6985,7 +6766,7 @@ mod file_tree_tests {
     /// free to be renumbered on one side.
     #[test]
     fn the_kind_numbering_matches_the_markup() {
-        use super::FileKind;
+        use crate::ui::filetree::FileKind;
         assert_eq!(
             [
                 FileKind::Generic as i32,
@@ -7021,56 +6802,22 @@ mod file_tree_tests {
         }
     }
 
-    /// The web interface draws the same icons from its own copy of this table,
-    /// because the tree is rendered in the browser. Two tables that must agree
-    /// and cannot be shared: this is what keeps them honest, and it reads the
-    /// shipped page rather than a copy of it.
-    ///
-    /// A mismatch is not cosmetic - the same file would get one icon in the
-    /// window and another in the browser, which is exactly the sort of thing
-    /// nobody notices until a user reports it.
+    /// The web interface gets each file's kind from the server, by name
+    /// (`crate::ui::filetree`), and draws it from its own `GLYPHS` table. A
+    /// name the page has no glyph for would quietly fall back to the generic
+    /// file, so every kind must be there - read from the shipped page.
     #[test]
-    fn the_web_file_icons_match_the_desktops() {
-        use super::{FileKind, file_kind};
+    fn the_web_page_draws_every_file_kind() {
+        use crate::ui::filetree::FileKind::*;
 
         let html = include_str!("../webui/index.html");
-        let start = html.find("const KINDS = {").expect("no KINDS table in the page");
-        let end = html[start..].find("};").expect("KINDS never closed") + start;
-        let table = &html[start..end];
-
-        let mut checked = 0;
-        for line in table.lines() {
-            // `  video: "mkv mp4 ...",`
-            let Some((name, rest)) = line.split_once(':') else { continue };
-            let name = name.trim();
-            let Some(exts) = rest.split('"').nth(1) else { continue };
-            if name.is_empty() || name.starts_with("const") {
-                continue;
-            }
-            let want = match name {
-                "video" => FileKind::Video,
-                "audio" => FileKind::Audio,
-                "image" => FileKind::Image,
-                "archive" => FileKind::Archive,
-                "disc" => FileKind::Disc,
-                "document" => FileKind::Document,
-                "subtitle" => FileKind::Subtitle,
-                "program" => FileKind::Program,
-                "code" => FileKind::Code,
-                other => panic!("the page has a kind this side does not: {other}"),
-            };
-            for ext in exts.split_whitespace() {
-                assert_eq!(
-                    file_kind(&format!("x.{ext}")),
-                    want,
-                    "the page files .{ext} as {name}; this side does not"
-                );
-                checked += 1;
-            }
+        let start = html.find("const GLYPHS = {").expect("no GLYPHS table in the page");
+        let table = &html[start..];
+        for kind in [Generic, Video, Audio, Image, Archive, Disc, Document, Subtitle, Program, Code] {
+            let name = serde_json::to_value(kind).unwrap();
+            let name = name.as_str().unwrap();
+            assert!(table.contains(&format!("\n  {name}: [")), "GLYPHS has no {name}");
         }
-        // A table that silently stopped parsing would pass every assertion
-        // above by making none of them.
-        assert!(checked > 100, "only {checked} extensions checked - did the table parse?");
     }
 
     /// The connectors, read back as the tree they draw.
@@ -7287,6 +7034,20 @@ mod ui_string_tests {
         let body = ui_string(&tr(), "close_prompt_body");
         assert!(body.contains('\n'));
         assert!(!body.contains('\r'), "CR survived: {body:?}");
+    }
+}
+
+#[cfg(test)]
+mod schedule_tests {
+    #[test]
+    fn only_a_whole_time_of_day_is_read() {
+        use super::minutes_past_midnight as m;
+        assert_eq!(m("00:00"), Some(0));
+        assert_eq!(m(" 9:05 "), Some(545));
+        assert_eq!(m("23:59"), Some(1439));
+        for bad in ["1", "24:00", "12:60", "12:", "ab:cd", ""] {
+            assert_eq!(m(bad), None, "{bad:?}");
+        }
     }
 }
 

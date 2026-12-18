@@ -511,7 +511,7 @@
     "server_default": "kiszolgáló alapértelmezése",
     "set_default_associations": "Beállítás alapértelmezettként a .torrent fájlokhoz && magnet hivatkozásokhoz",
     "set_location": "Hely beállítása",
-    "show_picotorrent_in_notification_area": "PicoTorrent megjelenítése az értesítési területen",
+    "show_picotorrent_in_notification_area": "NanoTorrent megjelenítése az értesítési területen",
     "size": "Méret",
     "size_remaining": "Hátralévő",
     "skip_add_torrent_dialog": "'Torrent hozzáadása' párbeszédablak kihagyása",

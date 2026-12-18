@@ -736,10 +736,12 @@ pub fn register(
         parse_xml(text).unwrap_or(Dynamic::UNIT)
     });
 
-    // ponytail: still no `run()` / `read_file()` / `write_file()`. Those are
-    // the difference between a sandbox with holes in it and no sandbox, and
-    // nothing asked for so far has needed them - a plugin that wants to keep
-    // something has `data_set`, and one that wants a file has `add_torrent_url`.
+    // ponytail: still no `read_file()` / `write_file()`. `run()` and `open()`
+    // exist, but only behind the `execute` permission, which hands over the
+    // account outright; file access would put the same hole in every plugin
+    // that merely reads the session. Nothing asked for so far has needed it -
+    // a plugin that wants to keep something has `data_set`, and one that wants
+    // a file has `add_torrent_url`.
 }
 
 /// Keep an icon to SVG path data, or reject it entirely.

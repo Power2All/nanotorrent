@@ -36,7 +36,7 @@
 
 use std::collections::HashMap;
 
-use super::torrent_create::{BLOCK, hash_pair, merkle_root, sha256};
+use super::torrent_create::{BLOCK, BlockHasher, hash_pair, merkle_root, sha256};
 use crate::core::bencode;
 
 /// One file from a v2 `file tree`.
@@ -626,8 +626,7 @@ struct V2PieceHasher {
     /// the engine feeds it to us because its flat layout has a padding file
     /// there, and dropping it here is what makes the two views agree.
     remaining: usize,
-    block: Vec<u8>,
-    leaves: Vec<[u8; 32]>,
+    leaves: BlockHasher<[u8; 32]>,
     expected: [u8; 32],
     pad_blocks: usize,
 }
@@ -636,8 +635,7 @@ impl V2PieceHasher {
     fn new(piece: &V2Piece) -> Self {
         V2PieceHasher {
             remaining: piece.real_len as usize,
-            block: Vec::with_capacity(BLOCK),
-            leaves: Vec::new(),
+            leaves: BlockHasher::new(BLOCK, sha256),
             expected: piece.hash,
             pad_blocks: piece.pad_blocks,
         }
@@ -647,32 +645,20 @@ impl V2PieceHasher {
 impl librqbit::PieceHasher for V2PieceHasher {
     fn update(&mut self, buf: &[u8]) {
         let take = buf.len().min(self.remaining);
-        let mut buf = &buf[..take];
         self.remaining -= take;
-        while !buf.is_empty() {
-            let want = BLOCK - self.block.len();
-            let n = want.min(buf.len());
-            self.block.extend_from_slice(&buf[..n]);
-            buf = &buf[n..];
-            if self.block.len() == BLOCK {
-                self.leaves.push(sha256(&self.block));
-                self.block.clear();
-            }
-        }
+        self.leaves.push(&buf[..take]);
     }
 
-    fn verify(mut self: Box<Self>) -> bool {
+    fn verify(self: Box<Self>) -> bool {
         // A trailing partial block is hashed over its real bytes, never padded
         // out to 16 KiB - see the module docs.
-        if !self.block.is_empty() {
-            self.leaves.push(sha256(&self.block));
-        }
-        if self.leaves.is_empty() {
+        let mut leaves = self.leaves.finish();
+        if leaves.is_empty() {
             return false;
         }
-        let target = self.pad_blocks.max(self.leaves.len()).next_power_of_two();
-        self.leaves.resize(target, [0u8; 32]);
-        merkle_root(&self.leaves) == self.expected
+        let target = self.pad_blocks.max(leaves.len()).next_power_of_two();
+        leaves.resize(target, [0u8; 32]);
+        merkle_root(&leaves) == self.expected
     }
 }
 

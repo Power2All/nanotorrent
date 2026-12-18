@@ -511,7 +511,7 @@
     "server_default": "serverstandard",
     "set_default_associations": "Angi som standard for .torrent-filer && magnetlenker",
     "set_location": "Angi plassering",
-    "show_picotorrent_in_notification_area": "Vis PicoTorrent i merknadsområde",
+    "show_picotorrent_in_notification_area": "Vis NanoTorrent i merknadsområde",
     "size": "Størrelse",
     "size_remaining": "Størrelse (gjenstår)",
     "skip_add_torrent_dialog": "Hopp over «Legg til torrent»-oppsprett",

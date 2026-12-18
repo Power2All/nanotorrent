@@ -1078,67 +1078,10 @@ function toast(message, kind) {
 // reason: a season of episodes in one folder is otherwise a wall of rows to
 // scroll past to reach the next folder.
 //
-// Rows come out FLAT, because a flat list is what both lists already draw. A
-// folder row carries its full path - not its leaf, which repeats - as the key
-// its folded state is remembered under.
-
-function fileTree(paths) {
-  const entries = paths.map((path, index) => ({ index, parts: String(path).split(/[/\\]/) }));
-  // Sorted by folder so siblings group, with root-level files first: an empty
-  // folder path sorts before any named one. Ties keep the torrent's own order,
-  // which is the order the files will be written in.
-  entries.sort((a, b) => {
-    const ad = a.parts.slice(0, -1).join("\u0000");
-    const bd = b.parts.slice(0, -1).join("\u0000");
-    return ad < bd ? -1 : ad > bd ? 1 : a.index - b.index;
-  });
-
-  const rows = [];
-  let prev = [];
-  for (const e of entries) {
-    const dir = e.parts.slice(0, -1);
-    let shared = 0;
-    while (shared < dir.length && shared < prev.length && dir[shared] === prev[shared]) shared++;
-    // Only the components this path does not already share with the row above,
-    // so a deep tree does not repeat its parents.
-    for (let d = shared; d < dir.length; d++) {
-      rows.push({ index: -1, depth: d, name: dir[d], path: dir.slice(0, d + 1).join("/") });
-    }
-    rows.push({ index: e.index, depth: dir.length, name: e.parts[e.parts.length - 1], path: "" });
-    prev = dir;
-  }
-  return rows;
-}
-
-// Which icon a file gets, from the end of its name. The same table as
-// `file_kind()` in src/ui_slint/mod.rs, and the same answer: `ts` is a
-// transport stream here, not TypeScript, and a name with no extension - or a
-// dotfile, whose whole name looks like one - is generic rather than matched on
-// something that is not a type.
-const KINDS = {
-  video: "mkv mp4 avi mov wmv m4v mpg mpeg flv webm ts m2ts mts vob ogv divx rm rmvb asf 3gp",
-  audio: "mp3 flac wav aac ogg oga opus m4a wma alac ape aiff aif mid midi mka wv dsf",
-  image: "jpg jpeg png gif bmp webp tif tiff svg heic avif jxl psd",
-  archive: "zip rar 7z tar gz bz2 xz zst tgz tbz cab arj ace lzh r00 r01",
-  disc: "iso img bin cue mdf mds nrg ccd",
-  document: "pdf epub mobi azw azw3 djvu cbz cbr doc docx odt rtf txt md nfo log xls xlsx ods ppt pptx odp",
-  subtitle: "srt sub idx ass ssa vtt sup smi",
-  program: "exe msi msix appx bat cmd ps1 sh apk dmg deb rpm appimage jar",
-  code: "json xml html htm css js py rs c cpp cc h hpp java cs go rb php sql yml yaml toml ini cfg conf csv tsv db sqlite",
-};
-const EXT_KIND = (() => {
-  const m = new Map();
-  for (const [kind, exts] of Object.entries(KINDS)) {
-    for (const e of exts.split(" ")) m.set(e, kind);
-  }
-  return m;
-})();
-
-function fileKind(name) {
-  const at = String(name).lastIndexOf(".");
-  if (at <= 0) return "generic";        // no dot, or a dotfile
-  return EXT_KIND.get(name.slice(at + 1).toLowerCase()) || "generic";
-}
+// The server sends the rows ready-made and FLAT (`tree` beside the files, from
+// `crate::ui::filetree`, the desktop's own code): depth, connectors, the icon
+// kind, and `index` into the file list - null on a folder row, whose full path
+// is the key its folded state is remembered under. Only folding happens here.
 
 // The glyphs, as primitives on a 16x16 grid:
 //   ["r", x, y, w, h, radius, filled]   rectangle
@@ -1226,39 +1169,6 @@ function twig(kind, extra) {
   return span;
 }
 
-// Work out each row's connector: which ancestor columns carry a line through
-// it, and whether it is the last of its siblings.
-//
-// The same two passes as `connectors()` in src/ui_slint/mod.rs, and for the
-// same reasons. Run BEFORE pruning: folding changes which rows are on screen,
-// never the shape of the ones that remain.
-function treeConnectors(rows) {
-  // Backwards: a row has a later sibling if another row at the same depth
-  // follows it before anything shallower does.
-  const later = new Array(rows.length).fill(false);
-  let seen = [];
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const d = rows[i].depth;
-    seen.length = d + 1;                 // anything deeper belonged to the subtree just left
-    later[i] = seen[d] === true;
-    seen[d] = true;
-  }
-
-  // Forwards, carrying the mask down. Shifted one place: a column belongs to
-  // the node whose elbow is drawn in it, which is the ancestor one level
-  // deeper - reading it straight draws a folder's line continuing past its own
-  // last child.
-  let mask = 0;
-  for (let i = 0; i < rows.length; i++) {
-    const d = rows[i].depth;
-    rows[i].guides = d === 0 ? 0 : (mask >> 1) & ((1 << (d - 1)) - 1);
-    rows[i].last = !later[i];
-    mask = later[i] ? mask | (1 << d) : mask & ~(1 << d);
-    mask &= (1 << (d + 1)) - 1;
-  }
-  return rows;
-}
-
 // The gutter for one row: `depth` cells, the last of which is its elbow.
 function treeGutter(row) {
   const gut = document.createElement("span");
@@ -1288,7 +1198,7 @@ function pruneTree(rows, folded) {
       hideBelow = -1;
     }
     out.push(r);
-    if (r.index < 0 && folded.has(r.path)) hideBelow = r.depth;
+    if (r.index === null && folded.has(r.path)) hideBelow = r.depth;
   }
   return out;
 }
@@ -2243,9 +2153,8 @@ function renderFiles() {
   // `included` stays indexed by position in t.files, so folding a folder
   // cannot lose a tick: what is on screen and what will be added are two
   // different things, and only the first one folds.
-  // connectors BEFORE prune - see drawFiles.
-  for (const r of pruneTree(treeConnectors(fileTree(t.files.map(f => f.path))), addFolded)) {
-    if (r.index < 0) {
+  for (const r of pruneTree(t.tree, addFolded)) {
+    if (r.index === null) {
       list.append(folderRow(r, addFolded, "f-item", renderFiles));
       continue;
     }
@@ -2287,7 +2196,7 @@ function renderFiles() {
     // The checkbox stays in its own column: indenting the whole row used to
     // carry it along with the name, so a deeply nested file put its box
     // somewhere else entirely.
-    row.append(cb, treeGutter(r), twig(fileKind(r.name), "ficon"), name, size, pick);
+    row.append(cb, treeGutter(r), twig(r.kind, "ficon"), name, size, pick);
     list.append(row);
   }
 }
@@ -2307,6 +2216,7 @@ $("add-file").addEventListener("change", async () => {
       name: m.name,
       total_size: m.total_size,
       files: m.files,
+      tree: m.tree,
       included: m.files.map(() => true),
       levels: m.files.map(() => 1),
     }));
@@ -2385,6 +2295,25 @@ $("add").addEventListener("close", async () => {
 });
 
 // --- theme ------------------------------------------------------------------
+// This browser's view settings - theme, sort, page size, column widths.
+//
+// Wrapped because localStorage throws in a private window rather than being
+// absent, and a setting nobody can save is not worth an error. Values are
+// JSON; a bare string that is not is one written before everything came
+// through here, and still means what it says.
+const store = {
+  get(key, fallback) {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (e) { return typeof fallback === "string" && raw !== null ? raw : fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  },
+};
+
 // Mirrors the desktop's View > Theme: auto follows the OS, light and dark
 // override it. `?theme=` wins for one page load without touching the stored
 // preference, which is what makes both palettes screenshot-testable.
@@ -2393,14 +2322,14 @@ function applyTheme(value) {
   else document.documentElement.setAttribute("data-theme", value);
 }
 {
-  const stored = localStorage.getItem("theme") || "auto";
+  const stored = store.get("theme", "auto");
   const forced = new URLSearchParams(location.search).get("theme");
   const initial = ["auto", "light", "dark"].includes(forced) ? forced : stored;
   $("theme").value = initial;
   applyTheme(initial);
   $("theme").addEventListener("change", (e) => {
     applyTheme(e.target.value);
-    localStorage.setItem("theme", e.target.value);
+    store.set("theme", e.target.value);
   });
 }
 
@@ -2853,14 +2782,12 @@ function showFileMenu(x, y, f) {
   setTimeout(() => document.addEventListener("pointerdown", closeFileMenu, { once: true }), 0);
 }
 
-function drawFiles(files) {
+function drawFiles({ files, tree }) {
   const box = $("tdet-files");
   box.textContent = "";
-  // connectors BEFORE prune: folding changes which rows are on screen, never
-  // the shape of the ones that remain.
-  for (const r of pruneTree(treeConnectors(fileTree(files.map(f => f.name))), detFolded)) {
-    if (r.index < 0) {
-      box.append(folderRow(r, detFolded, "lrow", () => drawFiles(files)));
+  for (const r of pruneTree(tree, detFolded)) {
+    if (r.index === null) {
+      box.append(folderRow(r, detFolded, "lrow", () => drawFiles({ files, tree })));
       continue;
     }
     const f = files[r.index];
@@ -2882,7 +2809,7 @@ function drawFiles(files) {
         index: f.index,
         priority: Number(pick.value),
       })));
-    row.append(treeGutter(r), twig(fileKind(r.name), "ficon"), name, size, pick);
+    row.append(treeGutter(r), twig(r.kind, "ficon"), name, size, pick);
 
     // Streaming, for the files there is any point streaming. The server serves
     // byte ranges out of a partial download, so these work before it finishes.
@@ -3168,9 +3095,6 @@ function pushRates(down, up) {
 }
 
 // --- column widths ----------------------------------------------------------
-// Stored on the server, in the same table the desktop list uses, so they follow
-// the person rather than one browser's localStorage.
-//
 // Designed widths match the desktop's for the columns that mean the same
 // thing; Progress and Actions have no desktop counterpart at these positions.
 // Name (index 0) is deliberately null: with table-layout:fixed the columns
@@ -3198,20 +3122,6 @@ const DEFAULT_ORDER = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8];
 // phone and a desktop want different columns and the server could only ever
 // remember one answer - so the one place that can give both the right answer is
 // the browser doing the asking.
-//
-// Wrapped because localStorage throws in a private window rather than being
-// absent, and a width nobody can save is not worth an error.
-const store = {
-  get(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw === null ? fallback : JSON.parse(raw);
-    } catch (e) { return fallback; }
-  },
-  set(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
-  },
-};
 
 // --- column order -------------------------------------------------------------
 // Which column is shown where, as column numbers (the index into COL_DEFAULTS
@@ -3687,9 +3597,9 @@ const SORTS = {
   10: { key: "uploaded" },
 };
 
-let sortCol = Number(localStorage.getItem("sortCol") ?? 0);
-let sortDir = localStorage.getItem("sortDir") === "desc" ? -1 : 1;
-let pageSize = Number(localStorage.getItem("pageSize") ?? 100);
+let sortCol = Number(store.get("sortCol", 0));
+let sortDir = store.get("sortDir", "asc") === "desc" ? -1 : 1;
+let pageSize = Number(store.get("pageSize", 100));
 let page = 0;
 
 // The status column sorts by what it SAYS, not by the internal state name -
@@ -3732,8 +3642,8 @@ function paintHeaders() {
         if (ev.target.closest(".grip")) return;   // that is a resize, not a sort
         if (sortCol === i) sortDir = -sortDir;
         else { sortCol = i; sortDir = 1; }
-        localStorage.setItem("sortCol", String(sortCol));
-        localStorage.setItem("sortDir", sortDir === 1 ? "asc" : "desc");
+        store.set("sortCol", sortCol);
+        store.set("sortDir", sortDir === 1 ? "asc" : "desc");
         page = 0;
         paintHeaders();
         renderRows(LAST_TORRENTS);
@@ -3764,7 +3674,7 @@ $("page-size").addEventListener("change", (e) => {
   } else {
     pageSize = Number(e.target.value);
   }
-  localStorage.setItem("pageSize", String(pageSize));
+  store.set("pageSize", pageSize);
   page = 0;
   buildPageSizes();
   renderRows(LAST_TORRENTS);

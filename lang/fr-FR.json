@@ -511,7 +511,7 @@
     "server_default": "valeur par défaut du serveur",
     "set_default_associations": "Définir par défaut pour les fichiers .torrent && les liens magnet",
     "set_location": "Définir l'emplacement",
-    "show_picotorrent_in_notification_area": "Afficher PicoTorrent dans la zone de notification",
+    "show_picotorrent_in_notification_area": "Afficher NanoTorrent dans la zone de notification",
     "size": "Taille",
     "size_remaining": "Taille (restante)",
     "skip_add_torrent_dialog": "Ignorer la boîte de dialogue « Ajouter un torrent »",

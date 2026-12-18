@@ -511,7 +511,7 @@
     "server_default": "predvolené zo servera",
     "set_default_associations": "Nastaviť ako predvolené pre súbory .torrent && magnet odkazy",
     "set_location": "Nastaviť umiestnenie",
-    "show_picotorrent_in_notification_area": "Zobraziť PicoTorrent v oznamovacej oblasti",
+    "show_picotorrent_in_notification_area": "Zobraziť NanoTorrent v oznamovacej oblasti",
     "size": "Veľkosť",
     "size_remaining": "Veľkosť (ostáva)",
     "skip_add_torrent_dialog": "Preskočiť dialóg \"Pridať torrent\"",

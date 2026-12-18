@@ -511,7 +511,7 @@
     "server_default": "服务器默认值",
     "set_default_associations": "设为 .torrent 文件 && 磁力链接的默认程序",
     "set_location": "设置位置",
-    "show_picotorrent_in_notification_area": "在通知区域显示PicoTorrent",
+    "show_picotorrent_in_notification_area": "在通知区域显示NanoTorrent",
     "size": "大小",
     "size_remaining": "大小 （剩余）",
     "skip_add_torrent_dialog": "跳过'添加种子'对话框",

@@ -511,7 +511,7 @@
     "server_default": "по умолчанию на сервере",
     "set_default_associations": "Сделать программой по умолчанию для файлов .torrent && magnet-ссылок",
     "set_location": "Указать расположение",
-    "show_picotorrent_in_notification_area": "Показывать PicoTorrent в области уведомлений",
+    "show_picotorrent_in_notification_area": "Показывать NanoTorrent в области уведомлений",
     "size": "Размер",
     "size_remaining": "Размер (оставшийся)",
     "skip_add_torrent_dialog": "Пропускать окно \"Добавить торрент\"",

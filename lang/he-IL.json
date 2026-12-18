@@ -511,7 +511,7 @@
     "server_default": "ברירת המחדל של השרת",
     "set_default_associations": "הגדרה כברירת מחדל לקבצי ‎.torrent && קישורי מגנט",
     "set_location": "הגדרת מיקום",
-    "show_picotorrent_in_notification_area": "הצג את PicoTorrent באזור ההתראות",
+    "show_picotorrent_in_notification_area": "הצג את NanoTorrent באזור ההתראות",
     "size": "גודל",
     "size_remaining": "גודל (נותר)",
     "skip_add_torrent_dialog": "דלג על חלון 'הוסף טורנט'",

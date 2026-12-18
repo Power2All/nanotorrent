@@ -524,10 +524,7 @@ mod tests {
 
     /// A scratch path that is not shared between tests in the same run.
     fn scratch(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("nt-db-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir.join("NanoTorrent.sqlite")
+        crate::bittorrent::scratch_dir(&format!("db-{name}")).join("NanoTorrent.sqlite")
     }
 
     const KEY: [u8; 32] = [0x11; 32];

@@ -80,8 +80,7 @@ mod tests {
 
     impl Config {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("nt-tr-{}-{tag}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
+            let dir = crate::bittorrent::scratch_dir(&format!("tr-{tag}"));
             std::fs::create_dir_all(dir.join("torrents")).unwrap();
             std::fs::create_dir_all(dir.join("resume")).unwrap();
             Config(dir)

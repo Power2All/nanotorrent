@@ -511,7 +511,7 @@
     "server_default": "výchozí ze serveru",
     "set_default_associations": "Nastavit jako výchozí pro soubory .torrent && magnet odkazy",
     "set_location": "Nastavit umístění",
-    "show_picotorrent_in_notification_area": "Zobrazit PicoTorrent v panelu nástrojů",
+    "show_picotorrent_in_notification_area": "Zobrazit NanoTorrent v panelu nástrojů",
     "size": "Velikost",
     "size_remaining": "Velikost (zbývá)",
     "skip_add_torrent_dialog": "Přeskočit 'Přidat torrent' dialog",

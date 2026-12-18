@@ -511,7 +511,7 @@
     "server_default": "по подразбиране от сървъра",
     "set_default_associations": "Задаване по подразбиране за файлове .torrent && magnet връзки",
     "set_location": "Задай местоположение",
-    "show_picotorrent_in_notification_area": "Показване на PicoTorrent в областта за известия",
+    "show_picotorrent_in_notification_area": "Показване на NanoTorrent в областта за известия",
     "size": "Размер",
     "size_remaining": "Размер (оставащо)",
     "skip_add_torrent_dialog": "Пропускане на диалог „Добавяне на торент“",

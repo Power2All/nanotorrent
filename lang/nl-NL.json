@@ -511,7 +511,7 @@
     "server_default": "standaard van server",
     "set_default_associations": "Instellen als standaard voor .torrent-bestanden && magnet-links",
     "set_location": "Locatie instellen",
-    "show_picotorrent_in_notification_area": "PicoTorrent in systeemvak weergeven",
+    "show_picotorrent_in_notification_area": "NanoTorrent in systeemvak weergeven",
     "size": "Grootte",
     "size_remaining": "Grootte (resterend)",
     "skip_add_torrent_dialog": "'Torrent toevoegen' overslaan",

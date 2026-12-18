@@ -31,7 +31,7 @@ default = ["ui-slint"]
 # The UI: the same window on Windows, Linux and macOS. Turning it off
 # (--no-default-features) gives a headless daemon reachable over the web
 # interface, which is the only other supported configuration.
-ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:png", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
+ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
 
 [dependencies]
 # Actix rather than axum for the web API, chosen for its connection layer, not
@@ -184,9 +184,6 @@ serde_json = "1.0.151"
 # pinning down to match and 0.41 has a different BytesText API - rewriting a
 # working parser to save one crate from the build is the wrong trade.
 quick-xml = "0.42"
-# Decoding res/flags/*.png into Slint images for the peers list. Already in the
-# tree via Slint's own image support, so naming it costs no new crate.
-png = { version = "0.18", optional = true }
 # Clipboard. Slint has no public clipboard API - only TextInput's internal
 # copy/paste - but its winit backend already builds copypasta for exactly that,
 # so naming it directly costs no new crate.
@@ -216,6 +213,9 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # librqbit's own bencode, so a test can parse an info dict exactly the way the
 # engine will. The app itself reads bencode with core::bencode.
 bencode = { version = "9.1.0", package = "librqbit-bencode", default-features = false }
+# Writing the window screenshots (src/ui_slint/shots.rs). Already in the tree
+# via Slint's own image support, so naming it costs no new crate.
+png = "0.18"
 
 [build-dependencies]
 # Compiles src/ui_slint/*.slint. Optional so a headless build does not pay for

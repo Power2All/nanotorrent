@@ -511,7 +511,7 @@
     "server_default": "serverns standard",
     "set_default_associations": "Ange som standard för .torrent-filer && magnetlänkar",
     "set_location": "Ange plats",
-    "show_picotorrent_in_notification_area": "Visa PicoTorrent i notifikationsområdet",
+    "show_picotorrent_in_notification_area": "Visa NanoTorrent i notifikationsområdet",
     "size": "Storlek",
     "size_remaining": "Storlek (återstår)",
     "skip_add_torrent_dialog": "Skippa 'Lägg till torrent'-dialog",

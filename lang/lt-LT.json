@@ -511,7 +511,7 @@
     "server_default": "serverio numatytasis",
     "set_default_associations": "Nustatyti numatytąja .torrent failams && magnet nuorodoms",
     "set_location": "Nustatyti vietą",
-    "show_picotorrent_in_notification_area": "Rodyti „PicoTorrent“ pranešimų srityje",
+    "show_picotorrent_in_notification_area": "Rodyti „NanoTorrent“ pranešimų srityje",
     "size": "Dydis",
     "size_remaining": "Likęs dydis",
     "skip_add_torrent_dialog": "Nerodyti torento pridėjimo lango",

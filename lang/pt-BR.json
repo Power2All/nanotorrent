@@ -511,7 +511,7 @@
     "server_default": "padrão do servidor",
     "set_default_associations": "Definir como padrão para arquivos .torrent && links magnet",
     "set_location": "Definir local",
-    "show_picotorrent_in_notification_area": "Mostrar PicoTorrent na área de notificação",
+    "show_picotorrent_in_notification_area": "Mostrar NanoTorrent na área de notificação",
     "size": "Tamanho",
     "size_remaining": "Tamanho (restante)",
     "skip_add_torrent_dialog": "Pular Diálogo 'Adicionar torrent'",

@@ -511,7 +511,7 @@
     "server_default": "типове значення сервера",
     "set_default_associations": "Зробити типовою програмою для файлів .torrent && magnet-посилань",
     "set_location": "Вказати розташування",
-    "show_picotorrent_in_notification_area": "Показувати PicoTorrent у треї",
+    "show_picotorrent_in_notification_area": "Показувати NanoTorrent у треї",
     "size": "Розмір",
     "size_remaining": "Розмір (залишилося)",
     "skip_add_torrent_dialog": "Пропустити вікно «Додати торрент»",

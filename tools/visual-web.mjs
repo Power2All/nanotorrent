@@ -8,6 +8,11 @@
 //
 // Expects NanoTorrent running with its web interface on WEB_URL, Basic auth
 // WEB_USER / WEB_PASS.
+//
+// By hand, against a portable test copy - never a real profile:
+//   PW_DIR=<dir with node_modules/playwright-core> BROWSER_PATH=/usr/bin/chromium \
+//   WEB_URL=http://127.0.0.1:18089/ WEB_USER=admin WEB_PASS=... node tools/visual-web.mjs
+// Screenshots land in ./web.
 
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -57,6 +62,14 @@ try {
       const prio = await page.waitForSelector("#add-files select.f-prio", { timeout: 20000 }).catch(() => null);
       check(!!prio, "the Add dialog lists the torrent's files with a priority each");
       await page.screenshot({ path: `${out}/add-torrent.png` });
+      // The server-side folder browser, over the Add dialog. On a runner it
+      // lists the runner's own disk - never run this against a real profile's
+      // machine and commit the shot unchecked.
+      await page.click("#add-browse");
+      const listed = await page.waitForSelector("#browser-list button", { timeout: 10000 }).catch(() => null);
+      check(!!listed, "the folder browser lists folders");
+      await page.screenshot({ path: `${out}/folder-browser.png` });
+      await page.click("#browser-cancel");
       if (prio) await prio.selectOption("3");
       await page.click("#add-ok");
       await page.waitForSelector("#rows tr", { timeout: 20000 }).catch(() => null);
@@ -64,6 +77,13 @@ try {
     await page.waitForTimeout(2500);
     check((await page.$$("#rows tr")).length > 0, `[${scheme}] the torrent is listed`);
     await page.screenshot({ path: `${out}/main-${scheme}.png` });
+    if (scheme === "dark") {
+      // The phone layout, 420px wide.
+      await page.setViewportSize({ width: 420, height: 800 });
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${out}/mobile.png` });
+      await page.setViewportSize({ width: 1366, height: 768 });
+    }
     if (scheme === "light") { await context.close(); continue; }
 
     // --- a colour set per state reaches the list (the workflow sets

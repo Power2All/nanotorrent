@@ -511,7 +511,7 @@
     "server_default": "սերվերի լռելյայն",
     "set_default_associations": "Դարձնել լռելյայն .torrent ֆայլերի && magnet հղումների համար",
     "set_location": "Նշել գտնվելու վայրը",
-    "show_picotorrent_in_notification_area": "Ցույց տալ PicoTorrent-ը ծանուցման տարածքում",
+    "show_picotorrent_in_notification_area": "Ցույց տալ NanoTorrent-ը ծանուցման տարածքում",
     "size": "Չափ",
     "size_remaining": "Չափ (մնացած)",
     "skip_add_torrent_dialog": "Բաց թողնել «Ավելացնել torrent» պատուհանը",

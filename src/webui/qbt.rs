@@ -1022,6 +1022,12 @@ fn each(st: &AppState, p: &Params, f: impl Fn(&crate::bittorrent::session::Sessi
     ok()
 }
 
+/// The `hash` parameter, lowercased, if a torrent with it is in the session.
+fn existing(st: &AppState, p: &Params) -> Option<String> {
+    let hash = p.get("hash").to_ascii_lowercase();
+    st.session.exists(&hash).then_some(hash)
+}
+
 fn names(list: &str, sep: char) -> Vec<String> {
     list.split(sep)
         .map(str::trim)
@@ -1099,7 +1105,6 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             })
         }
         ("torrents", "filePrio") => {
-            let hash = p.get("hash").to_ascii_lowercase();
             let Some(level) = p.get("priority").parse().ok().and_then(from_qbt_priority) else {
                 return Some(fail(StatusCode::BAD_REQUEST, "Priority is not valid"));
             };
@@ -1107,9 +1112,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             else {
                 return Some(fail(StatusCode::BAD_REQUEST, "File IDs must be integers"));
             };
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             let known: Vec<usize> = st.session.files(&hash).iter().map(|f| f.index).collect();
             if known.is_empty() || ids.iter().any(|i| !known.contains(i)) {
                 return Some(fail(StatusCode::CONFLICT, "File ID not found"));
@@ -1218,10 +1221,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
         }
 
         ("torrents", "addTrackers") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             // A new tier for each, after the last: the desktop's "add a tier".
             let tier = st.session.tracker_tiers(&hash).len();
             for (i, url) in names(p.get("urls"), '\n').iter().enumerate() {
@@ -1230,10 +1230,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             ok()
         }
         ("torrents", "editTracker") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             if st.session.edit_tracker(&hash, p.get("url"), p.get("newUrl").trim()) {
                 ok()
             } else {
@@ -1241,10 +1238,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             }
         }
         ("torrents", "rename") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             let name = p.get("name").trim();
             if name.is_empty() {
                 return Some(fail(StatusCode::CONFLICT, "Incorrect torrent name"));
@@ -1256,10 +1250,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
         // without rewriting the metadata: `oldPath` its current name, `newPath`
         // a plain new one. A folder further down is refused.
         ("torrents", "renameFolder") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             let (old, new) = (p.get("oldPath").trim_matches('/'), p.get("newPath").trim_matches('/'));
             let top = st.session.rename_folder_target(&hash);
             if top.as_ref().and_then(|t| t.file_name()).is_none_or(|n| n != old) {
@@ -1271,10 +1262,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             }
         }
         ("torrents", "removeTrackers") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             for url in names(p.get("urls"), '|') {
                 st.session.remove_tracker(&hash, &url);
             }

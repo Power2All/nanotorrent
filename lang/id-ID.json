@@ -511,7 +511,7 @@
     "server_default": "bawaan server",
     "set_default_associations": "Jadikan bawaan untuk berkas .torrent && tautan magnet",
     "set_location": "Atur lokasi",
-    "show_picotorrent_in_notification_area": "Tampilkan PicoTorrent di area notifikasi",
+    "show_picotorrent_in_notification_area": "Tampilkan NanoTorrent di area notifikasi",
     "size": "Ukuran",
     "size_remaining": "Ukuran (tersisa)",
     "skip_add_torrent_dialog": "Lewati dialog 'Tambah torrent'",

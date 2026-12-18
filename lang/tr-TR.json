@@ -511,7 +511,7 @@
     "server_default": "sunucu varsayılanı",
     "set_default_associations": "'.torrent' dosyaları && magnet bağlantıları için varsayılan yap",
     "set_location": "Konumu ayarla",
-    "show_picotorrent_in_notification_area": "PicoTorrent'i bildirim alanında göster",
+    "show_picotorrent_in_notification_area": "NanoTorrent'i bildirim alanında göster",
     "size": "Boyut",
     "size_remaining": "Boyut (kalan)",
     "skip_add_torrent_dialog": "'Torrent ekle' diyaloğunu atla",

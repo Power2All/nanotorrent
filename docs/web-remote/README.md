@@ -15,39 +15,12 @@ window, so these can be regenerated while someone else is using the machine.
 
 ## Regenerating
 
-Page loads need nothing but a browser flag:
-
-    msedge --headless=new --disable-gpu --hide-scrollbars \
-           --user-data-dir=<fresh dir> --window-size=1180,340 \
-           --virtual-time-budget=10000 \
-           --screenshot=out.png "http://127.0.0.1:8444/?refresh=0&theme=dark"
-
-Anything needing a click goes through `tools/api/uishot.py`, which drives the
-page over the DevTools protocol - navigate, wait for real data, run a snippet,
-capture:
-
-    python tools/api/uishot.py "http://127.0.0.1:8444/?refresh=0" out.png \
-      "(async()=>{document.getElementById('btn-add').click();
-                  await new Promise(r=>setTimeout(r,400));})()" 900x600
-
-Both depend on three things that are easy to get wrong and produce confusing
-symptoms rather than errors:
-
-- **`?refresh=0`.** `--virtual-time-budget` captures once the network falls
-  idle, and a page polling every two seconds never does - the run hangs until
-  killed.
-- **A fresh `--user-data-dir` per run.** A profile left locked by a killed
-  browser makes the next run exit silently without writing a file.
-- **The auth proxy** (`tools/api/authproxy.py`). Headless Chromium has no
-  credential prompt and does not carry URL-embedded credentials into `fetch()`,
-  so without it the page loads and every API call 401s - you get a perfectly
-  rendered empty table and no error anywhere.
-
-Snippets passed to `uishot.py` should `await` their own work and return
-something describing the page; the return value is printed. Waiting a fixed
-period instead is how the folder browser was first captured empty, which looked
-exactly like a bug and was not one - two sequential fetches had simply not
-finished.
+`tools/visual-web.mjs` takes all five, as `main-dark.png`, `main-light.png`,
+`mobile.png`, `add-torrent.png` and `folder-browser.png`. The Visual check
+workflow runs it on every platform and uploads them in each artifact's `web/`
+folder; its header says how to run it by hand against a portable test copy.
+Playwright passes the Basic-auth credentials itself and waits for the page's
+own elements, so there is no proxy and no fixed sleep to get wrong.
 
 ## Keep real data out of these
 

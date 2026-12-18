@@ -511,7 +511,7 @@
     "server_default": "zadano na poslužitelju",
     "set_default_associations": "Postavi kao zadano za .torrent datoteke && magnet poveznice",
     "set_location": "Postavi lokaciju",
-    "show_picotorrent_in_notification_area": "Prikaži PicoTorrent u traci za obavijesti",
+    "show_picotorrent_in_notification_area": "Prikaži NanoTorrent u traci za obavijesti",
     "size": "Veličina",
     "size_remaining": "Veličina (preostalo)",
     "skip_add_torrent_dialog": "Preskoči 'dodaj torrent' dijalog",

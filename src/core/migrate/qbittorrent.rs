@@ -106,15 +106,12 @@ mod tests {
     use super::*;
     use crate::core::bencode::build;
 
-    /// A throwaway profile directory, like the database tests elsewhere:
-    /// a crate for temporary directories would be a dependency for four lines.
+    /// A throwaway profile directory.
     struct Profile(PathBuf);
 
     impl Profile {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir()
-                .join(format!("nt-qbt-{}-{tag}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
+            let dir = crate::bittorrent::scratch_dir(&format!("qbt-{tag}"));
             std::fs::create_dir_all(dir.join("BT_backup")).unwrap();
             Profile(dir)
         }

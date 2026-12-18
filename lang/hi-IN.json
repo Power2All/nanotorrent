@@ -511,7 +511,7 @@
     "server_default": "सर्वर का डिफ़ॉल्ट",
     "set_default_associations": ".torrent फ़ाइलों && मैग्नेट लिंक के लिए डिफ़ॉल्ट बनाएँ",
     "set_location": "स्थान सेट करें",
-    "show_picotorrent_in_notification_area": "सूचना क्षेत्र में PicoTorrent दिखाएं",
+    "show_picotorrent_in_notification_area": "सूचना क्षेत्र में NanoTorrent दिखाएं",
     "size": "साइज",
     "size_remaining": "आकार (शेष)",
     "skip_add_torrent_dialog": "'टोरेंट जोड़ें' संवाद छोड़ें",

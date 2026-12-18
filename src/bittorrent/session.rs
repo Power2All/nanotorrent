@@ -390,6 +390,14 @@ struct PendingMagnet {
     error: String,
 }
 
+impl PendingMagnet {
+    /// Not yet fetching, and nothing gone wrong yet.
+    fn new(uri: String, hash: &str, params: AddParams) -> Self {
+        let name = magnet_display_name(&uri).unwrap_or_else(|| hash.to_owned());
+        PendingMagnet { uri, name, params, task: None, error: String::new() }
+    }
+}
+
 /// What a background magnet fetch needs to finish adding the torrent, cloned
 /// into the task because the task outlives any borrow of the session.
 #[derive(Clone)]
@@ -1879,12 +1887,7 @@ impl Session {
         if let Some(m) = self.meta.lock().unwrap().get_mut(hash) {
             m.display_name = stored.clone();
         }
-        let _ = self.db.with(|conn| {
-            conn.execute(
-                "update torrent set display_name = ?1 where info_hash = ?2",
-                rusqlite::params![stored, hash],
-            )
-        });
+        self.set_column(hash, "display_name", stored);
         tracing::info!("{hash} renamed to {name:?}");
     }
 
@@ -2257,13 +2260,7 @@ impl Session {
         tracing::info!("magnet added, waiting for metadata: {name}");
         self.magnets.pending.lock().unwrap().insert(
             hash.clone(),
-            PendingMagnet {
-                uri: uri.to_string(),
-                name,
-                params: params.clone(),
-                task: None,
-                error: String::new(),
-            },
+            PendingMagnet::new(uri.to_string(), &hash, params.clone()),
         );
         if params.start_torrent {
             self.magnets.spawn(&hash);
@@ -2304,23 +2301,18 @@ impl Session {
                 .unwrap()
                 .get(hash)
                 .and_then(|m| m.label_id);
-            let name = magnet_display_name(&uri).unwrap_or_else(|| hash.clone());
-            self.magnets.pending.lock().unwrap().insert(
-                hash.clone(),
-                PendingMagnet {
-                    uri,
-                    name,
-                    params: AddParams {
-                        save_path: (!save_path.is_empty()).then_some(save_path),
-                        start_torrent: true,
-                        only_files: None,
-                        label_id,
-                        ..Default::default()
-                    },
-                    task: None,
-                    error: String::new(),
-                },
-            );
+            let params = AddParams {
+                save_path: (!save_path.is_empty()).then_some(save_path),
+                start_torrent: true,
+                only_files: None,
+                label_id,
+                ..Default::default()
+            };
+            self.magnets
+                .pending
+                .lock()
+                .unwrap()
+                .insert(hash.clone(), PendingMagnet::new(uri, hash, params));
             if *running {
                 self.magnets.spawn(hash);
             }
@@ -2961,7 +2953,7 @@ fn on_torrent_added(
     /// torrent saying it has no limit at all. A single number could not carry
     /// both meanings, which is why the column is nullable.
     pub fn set_ratio_limit(&self, hash: &str, limit: Option<f64>) {
-        self.set_override(hash, "ratio_limit", limit);
+        self.set_column(hash, "ratio_limit", limit);
         tracing::debug!(
             "{hash} ratio limit -> {}",
             limit.map_or(String::from("global"), |r| format!("{r:.2}"))
@@ -2990,16 +2982,16 @@ fn on_torrent_added(
     /// follow the global setting. `read_share_overrides` already reads this
     /// column - until now nothing wrote it.
     pub fn set_seed_time_limit(&self, hash: &str, limit: Option<i64>) {
-        self.set_override(hash, "seed_time_limit", limit);
+        self.set_column(hash, "seed_time_limit", limit);
         tracing::debug!(
             "{hash} seed time limit -> {}",
             limit.map_or(String::from("global"), |m| format!("{m}m"))
         );
     }
 
-    /// Write one share-limit override column. `column` is always one of the
-    /// two literals above, never input - it is spliced into the SQL.
-    fn set_override(&self, hash: &str, column: &'static str, value: impl rusqlite::ToSql) {
+    /// Write one column of a torrent's row. `column` is always a literal at
+    /// the call site, never input - it is spliced into the SQL.
+    fn set_column(&self, hash: &str, column: &'static str, value: impl rusqlite::ToSql) {
         let _ = self.db.with(|conn| {
             conn.execute(
                 &format!("update torrent set {column} = ?1 where info_hash = ?2"),
@@ -3101,15 +3093,15 @@ fn on_torrent_added(
             let mut meta = self.meta.lock().unwrap();
             let mut order: Vec<String> = meta.keys().cloned().collect();
             order.sort_by_key(|h| meta[h].queue_position);
-            for (i, h) in order.iter().enumerate() {
-                if let Some(m) = meta.get_mut(h) {
-                    m.queue_position = i as i64;
-                }
-            }
             order
-                .iter()
+                .into_iter()
                 .enumerate()
-                .map(|(i, h)| (h.clone(), i as i64))
+                .map(|(i, h)| {
+                    if let Some(m) = meta.get_mut(&h) {
+                        m.queue_position = i as i64;
+                    }
+                    (h, i as i64)
+                })
                 .collect()
         };
 
@@ -3147,12 +3139,7 @@ fn on_torrent_added(
             meta.label_id = label_id;
         }
 
-        let _ = self.db.with(|conn| {
-            conn.execute(
-                "update torrent set label_id = ?1 where info_hash = ?2",
-                rusqlite::params![label_id, hash],
-            )
-        });
+        self.set_column(hash, "label_id", label_id);
     }
 
     /// Whether a torrent with this info hash is in the session.
@@ -3483,12 +3470,7 @@ fn on_torrent_added(
         }
 
         for hash in completed_now {
-            let _ = self.db.with(|conn| {
-                conn.execute(
-                    "update torrent set completed_on = ?1 where info_hash = ?2",
-                    rusqlite::params![Local::now().timestamp(), hash],
-                )
-            });
+            self.set_column(&hash, "completed_on", Local::now().timestamp());
         }
 
         // After the lock is back, not during: the write is one transaction for

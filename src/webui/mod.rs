@@ -283,6 +283,17 @@ impl From<TorrentStatus> for TorrentDto {
 
 // --- handlers ---------------------------------------------------------------
 
+/// Each `{{key}}` in the page: where it sits, braces included, and the key.
+fn placeholders(html: &str) -> impl Iterator<Item = (std::ops::Range<usize>, &str)> {
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        let start = at + html[at..].find("{{")?;
+        let end = start + html[start..].find("}}")? + 2;
+        at = end;
+        Some((start..end, &html[start + 2..end - 2]))
+    })
+}
+
 /// Every string key the page asks for, through either channel.
 ///
 /// Shared with the test that checks they all resolve: if the test scanned
@@ -290,14 +301,10 @@ impl From<TorrentStatus> for TorrentDto {
 /// gets substituted, which is the one thing worth ruling out.
 fn template_keys(html: &str) -> Vec<&str> {
     let mut keys = Vec::new();
-    let mut rest = html;
-    while let Some(start) = rest.find("{{") {
-        let Some(end) = rest[start..].find("}}") else { break };
-        let key = &rest[start + 2..start + end];
+    for (_, key) in placeholders(html) {
         if key != "__T__" && !keys.contains(&key) {
             keys.push(key);
         }
-        rest = &rest[start + end + 2..];
     }
 
     // The script also reaches for strings the markup never names, as
@@ -340,11 +347,10 @@ fn render_page(tr: &crate::ui::translator::Translator) -> String {
     let json = serde_json::to_string(&table).unwrap_or_else(|_| String::from("{}"));
 
     let mut out = String::with_capacity(html.len() + json.len() + 512);
-    let mut rest = html;
-    while let Some(start) = rest.find("{{") {
-        let Some(end) = rest[start..].find("}}") else { break };
-        out.push_str(&rest[..start]);
-        let key = &rest[start + 2..start + end];
+    let mut done = 0;
+    for (span, key) in placeholders(html) {
+        out.push_str(&html[done..span.start]);
+        done = span.end;
         if key == "__T__" {
             out.push_str(&json);
         } else {
@@ -354,9 +360,8 @@ fn render_page(tr: &crate::ui::translator::Translator) -> String {
             // placeholder sits inside the script, where it would not be.
             out.push_str(&quick_xml::escape::escape(tr.i18n(key)));
         }
-        rest = &rest[start + end + 2..];
     }
-    out.push_str(rest);
+    out.push_str(&html[done..]);
     out
 }
 
@@ -710,6 +715,30 @@ struct Inspected {
     /// In metainfo order, minus padding files. Hand back each file's `index`
     /// in `only_files`, NOT its position here.
     files: Vec<InspectedFile>,
+    /// `files` as the folding tree the page draws - see [`tree_json`].
+    tree: serde_json::Value,
+}
+
+/// A file list as the rows of its folding tree, the same ones the desktop
+/// draws (`crate::ui::filetree`), so the page does not rebuild them itself.
+/// `index` is the position in the list handed in, `null` on a folder row;
+/// `kind` names the file's icon.
+fn tree_json<'a>(paths: impl Iterator<Item = &'a str>) -> serde_json::Value {
+    use crate::ui::filetree::{file_kind, file_tree};
+    file_tree(paths)
+        .into_iter()
+        .map(|r| {
+            serde_json::json!({
+                "index": r.index,
+                "depth": r.depth,
+                "name": r.name,
+                "path": r.path,
+                "guides": r.guides,
+                "last": r.last,
+                "kind": r.index.map(|_| file_kind(r.name)),
+            })
+        })
+        .collect()
 }
 
 /// `POST /api/torrents/inspect` - read `.torrent` files without adding them.
@@ -738,22 +767,24 @@ async fn h_inspect(body: web::Json<OneOrMany<InspectRequest>>) -> actix_web::Res
                     .map_err(|e| format!("torrent {}: not valid base64: {e}", i + 1))?;
                 let t = crate::ui::torrentfile::parse(&bytes)
                     .map_err(|e| format!("torrent {}: {e}", i + 1))?;
+                let files: Vec<InspectedFile> = t
+                    .files
+                    .into_iter()
+                    // Padding is an alignment artifact, not a file. Hidden
+                    // here always: unlike the desktop list this is a picker,
+                    // and there is nothing to pick.
+                    .filter(|f| !f.padding)
+                    .map(|f| InspectedFile {
+                        index: f.index,
+                        path: f.path,
+                        size: f.size,
+                    })
+                    .collect();
                 Ok(Inspected {
                     name: t.name,
                     total_size: t.total_size,
-                    files: t
-                        .files
-                        .into_iter()
-                        // Padding is an alignment artifact, not a file. Hidden
-                        // here always: unlike the desktop list this is a
-                        // picker, and there is nothing to pick.
-                        .filter(|f| !f.padding)
-                        .map(|f| InspectedFile {
-                            index: f.index,
-                            path: f.path,
-                            size: f.size,
-                        })
-                        .collect(),
+                    tree: tree_json(files.iter().map(|f| f.path.as_str())),
+                    files,
                 })
             })
             .collect::<Result<Vec<_>, String>>()
@@ -1140,12 +1171,18 @@ async fn h_magnet(
     Ok(HttpResponse::Ok().json(serde_json::json!({ "magnet": uri })))
 }
 
-/// `GET /api/torrents/{hash}/files` - the file list with its priorities.
+/// `GET /api/torrents/{hash}/files` - the file list with its priorities, and
+/// the same list as its folding tree (`tree`, see [`tree_json`]).
 async fn h_files(
     state: web::Data<AppState>,
     hash: web::Path<String>,
 ) -> actix_web::Result<HttpResponse> {
-    torrent_json(&state, hash.into_inner(), |st, hash| file_rows(&st.session, hash)).await
+    torrent_json(&state, hash.into_inner(), |st, hash| {
+        let files = file_rows(&st.session, hash);
+        let tree = tree_json(files.iter().map(|f| f.name.as_str()));
+        serde_json::json!({ "files": files, "tree": tree })
+    })
+    .await
 }
 
 #[derive(Deserialize)]
@@ -1518,9 +1555,6 @@ struct SettingDto {
     unit: &'static str,
     description: String,
 }
-
-// --- column widths ---------------------------------------------------------
-//
 
 // --- plugins ---------------------------------------------------------------
 //
@@ -2217,6 +2251,37 @@ mod tests {
         // wait out is a way to lock yourself out of your own client.
         cfg.set("webui.auth_block", &10_000_000i64);
         assert_eq!(super::Limits::load(&cfg).block, Duration::from_secs(604_800));
+    }
+
+    /// The rows the page draws as they are: a folder (null index, its full
+    /// path) above its files, each with its icon kind and connector.
+    #[test]
+    fn the_file_tree_reaches_the_page_ready_made() {
+        let tree = super::tree_json(["Show/a.mkv", "Show/b.srt", "notes.txt"].into_iter());
+        let rows = tree.as_array().unwrap();
+        let brief: Vec<(serde_json::Value, u64, &str, &str)> = rows
+            .iter()
+            .map(|r| {
+                (
+                    r["index"].clone(),
+                    r["depth"].as_u64().unwrap(),
+                    r["name"].as_str().unwrap(),
+                    r["kind"].as_str().unwrap_or("-"),
+                )
+            })
+            .collect();
+        use serde_json::json;
+        assert_eq!(
+            brief,
+            vec![
+                (json!(2), 0, "notes.txt", "document"),
+                (json!(null), 0, "Show", "-"),
+                (json!(0), 1, "a.mkv", "video"),
+                (json!(1), 1, "b.srt", "subtitle"),
+            ]
+        );
+        assert_eq!(rows[1]["path"], "Show");
+        assert_eq!(rows[3]["last"], true);
     }
 
     /// The web remote shows a file list only if inspection returns the same

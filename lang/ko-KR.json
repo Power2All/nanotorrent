@@ -511,7 +511,7 @@
     "server_default": "서버 기본값",
     "set_default_associations": ".torrent 파일 && 마그넷 링크의 기본 프로그램으로 설정",
     "set_location": "위치 설정",
-    "show_picotorrent_in_notification_area": "PicoTorrent 알림 영역에 보이기",
+    "show_picotorrent_in_notification_area": "NanoTorrent 알림 영역에 보이기",
     "size": "크기",
     "size_remaining": "크기(남음)",
     "skip_add_torrent_dialog": "'토렌트 추가' 대화 상자 건너뛰기",
