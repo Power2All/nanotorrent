@@ -1020,10 +1020,15 @@ are in no release yet.
   and only the main window's was set. Each dialog now takes the theme from
   `AppTheme` in `globals.slint`. Off Windows a dialog taller than the screen
   also ran off it, there being no work-area query; `clamp_to_screen` now
-  falls back to the monitor's height, and `whole_limit` keeps the limit to a
-  height Slint sizes alike whether the window grows or shrinks to it - a
-  fractional one left Preferences a pixel too tall, without Ok and Cancel, and
-  blank after a tab switch.
+  asks macOS for the screen less its menu bar and Dock (`NSScreen`'s
+  `visibleFrame`) and falls back to the monitor's height on Linux, and
+  `whole_limit` keeps the limit to a height Slint sizes alike whether the
+  window grows or shrinks to it - a fractional one left Preferences a pixel
+  too tall, without Ok and Cancel, and blank after a tab switch.
+- A dialog as tall as the screen allowed could still end under the taskbar
+  or the Dock, because the system opens it lower down - Windows cascades it
+  below its owner. `clamp_to_screen` now moves such a dialog up until its
+  bottom is on the screen.
 - The web interface's folder browser came up empty when the folder it starts
   in did not exist; it now starts at the nearest one that does.
 - The web interface remembers a login that just passed, so the browser's

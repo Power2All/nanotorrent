@@ -238,12 +238,13 @@ notify-rust = "4"
 
 # Files and magnet links opened from the Finder arrive as an Apple event on
 # the application delegate, not on the command line - see
-# src/ui_slint/macos_open.rs. Already in the tree through Slint; named here
-# with only the classes that file uses.
+# src/ui_slint/macos_open.rs - and NSScreen for the usable screen area a
+# dialog is fitted to (`mac_work_area` in src/ui_slint/mod.rs). Already in the
+# tree through Slint; named here with only the classes those use.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6", optional = true }
-objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSArray", "NSURL", "NSString"] }
-objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSArray", "NSURL", "NSString", "NSGeometry"] }
+objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSScreen"] }
 
 [target.'cfg(windows)'.dependencies]
 tauri-winrt-notification = "0.8"

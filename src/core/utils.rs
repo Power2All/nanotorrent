@@ -194,16 +194,16 @@ pub fn free_space_percent(path: &Path) -> Option<f64> {
     (total > 0).then(|| free as f64 * 100.0 / total as f64)
 }
 
-/// Height of the work area of the monitor nearest `(x, y)`, in PHYSICAL
-/// pixels, or `None` when it cannot be determined.
+/// The work area of the monitor nearest `(x, y)` - its top and bottom edge,
+/// in PHYSICAL pixels on the virtual screen - or `None` when it cannot be
+/// determined.
 ///
 /// Work area, not screen: it excludes the taskbar, which is exactly the space
-/// a window may actually occupy. The caller must divide by the window's scale
-/// factor to get the logical pixels a layout speaks in - on a 200% display the
-/// two differ by a factor of two, and using the raw number would let a dialog
-/// grow to twice the screen.
+/// a window may actually occupy. Edges rather than a height, because a
+/// dialog does not open at the top of it: Windows cascades it below its owner,
+/// and one as tall as the work area then ends under the taskbar.
 #[cfg(windows)]
-pub fn work_area_height_at(x: i32, y: i32) -> Option<f32> {
+pub fn work_area_at(x: i32, y: i32) -> Option<(i32, i32)> {
     use winapi::um::winuser::{
         GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
     };
@@ -225,7 +225,7 @@ pub fn work_area_height_at(x: i32, y: i32) -> Option<f32> {
     info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
     // SAFETY: cbSize is set, which is the whole contract of this call.
     let ok = unsafe { GetMonitorInfoW(monitor, &mut info) };
-    (ok != 0).then(|| (info.rcWork.bottom - info.rcWork.top) as f32)
+    (ok != 0).then_some((info.rcWork.top, info.rcWork.bottom))
 }
 
 /// Whether any monitor shows the point `(x, y)`, in physical pixels. Off
@@ -243,13 +243,6 @@ pub fn on_a_monitor(x: i32, y: i32) -> bool {
 #[cfg(not(windows))]
 pub fn on_a_monitor(_x: i32, _y: i32) -> bool {
     true
-}
-
-/// No work-area query off Windows: `clamp_to_screen` falls back to the
-/// monitor's height there.
-#[cfg(not(windows))]
-pub fn work_area_height_at(_x: i32, _y: i32) -> Option<f32> {
-    None
 }
 
 /// Are these the same folder?
@@ -395,8 +388,8 @@ mod work_area {
     #[test]
     #[cfg(windows)]
     fn a_far_off_point_still_clamps() {
-        let h = super::work_area_height_at(-100_000, -100_000);
-        assert!(h.is_some_and(|h| h > 200.0), "got {h:?}");
+        let area = super::work_area_at(-100_000, -100_000);
+        assert!(area.is_some_and(|(top, bottom)| bottom - top > 200), "got {area:?}");
     }
 }
 

@@ -4556,7 +4556,8 @@ fn wire_rules(dialog: &PreferencesDialog, ui: &Rc<Ui>) {
     }
 }
 
-/// Tell a dialog how tall the screen will let it be, in logical pixels.
+/// Tell a dialog how tall the screen will let it be, in logical pixels, and
+/// move it up if it would still end below the usable part of the screen.
 ///
 /// The work area is reported in physical pixels; a layout speaks logical ones,
 /// and on a 200% display the two differ by a factor of two - using the raw
@@ -4593,40 +4594,89 @@ where
             return;
         }
 
-        // The monitor this window is on, not the primary one: with two screens
-        // the two are routinely different heights, and asking the wrong one is
-        // how a dialog ends up taller than the screen showing it.
-        let at = window.window().position();
-        // Off Windows there is no work-area query: the whole monitor, less a
-        // panel's worth. Without it Preferences opened 1277px tall at 140% on
-        // a 1080px screen, and the window manager cut Ok and Cancel off.
-        // ponytail: PANEL is a guess; a taller panel or dock still covers the
-        // bottom of a dialog that wants the whole screen.
-        let (physical, panel) = match crate::core::utils::work_area_height_at(at.x, at.y) {
-            Some(h) => (h, 0.0),
-            None => {
-                use slint::winit_030::WinitWindowAccessor;
-                let monitor = window
-                    .window()
-                    .with_winit_window(|w| w.current_monitor().map(|m| m.size().height as f32))
-                    .flatten();
-                let Some(h) = monitor else {
-                    return; // no monitor to ask - leave it unclamped
-                };
-                const PANEL: f32 = 48.0;
-                (h, PANEL)
-            }
-        };
         let scale = window.window().scale_factor();
         if !(scale.is_finite() && scale > 0.0) {
             return;
         }
+        // The monitor this window is on, not the primary one: with two screens
+        // the two are routinely different heights, and asking the wrong one is
+        // how a dialog ends up taller than the screen showing it.
+        let at = window.window().position();
+        #[cfg(windows)]
+        let area = crate::core::utils::work_area_at(at.x, at.y);
+        #[cfg(target_os = "macos")]
+        let area = mac_work_area(at.x, at.y, scale);
+        // No work-area query here: the whole monitor, less a panel's worth.
+        // ponytail: PANEL is a guess; a taller panel still covers the bottom
+        // of a dialog that wants the whole screen.
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let area = {
+            use slint::winit_030::WinitWindowAccessor;
+            const PANEL: f32 = 48.0;
+            window
+                .window()
+                .with_winit_window(|w| {
+                    w.current_monitor().map(|m| {
+                        let top = m.position().y;
+                        (top, top + m.size().height as i32 - (PANEL * scale) as i32)
+                    })
+                })
+                .flatten()
+        };
+        let Some((top, bottom)) = area else {
+            return; // nothing to ask - leave it unclamped
+        };
+
         const CHROME: f32 = 56.0;
-        let usable = whole_limit(physical / scale - CHROME - panel, scale);
-        if usable.is_finite() && usable > 200.0 {
-            window.global::<Screen>().set_limit(usable);
+        let usable = whole_limit((bottom - top) as f32 / scale - CHROME, scale);
+        if !(usable.is_finite() && usable > 200.0) {
+            return;
+        }
+        window.global::<Screen>().set_limit(usable);
+
+        // Then all of it on the screen. The system opens a dialog where it
+        // likes - Windows cascades it below its owner, macOS below the menu
+        // bar - so one as tall as the usable area ended under the taskbar or
+        // the Dock, Ok and Cancel with it. Moved up just far enough. A
+        // Wayland compositor ignores this, and places windows itself.
+        let client = (window.window().size().height as f32 / scale).min(usable);
+        let outer = ((client + CHROME) * scale).ceil() as i32;
+        if at.y + outer > bottom {
+            let y = (bottom - outer).max(top);
+            window.window().set_position(slint::PhysicalPosition::new(at.x, y));
         }
     });
+}
+
+/// The usable part of the screen showing `(x, y)` - without the menu bar and
+/// the Dock - as its top and bottom edge in the physical pixels winit places
+/// windows in: AppKit's points flipped against the main display, times
+/// `scale`, which is how winit converts a window's frame.
+#[cfg(target_os = "macos")]
+fn mac_work_area(x: i32, y: i32, scale: f32) -> Option<(i32, i32)> {
+    use objc2_app_kit::NSScreen;
+    use objc2_foundation::NSRect;
+
+    let mtm = objc2::MainThreadMarker::new()?;
+    let screens = NSScreen::screens(mtm);
+    if screens.count() == 0 {
+        return None;
+    }
+    // Screen 0 is the one with the menu bar, which AppKit's y runs up from.
+    let main_height = screens.objectAtIndex(0).frame().size.height;
+    let flip = |r: NSRect| (main_height - r.origin.y - r.size.height, main_height - r.origin.y);
+    let s = f64::from(scale);
+    let (px, py) = (f64::from(x) / s, f64::from(y) / s);
+    let on = (0..screens.count())
+        .map(|i| screens.objectAtIndex(i))
+        .find(|screen| {
+            let frame = screen.frame();
+            let (top, bottom) = flip(frame);
+            px >= frame.origin.x && px < frame.origin.x + frame.size.width && py >= top && py < bottom
+        })
+        .unwrap_or_else(|| screens.objectAtIndex(0));
+    let (top, bottom) = flip(on.visibleFrame());
+    Some(((top * s).round() as i32, (bottom * s).round() as i32))
 }
 
 /// The tallest whole logical height, at most `logical`, that rounds UP to its
