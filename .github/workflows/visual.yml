@@ -8,7 +8,8 @@
 #   what differs between the three sets is fonts and text layout. A failure
 #   here fails the job.
 # * desktop/*.png - the release build started on the runner's real desktop,
-#   once in the dark theme and once in the light one, and the screen captured.
+#   once in the dark theme and once in the light one, and the screen captured;
+#   then each theme again with Preferences open (*-preferences.png).
 #   Evidence, not a verdict: a runner may refuse the capture (macOS wants
 #   Screen Recording consent), so this step cannot fail the job. Linux gets an
 #   Xvfb display with no window manager, so no title bar there.
@@ -114,6 +115,16 @@ jobs:
             pid=$!
             sleep 12
             capture "desktop/$theme.png" || echo "capture failed ($theme)"
+            stop "$pid" || true
+            sleep 2
+            # Again with Preferences open: a dialog in the app's theme rather
+            # than the desktop's, and no taller than the screen - on Linux
+            # the 768px Xvfb screen is shorter than it, so it must scroll
+            # with Ok and Cancel in view.
+            NANOTORRENT_OPEN_DIALOG=preferences $G > "desktop/$theme-preferences.log" 2>&1 &
+            pid=$!
+            sleep 12
+            capture "desktop/$theme-preferences.png" || echo "capture failed ($theme-preferences)"
             stop "$pid" || true
             sleep 2
           done

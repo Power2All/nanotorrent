@@ -1015,6 +1015,17 @@ are in no release yet.
 - Changing the renderer offers to restart. A stop signal - a logout, a service
   manager, Ctrl-C - closes the window the way Quit does; with the web
   interface on, its server used to take the signal and the window carried on.
+- On Linux the dialogs followed the desktop's light or dark setting rather
+  than NanoTorrent's theme: every window has its own copy of Slint's palette,
+  and only the main window's was set. Each dialog now takes the theme from
+  `AppTheme` in `globals.slint`. Off Windows a dialog taller than the screen
+  also ran off it, there being no work-area query; `clamp_to_screen` now
+  falls back to the monitor's height, and `whole_limit` keeps the limit to a
+  height Slint sizes alike whether the window grows or shrinks to it - a
+  fractional one left Preferences a pixel too tall, without Ok and Cancel, and
+  blank after a tab switch.
+- The web interface's folder browser came up empty when the folder it starts
+  in did not exist; it now starts at the nearest one that does.
 - The web interface remembers a login that just passed, so the browser's
   Basic auth no longer costs a full Argon2 hash on every request, and its file
   tree comes from the same Rust code as the desktop's (`ui::filetree`) rather
