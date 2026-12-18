@@ -1496,6 +1496,7 @@ where
     T: slint::ComponentHandle + 'static,
     for<'a> L<'a>: slint::Global<'a, T>,
     for<'a> Screen<'a>: slint::Global<'a, T>,
+    for<'a> AppTheme<'a>: slint::Global<'a, T>,
 {
     // Globals are per top-level component, not per process: every dialog gets
     // its own copy of L, and an unwired one returns "" - which showed up as a
@@ -4596,19 +4597,54 @@ where
         // the two are routinely different heights, and asking the wrong one is
         // how a dialog ends up taller than the screen showing it.
         let at = window.window().position();
-        let Some(physical) = crate::core::utils::work_area_height_at(at.x, at.y) else {
-            return; // not wired up on this platform - leave it unclamped
+        // Off Windows there is no work-area query: the whole monitor, less a
+        // panel's worth. Without it Preferences opened 1277px tall at 140% on
+        // a 1080px screen, and the window manager cut Ok and Cancel off.
+        // ponytail: PANEL is a guess; a taller panel or dock still covers the
+        // bottom of a dialog that wants the whole screen.
+        let (physical, panel) = match crate::core::utils::work_area_height_at(at.x, at.y) {
+            Some(h) => (h, 0.0),
+            None => {
+                use slint::winit_030::WinitWindowAccessor;
+                let monitor = window
+                    .window()
+                    .with_winit_window(|w| w.current_monitor().map(|m| m.size().height as f32))
+                    .flatten();
+                let Some(h) = monitor else {
+                    return; // no monitor to ask - leave it unclamped
+                };
+                const PANEL: f32 = 48.0;
+                (h, PANEL)
+            }
         };
         let scale = window.window().scale_factor();
         if !(scale.is_finite() && scale > 0.0) {
             return;
         }
         const CHROME: f32 = 56.0;
-        let usable = (physical / scale) - CHROME;
+        let usable = whole_limit(physical / scale - CHROME - panel, scale);
         if usable.is_finite() && usable > 200.0 {
             window.global::<Screen>().set_limit(usable);
         }
     });
+}
+
+/// The tallest whole logical height, at most `logical`, that rounds UP to its
+/// physical size at `scale`.
+///
+/// Slint sizes a min == max window two ways: shrinking to round(h * scale),
+/// growing to a whole logical h (`round_up_logical` in its winit backend).
+/// Anything else and the two disagree by a pixel: at 140% on 1080px the limit
+/// was 667.43, the window came out 935px instead of 934, Preferences lost Ok
+/// and Cancel off the bottom, and after a tab switch resized it, it drew
+/// nothing at all.
+fn whole_limit(logical: f32, scale: f32) -> f32 {
+    let sf = f64::from(scale);
+    let mut h = logical.floor();
+    while h > 200.0 && (f64::from(h) * sf).round() < f64::from(h) * sf {
+        h -= 1.0;
+    }
+    h
 }
 
 /// Rebuild the Plugins list from disk.
@@ -4820,6 +4856,8 @@ fn open_preferences(ui: &Rc<Ui>) {
                 apply_language(&window, &u);
                 let theme = theme_id(&u.cfg);
                 modal::theme_title_bar(&window, &theme);
+                // Preferences stays open after Ok, so it switches too.
+                modal::theme_title_bar(&d, &theme);
                 window.set_theme_id(theme.into());
             }
             // Rebuild the librqbit session with the new settings, exactly as
@@ -5587,6 +5625,26 @@ fn sort_rows(rows: &mut [TorrentStatus], column: usize, ascending: bool) {
 mod tests {
     use super::*;
     use crate::bittorrent::torrentstatus::State;
+
+    /// A dialog limit Slint sizes the same way whether the window shrinks to
+    /// it or grows to it - see `whole_limit`.
+    #[test]
+    fn a_dialog_limit_is_a_whole_height_that_rounds_up() {
+        // 1080px at 140% less the margins: 934.4px, which was a 935px window.
+        assert_eq!(whole_limit(667.43, 1.4), 667.0); // 933.8 -> 934
+        // 668 * 1.4 = 935.2 rounds DOWN, so it gives way to 667.
+        assert_eq!(whole_limit(668.0, 1.4), 667.0);
+        assert_eq!(whole_limit(700.5, 1.0), 700.0);
+        assert_eq!(whole_limit(500.9, 2.0), 500.0);
+        for scale in [1.0_f32, 1.25, 1.4, 1.5, 1.75, 2.0, 2.25] {
+            for h in 300..1200 {
+                let limit = whole_limit(h as f32 + 0.37, scale);
+                let target = f64::from(limit) * f64::from(scale);
+                assert_eq!(limit.fract(), 0.0);
+                assert!(target.round() >= target, "{limit} at {scale}");
+            }
+        }
+    }
 
     /// The swatches round to the codes people expect: the darkest red is
     /// #800000, not #7f0000 (the window_screenshots test clicks it).

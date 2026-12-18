@@ -39,7 +39,7 @@ here is drawn by Slint, so it is the same window on Windows, Linux and macOS.
 |  |  |
 | --- | --- |
 | <img src="images/02-main-window-light.webp" alt="The light theme"> | <img src="images/03-details-files.webp" alt="The Files tab"> |
-| **Light theme.** Follows the OS by default, or is pinned in Preferences. The toolbar glyphs are drawn rather than shipped as images, so one set works on both. | **Details ▸ Files.** Per-file size, progress and an include toggle, as a tree for multi-file torrents. Peers and Trackers sit beside it. |
+| **Light theme.** Follows the OS by default, or is pinned in Preferences. The toolbar glyphs are drawn rather than shipped as images, so one set works on both. | **Details ▸ Files.** Per-file size, progress and priority - Maximum, High, Normal or Skip, from a click on the cell or the right-click menu - as a tree for multi-file torrents. Peers and Trackers sit beside it. |
 | <img src="images/04-preferences.webp" alt="Preferences"> | <img src="images/07-web-preferences.webp" alt="The web interface's Preferences drawer"> |
 | **Preferences.** Ten tabs - General, Downloads, Speed, Queue and seeding, Connection, Proxy, Web interface, Plugins, Labels and filters, and Database - applied live on OK: the session is rebuilt rather than requiring a restart. The renderer is the exception and is marked as such. | **The same settings, remotely.** The web interface's drawer is generated from the command line's settings registry, so all three surfaces share one list and one validator. |
 | <img src="images/05-web-interface-dark.webp" alt="The web interface, dark"> | <img src="images/06-web-interface-light.webp" alt="The web interface, light"> |

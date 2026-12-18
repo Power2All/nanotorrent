@@ -17,7 +17,7 @@
 
 use slint::ComponentHandle;
 
-use super::MainWindow;
+use super::{AppTheme, MainWindow};
 
 /// Bring a window to the front and give it focus.
 ///
@@ -79,8 +79,7 @@ fn enable_native(window: &MainWindow, enabled: bool) {
     }
 }
 
-/// The app's theme for winit: `None` follows the system. 0 system, 1 dark, 2 light.
-#[cfg(any(windows, target_os = "macos"))]
+/// The app's theme: 0 system, 1 dark, 2 light.
 static THEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 #[cfg(any(windows, target_os = "macos"))]
@@ -125,11 +124,16 @@ pub fn install_backend() {
 /// bar - and Slint's palette, which follows the window's theme - match the
 /// setting rather than System Settings.
 ///
-/// A no-op on Linux: the window manager draws the decorations there, and has
-/// no per-window say in their colour.
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
-pub fn theme_title_bar<T: ComponentHandle>(window: &T, theme_id: &str) {
+/// On Linux the window manager draws the decorations and has no per-window
+/// say in their colour, so only the content is themed - through `AppTheme`,
+/// which a Dialog puts into its palette (globals.slint).
+pub fn theme_title_bar<T>(window: &T, theme_id: &str)
+where
+    T: ComponentHandle,
+    for<'a> AppTheme<'a>: slint::Global<'a, T>,
+{
     remember_theme(theme_id);
+    window.global::<AppTheme>().set_id(theme_id.into());
     #[cfg(any(windows, target_os = "macos"))]
     {
         use slint::winit_030::WinitWindowAccessor;
@@ -138,9 +142,7 @@ pub fn theme_title_bar<T: ComponentHandle>(window: &T, theme_id: &str) {
 }
 
 /// The theme windows created from now on are born in; see `theme_title_bar`.
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
 pub fn remember_theme(theme_id: &str) {
-    #[cfg(any(windows, target_os = "macos"))]
     THEME.store(
         match theme_id {
             "dark" => 1,
@@ -149,6 +151,16 @@ pub fn remember_theme(theme_id: &str) {
         },
         std::sync::atomic::Ordering::Relaxed,
     );
+}
+
+/// The theme last given to `remember_theme`, as its setting string - for a
+/// window opened where the configuration is not to hand (a plugin's).
+pub fn remembered_theme() -> &'static str {
+    match THEME.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => "dark",
+        2 => "light",
+        _ => "system",
+    }
 }
 
 /// Minimise a window that was just shown. Slint creates the native window

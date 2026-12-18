@@ -245,8 +245,8 @@ pub fn on_a_monitor(_x: i32, _y: i32) -> bool {
     true
 }
 
-/// No equivalent wired up off Windows yet: the dialogs simply size to their
-/// content there, which is what they did before the clamp existed.
+/// No work-area query off Windows: `clamp_to_screen` falls back to the
+/// monitor's height there.
 #[cfg(not(windows))]
 pub fn work_area_height_at(_x: i32, _y: i32) -> Option<f32> {
     None

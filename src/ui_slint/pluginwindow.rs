@@ -152,6 +152,7 @@ pub fn open(name: &str) {
         // forward, not silently do nothing because it is already up.
         window.window().set_minimized(false);
         // Same treatment every other window gets.
+        super::modal::theme_title_bar(window, super::modal::remembered_theme());
         super::clamp_to_screen(window);
         true
     });

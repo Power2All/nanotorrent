@@ -48,9 +48,27 @@ export global Repaint {
     in-out property <float> scale;
 }
 
+// The theme setting - "system", "light" or "dark" - set on every window by
+// `theme_title_bar` in modal.rs. Each Dialog puts it into its own Palette:
+// globals are per window, so the main window setting its palette (app.slint,
+// `changed theme-id`) reaches no dialog. Windows and macOS hand the theme on
+// through the native window anyway; on Linux nothing did, and every dialog
+// came up in the desktop's light or dark instead of NanoTorrent's.
+export global AppTheme {
+    in property <string> id: "system";
+}
+
 export component Dialog inherits Window {
     icon: @image-url("../../res/app-256.png");
     background: Palette.background;
+    private property <string> theme: AppTheme.id;
+    init => { root.apply-theme(); }
+    changed theme => { root.apply-theme(); }
+    function apply-theme() {
+        Palette.color-scheme = root.theme == "dark" ? ColorScheme.dark
+            : root.theme == "light" ? ColorScheme.light
+            : ColorScheme.unknown;
+    }
     // See Repaint. A 1/255 black wash is below what a screen shows, and a
     // Rectangle takes no input; as MainWindow's repaint-all.
     Rectangle {
