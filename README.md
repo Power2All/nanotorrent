@@ -1027,8 +1027,9 @@ are in no release yet.
   too tall, without Ok and Cancel, and blank after a tab switch.
 - A dialog as tall as the screen allowed could still end under the taskbar
   or the Dock, because the system opens it lower down - Windows cascades it
-  below its owner. `clamp_to_screen` now moves such a dialog up until its
-  bottom is on the screen.
+  below and to the right of its owner, which on a 1024px screen also put the
+  900px Preferences past the right edge. `clamp_to_screen` now moves such a
+  dialog up and left until all of it is on the screen.
 - The web interface's folder browser came up empty when the folder it starts
   in did not exist; it now starts at the nearest one that does.
 - The web interface remembers a login that just passed, so the browser's

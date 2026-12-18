@@ -194,16 +194,17 @@ pub fn free_space_percent(path: &Path) -> Option<f64> {
     (total > 0).then(|| free as f64 * 100.0 / total as f64)
 }
 
-/// The work area of the monitor nearest `(x, y)` - its top and bottom edge,
-/// in PHYSICAL pixels on the virtual screen - or `None` when it cannot be
-/// determined.
+/// The work area of the monitor nearest `(x, y)` - its left, top, right and
+/// bottom edge, in PHYSICAL pixels on the virtual screen - or `None` when it
+/// cannot be determined.
 ///
 /// Work area, not screen: it excludes the taskbar, which is exactly the space
 /// a window may actually occupy. Edges rather than a height, because a
-/// dialog does not open at the top of it: Windows cascades it below its owner,
-/// and one as tall as the work area then ends under the taskbar.
+/// dialog does not open at the corner of it: Windows cascades it below and to
+/// the right of its owner, and one as tall as the work area then ends under
+/// the taskbar.
 #[cfg(windows)]
-pub fn work_area_at(x: i32, y: i32) -> Option<(i32, i32)> {
+pub fn work_area_at(x: i32, y: i32) -> Option<(i32, i32, i32, i32)> {
     use winapi::um::winuser::{
         GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
     };
@@ -225,7 +226,8 @@ pub fn work_area_at(x: i32, y: i32) -> Option<(i32, i32)> {
     info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
     // SAFETY: cbSize is set, which is the whole contract of this call.
     let ok = unsafe { GetMonitorInfoW(monitor, &mut info) };
-    (ok != 0).then_some((info.rcWork.top, info.rcWork.bottom))
+    let w = info.rcWork;
+    (ok != 0).then_some((w.left, w.top, w.right, w.bottom))
 }
 
 /// Whether any monitor shows the point `(x, y)`, in physical pixels. Off
@@ -389,7 +391,10 @@ mod work_area {
     #[cfg(windows)]
     fn a_far_off_point_still_clamps() {
         let area = super::work_area_at(-100_000, -100_000);
-        assert!(area.is_some_and(|(top, bottom)| bottom - top > 200), "got {area:?}");
+        assert!(
+            area.is_some_and(|(l, t, r, b)| r - l > 200 && b - t > 200),
+            "got {area:?}"
+        );
     }
 }
 

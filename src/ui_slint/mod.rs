@@ -4617,13 +4617,14 @@ where
                 .window()
                 .with_winit_window(|w| {
                     w.current_monitor().map(|m| {
-                        let top = m.position().y;
-                        (top, top + m.size().height as i32 - (PANEL * scale) as i32)
+                        let (at, size) = (m.position(), m.size());
+                        let bottom = at.y + size.height as i32 - (PANEL * scale) as i32;
+                        (at.x, at.y, at.x + size.width as i32, bottom)
                     })
                 })
                 .flatten()
         };
-        let Some((top, bottom)) = area else {
+        let Some((left, top, right, bottom)) = area else {
             return; // nothing to ask - leave it unclamped
         };
 
@@ -4635,25 +4636,32 @@ where
         window.global::<Screen>().set_limit(usable);
 
         // Then all of it on the screen. The system opens a dialog where it
-        // likes - Windows cascades it below its owner, macOS below the menu
-        // bar - so one as tall as the usable area ended under the taskbar or
-        // the Dock, Ok and Cancel with it. Moved up just far enough. A
-        // Wayland compositor ignores this, and places windows itself.
-        let client = (window.window().size().height as f32 / scale).min(usable);
-        let outer = ((client + CHROME) * scale).ceil() as i32;
-        if at.y + outer > bottom {
-            let y = (bottom - outer).max(top);
-            window.window().set_position(slint::PhysicalPosition::new(at.x, y));
+        // likes - Windows cascades it below and to the right of its owner,
+        // macOS below the menu bar - so one as tall as the usable area ended
+        // under the taskbar or the Dock, and on a 1024px screen the 900px
+        // Preferences ran off the right edge; Ok and Cancel went with both.
+        // Moved up and left just far enough. A Wayland compositor ignores
+        // this, and places windows itself.
+        // Both borders together, which the client size leaves out.
+        const EDGES: f32 = 16.0;
+        let size = window.window().size();
+        let height = (size.height as f32 / scale).min(usable);
+        let outer_h = ((height + CHROME) * scale).ceil() as i32;
+        let outer_w = (size.width as f32 + EDGES * scale).ceil() as i32;
+        let x = if at.x + outer_w > right { (right - outer_w).max(left) } else { at.x };
+        let y = if at.y + outer_h > bottom { (bottom - outer_h).max(top) } else { at.y };
+        if (x, y) != (at.x, at.y) {
+            window.window().set_position(slint::PhysicalPosition::new(x, y));
         }
     });
 }
 
 /// The usable part of the screen showing `(x, y)` - without the menu bar and
-/// the Dock - as its top and bottom edge in the physical pixels winit places
-/// windows in: AppKit's points flipped against the main display, times
-/// `scale`, which is how winit converts a window's frame.
+/// the Dock - as its left, top, right and bottom edge in the physical pixels
+/// winit places windows in: AppKit's points flipped against the main display,
+/// times `scale`, which is how winit converts a window's frame.
 #[cfg(target_os = "macos")]
-fn mac_work_area(x: i32, y: i32, scale: f32) -> Option<(i32, i32)> {
+fn mac_work_area(x: i32, y: i32, scale: f32) -> Option<(i32, i32, i32, i32)> {
     use objc2_app_kit::NSScreen;
     use objc2_foundation::NSRect;
 
@@ -4675,8 +4683,11 @@ fn mac_work_area(x: i32, y: i32, scale: f32) -> Option<(i32, i32)> {
             px >= frame.origin.x && px < frame.origin.x + frame.size.width && py >= top && py < bottom
         })
         .unwrap_or_else(|| screens.objectAtIndex(0));
-    let (top, bottom) = flip(on.visibleFrame());
-    Some(((top * s).round() as i32, (bottom * s).round() as i32))
+    let visible = on.visibleFrame();
+    let (top, bottom) = flip(visible);
+    let (left, right) = (visible.origin.x, visible.origin.x + visible.size.width);
+    let px = |v: f64| (v * s).round() as i32;
+    Some((px(left), px(top), px(right), px(bottom)))
 }
 
 /// The tallest whole logical height, at most `logical`, that rounds UP to its
