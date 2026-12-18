@@ -30,13 +30,13 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Phiên bản 0.4.9
 
-- Mới: hộp thoại “Thêm file torrent” có thể đưa torrent lên đầu hàng đợi hoặc dừng nó ngay khi nhận được siêu dữ liệu hay khi kiểm tra xong tệp, và hiển thị dung lượng trống trên ổ đĩa lưu torrent.
-- Mới: “Đổi tên” trong menu chuột phải đặt cho torrent một tên riêng, và có thể đổi tên thư mục chứa tệp cho khớp.
-- Mới: tùy chọn hiển thị tốc độ tải xuống và tải lên trên thanh tiêu đề, và cửa sổ giờ mở ra đúng kích thước và vị trí như lúc đóng.
-- Mới: “Thêm liên kết magnet” tự điền khi trong bộ nhớ tạm có liên kết magnet.
-- Sửa lỗi: với giao diện tối, thanh tiêu đề của cửa sổ giờ cũng tối.
-- Bảo mật: API web tương thích qBittorrent giờ tính cả các lần đăng nhập gửi cùng lúc vào cơ chế khóa, và xử lý an toàn các tệp tải lên quá lớn cũng như phản hồi của web seed.
-- Cập nhật: công cụ tải xuống và mọi thành phần khác. Các peer có kết nối đến từng phần, thường gặp khi ở sau proxy, giờ đã kết nối được.
+- Mới: torrent được tô màu theo trạng thái – xanh lá khi đang tải xuống, xanh dương khi đang seed, xám khi đã dừng, tím khi đã hoàn tất – kèm biểu tượng tương ứng trước tên. Có thể đổi màu trong “Cài đặt” và tắt tô màu chữ.
+- Mới: tùy chọn thêm .!nT vào tên các tệp đang tải xuống, cho đến khi tải xong.
+- Mới: có thể đặt mức độ ưu tiên của từng tệp trong hộp thoại “Thêm file torrent”, trước khi thêm torrent.
+- Mới: cột “Đã tải” và “Đã tải lên” trong danh sách torrent, và có thể di chuyển cột bằng cách kéo tiêu đề cột hoặc từ menu chuột phải của tiêu đề.
+- Sửa lỗi: tốc độ trên thanh tiêu đề giờ khớp với tốc độ của chính các torrent, và tên torrent đang chọn không còn đổi màu.
+- Cải tiến: hoạt động tốt hơn với các ứng dụng BitTorrent khác – liên kết magnet chỉ dành cho v2 giờ đã tải xuống được, và các ứng dụng dựa trên libtorrent có thể tải xong torrent v2 từ NanoTorrent.
+- Cập nhật: công cụ tải xuống và mọi thành phần khác.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

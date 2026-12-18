@@ -30,13 +30,13 @@ NanoTorrent je prijenos PicoTorrenta Viktora Elofssona na Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verzija 0.4.9
 
-- Novo: prozor za dodavanje torrenta može staviti torrent na vrh reda ili ga zaustaviti čim stignu metapodaci ili se provjere datoteke, a prikazuje i koliko je slobodnog prostora na disku na koji sprema.
-- Novo: Preimenuj u izborniku desnog klika daje torrentu vlastito ime i može u skladu s njim preimenovati mapu u kojoj su njegove datoteke.
-- Novo: opcija za prikaz brzina preuzimanja i slanja u naslovnoj traci, a prozor se sada otvara u veličini i na položaju koje je imao kad je zatvoren.
-- Novo: dodavanje magnet linkova samo se popunjava kad je u međuspremniku magnet link.
-- Ispravci: uz tamnu temu i naslovna traka prozora sada je tamna.
-- Sigurnost: web API kompatibilan s qBittorrentom sada u zaključavanje ubraja i pokušaje prijave poslane svi odjednom te sigurno obrađuje prevelika slanja i odgovore web seedova.
-- Ažurirano: pogon za preuzimanje i sve ostale komponente. Peerevi čija veza stiže u dijelovima, što je često iza proxyja, sada se mogu povezati.
+- Novo: torrenti su obojeni prema stanju – zeleno dok se preuzimaju, plavo dok se dijele, sivo kad su zaustavljeni, ljubičasto kad su gotovi – s odgovarajućim simbolom ispred imena. Boje se mogu promijeniti u Postavkama, a bojanje teksta isključiti.
+- Novo: opcija za dodavanje .!nT imenima datoteka koje se još preuzimaju, dok ne budu dovršene.
+- Novo: prioritet svake datoteke može se postaviti u prozoru Dodaj torrent(e), prije nego što se torrent doda.
+- Novo: stupci Preuzeto i Poslano u popisu torrenata, a stupci se mogu premještati povlačenjem zaglavlja ili iz njegova izbornika desnog klika.
+- Ispravci: brzine u naslovnoj traci sada odgovaraju brzinama samih torrenata, a ime odabranog torrenta više ne mijenja boju.
+- Poboljšano: bolja suradnja s drugim BitTorrent klijentima – magnet linkovi samo za v2 se preuzimaju, a klijenti temeljeni na libtorrentu mogu dovršiti preuzimanje v2 torrenata s NanoTorrenta.
+- Ažurirano: pogon za preuzimanje i sve ostale komponente.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

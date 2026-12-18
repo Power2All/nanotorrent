@@ -30,13 +30,13 @@ NanoTorrent is a Rust port of PicoTorrent by Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Version 0.4.9
 
-- New: the Add dialog can put a torrent at the top of the queue or have it stop once its metadata has arrived or its files are checked, and it shows how much space is free on the disk it saves to.
-- New: Rename in the right-click menu gives a torrent a name of its own, and can rename the folder its files are in to match.
-- New: an option to show the download and upload speeds in the title bar, and the window now opens at the size and position it had when it was closed.
-- New: Add magnet link fills itself in when there is a magnet link on the clipboard.
-- Fixes: with the dark theme, the window's title bar is now dark as well.
-- Security: the qBittorrent-compatible web API now counts login attempts sent all at once towards its lockout, and handles oversized uploads and web seed replies safely.
-- Updated: the download engine and every other component. Peers whose connection arrives in pieces, as is common behind proxies, can now connect.
+- New: torrents are colored by their state - green while downloading, blue while seeding, gray when stopped, purple when finished - with a matching symbol in front of the name. The colors can be changed in Preferences, and the text coloring switched off.
+- New: an option to add .!nT to the names of files that are still downloading, until they are complete.
+- New: each file's priority can be set in the Add torrent(s) dialog, before the torrent is added.
+- New: Downloaded and Uploaded columns in the torrent list, and columns can be moved by dragging a header or from its right-click menu.
+- Fixes: the speeds in the title bar now match the torrents' own, and a selected torrent's name no longer changes color.
+- Improved: works better with other BitTorrent clients - v2-only magnet links download, and libtorrent-based clients can finish downloading v2 torrents from NanoTorrent.
+- Updated: the download engine and every other component.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

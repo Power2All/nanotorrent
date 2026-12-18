@@ -30,13 +30,13 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Útgáfa 0.4.9
 
-- Nýtt: glugginn „Bæta við torrent“ getur sett torrent efst í biðröðina eða stöðvað hann þegar lýsigögnin hafa borist eða skrárnar verið yfirfarnar, og sýnir hve mikið pláss er laust á disknum sem vistað er á.
-- Nýtt: „Endurnefna“ í hægrismellivalmyndinni gefur torrent eigið nafn og getur endurnefnt möppuna með skrám hans til samræmis.
-- Nýtt: valkostur til að sýna niðurhals- og upphleðsluhraða á titilstikunni, og glugginn opnast nú í þeirri stærð og á þeim stað sem hann var þegar honum var lokað.
-- Nýtt: „Bæta við magnet-tenglum“ fyllist sjálfkrafa út þegar magnet-tengill er á klippiborðinu.
-- Lagfæringar: með dökka þemanu er titilstika gluggans nú líka dökk.
-- Öryggi: vef-API sem er samhæft qBittorrent telur nú innskráningartilraunir sem sendar eru allar í einu með í læsingunni, og meðhöndlar of stórar upphleðslur og svör vefsáenda á öruggan hátt.
-- Uppfært: niðurhalsvélin og allir aðrir íhlutir. Jafningjar sem fá tenginguna í bútum, eins og algengt er á bak við proxy, geta nú tengst.
+- Nýtt: torrentar eru litaðir eftir stöðu – grænir í niðurhali, bláir í deilingu, gráir þegar þeir eru stöðvaðir, fjólubláir þegar þeim er lokið – með samsvarandi tákni framan við nafnið. Litunum má breyta í „Kjörstillingar“ og slökkva á litun textans.
+- Nýtt: valkostur til að bæta .!nT við nöfn skráa sem eru enn í niðurhali, þar til þær eru fullgerðar.
+- Nýtt: hægt er að stilla forgang hverrar skrár í glugganum „Bæta við torrentum“ áður en torrentinum er bætt við.
+- Nýtt: dálkarnir „Niðurhalað“ og „Upphalað“ í torrentlistanum, og hægt er að færa dálka með því að draga fyrirsögn eða úr hægrismellivalmynd hennar.
+- Lagfæringar: hraðinn á titilstikunni passar nú við hraða torrentanna sjálfra og nafn valins torrents skiptir ekki lengur um lit.
+- Endurbætt: virkar betur með öðrum BitTorrent-biðlurum – magnet-tenglar sem eru eingöngu v2 sækjast nú, og biðlarar byggðir á libtorrent geta klárað að sækja v2-torrenta frá NanoTorrent.
+- Uppfært: niðurhalsvélin og allir aðrir íhlutir.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

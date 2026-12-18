@@ -30,13 +30,13 @@ Trosiad Rust o PicoTorrent gan Viktor Elofsson yw NanoTorrent.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Fersiwn 0.4.9
 
-- Newydd: gall y deialog “Ychwanegu torrentau” roi torrent ar frig y ciw neu ei stopio unwaith y bydd ei fetadata wedi cyrraedd neu ei ffeiliau wedi’u gwirio, ac mae’n dangos faint o le sy’n rhydd ar y ddisg y mae’n cadw iddi.
-- Newydd: mae “Ailenwi” yn y ddewislen clic-de yn rhoi enw ei hun i dorrent, a gall ailenwi’r ffolder sy’n dal ei ffeiliau i gyd-fynd.
-- Newydd: opsiwn i ddangos y cyflymderau lawrlwytho a lanlwytho yn y bar teitl, ac mae’r ffenestr bellach yn agor ar y maint a’r safle oedd ganddi pan gafodd ei chau.
-- Newydd: mae “Ychwanegu dolenni magnet” yn llenwi ei hun pan fo dolen fagnet ar y clipfwrdd.
-- Atgyweiriadau: gyda’r thema dywyll, mae bar teitl y ffenestr bellach yn dywyll hefyd.
-- Diogelwch: mae’r API gwe sy’n gydnaws â qBittorrent bellach yn cyfrif ymdrechion mewngofnodi a anfonir i gyd ar unwaith tuag at ei gloi allan, ac mae’n trin lanlwythiadau rhy fawr ac atebion hadau gwe yn ddiogel.
-- Wedi’i ddiweddaru: y peiriant lawrlwytho a phob cydran arall. Gall cymheiriaid y mae eu cysylltiad yn cyrraedd yn ddarnau, fel sy’n gyffredin y tu ôl i ddirprwyon, gysylltu bellach.
+- Newydd: mae torrentau’n cael eu lliwio yn ôl eu cyflwr – gwyrdd wrth lawrlwytho, glas wrth hadu, llwyd pan fyddan nhw wedi’u stopio, porffor pan fyddan nhw wedi gorffen – gyda symbol cyfatebol o flaen yr enw. Gellir newid y lliwiau yn “Dewisiadau”, a diffodd lliwio’r testun.
+- Newydd: opsiwn i ychwanegu .!nT at enwau ffeiliau sy’n dal i lawrlwytho, nes eu bod yn gyflawn.
+- Newydd: gellir gosod blaenoriaeth pob ffeil yn y deialog “Ychwanegu torrentau” cyn i’r torrent gael ei ychwanegu.
+- Newydd: colofnau “Lawrlwythwyd” a “Lanlwythwyd” yn y rhestr torrentau, a gellir symud colofnau drwy lusgo pennawd neu o’i ddewislen clic-de.
+- Atgyweiriadau: mae’r cyflymderau yn y bar teitl bellach yn cyfateb i rai’r torrentau eu hunain, ac nid yw enw torrent sydd wedi’i ddewis yn newid lliw mwyach.
+- Wedi’i wella: mae’n gweithio’n well gyda chleientiaid BitTorrent eraill – mae dolenni magnet v2 yn unig yn lawrlwytho, a gall cleientiaid sy’n seiliedig ar libtorrent orffen lawrlwytho torrentau v2 o NanoTorrent.
+- Wedi’i ddiweddaru: y peiriant lawrlwytho a phob cydran arall.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

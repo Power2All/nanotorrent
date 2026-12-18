@@ -30,13 +30,13 @@ NanoTorrent on Rust-käännös Viktor Elofssonin PicoTorrentista.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versio 0.4.9
 
-- Uutta: lisäysikkuna voi asettaa torrentin jonon kärkeen tai pysäyttää sen heti, kun sen metadata on saapunut tai tiedostot on tarkistettu, ja se näyttää, paljonko levyllä, jolle se tallentaa, on vapaata tilaa.
-- Uutta: hiiren oikean painikkeen valikon ”Nimeä uudelleen” antaa torrentille oman nimen ja voi nimetä myös sen tiedostojen kansion vastaavasti.
-- Uutta: asetus, joka näyttää lataus- ja lähetysnopeuden otsikkorivillä, ja ikkuna avautuu nyt siihen kokoon ja kohtaan, jossa se oli suljettaessa.
-- Uutta: ”Lisää magnet-linkki” täyttyy itsestään, kun leikepöydällä on magnet-linkki.
-- Korjaukset: tummalla teemalla myös ikkunan otsikkorivi on nyt tumma.
-- Tietoturva: qBittorrent-yhteensopiva verkko-API laskee nyt lukitukseen myös yhtä aikaa lähetetyt kirjautumisyritykset ja käsittelee liian suuret lähetykset ja verkkojakajien vastaukset turvallisesti.
-- Päivitetty: latausmoottori ja kaikki muut osat. Vertaiset, joiden yhteys saapuu paloina, kuten välityspalvelinten takana on tavallista, voivat nyt muodostaa yhteyden.
+- Uutta: torrentit väritetään tilan mukaan – vihreä latauksen aikana, sininen jakamisen aikana, harmaa pysäytettynä, violetti valmiina – ja nimen edessä on vastaava symboli. Värejä voi muuttaa kohdassa ”Lisäasetukset”, ja tekstin värityksen voi kytkeä pois.
+- Uutta: asetus, joka lisää .!nT vielä latautuvien tiedostojen nimiin, kunnes ne ovat valmiita.
+- Uutta: kunkin tiedoston prioriteetin voi asettaa ”Lisää torrentti” -ikkunassa ennen torrentin lisäämistä.
+- Uutta: ”Ladattu”- ja ”Lähetetty”-sarakkeet torrenttiluettelossa, ja sarakkeita voi siirtää vetämällä otsikkoa tai sen hiiren oikean painikkeen valikosta.
+- Korjaukset: otsikkorivin nopeudet vastaavat nyt torrenttien omia, eikä valitun torrentin nimi enää vaihda väriä.
+- Parannettu: toimii paremmin muiden BitTorrent-asiakasohjelmien kanssa – pelkät v2-magnet-linkit latautuvat, ja libtorrent-pohjaiset ohjelmat voivat ladata v2-torrentit NanoTorrentista loppuun.
+- Päivitetty: latausmoottori ja kaikki muut osat.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

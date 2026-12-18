@@ -30,13 +30,13 @@ NanoTorrent ir Viktora Elofsona PicoTorrent pārnesums uz Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versija 0.4.9
 
-- Jaunums: logs „Pievienot torrentu“ var ielikt torrentu rindas sākumā vai apturēt to, tiklīdz saņemti metadati vai pārbaudīti faili, un rāda, cik vietas ir brīvs diskā, kurā tas tiek saglabāts.
-- Jaunums: labā klikšķa izvēlnes vienums „Pārdēvēt“ dod torrentam savu nosaukumu un var atbilstoši pārdēvēt arī mapi, kurā ir tā faili.
-- Jaunums: iespēja rādīt lejupielādes un augšupielādes ātrumu virsrakstjoslā, un logs tagad atveras tādā izmērā un vietā, kāds tas bija aizverot.
-- Jaunums: „Pievienot magnet saites“ aizpildās pats, ja starpliktuvē ir magnet saite.
-- Labojumi: ar tumšo motīvu arī loga virsrakstjosla tagad ir tumša.
-- Drošība: ar qBittorrent saderīgā tīmekļa API tagad bloķēšanas skaitā ieskaita arī vienlaikus sūtītus pieteikšanās mēģinājumus un droši apstrādā pārāk lielas augšupielādes un tīmekļa avotu atbildes.
-- Atjaunināts: lejupielādes dzinējs un visi pārējie komponenti. Iesaistītie, kuru savienojums pienāk pa daļām, kā bieži notiek aiz starpniekserveriem, tagad var pieslēgties.
+- Jaunums: torrenti tiek iekrāsoti pēc stāvokļa - zaļi lejupielādes laikā, zili izplatīšanas laikā, pelēki, kad apturēti, violeti, kad pabeigti - ar atbilstošu simbolu pirms nosaukuma. Krāsas var mainīt sadaļā „Konfigurācija“, un teksta iekrāsošanu var izslēgt.
+- Jaunums: iespēja pievienot .!nT to failu nosaukumiem, kas vēl tiek lejupielādēti, līdz tie ir pabeigti.
+- Jaunums: katra faila prioritāti var iestatīt logā „Pievienot“, pirms torrents tiek pievienots.
+- Jaunums: torrentu sarakstā kolonnas „Lejupielādēts“ un „Augšupielādēts“, un kolonnas var pārvietot, velkot virsrakstu vai no tā labā klikšķa izvēlnes.
+- Labojumi: ātrumi virsrakstjoslā tagad atbilst pašu torrentu ātrumiem, un atlasītā torrenta nosaukums vairs nemaina krāsu.
+- Uzlabots: labāka sadarbība ar citiem BitTorrent klientiem - magnet saites, kas paredzētas tikai v2, tagad lejupielādējas, un klienti, kuru pamatā ir libtorrent, var pabeigt v2 torrentu lejupielādi no NanoTorrent.
+- Atjaunināts: lejupielādes dzinējs un visi pārējie komponenti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

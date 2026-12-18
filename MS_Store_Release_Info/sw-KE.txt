@@ -30,13 +30,13 @@ NanoTorrent ni toleo la Rust la PicoTorrent ya Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Toleo 0.4.9
 
-- Mpya: kidirisha cha “Ongeza torrent” kinaweza kuweka torrent juu kabisa ya foleni au kuisimamisha mara metadata yake inapowasili au faili zake zinapokaguliwa, na kinaonyesha nafasi huru iliyopo kwenye diski inapohifadhiwa.
-- Mpya: “Badilisha jina” kwenye menyu ya kubofya kulia huipa torrent jina lake yenyewe, na inaweza kubadilisha jina la folda ya faili zake ili zilingane.
-- Mpya: chaguo la kuonyesha kasi za kupakua na kupakia kwenye upau wa kichwa, na dirisha sasa hufunguka kwa ukubwa na mahali lilipokuwa lilipofungwa.
-- Mpya: “Ongeza viungo vya magnet” hujijaza chenyewe kunapokuwa na kiungo cha magnet kwenye ubao wa kunakili.
-- Marekebisho: kwa mandhari nyeusi, upau wa kichwa wa dirisha sasa ni mweusi pia.
-- Usalama: API ya wavuti inayooana na qBittorrent sasa inahesabu pia majaribio ya kuingia yanayotumwa kwa pamoja kuelekea kufungiwa, na inashughulikia kwa usalama upakiaji mkubwa kupita kiasi na majibu ya web seed.
-- Imesasishwa: injini ya kupakua na kila kipengele kingine. Wenzako ambao muunganisho wao unafika kwa vipande, kama ilivyo kawaida nyuma ya proksi, sasa wanaweza kuunganishwa.
+- Mpya: torrent hupakwa rangi kulingana na hali yake – kijani inapopakua, buluu inaposambaza, kijivu inaposimamishwa, zambarau inapokamilika – pamoja na alama inayolingana mbele ya jina. Rangi zinaweza kubadilishwa katika “Mapendeleo”, na upakaji rangi wa maandishi unaweza kuzimwa.
+- Mpya: chaguo la kuongeza .!nT kwenye majina ya faili ambazo bado zinapakuliwa, hadi zitakapokamilika.
+- Mpya: kipaumbele cha kila faili kinaweza kuwekwa katika kidirisha cha “Ongeza torrent”, kabla torrent haijaongezwa.
+- Mpya: safu wima za “Imepakuliwa” na “Imepakiwa” kwenye orodha ya torrent, na safu wima zinaweza kuhamishwa kwa kuburuta kichwa chake au kupitia menyu yake ya kubofya kulia.
+- Marekebisho: kasi kwenye upau wa kichwa sasa zinalingana na zile za torrent zenyewe, na jina la torrent iliyochaguliwa halibadilishi rangi tena.
+- Imeboreshwa: inafanya kazi vizuri zaidi na programu nyingine za BitTorrent – viungo vya magnet vya v2 pekee vinapakuliwa, na programu zinazotegemea libtorrent zinaweza kukamilisha kupakua torrent za v2 kutoka NanoTorrent.
+- Imesasishwa: injini ya kupakua na kila kipengele kingine.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

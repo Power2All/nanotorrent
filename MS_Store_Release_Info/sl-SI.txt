@@ -30,13 +30,13 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Različica 0.4.9
 
-- Novo: okno »Dodaj torrente« lahko torrent postavi na začetek vrste ali ga ustavi, ko prispejo njegovi metapodatki ali so datoteke preverjene, in pokaže, koliko prostora je prostega na disku, kamor se shranjuje.
-- Novo: »Preimenuj« v priročnem meniju da torrentu lastno ime in lahko temu primerno preimenuje tudi mapo z njegovimi datotekami.
-- Novo: možnost prikaza hitrosti prejemanja in pošiljanja v naslovni vrstici, okno pa se zdaj odpre v velikosti in na položaju, ki ju je imelo ob zaprtju.
-- Novo: »Dodaj magnetne povezave« se izpolni samo, ko je v odložišču magnetna povezava.
-- Popravki: pri temni temi je zdaj temna tudi naslovna vrstica okna.
-- Varnost: spletni API, združljiv s qBittorrentom, zdaj v zaklep šteje tudi poskuse prijave, poslane hkrati, in varno obravnava prevelika nalaganja ter odgovore spletnih sejalcev.
-- Posodobljeno: pogon za prenos in vse druge komponente. Zdaj se lahko povežejo soležniki, katerih povezava prispe po delih, kar je za posredniki pogosto.
+- Novo: torrenti so obarvani glede na stanje – zeleno med prejemanjem, modro med sejanjem, sivo, ko so ustavljeni, vijolično, ko so končani – pred imenom pa je ustrezen simbol. Barve lahko spremenite v oknu »Nastavitve«, barvanje besedila pa izklopite.
+- Novo: možnost, da se imenom datotek, ki se še prenašajo, doda .!nT, dokler niso dokončane.
+- Novo: prednost vsake datoteke lahko nastavite v oknu »Dodaj torrente«, še preden je torrent dodan.
+- Novo: stolpca »Preneseno« in »Poslano« na seznamu torrentov, stolpce pa lahko premikate tako, da povlečete glavo stolpca ali prek njenega priročnega menija.
+- Popravki: hitrosti v naslovni vrstici se zdaj ujemajo s hitrostmi samih torrentov, ime izbranega torrenta pa ne spreminja več barve.
+- Izboljšano: boljše sodelovanje z drugimi odjemalci BitTorrent – magnetne povezave samo za v2 se prenesejo, odjemalci, ki temeljijo na libtorrent, pa lahko dokončajo prenos torrentov v2 iz NanoTorrent.
+- Posodobljeno: pogon za prenos in vse druge komponente.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

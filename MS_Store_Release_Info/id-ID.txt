@@ -30,13 +30,13 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versi 0.4.9
 
-- Baru: dialog “Tambah torrent” dapat menaruh torrent di paling atas antrean atau menghentikannya begitu metadatanya tiba atau filenya selesai diperiksa, dan menampilkan sisa ruang kosong di disk tempat menyimpan.
-- Baru: “Ganti nama” di menu klik kanan memberi torrent nama sendiri, dan dapat sekaligus mengganti nama folder tempat filenya berada agar sesuai.
-- Baru: opsi untuk menampilkan kecepatan unduh dan unggah di bilah judul, dan jendela kini terbuka dengan ukuran dan posisi seperti saat ditutup.
-- Baru: “Tambah tautan magnet” terisi sendiri jika ada tautan magnet di papan klip.
-- Perbaikan: dengan tema gelap, bilah judul jendela kini juga gelap.
-- Keamanan: API web yang kompatibel dengan qBittorrent kini menghitung percobaan masuk yang dikirim sekaligus ke dalam penguncian, dan menangani unggahan berukuran berlebih serta balasan web seed dengan aman.
-- Diperbarui: mesin unduhan dan semua komponen lainnya. Rekan yang koneksinya datang terpotong-potong, hal yang umum di balik proksi, kini dapat terhubung.
+- Baru: torrent kini diberi warna sesuai statusnya – hijau saat mengunduh, biru saat seeding, abu-abu saat dihentikan, ungu saat selesai – dengan simbol yang sesuai di depan namanya. Warnanya dapat diubah di “Preferensi”, dan pewarnaan teks dapat dimatikan.
+- Baru: opsi untuk menambahkan .!nT ke nama file yang masih diunduh, hingga selesai.
+- Baru: prioritas setiap file dapat diatur di dialog “Tambah torrent”, sebelum torrent ditambahkan.
+- Baru: kolom “Terunduh” dan “Terunggah” di daftar torrent, dan kolom dapat dipindahkan dengan menyeret header atau dari menu klik kanannya.
+- Perbaikan: kecepatan di bilah judul kini sama dengan kecepatan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi berubah warna.
+- Ditingkatkan: bekerja lebih baik dengan klien BitTorrent lain – tautan magnet khusus v2 kini dapat diunduh, dan klien berbasis libtorrent dapat menyelesaikan unduhan torrent v2 dari NanoTorrent.
+- Diperbarui: mesin unduhan dan semua komponen lainnya.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

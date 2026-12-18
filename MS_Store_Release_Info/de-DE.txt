@@ -30,13 +30,13 @@ NanoTorrent ist eine Rust-Portierung von PicoTorrent von Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Version 0.4.9
 
-- Neu: Der Dialog „Torrent(s) hinzufügen“ kann einen Torrent ganz oben in die Warteschlange setzen oder ihn anhalten lassen, sobald seine Metadaten eingetroffen oder seine Dateien geprüft sind, und zeigt, wie viel Platz auf dem Ziel-Datenträger frei ist.
-- Neu: „Umbenennen“ im Kontextmenü gibt einem Torrent einen eigenen Namen und kann den Ordner mit seinen Dateien passend mit umbenennen.
-- Neu: Eine Option zeigt die Download- und Upload-Geschwindigkeit in der Titelleiste an, und das Fenster öffnet sich jetzt in der Größe und an der Position, die es beim Schließen hatte.
-- Neu: „Magnetlink(s) hinzufügen“ füllt sich selbst aus, wenn ein Magnetlink in der Zwischenablage liegt.
-- Fehlerbehebungen: Mit dem dunklen Design ist jetzt auch die Titelleiste des Fensters dunkel.
-- Sicherheit: Die qBittorrent-kompatible Web-API rechnet jetzt auch gleichzeitig gesendete Anmeldeversuche auf ihre Sperre an und verarbeitet übergroße Uploads und Antworten von Webseeds sicher.
-- Aktualisiert: die Download-Engine und alle anderen Komponenten. Peers, deren Verbindung in Teilen ankommt, wie es hinter Proxys üblich ist, können sich jetzt verbinden.
+- Neu: Torrents werden nach ihrem Zustand eingefärbt – grün beim Herunterladen, blau beim Seeden, grau, wenn angehalten, lila, wenn fertig – mit einem passenden Symbol vor dem Namen. Die Farben lassen sich in den „Einstellungen“ ändern, und die Textfärbung kann abgeschaltet werden.
+- Neu: Eine Option hängt .!nT an die Namen von Dateien an, die noch heruntergeladen werden, bis sie vollständig sind.
+- Neu: Die Priorität jeder Datei lässt sich im Dialog „Torrent(s) hinzufügen“ festlegen, bevor der Torrent hinzugefügt wird.
+- Neu: Spalten „Heruntergeladen“ und „Hochgeladen“ in der Torrent-Liste, und Spalten lassen sich durch Ziehen einer Überschrift oder über deren Kontextmenü verschieben.
+- Fehlerbehebungen: Die Geschwindigkeiten in der Titelleiste stimmen jetzt mit denen der Torrents selbst überein, und der Name eines ausgewählten Torrents wechselt nicht mehr die Farbe.
+- Verbessert: Bessere Zusammenarbeit mit anderen BitTorrent-Clients – reine v2-Magnetlinks lassen sich jetzt herunterladen, und libtorrent-basierte Clients können v2-Torrents von NanoTorrent fertig herunterladen.
+- Aktualisiert: die Download-Engine und alle anderen Komponenten.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

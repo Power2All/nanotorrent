@@ -30,13 +30,13 @@ NanoTorrent è un port in Rust di PicoTorrent, di Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versione 0.4.9
 
-- Novità: la finestra «Aggiungi torrent» può mettere un torrent in cima alla coda o fermarlo appena arrivano i metadati o appena i file sono controllati, e mostra quanto spazio è libero sul disco di destinazione.
-- Novità: «Rinomina» nel menu del tasto destro dà a un torrent un nome tutto suo e può rinominare di conseguenza la cartella che ne contiene i file.
-- Novità: un’opzione per mostrare le velocità di download e upload nella barra del titolo, e la finestra ora si apre con la dimensione e la posizione che aveva alla chiusura.
-- Novità: «Aggiungi collegamento magnet» si compila da solo quando negli appunti c’è un link magnet.
-- Correzioni: con il tema scuro, anche la barra del titolo della finestra ora è scura.
-- Sicurezza: l’API web compatibile con qBittorrent ora conta per il blocco anche i tentativi di accesso inviati tutti insieme, e gestisce in modo sicuro i caricamenti troppo grandi e le risposte dei web seed.
-- Aggiornato: il motore di download e tutti gli altri componenti. I peer la cui connessione arriva a pezzi, cosa comune dietro un proxy, ora possono connettersi.
+- Novità: i torrent sono colorati in base allo stato – verde durante il download, blu durante il seeding, grigio quando sono fermi, viola quando sono completati – con un simbolo corrispondente davanti al nome. I colori si possono cambiare in «Impostazioni» e la colorazione del testo si può disattivare.
+- Novità: un’opzione per aggiungere .!nT al nome dei file ancora in download, finché non sono completi.
+- Novità: la priorità di ogni file si può impostare nella finestra «Aggiungi torrent», prima che il torrent venga aggiunto.
+- Novità: colonne «Scaricato» e «Inviato» nell’elenco dei torrent, e le colonne si possono spostare trascinandone l’intestazione o dal suo menu del tasto destro.
+- Correzioni: le velocità nella barra del titolo ora corrispondono a quelle dei torrent stessi, e il nome di un torrent selezionato non cambia più colore.
+- Migliorato: funziona meglio con gli altri client BitTorrent – i link magnet solo v2 vengono scaricati, e i client basati su libtorrent possono completare il download di torrent v2 da NanoTorrent.
+- Aggiornato: il motore di download e tutti gli altri componenti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

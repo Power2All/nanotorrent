@@ -30,13 +30,13 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versija 0.4.9
 
-- Nauja: pridėjimo langas gali įdėti torrentą į eilės viršų arba sustabdyti jį, kai gaunami metaduomenys ar patikrinami failai, ir rodo, kiek laisvos vietos yra diske, į kurį įrašoma.
-- Nauja: dešiniojo spustelėjimo meniu punktas „Pervadinti“ suteikia torrentui savą pavadinimą ir gali atitinkamai pervadinti aplanką, kuriame yra jo failai.
-- Nauja: parinktis rodyti atsiuntimo ir išsiuntimo greitį pavadinimo juostoje, o langas dabar atsidaro tokio dydžio ir toje vietoje, kur buvo uždarytas.
-- Nauja: „Pridėti magnet saitą“ užsipildo pats, kai iškarpinėje yra magnet nuoroda.
-- Pataisymai: su tamsia tema lango pavadinimo juosta dabar irgi tamsi.
-- Sauga: su qBittorrent suderinama saityno API dabar įskaito vienu metu išsiųstus prisijungimo bandymus į blokavimo ribą ir saugiai tvarko per didelius įkėlimus bei žiniatinklio šaltinių atsakymus.
-- Atnaujinta: atsiuntimo variklis ir visi kiti komponentai. Dalyviai, kurių ryšys atkeliauja dalimis, kaip dažnai būna už tarpinių serverių, dabar gali prisijungti.
+- Nauja: torrentai spalvinami pagal būseną - žali, kol atsiunčiami, mėlyni, kol skleidžiami, pilki, kai sustabdyti, violetiniai, kai baigti - su atitinkamu simboliu prieš pavadinimą. Spalvas galima pakeisti skiltyje „Parametrai“, o teksto spalvinimą - išjungti.
+- Nauja: parinktis pridėti .!nT prie dar atsiunčiamų failų pavadinimų, kol jie bus baigti siųsti.
+- Nauja: kiekvieno failo prioritetą galima nustatyti lange „Pridėti torentą (-us)“, prieš pridedant torrentą.
+- Nauja: torrentų sąraše stulpeliai „Parsiųsta“ ir „Išsiųsta“, o stulpelius galima perkelti tempiant antraštę arba per jos dešiniojo spustelėjimo meniu.
+- Pataisymai: greitis pavadinimo juostoje dabar sutampa su pačių torrentų greičiu, o pažymėto torrento pavadinimas nebekeičia spalvos.
+- Patobulinta: geriau veikia su kitomis BitTorrent programomis - magnet nuorodos, skirtos tik v2, dabar atsiunčiamos, o libtorrent pagrįstos programos gali iki galo atsisiųsti v2 torrentus iš NanoTorrent.
+- Atnaujinta: atsiuntimo variklis ir visi kiti komponentai.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

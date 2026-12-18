@@ -30,13 +30,13 @@ NanoTorrent er en Rust-portering af PicoTorrent af Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Version 0.4.9
 
-- Nyt: dialogen »Tilføj torrent(s)« kan sætte en torrent øverst i køen eller få den til at stoppe, når dens metadata er ankommet eller dens filer er kontrolleret, og den viser, hvor meget plads der er ledigt på disken, den gemmer til.
-- Nyt: »Omdøb« i højrekliksmenuen giver en torrent sit eget navn og kan omdøbe mappen med dens filer, så den passer.
-- Nyt: en indstilling, der viser download- og uploadhastighederne i titellinjen, og vinduet åbner nu med den størrelse og placering, det havde, da det blev lukket.
-- Nyt: »Tilføj magnetlinks« udfylder sig selv, når der ligger et magnetlink i udklipsholderen.
-- Rettelser: med det mørke tema er vinduets titellinje nu også mørk.
-- Sikkerhed: den qBittorrent-kompatible web-API tæller nu loginforsøg, der sendes på én gang, med i sin spærring og håndterer for store uploads og svar fra webseeds sikkert.
-- Opdateret: downloadmotoren og alle andre komponenter. Peers, hvis forbindelse ankommer i stykker, som det er almindeligt bag proxyer, kan nu oprette forbindelse.
+- Nyt: torrents farves efter deres tilstand – grøn under download, blå under seeding, grå når de er stoppet, lilla når de er færdige – med et tilsvarende symbol foran navnet. Farverne kan ændres under »Indstillinger«, og farvningen af teksten kan slås fra.
+- Nyt: en indstilling, der tilføjer .!nT til navnene på filer, der stadig downloades, indtil de er færdige.
+- Nyt: hver fils prioritet kan indstilles i dialogen »Tilføj torrent(s)«, før torrenten tilføjes.
+- Nyt: kolonnerne »Downloadet« og »Uploadet« i torrentlisten, og kolonner kan flyttes ved at trække i en overskrift eller fra dens højrekliksmenu.
+- Rettelser: hastighederne i titellinjen svarer nu til torrenternes egne, og navnet på en markeret torrent skifter ikke længere farve.
+- Forbedret: fungerer bedre sammen med andre BitTorrent-klienter – rene v2-magnetlinks downloades nu, og libtorrent-baserede klienter kan downloade v2-torrents fra NanoTorrent færdigt.
+- Opdateret: downloadmotoren og alle andre komponenter.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

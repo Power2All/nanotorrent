@@ -30,13 +30,13 @@ NanoTorrent to port PicoTorrenta autorstwa Viktora Elofssona na język Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Wersja 0.4.9
 
-- Nowość: okno dodawania może umieścić torrent na początku kolejki albo zatrzymać go, gdy tylko dotrą metadane lub pliki zostaną sprawdzone, a także pokazuje, ile miejsca jest wolne na dysku docelowym.
-- Nowość: Zmień nazwę w menu kontekstowym nadaje torrentowi własną nazwę i może odpowiednio zmienić nazwę folderu z jego plikami.
-- Nowość: opcja pokazywania prędkości pobierania i wysyłania na pasku tytułu, a okno otwiera się teraz w rozmiarze i położeniu, jakie miało przy zamknięciu.
-- Nowość: Dodaj magnetlink(i) wypełnia się samo, gdy w schowku jest link magnet.
-- Poprawki: przy ciemnym motywie pasek tytułu okna jest teraz również ciemny.
-- Bezpieczeństwo: API WWW zgodne z qBittorrent wlicza teraz do blokady próby logowania wysłane jednocześnie oraz bezpiecznie obsługuje zbyt duże przesyłane pliki i odpowiedzi web seedów.
-- Zaktualizowano: silnik pobierania i wszystkie pozostałe składniki. Peery, których połączenie dociera w kawałkach, co często zdarza się za serwerami proxy, mogą się teraz połączyć.
+- Nowość: torrenty są kolorowane według stanu - zielone podczas pobierania, niebieskie podczas seedowania, szare po zatrzymaniu, fioletowe po ukończeniu - z pasującym symbolem przed nazwą. Kolory można zmienić w Preferencjach, a kolorowanie tekstu wyłączyć.
+- Nowość: opcja dodawania .!nT do nazw plików, które są jeszcze pobierane, aż do ich ukończenia.
+- Nowość: priorytet każdego pliku można ustawić w oknie Dodaj torrent(y), zanim torrent zostanie dodany.
+- Nowość: kolumny Pobrano i Wysłano na liście torrentów, a kolumny można przenosić, przeciągając nagłówek lub z jego menu kontekstowego.
+- Poprawki: prędkości na pasku tytułu zgadzają się teraz z prędkościami samych torrentów, a nazwa zaznaczonego torrenta nie zmienia już koloru.
+- Ulepszono: lepsza współpraca z innymi klientami BitTorrent - linki magnet tylko dla v2 są teraz pobierane, a klienty oparte na libtorrent mogą do końca pobrać torrenty v2 z NanoTorrent.
+- Zaktualizowano: silnik pobierania i wszystkie pozostałe składniki.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

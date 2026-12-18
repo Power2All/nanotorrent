@@ -30,13 +30,13 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verżjoni 0.4.9
 
-- Ġdid: id-djalogu Żid jista’ jpoġġi torrent fil-bidu tal-kju jew iwaqqfu hekk kif tasal il-metadata tiegħu jew jiġu ċċekkjati l-fajls tiegħu, u juri kemm hemm spazju ħieles fid-diska fejn jissalva.
-- Ġdid: Ibdel l-isem fil-menu tal-klikk lemini jagħti lil torrent isem tiegħu, u jista’ jibdel ukoll l-isem tal-folder tal-fajls tiegħu biex jaqbel.
-- Ġdid: għażla biex jintwerew il-veloċitajiet tad-download u tal-upload fil-bar tat-titlu, u t-tieqa issa tiftaħ bid-daqs u l-pożizzjoni li kellha meta ngħalqet.
-- Ġdid: Żid links magnet jimtela waħdu meta jkun hemm link magnet fil-clipboard.
-- Tiswijiet: bit-tema skura, il-bar tat-titlu tat-tieqa issa jkun skur ukoll.
-- Sigurtà: l-API tal-web kompatibbli ma’ qBittorrent issa tgħodd it-tentattivi ta’ login mibgħuta f’daqqa lejn l-imblukkar, u timmaniġġja b’mod sigur uploads u tweġibiet ta’ web seed kbar wisq.
-- Aġġornat: il-magna tad-download u l-komponenti l-oħra kollha. Peers li l-konnessjoni tagħhom tasal biċċa biċċa, kif jiġri spiss wara proxy, issa jistgħu jikkonnettjaw.
+- Ġdid: it-torrents jieħdu kulur skont l-istat tagħhom - aħdar waqt li jkunu qed jitniżżlu, blu waqt is-seeding, griż meta jkunu mwaqqfa, vjola meta jitlestew - b’simbolu li jaqbel quddiem l-isem. Il-kuluri jistgħu jinbidlu fil-Preferenzi, u t-tlewwin tat-test jista’ jintefa.
+- Ġdid: għażla biex jiżdied .!nT mal-ismijiet tal-fajls li għadhom qed jitniżżlu, sakemm jitlestew.
+- Ġdid: il-prijorità ta’ kull fajl tista’ tiġi ssettjata fid-djalogu Żid torrents, qabel ma jiżdied it-torrent.
+- Ġdid: kolonni Imniżżel u Mtella’ fil-lista tat-torrents, u l-kolonni jistgħu jiċċaqilqu billi tkaxkar l-intestatura jew mill-menu tal-klikk lemini tagħha.
+- Tiswijiet: il-veloċitajiet fil-bar tat-titlu issa jaqblu ma’ dawk tat-torrents infushom, u l-isem ta’ torrent magħżul ma jibqax jibdel il-kulur.
+- Imtejjeb: jaħdem aħjar ma’ klijenti BitTorrent oħra - il-links magnet li huma v2 biss issa jitniżżlu, u klijenti bbażati fuq libtorrent jistgħu jlestu t-tniżżil ta’ torrents v2 minn NanoTorrent.
+- Aġġornat: il-magna tad-download u l-komponenti l-oħra kollha.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

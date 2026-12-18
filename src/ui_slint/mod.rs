@@ -1141,10 +1141,22 @@ fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::
 /// The colour chooser's swatches: 12 hues across, from dark to light down,
 /// then a row of greys.
 fn color_palette() -> Vec<slint::Color> {
-    // HSL at full saturation, by way of the HSV Slint takes.
+    // HSL to RGB, for s = 1. By hand, not via Slint's from_hsva: that
+    // truncates where this rounds, so the darkest red would be #7f0000.
     fn hsl(h: f32, l: f32) -> slint::Color {
-        let v = l + l.min(1.0 - l);
-        slint::Color::from_hsva(h, 2.0 * (1.0 - l / v), v, 1.0)
+        let c = 1.0 - (2.0 * l - 1.0).abs();
+        let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+        let (r, g, b) = match (h / 60.0) as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+        let m = l - c / 2.0;
+        let byte = |v: f32| ((v + m) * 255.0).round() as u8;
+        slint::Color::from_rgb_u8(byte(r), byte(g), byte(b))
     }
     let mut out = Vec::new();
     for l in [0.25, 0.35, 0.45, 0.55, 0.65, 0.78] {
@@ -5575,6 +5587,18 @@ fn sort_rows(rows: &mut [TorrentStatus], column: usize, ascending: bool) {
 mod tests {
     use super::*;
     use crate::bittorrent::torrentstatus::State;
+
+    /// The swatches round to the codes people expect: the darkest red is
+    /// #800000, not #7f0000 (the window_screenshots test clicks it).
+    #[test]
+    fn the_colour_swatches_round() {
+        let p = color_palette();
+        assert_eq!(p.len(), 84);
+        let rgb = |c: slint::Color| (c.red(), c.green(), c.blue());
+        assert_eq!(rgb(p[0]), (128, 0, 0));
+        assert_eq!(rgb(p[4]), (0, 128, 0)); // 120°, l = 0.25
+        assert_eq!(rgb(p[83]), (255, 255, 255));
+    }
 
     /// A saved column order is made whole, and a move lands where asked.
     #[test]

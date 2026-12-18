@@ -30,13 +30,13 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verze 0.4.9
 
-- Novinka: dialog „Přidat torrent(y)“ umí zařadit torrent na začátek fronty nebo ho zastavit, jakmile dorazí jeho metadata či se zkontrolují jeho soubory, a ukazuje, kolik místa je volné na disku, kam ukládá.
-- Novinka: „Přejmenovat“ v kontextové nabídce dá torrentu vlastní název a může podle něj přejmenovat i složku s jeho soubory.
-- Novinka: volba pro zobrazení rychlosti stahování a odesílání v záhlaví okna; okno se nyní otevírá ve velikosti a na pozici, jakou mělo při zavření.
-- Novinka: „Přidat magnet(y)“ se vyplní samo, když je ve schránce magnet odkaz.
-- Opravy: s tmavým motivem je nyní tmavé i záhlaví okna.
-- Zabezpečení: webové API kompatibilní s qBittorrentem nyní do blokování započítává i pokusy o přihlášení odeslané naráz a bezpečně zpracuje příliš velká nahrávání i odpovědi webových seedů.
-- Aktualizováno: stahovací jádro a všechny ostatní součásti. Peeři, jejichž spojení přichází po částech, což je běžné za proxy, se nyní mohou připojit.
+- Novinka: torrenty jsou obarveny podle stavu – zeleně při stahování, modře při seedování, šedě po zastavení, fialově po dokončení – a před názvem mají odpovídající symbol. Barvy lze změnit v „Nastavení“ a obarvení textu vypnout.
+- Novinka: volba přidávat .!nT k názvům souborů, které se ještě stahují, dokud nejsou dokončeny.
+- Novinka: prioritu každého souboru lze nastavit v dialogu „Přidat torrent(y)“ ještě před přidáním torrentu.
+- Novinka: sloupce „Staženo“ a „Odesláno“ v seznamu torrentů; sloupce lze přesouvat přetažením záhlaví nebo z jeho kontextové nabídky.
+- Opravy: rychlosti v záhlaví okna nyní odpovídají rychlostem samotných torrentů a název vybraného torrentu už nemění barvu.
+- Vylepšení: lepší spolupráce s ostatními BitTorrent klienty – magnet odkazy pouze pro v2 se stáhnou a klienti založení na libtorrent mohou dokončit stahování v2 torrentů z NanoTorrentu.
+- Aktualizováno: stahovací jádro a všechny ostatní součásti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

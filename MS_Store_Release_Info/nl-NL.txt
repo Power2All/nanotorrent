@@ -30,13 +30,13 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versie 0.4.9
 
-- Nieuw: het venster Toevoegen kan een torrent bovenaan de wachtrij zetten of laten stoppen zodra de metadata binnen is of de bestanden gecontroleerd zijn, en toont hoeveel ruimte er vrij is op de schijf waarop wordt opgeslagen.
-- Nieuw: Naam wijzigen in het rechtermuisknopmenu geeft een torrent een eigen naam en kan de map met de bestanden ook zo noemen.
-- Nieuw: een optie om de download- en uploadsnelheid in de titelbalk te tonen, en het venster opent nu met de grootte en positie die het had toen het werd gesloten.
-- Nieuw: Magnet link(s) toevoegen vult zich vanzelf in als er een magnetlink op het klembord staat.
-- Opgelost: met het donkere thema is nu ook de titelbalk van het venster donker.
-- Beveiliging: de met qBittorrent compatibele web-API telt inlogpogingen die tegelijk worden verstuurd nu mee voor de blokkering, en verwerkt te grote uploads en antwoorden van webseeds veilig.
-- Bijgewerkt: de downloadengine en alle andere onderdelen. Peers waarvan de verbinding in stukjes binnenkomt, wat achter proxy's vaak gebeurt, kunnen nu verbinden.
+- Nieuw: torrents krijgen een kleur naar hun status - groen tijdens downloaden, blauw tijdens seeden, grijs als ze gestopt zijn, paars als ze klaar zijn - met een bijpassend symbool voor de naam. De kleuren zijn aan te passen in Voorkeuren, en het kleuren van de tekst kan uit.
+- Nieuw: een optie om .!nT toe te voegen aan de namen van bestanden die nog worden gedownload, tot ze compleet zijn.
+- Nieuw: de prioriteit van elk bestand is in te stellen in het venster Torrent(s) toevoegen, voordat de torrent wordt toegevoegd.
+- Nieuw: de kolommen Gedownload en Geüpload in de torrentlijst, en kolommen zijn te verplaatsen door een kolomkop te slepen of via het rechtermuisknopmenu daarvan.
+- Opgelost: de snelheden in de titelbalk komen nu overeen met die van de torrents zelf, en de naam van een geselecteerde torrent verandert niet meer van kleur.
+- Verbeterd: werkt beter samen met andere BitTorrent-clients - magnetlinks voor alleen v2 downloaden nu, en clients op basis van libtorrent kunnen v2-torrents van NanoTorrent volledig downloaden.
+- Bijgewerkt: de downloadengine en alle andere onderdelen.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
