@@ -34,7 +34,7 @@ Fersiwn 0.4.9
 - Newydd: opsiwn i ychwanegu .!nT at enwau ffeiliau sy’n dal i lawrlwytho, nes eu bod yn gyflawn.
 - Newydd: gellir gosod blaenoriaeth pob ffeil yn y deialog “Ychwanegu torrentau” cyn i’r torrent gael ei ychwanegu.
 - Newydd: colofnau “Lawrlwythwyd” a “Lanlwythwyd” yn y rhestr torrentau, a gellir symud colofnau drwy lusgo pennawd neu o’i ddewislen clic-de.
-- Atgyweiriadau: mae’r cyflymderau yn y bar teitl bellach yn cyfateb i rai’r torrentau eu hunain, ac nid yw enw torrent sydd wedi’i ddewis yn newid lliw mwyach.
+- Atgyweiriadau: mae’r cyflymderau yn y bar teitl bellach yn cyfateb i rai’r torrentau eu hunain, ac nid yw enw torrent sydd wedi’i ddewis yn newid lliw mwyach. Mae ffenestri deialog bellach yn agor yn llawn ar y sgrin, hyd yn oed ar raddfa arddangos fawr, yn hytrach nag yn rhannol o dan y bar tasgau neu dros ymyl y sgrin.
 - Wedi’i wella: mae’n gweithio’n well gyda chleientiaid BitTorrent eraill – mae dolenni magnet v2 yn unig yn lawrlwytho, a gall cleientiaid sy’n seiliedig ar libtorrent orffen lawrlwytho torrentau v2 o NanoTorrent.
 - Wedi’i ddiweddaru: y peiriant lawrlwytho a phob cydran arall.
 

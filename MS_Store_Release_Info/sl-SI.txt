@@ -34,7 +34,7 @@ Različica 0.4.9
 - Novo: možnost, da se imenom datotek, ki se še prenašajo, doda .!nT, dokler niso dokončane.
 - Novo: prednost vsake datoteke lahko nastavite v oknu »Dodaj torrente«, še preden je torrent dodan.
 - Novo: stolpca »Preneseno« in »Poslano« na seznamu torrentov, stolpce pa lahko premikate tako, da povlečete glavo stolpca ali prek njenega priročnega menija.
-- Popravki: hitrosti v naslovni vrstici se zdaj ujemajo s hitrostmi samih torrentov, ime izbranega torrenta pa ne spreminja več barve.
+- Popravki: hitrosti v naslovni vrstici se zdaj ujemajo s hitrostmi samih torrentov, ime izbranega torrenta pa ne spreminja več barve. Pogovorna okna se zdaj odprejo v celoti na zaslonu, tudi pri veliki povečavi prikaza, namesto delno pod opravilno vrstico ali čez rob zaslona.
 - Izboljšano: boljše sodelovanje z drugimi odjemalci BitTorrent – magnetne povezave samo za v2 se prenesejo, odjemalci, ki temeljijo na libtorrent, pa lahko dokončajo prenos torrentov v2 iz NanoTorrent.
 - Posodobljeno: pogon za prenos in vse druge komponente.
 

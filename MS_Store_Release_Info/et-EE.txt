@@ -34,7 +34,7 @@ Versioon 0.4.9
 - Uus: valik lisada .!nT veel allalaaditavate failide nimedele, kuni need on valmis.
 - Uus: iga faili prioriteeti saab määrata aknas „Lisa torrent(id)“ enne torrenti lisamist.
 - Uus: veerud „Allalaetud“ ja „Üles laaditud“ torrentide loendis ning veerge saab teisaldada päist lohistades või selle paremklõpsumenüüst.
-- Parandused: tiitliriba kiirused vastavad nüüd torrentide endi kiirustele ning valitud torrenti nimi ei muuda enam värvi.
+- Parandused: tiitliriba kiirused vastavad nüüd torrentide endi kiirustele ning valitud torrenti nimi ei muuda enam värvi. Dialoogid avanevad nüüd täielikult ekraanil, ka suure kuvamõõtkava korral, mitte osaliselt tegumiriba all või ekraani servast väljas.
 - Täiustatud: parem koostöö teiste BitTorrent-klientidega – ainult v2 magnetlingid laaditakse nüüd alla ning libtorrent-põhised kliendid saavad v2-torrentite allalaadimise NanoTorrentist lõpule viia.
 - Uuendatud: allalaadimismootor ja kõik muud komponendid.
 

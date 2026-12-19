@@ -34,7 +34,7 @@ Versie 0.4.9
 - Nieuw: een optie om .!nT toe te voegen aan de namen van bestanden die nog worden gedownload, tot ze compleet zijn.
 - Nieuw: de prioriteit van elk bestand is in te stellen in het venster Torrent(s) toevoegen, voordat de torrent wordt toegevoegd.
 - Nieuw: de kolommen Gedownload en Geüpload in de torrentlijst, en kolommen zijn te verplaatsen door een kolomkop te slepen of via het rechtermuisknopmenu daarvan.
-- Opgelost: de snelheden in de titelbalk komen nu overeen met die van de torrents zelf, en de naam van een geselecteerde torrent verandert niet meer van kleur.
+- Opgelost: de snelheden in de titelbalk komen nu overeen met die van de torrents zelf, en de naam van een geselecteerde torrent verandert niet meer van kleur. Dialoogvensters openen nu volledig op het scherm, ook bij een grote weergaveschaal, in plaats van deels onder de taakbalk of over de schermrand.
 - Verbeterd: werkt beter samen met andere BitTorrent-clients - magnetlinks voor alleen v2 downloaden nu, en clients op basis van libtorrent kunnen v2-torrents van NanoTorrent volledig downloaden.
 - Bijgewerkt: de downloadengine en alle andere onderdelen.
 

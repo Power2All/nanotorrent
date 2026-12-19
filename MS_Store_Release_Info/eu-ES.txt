@@ -34,7 +34,7 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 - Berria: oraindik deskargatzen ari diren fitxategien izenei .!nT gehitzeko aukera, osatu arte.
 - Berria: fitxategi bakoitzaren lehentasuna «Gehitu torrentak» leihoan ezar daiteke, torrenta gehitu aurretik.
 - Berria: «Deskargatuta» eta «Igota» zutabeak torrent-zerrendan, eta zutabeak mugi daitezke goiburua arrastatuz edo haren eskuineko klikaren menutik.
-- Zuzenketak: titulu-barrako abiadurak orain torrenten beraien abiadurekin bat datoz, eta hautatutako torrent baten izenak ez du jada kolorez aldatzen.
+- Zuzenketak: titulu-barrako abiadurak orain torrenten beraien abiadurekin bat datoz, eta hautatutako torrent baten izenak ez du jada kolorez aldatzen. Elkarrizketa-koadroak orain osorik irekitzen dira pantailan, pantaila-eskala handiekin ere, zati bat ataza-barraren azpian edo ertzetik kanpo geratu beharrean.
 - Hobetuta: hobeto dabil beste BitTorrent bezeroekin: v2 soilik diren magnet estekak deskargatzen dira orain, eta libtorrent-en oinarritutako bezeroek NanoTorrent-etik v2 torrentak deskargatzen amaitu dezakete.
 - Eguneratuta: deskarga-motorra eta gainerako osagai guztiak.
 

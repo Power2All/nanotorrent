@@ -34,7 +34,7 @@ Version 0.4.9
 - Nytt: ett alternativ för att lägga till .!nT i namnen på filer som fortfarande laddas ned, tills de är klara.
 - Nytt: varje fils prioritet kan ställas in i dialogrutan ”Lägg till torrent(er)” innan torrenten läggs till.
 - Nytt: kolumnerna ”Nedladdade” och ”Uppladdade” i torrentlistan, och kolumner kan flyttas genom att dra i en rubrik eller via dess högerklicksmeny.
-- Korrigeringar: hastigheterna i namnlisten stämmer nu med torrenternas egna, och namnet på en markerad torrent byter inte längre färg.
+- Korrigeringar: hastigheterna i namnlisten stämmer nu med torrenternas egna, och namnet på en markerad torrent byter inte längre färg. Dialogrutor öppnas nu helt på skärmen, även vid stor skalning, i stället för delvis under aktivitetsfältet eller utanför skärmkanten.
 - Förbättrat: fungerar bättre med andra BitTorrent-klienter – magnetlänkar för enbart v2 laddas ned, och libtorrent-baserade klienter kan slutföra nedladdningen av v2-torrenter från NanoTorrent.
 - Uppdaterat: nedladdningsmotorn och alla andra komponenter.
 

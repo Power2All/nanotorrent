@@ -34,7 +34,7 @@ Sigar 0.4.9
 - Sabo: zaɓi don ƙara .!nT a sunayen fayilolin da ake kan saukewa, har sai sun kammala.
 - Sabo: ana iya saita fifikon kowane fayil a akwatin “Ƙara torrent”, kafin a ƙara torrent ɗin.
 - Sabo: ginshiƙan “An sauke” da “An aika” a jerin torrent, kuma ana iya matsar da ginshiƙai ta jan kanunsu ko daga menu na danna-dama.
-- Gyare-gyare: gudun da ke sandar take yanzu ya yi daidai da na torrent ɗin kansu, kuma sunan torrent da aka zaɓa ba ya sake canza launi.
+- Gyare-gyare: gudun da ke sandar take yanzu ya yi daidai da na torrent ɗin kansu, kuma sunan torrent da aka zaɓa ba ya sake canza launi. Akwatunan tattaunawa yanzu suna buɗewa gaba ɗaya a kan allo, har a manyan sikelin nuni, maimakon wani sashe ya kasance ƙarƙashin taskbar ko wajen gefen allo.
 - An inganta: yana aiki da kyau tare da sauran manhajojin BitTorrent – hanyoyin magnet na v2 kawai suna sauka, kuma manhajojin da suka dogara da libtorrent za su iya kammala saukar da torrent na v2 daga NanoTorrent.
 - An sabunta: injin saukewa da duk sauran sassa.
 

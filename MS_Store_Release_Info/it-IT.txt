@@ -34,7 +34,7 @@ Versione 0.4.9
 - Novità: un’opzione per aggiungere .!nT al nome dei file ancora in download, finché non sono completi.
 - Novità: la priorità di ogni file si può impostare nella finestra «Aggiungi torrent», prima che il torrent venga aggiunto.
 - Novità: colonne «Scaricato» e «Inviato» nell’elenco dei torrent, e le colonne si possono spostare trascinandone l’intestazione o dal suo menu del tasto destro.
-- Correzioni: le velocità nella barra del titolo ora corrispondono a quelle dei torrent stessi, e il nome di un torrent selezionato non cambia più colore.
+- Correzioni: le velocità nella barra del titolo ora corrispondono a quelle dei torrent stessi, e il nome di un torrent selezionato non cambia più colore. Le finestre di dialogo ora si aprono interamente sullo schermo, anche con un ridimensionamento elevato, invece di finire in parte sotto la barra delle applicazioni o oltre il bordo dello schermo.
 - Migliorato: funziona meglio con gli altri client BitTorrent – i link magnet solo v2 vengono scaricati, e i client basati su libtorrent possono completare il download di torrent v2 da NanoTorrent.
 - Aggiornato: il motore di download e tutti gli altri componenti.
 

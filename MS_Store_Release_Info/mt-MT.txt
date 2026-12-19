@@ -34,7 +34,7 @@ Verżjoni 0.4.9
 - Ġdid: għażla biex jiżdied .!nT mal-ismijiet tal-fajls li għadhom qed jitniżżlu, sakemm jitlestew.
 - Ġdid: il-prijorità ta’ kull fajl tista’ tiġi ssettjata fid-djalogu Żid torrents, qabel ma jiżdied it-torrent.
 - Ġdid: kolonni Imniżżel u Mtella’ fil-lista tat-torrents, u l-kolonni jistgħu jiċċaqilqu billi tkaxkar l-intestatura jew mill-menu tal-klikk lemini tagħha.
-- Tiswijiet: il-veloċitajiet fil-bar tat-titlu issa jaqblu ma’ dawk tat-torrents infushom, u l-isem ta’ torrent magħżul ma jibqax jibdel il-kulur.
+- Tiswijiet: il-veloċitajiet fil-bar tat-titlu issa jaqblu ma’ dawk tat-torrents infushom, u l-isem ta’ torrent magħżul ma jibqax jibdel il-kulur. Id-djalogi issa jinfetħu kollha fuq l-iskrin, anki b’skala kbira tal-wiri, minflok parzjalment taħt it-taskbar jew lil hinn mit-tarf tal-iskrin.
 - Imtejjeb: jaħdem aħjar ma’ klijenti BitTorrent oħra - il-links magnet li huma v2 biss issa jitniżżlu, u klijenti bbażati fuq libtorrent jistgħu jlestu t-tniżżil ta’ torrents v2 minn NanoTorrent.
 - Aġġornat: il-magna tad-download u l-komponenti l-oħra kollha.
 

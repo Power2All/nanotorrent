@@ -34,7 +34,7 @@ Weergawe 0.4.9
 - Nuut: 'n opsie om .!nT by die name van lêers te voeg wat nog besig is om af te laai, totdat hulle volledig is.
 - Nuut: elke lêer se prioriteit kan in die venster “Voeg torrent(s) by” gestel word voordat die torrent bygevoeg word.
 - Nuut: die kolomme “Afgelaai” en “Opgelaai” in die torrentlys, en kolomme kan geskuif word deur 'n opskrif te sleep of via sy regskliekkieslys.
-- Regstellings: die spoed in die titelbalk stem nou ooreen met dié van die torrents self, en 'n gekose torrent se naam verander nie meer van kleur nie.
+- Regstellings: die spoed in die titelbalk stem nou ooreen met dié van die torrents self, en 'n gekose torrent se naam verander nie meer van kleur nie. Dialoogvensters maak nou heeltemal op die skerm oop, ook by groot skermskale, in plaas van deels onder die taakbalk of oor die rand van die skerm.
 - Verbeter: werk beter saam met ander BitTorrent-kliënte – magneetskakels wat net v2 is, laai nou af, en kliënte gebaseer op libtorrent kan v2-torrents van NanoTorrent klaar aflaai.
 - Bygewerk: die aflaai-enjin en elke ander komponent.
 

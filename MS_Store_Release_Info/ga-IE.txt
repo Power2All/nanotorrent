@@ -34,7 +34,7 @@ Leagan 0.4.9
 - Nua: rogha chun .!nT a chur le hainmneacha comhad atá fós á n-íoslódáil, go dtí go mbíonn siad críochnaithe.
 - Nua: is féidir tosaíocht gach comhaid a shocrú sa bhosca “Cuir torrentanna leis”, sula gcuirtear an torrent leis.
 - Nua: colúin “Íoslódáilte” agus “Uaslódáilte” i liosta na dtorrentanna, agus is féidir colúin a bhogadh trí cheanntásc a tharraingt nó óna roghchlár deaschliceála.
-- Ceartúcháin: tagann na luasanna sa bharra teidil le luasanna na dtorrentanna féin anois, agus ní athraíonn ainm torrent roghnaithe a dhath a thuilleadh.
+- Ceartúcháin: tagann na luasanna sa bharra teidil le luasanna na dtorrentanna féin anois, agus ní athraíonn ainm torrent roghnaithe a dhath a thuilleadh. Osclaíonn dialóga go hiomlán ar an scáileán anois, fiú ag scálaí taispeána móra, seachas go páirteach faoin mbarra tascanna nó thar imeall an scáileáin.
 - Feabhsaithe: oibríonn sé níos fearr le cliaint BitTorrent eile – íoslódáiltear naisc magnet atá v2 amháin, agus is féidir le cliaint atá bunaithe ar libtorrent íoslódáil torrentanna v2 ó NanoTorrent a chríochnú.
 - Nuashonraithe: an t-inneall íoslódála agus gach comhpháirt eile.
 

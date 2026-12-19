@@ -34,7 +34,7 @@ Versió 0.4.9
 - Novetat: una opció per afegir .!nT al nom dels fitxers que encara s'estan baixant, fins que es completin.
 - Novetat: la prioritat de cada fitxer es pot definir al diàleg «Afegeix torrent(s)», abans d'afegir el torrent.
 - Novetat: columnes «Descarregat» i «Carregat» a la llista de torrents, i les columnes es poden moure arrossegant-ne la capçalera o des del seu menú del botó dret.
-- Correccions: les velocitats de la barra de títol ara coincideixen amb les dels mateixos torrents, i el nom d'un torrent seleccionat ja no canvia de color.
+- Correccions: les velocitats de la barra de títol ara coincideixen amb les dels mateixos torrents, i el nom d'un torrent seleccionat ja no canvia de color. Els diàlegs ara s'obren sencers a la pantalla, també amb escales de visualització grans, en lloc de quedar en part sota la barra de tasques o fora de la vora de la pantalla.
 - Millora: funciona millor amb altres clients BitTorrent: els enllaços magnètics només v2 ja es baixen, i els clients basats en libtorrent poden acabar de baixar torrents v2 des de NanoTorrent.
 - Actualitzat: el motor de baixada i tots els altres components.
 

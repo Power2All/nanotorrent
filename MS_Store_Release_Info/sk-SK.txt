@@ -34,7 +34,7 @@ Verzia 0.4.9
 - Novinka: voľba pridávať .!nT k názvom súborov, ktoré sa ešte sťahujú, kým nie sú dokončené.
 - Novinka: prioritu každého súboru možno nastaviť v okne Pridať torrent(y) ešte pred pridaním torrentu.
 - Novinka: stĺpce Stiahnuté a Odoslané v zozname torrentov; stĺpce sa dajú presúvať ťahaním záhlavia alebo z jeho kontextovej ponuky.
-- Opravy: rýchlosti v záhlaví okna sa teraz zhodujú s rýchlosťami samotných torrentov a názov vybraného torrentu už nemení farbu.
+- Opravy: rýchlosti v záhlaví okna sa teraz zhodujú s rýchlosťami samotných torrentov a názov vybraného torrentu už nemení farbu. Dialógové okná sa teraz otvárajú celé na obrazovke, aj pri veľkej mierke zobrazenia, namiesto toho, aby čiastočne zasahovali pod panel úloh alebo za okraj obrazovky.
 - Vylepšené: lepšia spolupráca s inými BitTorrent klientmi – magnet odkazy len pre v2 sa stiahnu a klienti založení na libtorrent môžu dokončiť sťahovanie v2 torrentov z aplikácie NanoTorrent.
 - Aktualizované: sťahovací engine a všetky ostatné súčasti.
 

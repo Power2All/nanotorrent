@@ -34,7 +34,7 @@ Versija 0.4.9
 - Nauja: parinktis pridėti .!nT prie dar atsiunčiamų failų pavadinimų, kol jie bus baigti siųsti.
 - Nauja: kiekvieno failo prioritetą galima nustatyti lange „Pridėti torentą (-us)“, prieš pridedant torrentą.
 - Nauja: torrentų sąraše stulpeliai „Parsiųsta“ ir „Išsiųsta“, o stulpelius galima perkelti tempiant antraštę arba per jos dešiniojo spustelėjimo meniu.
-- Pataisymai: greitis pavadinimo juostoje dabar sutampa su pačių torrentų greičiu, o pažymėto torrento pavadinimas nebekeičia spalvos.
+- Pataisymai: greitis pavadinimo juostoje dabar sutampa su pačių torrentų greičiu, o pažymėto torrento pavadinimas nebekeičia spalvos. Dialogo langai dabar atsidaro visi ekrane, net ir naudojant didelį ekrano mastelį, o ne iš dalies po užduočių juosta ar už ekrano krašto.
 - Patobulinta: geriau veikia su kitomis BitTorrent programomis - magnet nuorodos, skirtos tik v2, dabar atsiunčiamos, o libtorrent pagrįstos programos gali iki galo atsisiųsti v2 torrentus iš NanoTorrent.
 - Atnaujinta: atsiuntimo variklis ir visi kiti komponentai.
 

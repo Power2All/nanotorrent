@@ -34,7 +34,7 @@ Versi 0.4.9
 - Baharu: pilihan untuk menambah .!nT pada nama fail yang masih dimuat turun, sehingga ia lengkap.
 - Baharu: keutamaan setiap fail boleh ditetapkan dalam dialog Tambah torrent, sebelum torrent ditambah.
 - Baharu: lajur Dimuat turun dan Dimuat naik dalam senarai torrent, dan lajur boleh dialihkan dengan menyeret pengepala atau dari menu klik kanannya.
-- Pembaikan: kelajuan dalam bar tajuk kini sepadan dengan kelajuan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi bertukar warna.
+- Pembaikan: kelajuan dalam bar tajuk kini sepadan dengan kelajuan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi bertukar warna. Dialog kini dibuka sepenuhnya pada skrin, termasuk pada skala paparan yang besar, dan bukan lagi sebahagiannya di bawah bar tugas atau melepasi tepi skrin.
 - Dipertingkat: berfungsi lebih baik dengan klien BitTorrent lain - pautan magnet khusus v2 kini boleh dimuat turun, dan klien berasaskan libtorrent boleh menyelesaikan muat turun torrent v2 daripada NanoTorrent.
 - Dikemas kini: enjin muat turun dan semua komponen lain.
 

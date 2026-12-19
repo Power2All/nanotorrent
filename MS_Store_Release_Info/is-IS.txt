@@ -34,7 +34,7 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 - Nýtt: valkostur til að bæta .!nT við nöfn skráa sem eru enn í niðurhali, þar til þær eru fullgerðar.
 - Nýtt: hægt er að stilla forgang hverrar skrár í glugganum „Bæta við torrentum“ áður en torrentinum er bætt við.
 - Nýtt: dálkarnir „Niðurhalað“ og „Upphalað“ í torrentlistanum, og hægt er að færa dálka með því að draga fyrirsögn eða úr hægrismellivalmynd hennar.
-- Lagfæringar: hraðinn á titilstikunni passar nú við hraða torrentanna sjálfra og nafn valins torrents skiptir ekki lengur um lit.
+- Lagfæringar: hraðinn á titilstikunni passar nú við hraða torrentanna sjálfra og nafn valins torrents skiptir ekki lengur um lit. Svargluggar opnast nú að fullu á skjánum, líka við mikla skölun, í stað þess að lenda að hluta undir verkstikunni eða út fyrir brún skjásins.
 - Endurbætt: virkar betur með öðrum BitTorrent-biðlurum – magnet-tenglar sem eru eingöngu v2 sækjast nú, og biðlarar byggðir á libtorrent geta klárað að sækja v2-torrenta frá NanoTorrent.
 - Uppfært: niðurhalsvélin og allir aðrir íhlutir.
 

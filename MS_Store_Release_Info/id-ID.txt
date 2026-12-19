@@ -34,7 +34,7 @@ Versi 0.4.9
 - Baru: opsi untuk menambahkan .!nT ke nama file yang masih diunduh, hingga selesai.
 - Baru: prioritas setiap file dapat diatur di dialog “Tambah torrent”, sebelum torrent ditambahkan.
 - Baru: kolom “Terunduh” dan “Terunggah” di daftar torrent, dan kolom dapat dipindahkan dengan menyeret header atau dari menu klik kanannya.
-- Perbaikan: kecepatan di bilah judul kini sama dengan kecepatan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi berubah warna.
+- Perbaikan: kecepatan di bilah judul kini sama dengan kecepatan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi berubah warna. Dialog kini terbuka sepenuhnya di layar, juga pada skala tampilan besar, alih-alih sebagian di bawah taskbar atau melewati tepi layar.
 - Ditingkatkan: bekerja lebih baik dengan klien BitTorrent lain – tautan magnet khusus v2 kini dapat diunduh, dan klien berbasis libtorrent dapat menyelesaikan unduhan torrent v2 dari NanoTorrent.
 - Diperbarui: mesin unduhan dan semua komponen lainnya.
 

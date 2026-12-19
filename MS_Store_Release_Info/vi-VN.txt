@@ -34,7 +34,7 @@ Phiên bản 0.4.9
 - Mới: tùy chọn thêm .!nT vào tên các tệp đang tải xuống, cho đến khi tải xong.
 - Mới: có thể đặt mức độ ưu tiên của từng tệp trong hộp thoại “Thêm file torrent”, trước khi thêm torrent.
 - Mới: cột “Đã tải” và “Đã tải lên” trong danh sách torrent, và có thể di chuyển cột bằng cách kéo tiêu đề cột hoặc từ menu chuột phải của tiêu đề.
-- Sửa lỗi: tốc độ trên thanh tiêu đề giờ khớp với tốc độ của chính các torrent, và tên torrent đang chọn không còn đổi màu.
+- Sửa lỗi: tốc độ trên thanh tiêu đề giờ khớp với tốc độ của chính các torrent, và tên torrent đang chọn không còn đổi màu. Các hộp thoại giờ mở trọn vẹn trên màn hình, kể cả ở tỷ lệ hiển thị lớn, thay vì một phần nằm dưới thanh tác vụ hoặc tràn ra ngoài mép màn hình.
 - Cải tiến: hoạt động tốt hơn với các ứng dụng BitTorrent khác – liên kết magnet chỉ dành cho v2 giờ đã tải xuống được, và các ứng dụng dựa trên libtorrent có thể tải xong torrent v2 từ NanoTorrent.
 - Cập nhật: công cụ tải xuống và mọi thành phần khác.
 

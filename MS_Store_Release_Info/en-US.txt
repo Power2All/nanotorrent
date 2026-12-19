@@ -34,7 +34,7 @@ Version 0.4.9
 - New: an option to add .!nT to the names of files that are still downloading, until they are complete.
 - New: each file's priority can be set in the Add torrent(s) dialog, before the torrent is added.
 - New: Downloaded and Uploaded columns in the torrent list, and columns can be moved by dragging a header or from its right-click menu.
-- Fixes: the speeds in the title bar now match the torrents' own, and a selected torrent's name no longer changes color.
+- Fixes: the speeds in the title bar now match the torrents' own, and a selected torrent's name no longer changes color. Dialogs now open fully on the screen, also at large display scales, instead of partly under the taskbar or off its edge.
 - Improved: works better with other BitTorrent clients - v2-only magnet links download, and libtorrent-based clients can finish downloading v2 torrents from NanoTorrent.
 - Updated: the download engine and every other component.
 

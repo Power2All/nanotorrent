@@ -34,7 +34,7 @@ Versiya 0.4.9
 - Yeni: hələ endirilməkdə olan faylların adlarına tamamlanana qədər .!nT əlavə etmək üçün seçim.
 - Yeni: hər faylın prioriteti torrent əlavə edilməzdən əvvəl «Torrent əlavə et» pəncərəsində təyin edilə bilər.
 - Yeni: torrent siyahısında «Endirilib» və «Göndərilib» sütunları; sütunların yerini başlığı sürükləyərək və ya onun sağ klik menyusundan dəyişmək olar.
-- Düzəlişlər: başlıq zolağındakı sürətlər indi torrentlərin öz sürətlərinə uyğundur, seçilmiş torrentin adı isə artıq rəngini dəyişmir.
+- Düzəlişlər: başlıq zolağındakı sürətlər indi torrentlərin öz sürətlərinə uyğundur, seçilmiş torrentin adı isə artıq rəngini dəyişmir. Dialoq pəncərələri indi böyük ekran miqyasında da qismən tapşırıq panelinin altında və ya ekranın kənarından kənarda deyil, tamamilə ekranda açılır.
 - Təkmilləşdirildi: digər BitTorrent klientləri ilə daha yaxşı işləyir — yalnız v2 olan magnet keçidləri endirilir, libtorrent əsaslı klientlər isə NanoTorrent-dən v2 torrentlərinin endirilməsini başa çatdıra bilir.
 - Yeniləndi: endirmə mühərriki və bütün digər komponentlər.
 

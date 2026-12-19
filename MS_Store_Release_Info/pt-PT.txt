@@ -34,7 +34,7 @@ Versão 0.4.9
 - Novidade: uma opção para acrescentar .!nT ao nome dos ficheiros que ainda estão a ser transferidos, até estarem completos.
 - Novidade: a prioridade de cada ficheiro pode ser definida na janela Adicionar torrent(s), antes de o torrent ser adicionado.
 - Novidade: colunas Transferido e Enviado na lista de torrents, e as colunas podem ser movidas arrastando um cabeçalho ou a partir do respetivo menu do botão direito.
-- Correções: as velocidades na barra de título passam a coincidir com as dos próprios torrents, e o nome de um torrent selecionado já não muda de cor.
+- Correções: as velocidades na barra de título passam a coincidir com as dos próprios torrents, e o nome de um torrent selecionado já não muda de cor. As caixas de diálogo passam a abrir inteiras no ecrã, também com escalas de apresentação grandes, em vez de ficarem em parte sob a barra de tarefas ou para lá do limite do ecrã.
 - Melhorado: funciona melhor com outros clientes BitTorrent - as ligações magnet só v2 já são transferidas, e os clientes baseados em libtorrent conseguem concluir a transferência de torrents v2 a partir do NanoTorrent.
 - Atualizado: o motor de transferência e todos os outros componentes.
 

@@ -34,7 +34,7 @@ Versiunea 0.4.9
 - Nou: o opțiune de a adăuga .!nT la numele fișierelor care încă se descarcă, până când sunt complete.
 - Nou: prioritatea fiecărui fișier se poate seta în fereastra Adaugă torrent(e), înainte ca torrentul să fie adăugat.
 - Nou: coloanele Descărcat și Încărcat în lista de torrente, iar coloanele se pot muta trăgând de un antet sau din meniul său de clic dreapta.
-- Remedieri: vitezele din bara de titlu corespund acum cu cele ale torrentelor înseși, iar numele unui torrent selectat nu își mai schimbă culoarea.
+- Remedieri: vitezele din bara de titlu corespund acum cu cele ale torrentelor înseși, iar numele unui torrent selectat nu își mai schimbă culoarea. Casetele de dialog se deschid acum în întregime pe ecran, și la scalări mari ale afișajului, în loc să rămână parțial sub bara de activități sau dincolo de marginea ecranului.
 - Îmbunătățit: funcționează mai bine cu alți clienți BitTorrent - linkurile magnet doar v2 se descarcă acum, iar clienții bazați pe libtorrent pot termina descărcarea torrentelor v2 de la NanoTorrent.
 - Actualizat: motorul de descărcare și toate celelalte componente.
 

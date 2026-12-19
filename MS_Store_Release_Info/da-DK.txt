@@ -34,7 +34,7 @@ Version 0.4.9
 - Nyt: en indstilling, der tilføjer .!nT til navnene på filer, der stadig downloades, indtil de er færdige.
 - Nyt: hver fils prioritet kan indstilles i dialogen »Tilføj torrent(s)«, før torrenten tilføjes.
 - Nyt: kolonnerne »Downloadet« og »Uploadet« i torrentlisten, og kolonner kan flyttes ved at trække i en overskrift eller fra dens højrekliksmenu.
-- Rettelser: hastighederne i titellinjen svarer nu til torrenternes egne, og navnet på en markeret torrent skifter ikke længere farve.
+- Rettelser: hastighederne i titellinjen svarer nu til torrenternes egne, og navnet på en markeret torrent skifter ikke længere farve. Dialogbokse åbner nu helt på skærmen, også ved stor skærmskalering, i stedet for delvis under proceslinjen eller ud over skærmkanten.
 - Forbedret: fungerer bedre sammen med andre BitTorrent-klienter – rene v2-magnetlinks downloades nu, og libtorrent-baserede klienter kan downloade v2-torrents fra NanoTorrent færdigt.
 - Opdateret: downloadmotoren og alle andre komponenter.
 

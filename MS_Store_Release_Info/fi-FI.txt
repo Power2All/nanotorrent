@@ -34,7 +34,7 @@ Versio 0.4.9
 - Uutta: asetus, joka lisää .!nT vielä latautuvien tiedostojen nimiin, kunnes ne ovat valmiita.
 - Uutta: kunkin tiedoston prioriteetin voi asettaa ”Lisää torrentti” -ikkunassa ennen torrentin lisäämistä.
 - Uutta: ”Ladattu”- ja ”Lähetetty”-sarakkeet torrenttiluettelossa, ja sarakkeita voi siirtää vetämällä otsikkoa tai sen hiiren oikean painikkeen valikosta.
-- Korjaukset: otsikkorivin nopeudet vastaavat nyt torrenttien omia, eikä valitun torrentin nimi enää vaihda väriä.
+- Korjaukset: otsikkorivin nopeudet vastaavat nyt torrenttien omia, eikä valitun torrentin nimi enää vaihda väriä. Valintaikkunat avautuvat nyt kokonaan näytölle myös suurella näytön skaalauksella, eivätkä osittain tehtäväpalkin alle tai näytön reunan yli.
 - Parannettu: toimii paremmin muiden BitTorrent-asiakasohjelmien kanssa – pelkät v2-magnet-linkit latautuvat, ja libtorrent-pohjaiset ohjelmat voivat ladata v2-torrentit NanoTorrentista loppuun.
 - Päivitetty: latausmoottori ja kaikki muut osat.
 

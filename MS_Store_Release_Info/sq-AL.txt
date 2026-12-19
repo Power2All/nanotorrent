@@ -34,7 +34,7 @@ Versioni 0.4.9
 - E re: një opsion për t'u shtuar .!nT emrave të skedarëve që ende po shkarkohen, derisa të përfundojnë.
 - E re: përparësia e çdo skedari mund të caktohet te dritarja «Shto torrente», para se të shtohet torrenti.
 - E re: kolonat «Shkarkuar» dhe «Dërguar» në listën e torrenteve, dhe kolonat mund të zhvendosen duke tërhequr kokën e kolonës ose nga menyja e saj e klikimit të djathtë.
-- Rregullime: shpejtësitë në shiritin e titullit tani përputhen me ato të vetë torrenteve, dhe emri i një torrenti të përzgjedhur nuk ndryshon më ngjyrë.
+- Rregullime: shpejtësitë në shiritin e titullit tani përputhen me ato të vetë torrenteve, dhe emri i një torrenti të përzgjedhur nuk ndryshon më ngjyrë. Dritaret e dialogut tani hapen plotësisht në ekran, edhe me shkallëzim të madh të ekranit, në vend që të dalin pjesërisht nën shiritin e detyrave ose përtej skajit të ekranit.
 - Përmirësuar: punon më mirë me klientët e tjerë BitTorrent – lidhjet magnet vetëm për v2 shkarkohen, dhe klientët e bazuar në libtorrent mund të përfundojnë shkarkimin e torrenteve v2 nga NanoTorrent.
 - Përditësuar: motori i shkarkimit dhe çdo komponent tjetër.
 

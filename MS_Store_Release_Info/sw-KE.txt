@@ -34,7 +34,7 @@ Toleo 0.4.9
 - Mpya: chaguo la kuongeza .!nT kwenye majina ya faili ambazo bado zinapakuliwa, hadi zitakapokamilika.
 - Mpya: kipaumbele cha kila faili kinaweza kuwekwa katika kidirisha cha “Ongeza torrent”, kabla torrent haijaongezwa.
 - Mpya: safu wima za “Imepakuliwa” na “Imepakiwa” kwenye orodha ya torrent, na safu wima zinaweza kuhamishwa kwa kuburuta kichwa chake au kupitia menyu yake ya kubofya kulia.
-- Marekebisho: kasi kwenye upau wa kichwa sasa zinalingana na zile za torrent zenyewe, na jina la torrent iliyochaguliwa halibadilishi rangi tena.
+- Marekebisho: kasi kwenye upau wa kichwa sasa zinalingana na zile za torrent zenyewe, na jina la torrent iliyochaguliwa halibadilishi rangi tena. Visanduku vya mazungumzo sasa vinafunguka kikamilifu kwenye skrini, hata kwenye vipimo vikubwa vya onyesho, badala ya kwa sehemu chini ya upau wa kazi au nje ya ukingo wa skrini.
 - Imeboreshwa: inafanya kazi vizuri zaidi na programu nyingine za BitTorrent – viungo vya magnet vya v2 pekee vinapakuliwa, na programu zinazotegemea libtorrent zinaweza kukamilisha kupakua torrent za v2 kutoka NanoTorrent.
 - Imesasishwa: injini ya kupakua na kila kipengele kingine.
 

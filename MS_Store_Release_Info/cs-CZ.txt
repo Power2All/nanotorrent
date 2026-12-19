@@ -34,7 +34,7 @@ Verze 0.4.9
 - Novinka: volba přidávat .!nT k názvům souborů, které se ještě stahují, dokud nejsou dokončeny.
 - Novinka: prioritu každého souboru lze nastavit v dialogu „Přidat torrent(y)“ ještě před přidáním torrentu.
 - Novinka: sloupce „Staženo“ a „Odesláno“ v seznamu torrentů; sloupce lze přesouvat přetažením záhlaví nebo z jeho kontextové nabídky.
-- Opravy: rychlosti v záhlaví okna nyní odpovídají rychlostem samotných torrentů a název vybraného torrentu už nemění barvu.
+- Opravy: rychlosti v záhlaví okna nyní odpovídají rychlostem samotných torrentů a název vybraného torrentu už nemění barvu. Dialogová okna se nyní otevírají celá na obrazovce, i při velkém měřítku zobrazení, místo aby částečně zasahovala pod hlavní panel nebo za okraj obrazovky.
 - Vylepšení: lepší spolupráce s ostatními BitTorrent klienty – magnet odkazy pouze pro v2 se stáhnou a klienti založení na libtorrent mohou dokončit stahování v2 torrentů z NanoTorrentu.
 - Aktualizováno: stahovací jádro a všechny ostatní součásti.
 

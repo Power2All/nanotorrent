@@ -34,7 +34,7 @@ Version 0.4.9
 - Neu: Eine Option hängt .!nT an die Namen von Dateien an, die noch heruntergeladen werden, bis sie vollständig sind.
 - Neu: Die Priorität jeder Datei lässt sich im Dialog „Torrent(s) hinzufügen“ festlegen, bevor der Torrent hinzugefügt wird.
 - Neu: Spalten „Heruntergeladen“ und „Hochgeladen“ in der Torrent-Liste, und Spalten lassen sich durch Ziehen einer Überschrift oder über deren Kontextmenü verschieben.
-- Fehlerbehebungen: Die Geschwindigkeiten in der Titelleiste stimmen jetzt mit denen der Torrents selbst überein, und der Name eines ausgewählten Torrents wechselt nicht mehr die Farbe.
+- Fehlerbehebungen: Die Geschwindigkeiten in der Titelleiste stimmen jetzt mit denen der Torrents selbst überein, und der Name eines ausgewählten Torrents wechselt nicht mehr die Farbe. Dialoge öffnen sich jetzt vollständig auf dem Bildschirm, auch bei großer Anzeigeskalierung, statt teilweise unter der Taskleiste oder über den Bildschirmrand hinaus.
 - Verbessert: Bessere Zusammenarbeit mit anderen BitTorrent-Clients – reine v2-Magnetlinks lassen sich jetzt herunterladen, und libtorrent-basierte Clients können v2-Torrents von NanoTorrent fertig herunterladen.
 - Aktualisiert: die Download-Engine und alle anderen Komponenten.
 

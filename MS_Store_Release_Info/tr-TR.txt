@@ -34,7 +34,7 @@ Sürüm 0.4.9
 - Yeni: hâlâ inmekte olan dosyaların adlarına, tamamlanana kadar .!nT ekleme seçeneği.
 - Yeni: her dosyanın önceliği, torrent eklenmeden önce “Torrent(ler) ekle” penceresinde ayarlanabilir.
 - Yeni: torrent listesinde “İndirilmiş” ve “Yüklenmiş” sütunları; sütunlar başlık sürüklenerek veya başlığın sağ tık menüsünden taşınabilir.
-- Düzeltmeler: başlık çubuğundaki hızlar artık torrentlerin kendi hızlarıyla aynı ve seçili bir torrentin adı artık renk değiştirmiyor.
+- Düzeltmeler: başlık çubuğundaki hızlar artık torrentlerin kendi hızlarıyla aynı ve seçili bir torrentin adı artık renk değiştirmiyor. İletişim kutuları artık büyük ekran ölçeklendirmesinde de kısmen görev çubuğunun altında ya da ekran kenarının dışında değil, tamamen ekranda açılıyor.
 - İyileştirildi: diğer BitTorrent istemcileriyle daha iyi çalışıyor – yalnızca v2 olan magnet bağlantıları indiriliyor ve libtorrent tabanlı istemciler v2 torrentleri NanoTorrent'ten indirmeyi tamamlayabiliyor.
 - Güncellendi: indirme motoru ve diğer tüm bileşenler.
 

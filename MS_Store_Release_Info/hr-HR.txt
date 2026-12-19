@@ -34,7 +34,7 @@ Verzija 0.4.9
 - Novo: opcija za dodavanje .!nT imenima datoteka koje se još preuzimaju, dok ne budu dovršene.
 - Novo: prioritet svake datoteke može se postaviti u prozoru Dodaj torrent(e), prije nego što se torrent doda.
 - Novo: stupci Preuzeto i Poslano u popisu torrenata, a stupci se mogu premještati povlačenjem zaglavlja ili iz njegova izbornika desnog klika.
-- Ispravci: brzine u naslovnoj traci sada odgovaraju brzinama samih torrenata, a ime odabranog torrenta više ne mijenja boju.
+- Ispravci: brzine u naslovnoj traci sada odgovaraju brzinama samih torrenata, a ime odabranog torrenta više ne mijenja boju. Dijalozi se sada otvaraju cijeli na zaslonu, i pri velikom skaliranju prikaza, umjesto djelomično ispod programske trake ili preko ruba zaslona.
 - Poboljšano: bolja suradnja s drugim BitTorrent klijentima – magnet linkovi samo za v2 se preuzimaju, a klijenti temeljeni na libtorrentu mogu dovršiti preuzimanje v2 torrenata s NanoTorrenta.
 - Ažurirano: pogon za preuzimanje i sve ostale komponente.
 

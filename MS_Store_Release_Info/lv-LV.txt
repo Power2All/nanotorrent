@@ -34,7 +34,7 @@ Versija 0.4.9
 - Jaunums: iespēja pievienot .!nT to failu nosaukumiem, kas vēl tiek lejupielādēti, līdz tie ir pabeigti.
 - Jaunums: katra faila prioritāti var iestatīt logā „Pievienot“, pirms torrents tiek pievienots.
 - Jaunums: torrentu sarakstā kolonnas „Lejupielādēts“ un „Augšupielādēts“, un kolonnas var pārvietot, velkot virsrakstu vai no tā labā klikšķa izvēlnes.
-- Labojumi: ātrumi virsrakstjoslā tagad atbilst pašu torrentu ātrumiem, un atlasītā torrenta nosaukums vairs nemaina krāsu.
+- Labojumi: ātrumi virsrakstjoslā tagad atbilst pašu torrentu ātrumiem, un atlasītā torrenta nosaukums vairs nemaina krāsu. Dialoglodziņi tagad atveras pilnībā ekrānā, arī pie liela displeja mēroga, nevis daļēji zem uzdevumjoslas vai aiz ekrāna malas.
 - Uzlabots: labāka sadarbība ar citiem BitTorrent klientiem - magnet saites, kas paredzētas tikai v2, tagad lejupielādējas, un klienti, kuru pamatā ir libtorrent, var pabeigt v2 torrentu lejupielādi no NanoTorrent.
 - Atjaunināts: lejupielādes dzinējs un visi pārējie komponenti.
 

@@ -34,7 +34,7 @@ Versión 0.4.9
 - Novedad: una opción para añadir .!nT al nombre de los archivos que aún se están descargando, hasta que se completen.
 - Novedad: la prioridad de cada archivo se puede establecer en el diálogo «Añadir torrent(s)», antes de añadir el torrent.
 - Novedad: columnas «Descargado» y «Subido» en la lista de torrents, y las columnas se pueden mover arrastrando un encabezado o desde su menú del botón derecho.
-- Correcciones: las velocidades de la barra de título ahora coinciden con las de los propios torrents, y el nombre de un torrent seleccionado ya no cambia de color.
+- Correcciones: las velocidades de la barra de título ahora coinciden con las de los propios torrents, y el nombre de un torrent seleccionado ya no cambia de color. Los cuadros de diálogo ahora se abren por completo en la pantalla, también con escalas de pantalla grandes, en lugar de quedar en parte bajo la barra de tareas o fuera del borde.
 - Mejora: funciona mejor con otros clientes BitTorrent: los enlaces magnéticos solo v2 ya se descargan, y los clientes basados en libtorrent pueden terminar de descargar torrents v2 desde NanoTorrent.
 - Actualizado: el motor de descarga y todos los demás componentes.
 

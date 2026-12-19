@@ -34,7 +34,7 @@ Wersja 0.4.9
 - Nowość: opcja dodawania .!nT do nazw plików, które są jeszcze pobierane, aż do ich ukończenia.
 - Nowość: priorytet każdego pliku można ustawić w oknie Dodaj torrent(y), zanim torrent zostanie dodany.
 - Nowość: kolumny Pobrano i Wysłano na liście torrentów, a kolumny można przenosić, przeciągając nagłówek lub z jego menu kontekstowego.
-- Poprawki: prędkości na pasku tytułu zgadzają się teraz z prędkościami samych torrentów, a nazwa zaznaczonego torrenta nie zmienia już koloru.
+- Poprawki: prędkości na pasku tytułu zgadzają się teraz z prędkościami samych torrentów, a nazwa zaznaczonego torrenta nie zmienia już koloru. Okna dialogowe otwierają się teraz w całości na ekranie, także przy dużym skalowaniu, zamiast częściowo pod paskiem zadań lub poza krawędzią ekranu.
 - Ulepszono: lepsza współpraca z innymi klientami BitTorrent - linki magnet tylko dla v2 są teraz pobierane, a klienty oparte na libtorrent mogą do końca pobrać torrenty v2 z NanoTorrent.
 - Zaktualizowano: silnik pobierania i wszystkie pozostałe składniki.
 
