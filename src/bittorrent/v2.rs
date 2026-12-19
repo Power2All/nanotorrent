@@ -36,7 +36,7 @@
 
 use std::collections::HashMap;
 
-use super::torrent_create::{BLOCK, hash_pair, merkle_root, sha256};
+use super::torrent_create::{BLOCK, BlockHasher, hash_pair, merkle_root, sha256};
 use crate::core::bencode;
 
 /// One file from a v2 `file tree`.
@@ -626,8 +626,7 @@ struct V2PieceHasher {
     /// the engine feeds it to us because its flat layout has a padding file
     /// there, and dropping it here is what makes the two views agree.
     remaining: usize,
-    block: Vec<u8>,
-    leaves: Vec<[u8; 32]>,
+    leaves: BlockHasher<[u8; 32]>,
     expected: [u8; 32],
     pad_blocks: usize,
 }
@@ -636,8 +635,7 @@ impl V2PieceHasher {
     fn new(piece: &V2Piece) -> Self {
         V2PieceHasher {
             remaining: piece.real_len as usize,
-            block: Vec::with_capacity(BLOCK),
-            leaves: Vec::new(),
+            leaves: BlockHasher::new(BLOCK, sha256),
             expected: piece.hash,
             pad_blocks: piece.pad_blocks,
         }
@@ -647,32 +645,20 @@ impl V2PieceHasher {
 impl librqbit::PieceHasher for V2PieceHasher {
     fn update(&mut self, buf: &[u8]) {
         let take = buf.len().min(self.remaining);
-        let mut buf = &buf[..take];
         self.remaining -= take;
-        while !buf.is_empty() {
-            let want = BLOCK - self.block.len();
-            let n = want.min(buf.len());
-            self.block.extend_from_slice(&buf[..n]);
-            buf = &buf[n..];
-            if self.block.len() == BLOCK {
-                self.leaves.push(sha256(&self.block));
-                self.block.clear();
-            }
-        }
+        self.leaves.push(&buf[..take]);
     }
 
-    fn verify(mut self: Box<Self>) -> bool {
+    fn verify(self: Box<Self>) -> bool {
         // A trailing partial block is hashed over its real bytes, never padded
         // out to 16 KiB - see the module docs.
-        if !self.block.is_empty() {
-            self.leaves.push(sha256(&self.block));
-        }
-        if self.leaves.is_empty() {
+        let mut leaves = self.leaves.finish();
+        if leaves.is_empty() {
             return false;
         }
-        let target = self.pad_blocks.max(self.leaves.len()).next_power_of_two();
-        self.leaves.resize(target, [0u8; 32]);
-        merkle_root(&self.leaves) == self.expected
+        let target = self.pad_blocks.max(leaves.len()).next_power_of_two();
+        leaves.resize(target, [0u8; 32]);
+        merkle_root(&leaves) == self.expected
     }
 }
 
@@ -836,7 +822,7 @@ impl librqbit::MetadataInterceptor for V2Magnet {
         }
         let meta = inner.meta.as_ref().expect("finalise sets it or errors");
         // The info dict, NOT a whole torrent - see synthetic_v1.
-        Ok(synthetic_v1_info(meta))
+        Ok(synthetic_v1_info_ben(meta).to_bytes())
     }
 }
 
@@ -878,10 +864,6 @@ pub fn synthetic_v1(meta: &V2Meta) -> Vec<u8> {
 
 /// Just the info dictionary, which is what BEP 9 delivers and what the engine
 /// parses as `TorrentMetaV1Info`.
-pub fn synthetic_v1_info(meta: &V2Meta) -> Vec<u8> {
-    synthetic_v1_info_ben(meta).to_bytes()
-}
-
 fn synthetic_v1_info_ben(meta: &V2Meta) -> super::torrent_create::Ben {
     use super::torrent_create::Ben;
 
@@ -1990,6 +1972,134 @@ mod tests {
         );
         assert_eq!(std::fs::read(&file).unwrap(), payload, "data was rewritten");
 
+        session.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Three files of one length: the v1 layout gives each of the first two a
+    /// pad of the same size, so two padding entries share the path `.pad/<n>`.
+    /// librqbit-core before 9.1.0 refused that as "duplicate filenames in
+    /// torrent"; libtorrent and Deluge accept it.
+    #[tokio::test]
+    async fn equal_length_files_add_despite_matching_pad_names() {
+        let dir = scratch_dir("v2-equal-pads");
+        let src = dir.join("same");
+        std::fs::create_dir_all(&src).unwrap();
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(src.join(name), b"12345").unwrap();
+        }
+        let built = build(&CreateInput {
+            source: src.clone(),
+            trackers: vec![],
+            comment: String::new(),
+            created_by: "test".into(),
+            private: false,
+            piece_length: None,
+            version: TorrentVersion::V2,
+        })
+        .unwrap();
+        let V2Prep::V2Only(prepared) = prepare(&built).unwrap() else {
+            panic!("not recognised as v2-only");
+        };
+        let session = librqbit::Session::new_with_opts(
+            dir.clone(),
+            librqbit::SessionOptions {
+                dht: None,
+                listen: None,
+                disable_trackers: true,
+                persistence: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let added = session
+            .add_torrent(
+                librqbit::AddTorrent::from_bytes(prepared.synthetic.clone()),
+                Some(librqbit::AddTorrentOptions {
+                    list_only: true,
+                    override_info_hash: Some(prepared.wire_hash),
+                    override_info_bytes: Some(prepared.info_bytes.clone().into()),
+                    piece_verifier: Some(prepared.verifier.clone()),
+                    ..Default::default()
+                }),
+            )
+            .await;
+        assert!(added.is_ok(), "refused: {:#}", added.err().unwrap());
+        session.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Seeds a v2-only torrent of small files on 127.0.0.1:46991 for an
+    /// outside client - libtorrent 2.0.11 - to download, and writes the
+    /// .torrent beside the data. Stops after `NT_SEED_SECS` (default 90).
+    ///
+    ///   cargo test --bin nanotorrent-gui seeds_v2_for_an_outside_client -- --ignored --nocapture
+    #[tokio::test]
+    #[ignore = "waits for an outside client to download from it"]
+    async fn seeds_v2_for_an_outside_client() {
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| "librqbit=debug".into()),
+            )
+            .with_writer(std::io::stderr)
+            .try_init();
+        let dir = scratch_dir("v2-seed-outside");
+        let src = dir.join("small");
+        std::fs::create_dir_all(&src).unwrap();
+        for (name, len) in [("a.txt", 5usize), ("b.txt", 5), ("c.txt", 700), ("d.txt", 5)] {
+            std::fs::write(src.join(name), vec![b'x'; len]).unwrap();
+        }
+        let built = build(&CreateInput {
+            source: src.clone(),
+            trackers: vec![],
+            comment: String::new(),
+            created_by: "test".into(),
+            private: false,
+            piece_length: Some(BLOCK as u32),
+            version: TorrentVersion::V2,
+        })
+        .unwrap();
+        let out = std::env::var("NT_SEED_TORRENT").unwrap_or_else(|_| dir.join("small.torrent").display().to_string());
+        std::fs::write(&out, &built).unwrap();
+        let V2Prep::V2Only(prepared) = prepare(&built).unwrap() else { panic!("not v2-only") };
+        let session = librqbit::Session::new_with_opts(
+            dir.clone(),
+            librqbit::SessionOptions {
+                dht: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                persistence: None,
+                listen: Some(librqbit::ListenerOptions {
+                    listen_addr: (std::net::Ipv4Addr::LOCALHOST, 46991).into(),
+                    enable_upnp_port_forwarding: false,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let handle = session
+            .add_torrent(
+                librqbit::AddTorrent::from_bytes(prepared.synthetic.clone()),
+                Some(librqbit::AddTorrentOptions {
+                    overwrite: true,
+                    override_info_hash: Some(prepared.wire_hash),
+                    override_info_bytes: Some(prepared.info_bytes.clone().into()),
+                    piece_verifier: Some(prepared.verifier.clone()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
+        handle.wait_until_completed().await.unwrap();
+        eprintln!("SEEDING {out}");
+        let secs = std::env::var("NT_SEED_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(90);
+        tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
         session.stop().await;
         let _ = std::fs::remove_dir_all(&dir);
     }

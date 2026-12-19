@@ -536,3 +536,87 @@ fn renaming_the_folder_keeps_the_data() {
     std::fs::write(renamed.join("notes.txt"), b"mine").unwrap();
     assert!(live.s().rename_folder_target(&hash).is_none());
 }
+
+/// Issue #43, ".!nT" on incomplete files (engine patch 0027): a file is created
+/// under the incomplete name, takes its real name once the check finds it
+/// complete, takes it back when the option is switched off, and is deleted
+/// under whichever name it has.
+#[test]
+fn incomplete_files_carry_the_extension_until_complete() {
+    let mut live = Live::start("partext");
+    assert!(live.cfg.write_value("downloads.incomplete_extension", Some("true")));
+    live.restart();
+
+    let source = folder(&live.data().join("src").join("parts"));
+    let bytes = make(&source, TorrentVersion::V1);
+    let target = live.data().join("dl").join("parts");
+    let hash = live.add(bytes, &live.data().join("dl"), true);
+
+    // Nobody to download from, so every file stays incomplete.
+    let part = |rel: &str| target.join(format!("{rel}.!nT"));
+    let start = Instant::now();
+    while !(part("a.bin").exists() && part("sub/b.bin").exists()) {
+        assert!(start.elapsed() < PATIENCE, "the incomplete files were not created");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!target.join("a.bin").exists(), "created under its real name");
+
+    // The whole data, still under the incomplete names: the check finds it
+    // complete and every file gets its real name.
+    live.s().pause(&hash);
+    live.wait(&hash, "the pause", |t| t.paused);
+    for rel in ["a.bin", "sub/b.bin", "sub/c.bin"] {
+        std::fs::copy(source.join(rel), part(rel)).unwrap();
+    }
+    live.s().recheck(&hash);
+    live.wait(&hash, "the data to verify", |t| {
+        t.progress >= 1.0 && t.state != State::CheckingFiles
+    });
+    for rel in ["a.bin", "sub/b.bin", "sub/c.bin"] {
+        assert!(target.join(rel).exists(), "{rel} did not get its real name");
+        assert!(!part(rel).exists(), "{rel}.!nT is still there");
+    }
+
+    // A second, single-file torrent left incomplete, then the option off: the
+    // next check gives it its real name back although it is not complete.
+    let lone = live.data().join("src").join("lone.bin");
+    put(&lone, 50_000, 9);
+    let lone_hash = live.add(make(&lone, TorrentVersion::V1), &live.data().join("dl"), true);
+    let lone_part = live.data().join("dl").join("lone.bin.!nT");
+    let start = Instant::now();
+    while !lone_part.exists() {
+        assert!(start.elapsed() < PATIENCE, "the incomplete file was not created");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(
+        live.s().file_path(&lone_hash, 0),
+        Some(lone_part.clone()),
+        "Open file would look for the real name"
+    );
+
+    assert!(live.cfg.write_value("downloads.incomplete_extension", Some("false")));
+    live.restart();
+    live.s().recheck(&lone_hash);
+    let lone_full = live.data().join("dl").join("lone.bin");
+    let start = Instant::now();
+    while !lone_full.exists() {
+        assert!(start.elapsed() < PATIENCE, "switched off, the file kept its incomplete name");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!lone_part.exists());
+
+    // Deleting with the data removes it under either name.
+    assert!(live.cfg.write_value("downloads.incomplete_extension", Some("true")));
+    live.restart();
+    live.s().recheck(&lone_hash);
+    let start = Instant::now();
+    while !lone_part.exists() {
+        assert!(start.elapsed() < PATIENCE, "switched back on, the file kept its real name");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // Not while the recheck's forget-and-re-add is still under way: a remove
+    // in the middle of it is lost.
+    live.wait(&lone_hash, "the recheck to end", |t| t.state != State::CheckingFiles);
+    live.remove(&lone_hash, true);
+    assert!(!lone_part.exists() && !lone_full.exists(), "the incomplete file was left behind");
+}

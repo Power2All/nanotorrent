@@ -197,6 +197,17 @@ pub trait TorrentStorage: Send + Sync {
     fn release_write_access(&self, _file: Option<usize>) -> anyhow::Result<()> {
         Ok(())
     }
+
+    /// NanoTorrent addition (patch 0027): whether a file is complete, so a
+    /// storage that names incomplete files differently - qBittorrent's
+    /// ".!qB", NanoTorrent's ".!nT" - can give it its real name, or take it
+    /// back. Told when a file's last piece is verified, and for every file
+    /// once the initial check knows what is there.
+    ///
+    /// Default implementation does nothing.
+    fn on_file_completeness(&self, _file_id: usize, _complete: bool) -> anyhow::Result<()> {
+        Ok(())
+    }
 }
 
 impl<U: TorrentStorage + ?Sized> TorrentStorage for Box<U> {
@@ -247,6 +258,10 @@ impl<U: TorrentStorage + ?Sized> TorrentStorage for Box<U> {
 
     fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
         (**self).release_write_access(file)
+    }
+
+    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
+        (**self).on_file_completeness(file_id, complete)
     }
 }
 

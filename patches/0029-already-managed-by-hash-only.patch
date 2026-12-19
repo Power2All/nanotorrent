@@ -1,0 +1,26 @@
+diff --git a/src/session.rs b/src/session.rs
+index 5e024154e..7580248dd 100644
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -1339,7 +1339,7 @@ impl Session {
+         let (managed_torrent, metadata) = {
+             let mut g = self.db.write();
+             if let Some((id, handle)) = g.torrents.iter().find_map(|(eid, t)| {
+-                if t.info_hash() == info_hash || *eid == id {
++                if t.info_hash() == info_hash {
+                     Some((*eid, t.clone()))
+                 } else {
+                     None
+@@ -1347,6 +1347,12 @@ impl Session {
+             }) {
+                 return Ok(AddTorrentResponse::AlreadyManaged(id, handle));
+             }
++            if let Some(existing) = g.torrents.get(&id) {
++                bail!(
++                    "torrent id {id} is already used by a different torrent {:?}",
++                    existing.info_hash()
++                );
++            }
+ 
+             let span = debug_span!(parent: self.rs(), "torrent", id);
+             let peer_opts = self.merge_peer_opts(opts.peer_opts);

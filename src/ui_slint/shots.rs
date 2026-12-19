@@ -210,6 +210,23 @@ fn shoot_slot<T: ComponentHandle>(slot: &RefCell<Option<T>>, name: &str) {
     let _ = dialog.hide();
 }
 
+/// A click at `at`, as events handed to Slint - the real mouse is not involved.
+fn click(window: &slint::Window, at: LogicalPosition, button: PointerEventButton) {
+    window.dispatch_event(WindowEvent::PointerMoved { position: at });
+    window.dispatch_event(WindowEvent::PointerPressed { position: at, button });
+    window.dispatch_event(WindowEvent::PointerReleased { position: at, button });
+}
+
+/// Right-click down a column at `x` until `opened` says a menu came up.
+/// Fonts differ per platform, so rows are found rather than assumed.
+fn right_click_until(window: &slint::Window, x: f32, ys: std::ops::Range<u32>, opened: impl Fn() -> bool) -> bool {
+    ys.step_by(4).any(|y| {
+        click(window, LogicalPosition::new(x, y as f32), PointerEventButton::Right);
+        pump(30);
+        opened()
+    })
+}
+
 // --- the script ------------------------------------------------------------------
 
 fn script() {
@@ -234,6 +251,20 @@ fn script() {
         pump(1200);
         shoot(window.window(), name, Some(MAIN));
     }
+    // Issue #40: a file's priority menu, from a right-click on it. The first
+    // rows may be folders, which have none, so keep going until one opens.
+    window.set_current_tab(1);
+    pump(1200);
+    window.set_file_menu_index(-1);
+    let w = window.clone_strong();
+    assert!(
+        right_click_until(window.window(), 150.0, 500..740, || w.get_file_menu_index() >= 0),
+        "no file in the Files tab took the right-click"
+    );
+    shoot(window.window(), "main-files-priority-menu", Some(MAIN));
+    click(window.window(), LogicalPosition::new(5.0, (MAIN.height - 5) as f32), PointerEventButton::Left);
+    pump(200);
+
     window.set_current_tab(0);
     for (menu, name) in [(1, "menu-file"), (2, "menu-view"), (3, "menu-help"), (4, "menu-plugins")] {
         window.set_open_menu(menu);
@@ -271,6 +302,42 @@ fn script() {
     window.invoke_row_pressed(0, false, false);
     pump(300);
 
+    // Column order: Status moved to the front, then the header's menu - from a
+    // right-click on the Name column, wherever it now is.
+    window.invoke_column_move_to(4, 0);
+    pump(300);
+    click(window.window(), LogicalPosition::new(300.0, 82.0), PointerEventButton::Right);
+    pump(200);
+    shoot(window.window(), "main-header-menu", Some(MAIN));
+    click(window.window(), LogicalPosition::new(5.0, (MAIN.height - 5) as f32), PointerEventButton::Left);
+    window.invoke_column_move_to(-1, 0);
+    pump(200);
+
+    // The same by dragging: Name's header pressed and let go over Status.
+    let w = window.window();
+    w.dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(60.0, 82.0) });
+    w.dispatch_event(WindowEvent::PointerPressed { position: LogicalPosition::new(60.0, 82.0), button: PointerEventButton::Left });
+    for x in (80..=600).step_by(40) {
+        w.dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x as f32, 82.0) });
+        pump(10);
+    }
+    // Mid-drag: the caption follows the mouse and a line shows where it lands.
+    shoot(window.window(), "main-column-drag", Some(MAIN));
+    w.dispatch_event(WindowEvent::PointerReleased { position: LogicalPosition::new(600.0, 82.0), button: PointerEventButton::Left });
+    assert!(window.global::<super::Cols>().get_drop_x() < 0.0, "the drop line stayed after letting go");
+    pump(200);
+    let order: Vec<i32> = slint::Model::iter(&window.global::<super::Cols>().get_order()).collect();
+    assert_ne!(order.first(), Some(&0), "dragging the Name header did not move it: {order:?}");
+    window.invoke_column_move_to(-1, 0);
+    pump(200);
+    // A click without a drag still sorts: "#", queue order, which is the order
+    // the list is in anyway.
+    click(window.window(), LogicalPosition::new(280.0, 82.0), PointerEventButton::Left);
+    pump(200);
+    assert_eq!(window.get_sort_column(), 1, "a click on the # header did not sort");
+    window.invoke_row_pressed(0, false, false);
+    pump(300);
+
     // --- dialogs, through the functions the menus call ---
     window.invoke_action("add-magnet".into());
     shoot_slot(&ui.magnet_dialog, "add-magnet");
@@ -278,7 +345,18 @@ fn script() {
     let source = folder(&std::env::temp_dir().join(format!("nt-shots-add-{}", std::process::id())));
     ui.pending.borrow_mut().push(AddTorrentSource::TorrentFileBytes(make(&source, TorrentVersion::Hybrid)));
     super::show_next_pending(&ui);
-    shoot_slot(&ui.torrent_dialog, "add-torrent");
+    pump(400);
+    let add = ui.torrent_dialog.borrow_mut().take().expect("add-torrent: the dialog did not open");
+    shoot(add.window(), "add-torrent", None);
+    // Issue #40: the priority menu, from a right-click on the first file.
+    add.set_prio_y(-1.0);
+    let a = add.clone_strong();
+    assert!(
+        right_click_until(add.window(), 300.0, 150..500, || a.get_prio_y() >= 0.0),
+        "no file in the Add dialog took the right-click"
+    );
+    shoot(add.window(), "add-torrent-priority-menu", None);
+    let _ = add.hide();
     let _ = std::fs::remove_dir_all(&source);
 
     let hash = ui.rows.borrow()[0].info_hash.clone();
@@ -286,6 +364,9 @@ fn script() {
     shoot_slot(&ui.rename_dialog, "rename");
     super::ask_keep_rename(&ui, &hash, "Old name", "Permission denied (os error 13)");
     shoot_slot(&ui.rename_prompt, "rename-folder-failed");
+
+    super::ask_restart(&ui, "cpu");
+    shoot_slot(&ui.restart_prompt, "restart-renderer");
 
     super::open_remove_prompt(&ui, None);
     shoot_slot(&ui.remove_dialog, "remove");
@@ -298,6 +379,40 @@ fn script() {
         pump(200);
         shoot(prefs.window(), &format!("preferences-{:02}", tab + 1), None);
     }
+    // The colour chooser, from the Downloading swatch on the General tab.
+    // Shot again first, for the window to take this tab's height - a popup is
+    // kept inside the window, and the last tab's is shorter.
+    prefs.set_current_tab(0);
+    pump(200);
+    shoot(prefs.window(), "preferences-01", None);
+    click(prefs.window(), LogicalPosition::new(266.0, 414.0), PointerEventButton::Left);
+    pump(200);
+    shoot(prefs.window(), "preferences-color-chooser", None);
+    // A swatch in the chooser fills in its code: the top-left one, dark red.
+    click(prefs.window(), LogicalPosition::new(264.0, 444.0), PointerEventButton::Left);
+    pump(200);
+    let picked = slint::Model::row_data(&prefs.get_state_color_texts(), 0).unwrap_or_default();
+    assert_eq!(picked, "#800000", "picking a colour did not fill in its code");
+    shoot(prefs.window(), "preferences-color-picked", None);
+    // Typed into the Seeding field: only "#" and hex digits get in.
+    click(prefs.window(), LogicalPosition::new(345.0, 456.0), PointerEventButton::Left);
+    pump(100);
+    for ch in "zz12AB#34gg56".chars() {
+        let text: slint::SharedString = ch.to_string().into();
+        prefs.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        prefs.window().dispatch_event(WindowEvent::KeyReleased { text });
+    }
+    pump(100);
+    let typed = slint::Model::row_data(&prefs.get_state_color_texts(), 1).unwrap_or_default();
+    assert_eq!(typed, "#12ab34", "the colour field let something other than # and hex digits in");
+    // A paste - several characters in one go - of a colour in another
+    // spelling replaces what is there.
+    let pasted: slint::SharedString = "rgb(163, 113, 247)".into();
+    prefs.window().dispatch_event(WindowEvent::KeyPressed { text: pasted.clone() });
+    prefs.window().dispatch_event(WindowEvent::KeyReleased { text: pasted });
+    pump(100);
+    let after = slint::Model::row_data(&prefs.get_state_color_texts(), 1).unwrap_or_default();
+    assert_eq!(after, "#a371f7", "a pasted colour did not replace the field");
     let _ = prefs.hide();
 
     window.invoke_action("about".into());

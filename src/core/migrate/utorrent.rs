@@ -114,11 +114,7 @@ mod tests {
 
     impl Profile {
         fn new(tag: &str) -> Self {
-            let dir =
-                std::env::temp_dir().join(format!("nt-ut-{}-{tag}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
-            Profile(dir)
+            Profile(crate::bittorrent::scratch_dir(&format!("ut-{tag}")))
         }
         fn torrent(&self, file: &str, name: &str) -> String {
             let (torrent, hash) = super::super::test_torrent(name);

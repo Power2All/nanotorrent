@@ -44,3 +44,15 @@ pub fn info_hashes(info_bytes: &[u8]) -> (Option<String>, Option<String>) {
     )
 }
 
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_v1_hash_is_the_sha1_of_the_info_dict_and_v2_only_has_none() {
+        use sha1::{Digest, Sha1};
+        let info = b"d6:lengthi1e4:name1:a12:piece lengthi1e6:pieces0:e";
+        let want: String = Sha1::digest(info).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(super::info_hashes(info).0, Some(want));
+        assert_eq!(super::info_hashes(b"d4:name1:a12:meta versioni2ee").0, None, "no pieces: v2-only");
+    }
+}

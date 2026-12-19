@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Català (Espanya) - Partner Center: Catalan (Spain) (ca-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ El NanoTorrent és una adaptació en Rust del PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versió 0.4.8
+Versió 0.4.9
 
-- Novetat: el diàleg «Afegeix torrent(s)» pot posar un torrent al principi de la cua o fer que s'aturi quan n'arribin les metadades o se'n comprovin els fitxers, i mostra quant espai lliure hi ha al disc on desa.
-- Novetat: «Canvia el nom», al menú del botó dret, dona a un torrent un nom propi i pot canviar el nom de la carpeta dels seus fitxers perquè hi coincideixi.
-- Novetat: una opció per mostrar les velocitats de baixada i pujada a la barra de títol, i ara la finestra s'obre amb la mida i la posició que tenia quan es va tancar.
-- Novetat: «Afegeix enllaç(os) magnètic(s)» s'omple sol quan hi ha un enllaç magnètic al porta-retalls.
-- Correccions: amb el tema fosc, la barra de títol de la finestra ara també és fosca.
-- Seguretat: l'API web compatible amb qBittorrent ara compta per al bloqueig els intents d'inici de sessió enviats tots alhora, i gestiona amb seguretat les pujades massa grans i les respostes de llavors web.
-- Actualitzat: el motor de baixada i tots els altres components. Els parells amb una connexió que arriba a trossos, com és habitual darrere de servidors intermediaris, ara es poden connectar.
+- Novetat: els torrents es pinten segons el seu estat (verd mentre es baixen, blau mentre es comparteixen, gris quan estan aturats, violeta quan han acabat) amb un símbol a joc davant del nom. Els colors es poden canviar a «Preferències», i es pot desactivar el color del text.
+- Novetat: una opció per afegir .!nT al nom dels fitxers que encara s'estan baixant, fins que es completin.
+- Novetat: la prioritat de cada fitxer es pot definir al diàleg «Afegeix torrent(s)», abans d'afegir el torrent.
+- Novetat: columnes «Descarregat» i «Carregat» a la llista de torrents, i les columnes es poden moure arrossegant-ne la capçalera o des del seu menú del botó dret.
+- Correccions: les velocitats de la barra de títol ara coincideixen amb les dels mateixos torrents, i el nom d'un torrent seleccionat ja no canvia de color. Els diàlegs ara s'obren sencers a la pantalla, també amb escales de visualització grans, en lloc de quedar en part sota la barra de tasques o fora de la vora de la pantalla.
+- Millora: funciona millor amb altres clients BitTorrent: els enllaços magnètics només v2 ja es baixen, i els clients basats en libtorrent poden acabar de baixar torrents v2 des de NanoTorrent.
+- Actualitzat: el motor de baixada i tots els altres components.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Azərbaycan dili (Azərbaycan) - Partner Center: Azerbaijani (Azerbaijan) (az-Latn-AZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.4.8
+Versiya 0.4.9
 
-- Yeni: «Torrent əlavə et» pəncərəsi torrenti növbənin ən yuxarısına qoya və ya metadatası gələn, yaxud faylları yoxlanılan kimi onu dayandıra bilər, həmçinin saxladığı diskdə nə qədər boş yer olduğunu göstərir.
-- Yeni: sağ klik menyusundakı «Adını dəyiş» torrentə öz adını verir və fayllarının olduğu qovluğun adını da uyğun olaraq dəyişə bilər.
-- Yeni: endirmə və göndərmə sürətlərini başlıq zolağında göstərmək üçün seçim; pəncərə isə indi bağlandığı andakı ölçü və mövqedə açılır.
-- Yeni: mübadilə buferində magnet keçidi olanda «Magnet keçidləri əlavə et» özü doldurulur.
-- Düzəlişlər: qaranlıq mövzuda pəncərənin başlıq zolağı da indi qaranlıqdır.
-- Təhlükəsizlik: qBittorrent ilə uyğun veb API indi eyni anda göndərilən giriş cəhdlərini də bloklama limitinə hesablayır, həddən artıq böyük yükləmələri və veb sid cavablarını təhlükəsiz emal edir.
-- Yeniləndi: endirmə mühərriki və bütün digər komponentlər. Bağlantısı hissə-hissə gələn həmyaşıdlar, proksilərin arxasında tez-tez olduğu kimi, indi qoşula bilir.
+- Yeni: torrentlər vəziyyətinə görə rənglənir — endirilərkən yaşıl, paylanarkən mavi, dayandırılanda boz, başa çatanda bənövşəyi — adın qarşısında isə uyğun simvol olur. Rəngləri «Nizamlamalar»da dəyişmək, mətnin rənglənməsini isə söndürmək olar.
+- Yeni: hələ endirilməkdə olan faylların adlarına tamamlanana qədər .!nT əlavə etmək üçün seçim.
+- Yeni: hər faylın prioriteti torrent əlavə edilməzdən əvvəl «Torrent əlavə et» pəncərəsində təyin edilə bilər.
+- Yeni: torrent siyahısında «Endirilib» və «Göndərilib» sütunları; sütunların yerini başlığı sürükləyərək və ya onun sağ klik menyusundan dəyişmək olar.
+- Düzəlişlər: başlıq zolağındakı sürətlər indi torrentlərin öz sürətlərinə uyğundur, seçilmiş torrentin adı isə artıq rəngini dəyişmir. Dialoq pəncərələri indi böyük ekran miqyasında da qismən tapşırıq panelinin altında və ya ekranın kənarından kənarda deyil, tamamilə ekranda açılır.
+- Təkmilləşdirildi: digər BitTorrent klientləri ilə daha yaxşı işləyir — yalnız v2 olan magnet keçidləri endirilir, libtorrent əsaslı klientlər isə NanoTorrent-dən v2 torrentlərinin endirilməsini başa çatdıra bilir.
+- Yeniləndi: endirmə mühərriki və bütün digər komponentlər.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -536,12 +536,10 @@ fn is_from_internet(addr: &SocketAddr) -> bool {
                 || o[0] == 0)
         }
         std::net::IpAddr::V6(ip) => {
-            let first = ip.segments()[0];
             !(ip.is_loopback()
                 || ip.is_unspecified()
-                // fc00::/7 unique-local, fe80::/10 link-local.
-                || (first & 0xfe00) == 0xfc00
-                || (first & 0xffc0) == 0xfe80)
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local())
         }
     }
 }

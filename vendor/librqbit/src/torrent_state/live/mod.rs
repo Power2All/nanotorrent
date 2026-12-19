@@ -212,6 +212,9 @@ pub struct TorrentStateLive {
     ratelimit_upload_tx: tokio::sync::mpsc::UnboundedSender<(
         tokio::sync::mpsc::UnboundedSender<WriterRequest>,
         ChunkInfo,
+        // NanoTorrent: the length to send it as - larger than the chunk only
+        // for the padded end-of-torrent block.
+        u32,
     )>,
     ratelimits: Limits,
 
@@ -389,6 +392,7 @@ impl TorrentStateLive {
         let (ratelimit_upload_tx, ratelimit_upload_rx) = tokio::sync::mpsc::unbounded_channel::<(
             tokio::sync::mpsc::UnboundedSender<WriterRequest>,
             ChunkInfo,
+            u32,
         )>();
         let ratelimits = Limits::new(paused.shared.options.ratelimits);
 
@@ -595,14 +599,15 @@ impl TorrentStateLive {
         mut rx: tokio::sync::mpsc::UnboundedReceiver<(
             tokio::sync::mpsc::UnboundedSender<WriterRequest>,
             ChunkInfo,
+            u32,
         )>,
     ) -> crate::Result<()> {
-        while let Some((tx, ci)) = rx.recv().await {
+        while let Some((tx, ci, wire_len)) = rx.recv().await {
             tokio::select! {
                 _ = tx.closed() => {
                     continue;
                 }
-                res = self.ratelimits.prepare_for_upload(NonZeroU32::new(ci.size).unwrap()) => {
+                res = self.ratelimits.prepare_for_upload(NonZeroU32::new(wire_len).unwrap()) => {
                     res?;
                 }
             };
@@ -611,12 +616,16 @@ impl TorrentStateLive {
                     _ = tx.closed() => {
                         continue;
                     }
-                    res = session.ratelimits.prepare_for_upload(NonZeroU32::new(ci.size).unwrap()) => {
+                    res = session.ratelimits.prepare_for_upload(NonZeroU32::new(wire_len).unwrap()) => {
                         res?;
                     }
                 }
             }
-            let _ = tx.send(WriterRequest::ReadChunkRequest(ci));
+            let _ = tx.send(if wire_len > ci.size {
+                WriterRequest::ReadChunkPadded(ci, wire_len)
+            } else {
+                WriterRequest::ReadChunkRequest(ci)
+            });
         }
         Ok(())
     }
@@ -1122,6 +1131,13 @@ impl TorrentStateLive {
         // files and the state lock is on the hot path.
         for idx in completed_files {
             self.release_storage_write_access(Some(idx));
+            // NanoTorrent patch 0027: the file can have its real name now.
+            if let Err(e) = self.files.on_file_completeness(idx, true) {
+                warn!(
+                    id = self.shared.id, info_hash = ?self.shared.info_hash, file = idx,
+                    "error renaming the finished file: {e:#}"
+                );
+            }
         }
         // Belt for the whole torrent. Every selected file was released above as
         // it completed, so this is mostly redundant - it costs one sweep at a
@@ -1510,18 +1526,12 @@ impl PeerConnectionHandler for &'_ PeerHandler {
         self.state.get_approx_have_bytes() > 0
     }
 
-    fn should_transmit_have(&self, id: ValidPieceIndex) -> bool {
-        if self.state.shared.options.disable_upload() {
-            return false;
-        }
-        let have = self
-            .state
-            .peers
-            .with_live(self.addr, |l| {
-                l.bitfield.get(id.get_usize()).map(|p| *p).unwrap_or(true)
-            })
-            .unwrap_or(true);
-        !have
+    fn should_transmit_have(&self, _id: ValidPieceIndex) -> bool {
+        // Announce every completed piece, also one the peer's bitfield already claims. Leaving
+        // such HAVEs out makes us look like a peer that doesn't report its progress, which
+        // anti-leech tools (e.g. PeerBanHelper's ProgressCheatBlocker) take as a cheating
+        // client and ban.
+        !self.state.shared.options.disable_upload()
     }
 
     fn update_my_extended_handshake(
@@ -1796,10 +1806,25 @@ impl PeerHandler {
             }
         };
 
-        let chunk_info = match self.state.lengths.chunk_info_from_received_data(
+        let lengths = &self.state.lengths;
+        // NanoTorrent: libtorrent 2.0.11 asks for a whole 16 KiB block at the
+        // very end of a v2 torrent, where the data stops sooner - BEP 52 lets a
+        // request be "truncated by the end of a file", libtorrent pads instead.
+        // Refusing it dropped the peer and its download never finished. Serve
+        // the real bytes followed by zeros, only for that one final block.
+        let tail_pad = (piece_index == lengths.last_piece_id()
+            && request.begin % CHUNK_SIZE == 0
+            && request.length <= CHUNK_SIZE)
+            .then(|| lengths.chunk_size(piece_index, request.begin / CHUNK_SIZE))
+            .flatten()
+            .filter(|&real| {
+                real < request.length
+                    && request.begin + real == lengths.piece_length(piece_index)
+            });
+        let chunk_info = match lengths.chunk_info_from_received_data(
             piece_index,
             request.begin,
-            request.length,
+            tail_pad.unwrap_or(request.length),
         ) {
             Some(d) => d,
             None => {
@@ -1828,9 +1853,12 @@ impl PeerHandler {
             return Ok(());
         }
 
+        // The padded block goes through the rate limiter like any other, at
+        // its full length on the wire.
+        let wire_len = if tail_pad.is_some() { request.length } else { chunk_info.size };
         self.state
             .ratelimit_upload_tx
-            .send((self.tx.clone(), chunk_info))?;
+            .send((self.tx.clone(), chunk_info, wire_len))?;
         Ok(())
     }
 

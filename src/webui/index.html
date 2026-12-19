@@ -226,6 +226,17 @@ td.name { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-spa
   font-size: .75rem; line-height: 1.1rem;
   text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 3px var(--bg);
 }
+/* Issue #44: a torrent's state as a colour and a glyph, the same ones the
+   desktop list draws (States and StateIcon in app.slint). light-dark() picks
+   the shade by the colour-scheme the theme blocks above already set. */
+/* --st-*: the colours set in Preferences, when there are any. */
+.st-error { color: var(--st-error, light-dark(#d1242f, #f85149)); }
+.st-checking_files { color: var(--st-checking, light-dark(#9a6700, #d29922)); }
+.st-downloading, .st-downloading_metadata { color: var(--st-downloading, light-dark(#1a7f37, #3fb950)); }
+.st-downloading_paused { color: var(--st-stopped, light-dark(#656d76, #8b949e)); }
+.st-uploading { color: var(--st-seeding, light-dark(#0969da, #4493f8)); }
+.st-uploading_paused { color: var(--st-completed, light-dark(#8250df, #a371f7)); }
+.st-icon { width: .9em; height: .9em; vertical-align: -.1em; margin-right: .4em; fill: currentColor; }
 .state { font-size: .8rem; color: var(--muted); }
 .state.err { color: var(--danger); }
 .state.up { color: var(--ok); }
@@ -304,6 +315,7 @@ textarea { resize: vertical; min-height: 2.4rem; }
 .f-item:nth-child(odd) { background: var(--panel); }
 .f-item .f-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .f-item .f-size { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.f-item .f-prio { font-size: .75rem; height: auto; padding: .1rem .2rem; }
 /* A folder row, in either list. The whole row folds - there is nothing else on
    it to click, so a twisty would only be a smaller target for the same act. */
 .f-dir, .lrow.f-dir { cursor: pointer; font-weight: 600; }
@@ -496,6 +508,12 @@ input[type=file]::file-selector-button:hover { border-color: var(--accent); colo
   background: none; border: 0; padding: .4rem .6rem; border-radius: 6px;
 }
 .ctxmenu button:hover { background: var(--bar-bg); }
+.ctxmenu button:disabled { opacity: .45; cursor: default; background: none; }
+/* Where a dragged column header will land: a line on that edge of the header
+   under the pointer. Inset shadows, so the table's layout does not move. */
+#head th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
+#head th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
+#head th.dragging { opacity: .5; }
 .trk-tier { font-weight: 600; color: var(--muted); }
 .trk-src { color: var(--muted); font-style: italic; }
 /* Tags are checkboxes in a row, so `label`'s global grid has to be undone. */
@@ -747,8 +765,9 @@ th .arrow { opacity: .75; font-size: .8em; }
       <colgroup id="cols"></colgroup>
       <thead><tr id="head">
         <th>{{name}}</th><th>{{size}}</th><th>{{progress}}</th><th>{{status}}</th>
-        <th class="num">&darr;</th><th class="num">&uarr;</th>
+        <th class="num">{{dl_speed}}</th><th class="num">{{ul_speed}}</th>
         <th class="num">{{peers}}</th><th class="num">{{ratio}}</th><th>{{actions}}</th>
+        <th class="num">{{downloaded}}</th><th class="num">{{uploaded}}</th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
@@ -968,6 +987,67 @@ function eta(s) {
 // lookup in prose here would ask for a key by that name.
 let STATES = null;
 
+// The glyph in front of a torrent's name - StateIcon's paths in app.slint, on
+// the same 20-unit grid. Always coloured; the row's text only when the
+// "different text colours" preference is on.
+const STATE_ICONS = {
+  error: "M 8 2 L 12 2 L 11 13 L 9 13 Z M 8 15 L 12 15 L 12 18 L 8 18 Z",
+  checking_files: "M 4 2 L 16 2 L 16 4 L 11.5 10 L 16 16 L 16 18 L 4 18 L 4 16 L 8.5 10 L 4 4 Z",
+  downloading: "M 3 2 L 10 8 L 17 2 L 17 6 L 10 12 L 3 6 Z M 3 8 L 10 14 L 17 8 L 17 12 L 10 18 L 3 12 Z",
+  downloading_paused: "M 4 4 L 16 4 L 16 16 L 4 16 Z",
+  uploading: "M 3 18 L 10 12 L 17 18 L 17 14 L 10 8 L 3 14 Z M 3 12 L 10 6 L 17 12 L 17 8 L 10 2 L 3 8 Z",
+  uploading_paused: "M 1 10 L 4 7 L 8 11 L 16 3 L 19 6 L 8 17 Z",
+};
+STATE_ICONS.downloading_metadata = STATE_ICONS.downloading;
+let stateColors = true;
+
+function stateKey(t) { return t.error ? "error" : t.state; }
+
+// "#A371F7", "a371f7", "0xa371f7", "#fff" or "rgb(163, 113, 247)" as
+// "#a371f7"; null for anything else. The same as cli::pasted_color.
+function pastedColor(text) {
+  const t = text.trim();
+  const rgb = /^rgba?\(([^)]*)\)$/i.exec(t);
+  if (rgb) {
+    const v = rgb[1].split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number);
+    if (v.length !== 3 || v.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    return "#" + v.map((n) => n.toString(16).padStart(2, "0")).join("");
+  }
+  const hex = t.replace(/^(#|0x)/i, "");
+  if (/^[0-9a-f]{6}$/i.test(hex)) return "#" + hex.toLowerCase();
+  if (/^[0-9a-f]{3}$/i.test(hex)) return "#" + [...hex.toLowerCase()].map((c) => c + c).join("");
+  return null;
+}
+
+// The built-in colour of a state setting ("seeding"), as "#rrggbb", in the
+// current theme: a probe with the state's class and its --st-* override unset,
+// so the stylesheet's fallback is what it gets.
+function defaultStateColor(name) {
+  const cls = { downloading: "downloading", seeding: "uploading", completed: "uploading_paused",
+    stopped: "downloading_paused", checking: "checking_files", error: "error" }[name];
+  const probe = document.createElement("span");
+  probe.className = "st-" + cls;
+  probe.style.setProperty("--st-" + name, "initial");
+  document.body.append(probe);
+  const rgb = getComputedStyle(probe).color.match(/\d+/g) || [128, 128, 128];
+  probe.remove();
+  return "#" + rgb.slice(0, 3).map((v) => Number(v).toString(16).padStart(2, "0")).join("");
+}
+
+function stateIcon(t) {
+  const d = STATE_ICONS[stateKey(t)];
+  if (!d) return null;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("class", "st-icon st-" + stateKey(t));
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
 function stateText(t) {
   if (t.error) return T.state_error.replace("{0}", t.error);
   STATES ??= {
@@ -998,67 +1078,10 @@ function toast(message, kind) {
 // reason: a season of episodes in one folder is otherwise a wall of rows to
 // scroll past to reach the next folder.
 //
-// Rows come out FLAT, because a flat list is what both lists already draw. A
-// folder row carries its full path - not its leaf, which repeats - as the key
-// its folded state is remembered under.
-
-function fileTree(paths) {
-  const entries = paths.map((path, index) => ({ index, parts: String(path).split(/[/\\]/) }));
-  // Sorted by folder so siblings group, with root-level files first: an empty
-  // folder path sorts before any named one. Ties keep the torrent's own order,
-  // which is the order the files will be written in.
-  entries.sort((a, b) => {
-    const ad = a.parts.slice(0, -1).join("\u0000");
-    const bd = b.parts.slice(0, -1).join("\u0000");
-    return ad < bd ? -1 : ad > bd ? 1 : a.index - b.index;
-  });
-
-  const rows = [];
-  let prev = [];
-  for (const e of entries) {
-    const dir = e.parts.slice(0, -1);
-    let shared = 0;
-    while (shared < dir.length && shared < prev.length && dir[shared] === prev[shared]) shared++;
-    // Only the components this path does not already share with the row above,
-    // so a deep tree does not repeat its parents.
-    for (let d = shared; d < dir.length; d++) {
-      rows.push({ index: -1, depth: d, name: dir[d], path: dir.slice(0, d + 1).join("/") });
-    }
-    rows.push({ index: e.index, depth: dir.length, name: e.parts[e.parts.length - 1], path: "" });
-    prev = dir;
-  }
-  return rows;
-}
-
-// Which icon a file gets, from the end of its name. The same table as
-// `file_kind()` in src/ui_slint/mod.rs, and the same answer: `ts` is a
-// transport stream here, not TypeScript, and a name with no extension - or a
-// dotfile, whose whole name looks like one - is generic rather than matched on
-// something that is not a type.
-const KINDS = {
-  video: "mkv mp4 avi mov wmv m4v mpg mpeg flv webm ts m2ts mts vob ogv divx rm rmvb asf 3gp",
-  audio: "mp3 flac wav aac ogg oga opus m4a wma alac ape aiff aif mid midi mka wv dsf",
-  image: "jpg jpeg png gif bmp webp tif tiff svg heic avif jxl psd",
-  archive: "zip rar 7z tar gz bz2 xz zst tgz tbz cab arj ace lzh r00 r01",
-  disc: "iso img bin cue mdf mds nrg ccd",
-  document: "pdf epub mobi azw azw3 djvu cbz cbr doc docx odt rtf txt md nfo log xls xlsx ods ppt pptx odp",
-  subtitle: "srt sub idx ass ssa vtt sup smi",
-  program: "exe msi msix appx bat cmd ps1 sh apk dmg deb rpm appimage jar",
-  code: "json xml html htm css js py rs c cpp cc h hpp java cs go rb php sql yml yaml toml ini cfg conf csv tsv db sqlite",
-};
-const EXT_KIND = (() => {
-  const m = new Map();
-  for (const [kind, exts] of Object.entries(KINDS)) {
-    for (const e of exts.split(" ")) m.set(e, kind);
-  }
-  return m;
-})();
-
-function fileKind(name) {
-  const at = String(name).lastIndexOf(".");
-  if (at <= 0) return "generic";        // no dot, or a dotfile
-  return EXT_KIND.get(name.slice(at + 1).toLowerCase()) || "generic";
-}
+// The server sends the rows ready-made and FLAT (`tree` beside the files, from
+// `crate::ui::filetree`, the desktop's own code): depth, connectors, the icon
+// kind, and `index` into the file list - null on a folder row, whose full path
+// is the key its folded state is remembered under. Only folding happens here.
 
 // The glyphs, as primitives on a 16x16 grid:
 //   ["r", x, y, w, h, radius, filled]   rectangle
@@ -1146,39 +1169,6 @@ function twig(kind, extra) {
   return span;
 }
 
-// Work out each row's connector: which ancestor columns carry a line through
-// it, and whether it is the last of its siblings.
-//
-// The same two passes as `connectors()` in src/ui_slint/mod.rs, and for the
-// same reasons. Run BEFORE pruning: folding changes which rows are on screen,
-// never the shape of the ones that remain.
-function treeConnectors(rows) {
-  // Backwards: a row has a later sibling if another row at the same depth
-  // follows it before anything shallower does.
-  const later = new Array(rows.length).fill(false);
-  let seen = [];
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const d = rows[i].depth;
-    seen.length = d + 1;                 // anything deeper belonged to the subtree just left
-    later[i] = seen[d] === true;
-    seen[d] = true;
-  }
-
-  // Forwards, carrying the mask down. Shifted one place: a column belongs to
-  // the node whose elbow is drawn in it, which is the ancestor one level
-  // deeper - reading it straight draws a folder's line continuing past its own
-  // last child.
-  let mask = 0;
-  for (let i = 0; i < rows.length; i++) {
-    const d = rows[i].depth;
-    rows[i].guides = d === 0 ? 0 : (mask >> 1) & ((1 << (d - 1)) - 1);
-    rows[i].last = !later[i];
-    mask = later[i] ? mask | (1 << d) : mask & ~(1 << d);
-    mask &= (1 << (d + 1)) - 1;
-  }
-  return rows;
-}
-
 // The gutter for one row: `depth` cells, the last of which is its elbow.
 function treeGutter(row) {
   const gut = document.createElement("span");
@@ -1208,7 +1198,7 @@ function pruneTree(rows, folded) {
       hideBelow = -1;
     }
     out.push(r);
-    if (r.index < 0 && folded.has(r.path)) hideBelow = r.depth;
+    if (r.index === null && folded.has(r.path)) hideBelow = r.depth;
   }
   return out;
 }
@@ -1251,11 +1241,9 @@ async function api(method, path, body) {
     let detail = await res.text().catch(() => "");
     throw new Error(detail.trim() || (res.status + " " + res.statusText));
   }
-  // Any empty body, not just 204. A 202 with nothing in it - which is what
-  // "accepted, the plugin runs on its own thread" looks like - used to reach
-  // res.json() and throw "Unexpected end of JSON input", killing the caller
-  // mid-flow. That is how the plugin panel came up blank.
-  if (res.status === 204 || res.headers.get("content-length") === "0") return null;
+  // Any empty body - a 204, or a 202 "accepted, the plugin runs on its own
+  // thread" - is null. res.json() threw "Unexpected end of JSON input" on
+  // those, which is how the plugin panel once came up blank.
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
@@ -1314,6 +1302,9 @@ function renderRows(all) {
     });
     const name = cell(row, t.name, "name");
     name.title = t.name + "\n" + t.save_path;
+    if (stateColors) row.classList.add("st-" + stateKey(t));
+    const icon = stateIcon(t);
+    if (icon) name.prepend(icon);
 
     cell(row, bytes(t.size), "num");
 
@@ -1381,6 +1372,11 @@ function renderRows(all) {
       }),
     );
     actions.append(box);
+    // Columns 9 and 10, after Actions in the markup; arrange() shows them
+    // where colOrder says - by the speeds, unless moved.
+    cell(row, bytes(t.downloaded), "num");
+    cell(row, bytes(t.uploaded), "num");
+    arrange(row);
   }
   sizeActionsColumn();
 }
@@ -1398,7 +1394,7 @@ function renderRows(all) {
 //
 // A width dragged by hand wins, as everywhere else here.
 function sizeActionsColumn() {
-  const last = COL_DEFAULTS.length - 1;
+  const last = ACTIONS_COL;
   if (store.get("cols", {})[last]) return;
 
   const boxes = $("rows").querySelectorAll(".actions");
@@ -1407,10 +1403,22 @@ function sizeActionsColumn() {
   for (const b of boxes) widest = Math.max(widest, b.scrollWidth);
   if (!widest) return;
 
-  const col = $("cols").children[last];
+  const col = colEl(last);
   // The cell's own left and right padding, which the box inside knows nothing
   // about: .5rem either side, plus a pixel of slack so nothing is clipped.
   if (col) col.style.width = Math.ceil(widest) + 17 + "px";
+  floorTable();
+}
+
+// Under table-layout:fixed a column with no width gets what is left over -
+// and once Downloaded and Uploaded joined, below ~1300px that was nothing:
+// the name shrank to its padding, on a phone entirely. A floor under the
+// table keeps NAME_MIN for it, and .tablewrap scrolls sideways instead.
+const NAME_MIN = 200;
+function floorTable() {
+  let sum = 0;
+  for (const c of $("cols").children) sum += parseFloat(c.style.width) || NAME_MIN;
+  $("cols").parentElement.style.minWidth = sum + "px";
 }
 
 // Translations for the strings this script builds. Injected by the server
@@ -1520,6 +1528,40 @@ function prefControl(s) {
     u.className = "unit";
     u.textContent = s.unit;
     row.append(u);
+  }
+  // A colour: the text box stays (empty means the built-in colour, which a
+  // colour input cannot say), with the browser's own picker beside it.
+  if (s.kind === "color") {
+    // The colour used now, as its code: the built-in one for this state.
+    const builtIn = defaultStateColor(s.name.replace("color-", ""));
+    input.placeholder = builtIn;
+    input.maxLength = 7;
+    const pick = document.createElement("input");
+    pick.type = "color";
+    const valid = (v) => /^#[0-9a-f]{6}$/i.test(v);
+    pick.value = valid(input.value) ? input.value : builtIn;
+    pick.addEventListener("input", () => {
+      input.value = pick.value;
+      input.dispatchEvent(new Event("change"));
+    });
+    // A whole colour pasted in replaces what was there, in any of the usual
+    // spellings - as on the desktop (cli::pasted_color).
+    input.addEventListener("paste", (e) => {
+      const c = pastedColor(e.clipboardData ? e.clipboardData.getData("text") : "");
+      if (!c) return;
+      e.preventDefault();
+      input.value = c;
+      pick.value = c;
+      input.dispatchEvent(new Event("change"));
+    });
+    input.addEventListener("input", () => {
+      // Only "#" and hex digits get in, as on the desktop.
+      const digits = input.value.replace(/[^0-9a-f]/gi, "").slice(0, 6).toLowerCase();
+      const clean = digits || input.value.includes("#") ? "#" + digits : "";
+      if (clean !== input.value) input.value = clean;
+      pick.value = valid(clean) ? clean : builtIn;
+    });
+    row.append(pick);
   }
   // A folder setting gets the same picker the Add dialog uses.
   if (s.kind === "dir") {
@@ -1789,6 +1831,12 @@ function applySnapshot(info, list, errors) {
   $("version").textContent = "v" + info.version;
   $("dl").textContent = speed(info.download_rate);
   $("ul").textContent = speed(info.upload_rate);
+  stateColors = info.state_colors;
+  for (const n of ["downloading", "seeding", "completed", "stopped", "checking", "error"]) {
+    const v = (info.state_color_overrides || {})[n];
+    if (v) document.documentElement.style.setProperty("--st-" + n, v);
+    else document.documentElement.style.removeProperty("--st-" + n);
+  }
   document.title = info.speed_in_title
     ? T.title_speeds.replace("{0}", speed(info.download_rate)).replace("{1}", speed(info.upload_rate)) + " NanoTorrent"
     : "NanoTorrent";
@@ -2062,7 +2110,7 @@ const readAsBase64 = (file) => new Promise((resolve, reject) => {
 // Magnets are not inspected: there is nothing to look at until their metadata
 // resolves, which is exactly why the desktop resolves them first and this does
 // not try to.
-let inspected = [];   // { b64, name, total_size, files, included[] }
+let inspected = [];   // { b64, name, total_size, files, included[], levels[] }
 let selected = 0;
 
 function clearInspection() {
@@ -2117,9 +2165,8 @@ function renderFiles() {
   // `included` stays indexed by position in t.files, so folding a folder
   // cannot lose a tick: what is on screen and what will be added are two
   // different things, and only the first one folds.
-  // connectors BEFORE prune - see drawFiles.
-  for (const r of pruneTree(treeConnectors(fileTree(t.files.map(f => f.path))), addFolded)) {
-    if (r.index < 0) {
+  for (const r of pruneTree(t.tree, addFolded)) {
+    if (r.index === null) {
       list.append(folderRow(r, addFolded, "f-item", renderFiles));
       continue;
     }
@@ -2131,6 +2178,9 @@ function renderFiles() {
     cb.checked = t.included[r.index];
     cb.addEventListener("change", () => {
       t.included[r.index] = cb.checked;
+      // Skip and the tick are one setting: ticking a skipped file back in
+      // brings it back at Normal.
+      if (cb.checked && t.levels[r.index] === 0) t.levels[r.index] = 1;
       // Re-render for the count in the header; the list is small enough that
       // rebuilding it is cheaper to write than to patch in place.
       renderFiles();
@@ -2142,10 +2192,23 @@ function renderFiles() {
     const size = document.createElement("span");
     size.className = "f-size";
     size.textContent = bytes(f.size);
+    // Issue #40: the priority before adding, as the details panel offers it
+    // after. Skip is the unticked box, so the two always agree.
+    const pick = document.createElement("select");
+    pick.className = "f-prio";
+    const level = t.included[r.index] ? t.levels[r.index] : 0;
+    for (const [value, text] of PRIORITIES) {
+      pick.append(new Option(text, value, false, value === level));
+    }
+    pick.addEventListener("change", () => {
+      t.levels[r.index] = Number(pick.value);
+      t.included[r.index] = t.levels[r.index] !== 0;
+      renderFiles();
+    });
     // The checkbox stays in its own column: indenting the whole row used to
     // carry it along with the name, so a deeply nested file put its box
     // somewhere else entirely.
-    row.append(cb, treeGutter(r), twig(fileKind(r.name), "ficon"), name, size);
+    row.append(cb, treeGutter(r), twig(r.kind, "ficon"), name, size, pick);
     list.append(row);
   }
 }
@@ -2165,7 +2228,9 @@ $("add-file").addEventListener("change", async () => {
       name: m.name,
       total_size: m.total_size,
       files: m.files,
+      tree: m.tree,
       included: m.files.map(() => true),
+      levels: m.files.map(() => 1),
     }));
     $("add-inspect").hidden = false;
     renderQueue();
@@ -2207,6 +2272,14 @@ $("add").addEventListener("close", async () => {
           const keep = t.included.flatMap((on, i) => (on ? [t.files[i].index] : []));
           const item = { ...common, torrent_file: t.b64 };
           if (keep.length !== t.files.length) item.only_files = keep;
+          // Everything but Normal, skipped files too - see
+          // AddParams::file_priorities.
+          const levels = {};
+          t.files.forEach((f, i) => {
+            const level = t.included[i] ? t.levels[i] : 0;
+            if (level !== 1) levels[f.index] = level;
+          });
+          if (Object.keys(levels).length) item.file_priorities = levels;
           return item;
         });
 
@@ -2234,6 +2307,25 @@ $("add").addEventListener("close", async () => {
 });
 
 // --- theme ------------------------------------------------------------------
+// This browser's view settings - theme, sort, page size, column widths.
+//
+// Wrapped because localStorage throws in a private window rather than being
+// absent, and a setting nobody can save is not worth an error. Values are
+// JSON; a bare string that is not is one written before everything came
+// through here, and still means what it says.
+const store = {
+  get(key, fallback) {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (e) { return typeof fallback === "string" && raw !== null ? raw : fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  },
+};
+
 // Mirrors the desktop's View > Theme: auto follows the OS, light and dark
 // override it. `?theme=` wins for one page load without touching the stored
 // preference, which is what makes both palettes screenshot-testable.
@@ -2242,14 +2334,14 @@ function applyTheme(value) {
   else document.documentElement.setAttribute("data-theme", value);
 }
 {
-  const stored = localStorage.getItem("theme") || "auto";
+  const stored = store.get("theme", "auto");
   const forced = new URLSearchParams(location.search).get("theme");
   const initial = ["auto", "light", "dark"].includes(forced) ? forced : stored;
   $("theme").value = initial;
   applyTheme(initial);
   $("theme").addEventListener("change", (e) => {
     applyTheme(e.target.value);
-    localStorage.setItem("theme", e.target.value);
+    store.set("theme", e.target.value);
   });
 }
 
@@ -2702,14 +2794,12 @@ function showFileMenu(x, y, f) {
   setTimeout(() => document.addEventListener("pointerdown", closeFileMenu, { once: true }), 0);
 }
 
-function drawFiles(files) {
+function drawFiles({ files, tree }) {
   const box = $("tdet-files");
   box.textContent = "";
-  // connectors BEFORE prune: folding changes which rows are on screen, never
-  // the shape of the ones that remain.
-  for (const r of pruneTree(treeConnectors(fileTree(files.map(f => f.name))), detFolded)) {
-    if (r.index < 0) {
-      box.append(folderRow(r, detFolded, "lrow", () => drawFiles(files)));
+  for (const r of pruneTree(tree, detFolded)) {
+    if (r.index === null) {
+      box.append(folderRow(r, detFolded, "lrow", () => drawFiles({ files, tree })));
       continue;
     }
     const f = files[r.index];
@@ -2731,7 +2821,7 @@ function drawFiles(files) {
         index: f.index,
         priority: Number(pick.value),
       })));
-    row.append(treeGutter(r), twig(fileKind(r.name), "ficon"), name, size, pick);
+    row.append(treeGutter(r), twig(r.kind, "ficon"), name, size, pick);
 
     // Streaming, for the files there is any point streaming. The server serves
     // byte ranges out of a partial download, so these work before it finishes.
@@ -3017,9 +3107,6 @@ function pushRates(down, up) {
 }
 
 // --- column widths ----------------------------------------------------------
-// Stored on the server, in the same table the desktop list uses, so they follow
-// the person rather than one browser's localStorage.
-//
 // Designed widths match the desktop's for the columns that mean the same
 // thing; Progress and Actions have no desktop counterpart at these positions.
 // Name (index 0) is deliberately null: with table-layout:fixed the columns
@@ -3032,7 +3119,12 @@ function pushRates(down, up) {
 // Size is the one that does not match the desktop: 90px clipped "392.91 MB",
 // because table-layout:fixed gives a column exactly what it is told and no
 // more, where the desktop list sizes itself to its contents.
-const COL_DEFAULTS = [null, 110, 130, 110, 90, 90, 80, 60, 140];
+// Downloaded and Uploaded (9, 10) came after Actions, so a width or an order
+// saved before them still means the same columns; DEFAULT_ORDER shows them by
+// the speeds.
+const COL_DEFAULTS = [null, 110, 130, 110, 90, 90, 80, 60, 140, 120, 120];
+const ACTIONS_COL = 8;
+const DEFAULT_ORDER = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8];
 
 // Widths live in this browser, not on the server.
 //
@@ -3042,20 +3134,138 @@ const COL_DEFAULTS = [null, 110, 130, 110, 90, 90, 80, 60, 140];
 // phone and a desktop want different columns and the server could only ever
 // remember one answer - so the one place that can give both the right answer is
 // the browser doing the asking.
-//
-// Wrapped because localStorage throws in a private window rather than being
-// absent, and a width nobody can save is not worth an error.
-const store = {
-  get(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw === null ? fallback : JSON.parse(raw);
-    } catch (e) { return fallback; }
-  },
-  set(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
-  },
-};
+
+// --- column order -------------------------------------------------------------
+// Which column is shown where, as column numbers (the index into COL_DEFAULTS
+// and SORTS). Every header, <col> and cell carries its column number in
+// data-col, is built in the original order and then put in this one, so
+// nothing else here has to know columns can move. In this browser, like the
+// widths and the sort.
+// A column the saved order does not mention - a newer build's - goes after
+// the column it follows in DEFAULT_ORDER. Same rule as the desktop list.
+function loadColOrder() {
+  const saved = store.get("colOrder", []);
+  const order = (Array.isArray(saved) ? saved : [])
+    .filter((c, i, a) => DEFAULT_ORDER.includes(c) && a.indexOf(c) === i);
+  DEFAULT_ORDER.forEach((c, i) => {
+    if (order.includes(c)) return;
+    const after = i > 0 ? order.indexOf(DEFAULT_ORDER[i - 1]) : -1;
+    order.splice(after >= 0 ? after + 1 : (i === 0 ? 0 : order.length), 0, c);
+  });
+  return order;
+}
+let colOrder = loadColOrder();
+
+// Put `el`'s children (each with a data-col) in `colOrder`.
+function arrange(el) {
+  const kids = Array.from(el.children);
+  kids.forEach((k, i) => { if (k.dataset.col === undefined) k.dataset.col = i; });
+  for (const c of colOrder) {
+    const k = kids.find((k) => Number(k.dataset.col) === c);
+    if (k) el.append(k);
+  }
+}
+
+const colEl = (c) => $("cols").querySelector(`[data-col="${c}"]`);
+
+// Show column `c` at position `pos`; with no `c`, the original order back.
+function moveColumn(c, pos) {
+  if (c === undefined) {
+    colOrder = DEFAULT_ORDER.slice();
+  } else {
+    colOrder = colOrder.filter((x) => x !== c);
+    colOrder.splice(Math.max(0, Math.min(pos, colOrder.length)), 0, c);
+  }
+  store.set("colOrder", colOrder);
+  arrange($("cols"));
+  arrange($("head"));
+  renderRows(LAST_TORRENTS || []);
+}
+
+function closeColMenu() {
+  const open = $("col-ctx");
+  if (open) open.remove();
+}
+
+// The header's menu: right-click, or a long press on a touch screen, which is
+// also the only way to reorder there - dragging a header needs a mouse.
+function showColMenu(x, y, c) {
+  closeColMenu();
+  const pos = colOrder.indexOf(c);
+  const menu = document.createElement("div");
+  menu.className = "ctxmenu";
+  menu.id = "col-ctx";
+  menu.style.position = "fixed";
+  for (const [label, enabled, run] of [
+    [T.move_column_left, pos > 0, () => moveColumn(c, pos - 1)],
+    [T.move_column_right, pos < colOrder.length - 1, () => moveColumn(c, pos + 1)],
+    [T.reset_column_order, true, () => moveColumn()],
+  ]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.disabled = !enabled;
+    b.addEventListener("click", () => { closeColMenu(); run(); });
+    menu.append(b);
+  }
+  document.body.append(menu);
+  menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(0, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+  setTimeout(() => document.addEventListener("pointerdown", (e) => {
+    if (!menu.contains(e.target)) closeColMenu();
+  }, { once: true }), 0);
+}
+
+// Drag a header onto another to move it there - before that header when let go
+// on its left half, after it on its right.
+function wireColumnMoves() {
+  let dragged = null;
+  document.querySelectorAll("#head th").forEach((th) => {
+    const c = Number(th.dataset.col);
+    th.draggable = true;
+    th.addEventListener("dragstart", (e) => {
+      // A drag that started on a resize grip is a resize, not a move.
+      if (document.body.classList.contains("resizing")) { e.preventDefault(); return; }
+      dragged = c;
+      e.dataTransfer.effectAllowed = "move";
+      th.classList.add("dragging");
+    });
+    // On enter as well as over: a browser may not send the first dragover
+    // until the pointer moves again.
+    const mark = (e) => {
+      if (dragged === null) return;
+      e.preventDefault();
+      const box = th.getBoundingClientRect();
+      const after = e.clientX > box.left + box.width / 2;
+      th.classList.toggle("drop-after", dragged !== c && after);
+      th.classList.toggle("drop-before", dragged !== c && !after);
+    };
+    th.addEventListener("dragenter", mark);
+    th.addEventListener("dragover", mark);
+    // Not when the pointer only moved onto something inside the header, such
+    // as its resize grip - that fires dragleave on the header too.
+    th.addEventListener("dragleave", (e) => {
+      if (!th.contains(e.relatedTarget)) th.classList.remove("drop-before", "drop-after");
+    });
+    th.addEventListener("drop", (e) => {
+      e.preventDefault();
+      th.classList.remove("drop-before", "drop-after");
+      if (dragged === null || dragged === c) return;
+      const box = th.getBoundingClientRect();
+      const after = e.clientX > box.left + box.width / 2;
+      const rest = colOrder.filter((x) => x !== dragged);
+      moveColumn(dragged, rest.indexOf(c) + (after ? 1 : 0));
+    });
+    th.addEventListener("dragend", () => {
+      dragged = null;
+      document.querySelectorAll("#head th").forEach((h) => h.classList.remove("dragging", "drop-before", "drop-after"));
+    });
+    th.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      showColMenu(e.clientX, e.clientY, c);
+    });
+  });
+}
 
 function loadColumns() {
   const saved = store.get("cols", {});
@@ -3063,27 +3273,34 @@ function loadColumns() {
   cg.textContent = "";
   COL_DEFAULTS.forEach((def, i) => {
     const c = document.createElement("col");
+    c.dataset.col = i;
     const w = saved[i] || def;
     if (w) c.style.width = w + "px";
     cg.append(c);
   });
+  document.querySelectorAll("#head th").forEach((th, i) => { th.dataset.col = i; });
+  arrange(cg);
+  arrange($("head"));
   installGrips();
+  wireColumnMoves();
+  floorTable();
 }
 
 function installGrips() {
-  const cols = $("cols").children;
-  document.querySelectorAll("#head th").forEach((th, i) => {
-    if (i >= cols.length - 1) return;         // nothing to drag past the last
+  const last = ACTIONS_COL;
+  document.querySelectorAll("#head th").forEach((th) => {
+    const c = Number(th.dataset.col);
+    if (c === last) return;                   // Actions sizes itself
     if (th.querySelector(".grip")) return;
     const grip = document.createElement("div");
     grip.className = "grip";
     // 40px floor: narrower than this and the header caption is gone, so
     // there is nothing left to grab or read.
-    dragWidth(grip, cols[i], (w) => Math.max(40, w), (w) => {
+    dragWidth(grip, colEl(c), (w) => Math.max(40, w), (w) => {
       const saved = store.get("cols", {});
-      saved[i] = w;
+      saved[c] = w;
       store.set("cols", saved);
-    });
+    }, floorTable);
     th.append(grip);
   });
 }
@@ -3389,11 +3606,13 @@ const SORTS = {
   5: { key: "upload_rate" },
   6: { key: "peers" },
   7: { key: "ratio" },
+  9: { key: "downloaded" },
+  10: { key: "uploaded" },
 };
 
-let sortCol = Number(localStorage.getItem("sortCol") ?? 0);
-let sortDir = localStorage.getItem("sortDir") === "desc" ? -1 : 1;
-let pageSize = Number(localStorage.getItem("pageSize") ?? 100);
+let sortCol = Number(store.get("sortCol", 0));
+let sortDir = store.get("sortDir", "asc") === "desc" ? -1 : 1;
+let pageSize = Number(store.get("pageSize", 100));
 let page = 0;
 
 // The status column sorts by what it SAYS, not by the internal state name -
@@ -3418,7 +3637,8 @@ function sortAll(list) {
 }
 
 function paintHeaders() {
-  document.querySelectorAll("#head th").forEach((th, i) => {
+  document.querySelectorAll("#head th").forEach((th) => {
+    const i = Number(th.dataset.col);
     const s = SORTS[i];
     th.classList.toggle("sortable", !!s);
     const old = th.querySelector(".arrow");
@@ -3435,8 +3655,8 @@ function paintHeaders() {
         if (ev.target.closest(".grip")) return;   // that is a resize, not a sort
         if (sortCol === i) sortDir = -sortDir;
         else { sortCol = i; sortDir = 1; }
-        localStorage.setItem("sortCol", String(sortCol));
-        localStorage.setItem("sortDir", sortDir === 1 ? "asc" : "desc");
+        store.set("sortCol", sortCol);
+        store.set("sortDir", sortDir === 1 ? "asc" : "desc");
         page = 0;
         paintHeaders();
         renderRows(LAST_TORRENTS);
@@ -3467,7 +3687,7 @@ $("page-size").addEventListener("change", (e) => {
   } else {
     pageSize = Number(e.target.value);
   }
-  localStorage.setItem("pageSize", String(pageSize));
+  store.set("pageSize", pageSize);
   page = 0;
   buildPageSizes();
   renderRows(LAST_TORRENTS);

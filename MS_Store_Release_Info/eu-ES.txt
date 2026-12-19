@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.8 bertsioa
+0.4.9 bertsioa
 
-- Berria: «Gehitu torrentak» leihoak torrent bat ilararen hasieran jar dezake, edo gelditu metadatuak iritsi edo fitxategiak egiaztatu bezain laster, eta gordetzen duen diskoan zenbat leku libre dagoen erakusten du.
-- Berria: eskuineko klikaren menuko «Aldatu izena» aukerak torrentari izen propioa ematen dio, eta bere fitxategien karpetaren izena ere alda dezake, bat etor dadin.
-- Berria: deskarga- eta igoera-abiadurak titulu-barran erakusteko aukera, eta leihoa itxi zenean zuen tamainan eta kokapenean irekitzen da orain.
-- Berria: «Gehitu magnet estekak» bere kabuz betetzen da arbelean magnet esteka bat dagoenean.
-- Zuzenketak: gai ilunarekin, leihoaren titulu-barra ere iluna da orain.
-- Segurtasuna: qBittorrent-ekin bateragarria den web APIak orain blokeorako zenbatzen ditu aldi berean bidalitako saio-hasiera saiakerak, eta modu seguruan kudeatzen ditu igoera handiegiak eta web-hazien erantzunak.
-- Eguneratuta: deskarga-motorra eta gainerako osagai guztiak. Konexioa zatika iristen zaien kideak, proxyen atzean ohikoa den bezala, konekta daitezke orain.
+- Berria: torrentak egoeraren arabera koloreztatzen dira (berdea deskargatzen ari direnean, urdina partekatzen ari direnean, grisa geldituta daudenean, morea amaituta daudenean), eta izenaren aurrean bat datorren ikur bat dute. Koloreak «Hobespenak» atalean alda daitezke, eta testuaren koloreztatzea desaktiba daiteke.
+- Berria: oraindik deskargatzen ari diren fitxategien izenei .!nT gehitzeko aukera, osatu arte.
+- Berria: fitxategi bakoitzaren lehentasuna «Gehitu torrentak» leihoan ezar daiteke, torrenta gehitu aurretik.
+- Berria: «Deskargatuta» eta «Igota» zutabeak torrent-zerrendan, eta zutabeak mugi daitezke goiburua arrastatuz edo haren eskuineko klikaren menutik.
+- Zuzenketak: titulu-barrako abiadurak orain torrenten beraien abiadurekin bat datoz, eta hautatutako torrent baten izenak ez du jada kolorez aldatzen. Elkarrizketa-koadroak orain osorik irekitzen dira pantailan, pantaila-eskala handiekin ere, zati bat ataza-barraren azpian edo ertzetik kanpo geratu beharrean.
+- Hobetuta: hobeto dabil beste BitTorrent bezeroekin: v2 soilik diren magnet estekak deskargatzen dira orain, eta libtorrent-en oinarritutako bezeroek NanoTorrent-etik v2 torrentak deskargatzen amaitu dezakete.
+- Eguneratuta: deskarga-motorra eta gainerako osagai guztiak.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

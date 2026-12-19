@@ -1,4 +1,7 @@
-# Builds the installers people actually download, on demand.
+# STEP 1 of a release: builds the installers people actually download and
+# attaches them to a DRAFT GitHub release. Check the draft, press Publish on
+# the Releases page, then run STEP 2 (publish.yml) to send it to the stores.
+#
 #
 # Manual only (workflow_dispatch): a release build is slow and these artifacts
 # are not something every push needs. CI (ci.yml) is what proves the code
@@ -19,7 +22,7 @@
 # Windows keeps its capitalised "-Setup" name; the Unix ones are lower case
 # without it, which is what those platforms expect.
 
-name: Release
+name: "STEP 1: Release draft"
 
 on:
   workflow_dispatch:

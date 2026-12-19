@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use slint::{Image, SharedPixelBuffer};
+use slint::Image;
 
 // pub static FLAG_PNGS: &[(&str, &[u8])] - ISO 3166-1 alpha-2 -> PNG bytes.
 include!(concat!(env!("OUT_DIR"), "/flag_table.rs"));
@@ -43,28 +43,8 @@ impl Flags {
 /// for that country code.
 fn decode(iso: &str) -> Option<Image> {
     let (_, bytes) = FLAG_PNGS.iter().find(|(code, _)| *code == iso)?;
-
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(*bytes));
-    // The source art is an indexed palette, with a tRNS chunk or without.
-    // EXPAND turns that into pixels - without it every flag comes back as
-    // palette indices and none of them decode - and ALPHA makes them RGBA
-    // whether or not there was transparency to expand.
-    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::ALPHA);
-    let mut reader = decoder.read_info().ok()?;
-    let mut buf = vec![0; reader.output_buffer_size()?];
-    let info = reader.next_frame(&mut buf).ok()?;
-
-    // Anything but 8-bit RGBA by now - grey art, 16-bit art - would need a
-    // conversion this does not have, so it is skipped rather than drawn wrong.
-    if info.bit_depth != png::BitDepth::Eight || info.color_type != png::ColorType::Rgba {
-        return None;
-    }
-
-    Some(Image::from_rgba8(SharedPixelBuffer::clone_from_slice(
-        &buf[..info.buffer_size()],
-        info.width,
-        info.height,
-    )))
+    // Slint's own decoder, which reads the art's indexed palettes and tRNS.
+    Image::load_from_data(bytes, Some("png")).ok()
 }
 
 #[cfg(test)]

@@ -169,6 +169,8 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP}\${APP}.lnk"
   Delete "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk"
   RMDir "$SMPROGRAMS\${APP}"
+  ; Where the app put its own shortcut up to 0.4.9, beside the folder.
+  Delete "$SMPROGRAMS\${APP}.lnk"
 
   ; Only drop the shared .torrent / magnet defaults if they still point to us.
   ReadRegStr $0 HKLM "Software\Classes\.torrent" ""

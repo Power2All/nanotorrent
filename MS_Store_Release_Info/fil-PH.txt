@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Filipino (Pilipinas) - Partner Center: Filipino (Philippines) (fil-PH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Bersyon 0.4.8
+Bersyon 0.4.9
 
-- Bago: sa dialog na “Magdagdag ng torrent”, maaari nang ilagay ang torrent sa pinakatuktok ng pila o ipahinto ito kapag dumating na ang metadata nito o nasuri na ang mga file nito, at ipinapakita nito ang libreng espasyo sa disk na pinagse-save-an.
-- Bago: ang “Palitan ang pangalan” sa right-click menu ay nagbibigay sa torrent ng sarili nitong pangalan, at maaari ring palitan ang pangalan ng folder ng mga file nito para tumugma.
-- Bago: isang opsyon para ipakita ang bilis ng download at upload sa title bar, at bumubukas na ang window sa laki at posisyong mayroon ito nang isara.
-- Bago: kusang napupunan ang “Magdagdag ng magnet link” kapag may magnet link sa clipboard.
-- Mga ayos: sa madilim na tema, madilim na rin ang title bar ng window.
-- Seguridad: binibilang na ng web API na tugma sa qBittorrent ang mga sabay-sabay na pagtatangkang mag-login sa lockout nito, at ligtas na nitong hinahawakan ang sobrang laking upload at mga sagot ng web seed.
-- Na-update: ang download engine at lahat ng iba pang bahagi. Nakakakonekta na ang mga peer na dumarating nang paputol-putol ang koneksyon, gaya ng karaniwan sa likod ng proxy.
+- Bago: may kulay na ang mga torrent ayon sa kanilang estado – berde habang nagda-download, asul habang nagse-seed, abo kapag nakahinto, lila kapag tapos na – na may katugmang simbolo sa unahan ng pangalan. Mapapalitan ang mga kulay sa “Mga kagustuhan”, at maaaring patayin ang pagkukulay ng teksto.
+- Bago: isang opsyon para idagdag ang .!nT sa pangalan ng mga file na nagda-download pa, hanggang makumpleto ang mga ito.
+- Bago: maaari nang itakda ang priyoridad ng bawat file sa dialog na “Magdagdag ng torrent”, bago idagdag ang torrent.
+- Bago: mga column na “Na-download” at “Na-upload” sa listahan ng torrent, at maaaring ilipat ang mga column sa pag-drag ng header o mula sa right-click menu nito.
+- Mga ayos: tugma na ang mga bilis sa title bar sa sariling bilis ng mga torrent, at hindi na nagbabago ang kulay ng pangalan ng napiling torrent. Buo nang nagbubukas sa screen ang mga dialog, pati sa malalaking display scale, sa halip na bahagyang nasa ilalim ng taskbar o lampas sa gilid nito.
+- Pinahusay: mas maayos nang gumagana kasama ng ibang BitTorrent client – nagda-download na ang mga magnet link na v2 lamang, at kaya nang tapusin ng mga client na batay sa libtorrent ang pag-download ng mga v2 torrent mula sa NanoTorrent.
+- Na-update: ang download engine at lahat ng iba pang bahagi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

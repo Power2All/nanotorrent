@@ -39,6 +39,8 @@ pub enum Kind {
     /// hashed. Writing works exactly as `Text` does; reading reports only
     /// whether there is one.
     Secret,
+    /// A colour as `#rrggbb`, or empty for the built-in one.
+    Color,
     /// A filesystem path that has to exist as a directory.
     Dir,
     /// A filesystem path that has to exist as a file. The sibling of `Dir`,
@@ -57,14 +59,9 @@ pub enum Kind {
     /// Held in the `listen_interface` table rather than in `setting`.
     ListenAddress,
     ListenPort,
-    /// Delegated to [`crate::webui::cli::set_setting`] under the name given.
-    ///
-    /// Only for the two that say something back: `bind_address` warns when it
-    /// is not loopback, and `username` refuses to be blank. Everything else in
-    /// the web section is an ordinary `Int`, `Choice` or `File` - it was all
-    /// routed through here once, which meant four shapes `Kind` already had
-    /// were spelled twice, in two different match statements.
-    Web(&'static str),
+    /// Text that must not be blank: the web interface's address and user name.
+    /// An address other than loopback is set with a note that it is exposed.
+    Required,
 }
 
 pub struct Setting {
@@ -78,17 +75,17 @@ pub struct Setting {
     pub kind: Kind,
 }
 
-const THEMES: &[&str] = &["system", "light", "dark"];
-const CLOSE_ACTIONS: &[&str] = &["ask", "minimize", "exit"];
+pub(crate) const THEMES: &[&str] = &["system", "light", "dark"];
+pub(crate) const CLOSE_ACTIONS: &[&str] = &["ask", "minimize", "exit"];
 /// How the window is drawn - see `ui.renderer`.
 pub(crate) const RENDERERS: &[&str] = &["cpu", "gpu"];
 
 /// How a start at login shows itself - see `ui.startup_window`.
 pub(crate) const STARTUP_WINDOWS: &[&str] = &["normal", "minimized", "tray"];
-const TLS_MODES: &[&str] = &["self-signed", "custom", "off"];
+pub(crate) const TLS_MODES: &[&str] = &["self-signed", "custom", "off"];
 /// What happens to a torrent that has met its share limit. Pause is first
 /// because it is the default, and the only one that destroys nothing.
-const SHARE_ACTIONS: &[&str] = &["pause", "remove", "remove_with_data"];
+pub(crate) const SHARE_ACTIONS: &[&str] = &["pause", "remove", "remove_with_data"];
 /// Index order is the stored value - see `core::http::proxy_url`. Reordering
 /// this would silently repoint every existing configuration at another
 /// protocol.
@@ -127,6 +124,13 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "tray-icon", key: "show_in_notification_area", section: "general", kind: Kind::Bool },
     Setting { name: "minimize-to-tray", key: "minimize_to_notification_area", section: "general", kind: Kind::Bool },
     Setting { name: "speed-in-title", key: "ui.speed_in_title", section: "general", kind: Kind::Bool },
+    Setting { name: "state-colors", key: "ui.state_colors", section: "general", kind: Kind::Bool },
+    Setting { name: "color-downloading", key: "ui.state_color.downloading", section: "general", kind: Kind::Color },
+    Setting { name: "color-seeding", key: "ui.state_color.seeding", section: "general", kind: Kind::Color },
+    Setting { name: "color-completed", key: "ui.state_color.completed", section: "general", kind: Kind::Color },
+    Setting { name: "color-stopped", key: "ui.state_color.stopped", section: "general", kind: Kind::Color },
+    Setting { name: "color-checking", key: "ui.state_color.checking", section: "general", kind: Kind::Color },
+    Setting { name: "color-error", key: "ui.state_color.error", section: "general", kind: Kind::Color },
     Setting { name: "start-with-system", key: "ui.autostart", section: "general", kind: Kind::Bool },
     Setting { name: "startup-window", key: "ui.startup_window", section: "general", kind: Kind::Choice(STARTUP_WINDOWS) },
     Setting { name: "renderer", key: "ui.renderer", section: "general", kind: Kind::Choice(RENDERERS) },
@@ -152,6 +156,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "move-completed-path", key: "move_completed_downloads_path", section: "downloads", kind: Kind::Dir },
     Setting { name: "incomplete-folder", key: "downloads.incomplete_enabled", section: "downloads", kind: Kind::Bool },
     Setting { name: "incomplete-path", key: "downloads.incomplete_path", section: "downloads", kind: Kind::Dir },
+    Setting { name: "incomplete-extension", key: "downloads.incomplete_extension", section: "downloads", kind: Kind::Bool },
 
     // --- Share limits ----------------------------------------------------
     // Off by default: the inherited ratio limit is 200 and nothing read it
@@ -208,9 +213,9 @@ pub const SETTINGS: &[Setting] = &[
 
     // --- Web interface ---------------------------------------------------
     Setting { name: "web-enabled", key: "webui.enabled", section: "web_interface", kind: Kind::Bool },
-    Setting { name: "web-bind", key: "webui.bind_address", section: "web_interface", kind: Kind::Web("bind_address") },
+    Setting { name: "web-bind", key: "webui.bind_address", section: "web_interface", kind: Kind::Required },
     Setting { name: "web-port", key: "webui.port", section: "web_interface", kind: Kind::Int { lo: 1, hi: 65535, unit: "" } },
-    Setting { name: "web-username", key: "webui.username", section: "web_interface", kind: Kind::Web("username") },
+    Setting { name: "web-username", key: "webui.username", section: "web_interface", kind: Kind::Required },
     Setting { name: "web-tls-mode", key: "webui.tls_mode", section: "web_interface", kind: Kind::Choice(TLS_MODES) },
     Setting { name: "web-cert", key: "webui.tls_cert_path", section: "web_interface", kind: Kind::File },
     Setting { name: "web-key", key: "webui.tls_key_path", section: "web_interface", kind: Kind::File },
@@ -269,6 +274,81 @@ pub fn settings_help(tr: &Translator) -> String {
     out
 }
 
+/// `#rrggbb` (the `#` optional) as its three components.
+pub fn parse_color(text: &str) -> Option<(u8, u8, u8)> {
+    let hex = text.trim().strip_prefix('#').unwrap_or(text.trim());
+    if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    Some((byte(0)?, byte(2)?, byte(4)?))
+}
+
+/// What a colour field lets through as it is typed: one leading "#" (added if
+/// missing) and up to six hex digits, lowercased. Anything else is dropped.
+pub fn clean_color_input(text: &str) -> String {
+    let digits: String = text
+        .chars()
+        .filter(char::is_ascii_hexdigit)
+        .take(6)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if digits.is_empty() && !text.contains('#') {
+        String::new()
+    } else {
+        format!("#{digits}")
+    }
+}
+
+/// A colour pasted in one of the usual spellings - "#A371F7", "a371f7",
+/// "0xa371f7", "#fff", "rgb(163, 113, 247)" - as "#a371f7".
+pub fn pasted_color(text: &str) -> Option<String> {
+    let t = text.trim();
+    let rgb = t.strip_prefix("rgb(").or_else(|| t.strip_prefix("rgba("));
+    if let Some(inner) = rgb.and_then(|r| r.strip_suffix(')')) {
+        let parts: Vec<u8> = inner
+            .split([',', ' ', '/'])
+            .filter(|p| !p.is_empty())
+            .take(3)
+            .map(|p| p.parse().ok())
+            .collect::<Option<_>>()?;
+        let [r, g, b] = parts[..] else { return None };
+        return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+    }
+    let hex = t
+        .strip_prefix('#')
+        .or_else(|| t.strip_prefix("0x"))
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
+    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let hex = match hex.len() {
+        6 => hex.to_owned(),
+        3 => hex.chars().flat_map(|c| [c, c]).collect(),
+        _ => return None,
+    };
+    Some(format!("#{}", hex.to_ascii_lowercase()))
+}
+
+/// What a colour field holds after an edit from `old` to `new`: a whole colour
+/// pasted in replaces what was there - pasted onto "#ff00ff" it would
+/// otherwise lose to the digits already in front of it - and anything else is
+/// cleaned as typed.
+pub fn color_after_edit(old: &str, new: &str) -> String {
+    let (o, n): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
+    let front = o.iter().zip(&n).take_while(|(a, b)| a == b).count();
+    let room = o.len().min(n.len()) - front;
+    let back = o.iter().rev().zip(n.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
+    let inserted: String = n[front..n.len() - back].iter().collect();
+    if inserted.chars().count() > 1
+        && let Some(color) = pasted_color(&inserted)
+    {
+        return color;
+    }
+    clean_color_input(new)
+}
+
 /// The locale key holding a setting's description.
 ///
 /// Derived from the name rather than stored, so adding a setting cannot leave
@@ -321,10 +401,11 @@ pub fn field(s: &Setting) -> Field {
     match &s.kind {
         Kind::Bool => plain("bool"),
         Kind::Int { lo, hi, unit } => int(*lo, *hi, unit),
-        Kind::Text | Kind::Secret | Kind::ListenAddress | Kind::File | Kind::Web(_) => {
+        Kind::Text | Kind::Secret | Kind::ListenAddress | Kind::File | Kind::Required => {
             plain("text")
         }
         Kind::Dir => plain("dir"),
+        Kind::Color => plain("color"),
         Kind::Choice(v) | Kind::Index(v) | Kind::Persist(v) => choice(v),
         // The picker is worth more than free text here: a typo in a locale
         // code is rejected, and the list is exactly what this build embeds.
@@ -366,11 +447,12 @@ pub fn show(cfg: &Configuration, s: &Setting) -> String {
         Kind::Bool => cfg.get_bool(s.key).to_string(),
         Kind::Int { .. } => or_unset(cfg.get_int(s.key).map(|v| v.to_string())),
         Kind::Text
+        | Kind::Color
         | Kind::Dir
         | Kind::File
         | Kind::Locale
         | Kind::Choice(_)
-        | Kind::Web(_) => or_unset(cfg.get_string(s.key)),
+        | Kind::Required => or_unset(cfg.get_string(s.key)),
         // Whether there is one, and nothing more. This is the only reader -
         // the desktop's Preferences dialog fills its field from the
         // configuration directly, so it still shows the real value to someone
@@ -405,8 +487,10 @@ fn accepts(s: &Setting, tr: &Translator) -> String {
                 format!("{lo}-{hi} {unit}")
             }
         }
-        Kind::Text | Kind::Secret | Kind::Web(_) => tr.i18n("cli_accepts_text"),
+        Kind::Text | Kind::Secret | Kind::Required => tr.i18n("cli_accepts_text"),
         Kind::Dir => tr.i18n("cli_accepts_dir"),
+        // Not translated: it is the notation, the same in every language.
+        Kind::Color => String::from("#rrggbb|\"\""),
         Kind::Locale => tr.i18n("cli_accepts_locale"),
         Kind::Choice(v) | Kind::Index(v) | Kind::Persist(v) => v.join("|"),
         Kind::ListenAddress => tr.i18n("cli_accepts_address"),
@@ -446,6 +530,18 @@ pub fn set(cfg: &Configuration, s: &Setting, value: &str, tr: &Translator) -> Re
             cfg.set(s.key, &v);
         }
         Kind::Text => cfg.set(s.key, &value),
+        Kind::Color => {
+            let value = value.trim();
+            let v = if value.is_empty() {
+                String::new()
+            } else {
+                let (r, g, b) = parse_color(value).with_context(|| {
+                    format!("{} takes a colour like #a371f7, or nothing for the default", s.name)
+                })?;
+                format!("#{r:02x}{g:02x}{b:02x}")
+            };
+            cfg.set(s.key, &v);
+        }
         Kind::Secret => {
             // The mask is not a password. Sending back what `show` printed is
             // what a client replaying a whole settings blob does, and it must
@@ -519,7 +615,13 @@ pub fn set(cfg: &Configuration, s: &Setting, value: &str, tr: &Translator) -> Re
             }
             cfg.upsert_listen_interface(&iface);
         }
-        Kind::Web(short) => crate::webui::cli::set_setting(cfg, short, value, tr)?,
+        Kind::Required => {
+            anyhow::ensure!(!value.trim().is_empty(), "{} must not be empty", s.name);
+            if s.key == "webui.bind_address" && value != "127.0.0.1" && value != "::1" {
+                println!("{}", tr.i18n1("cli_web_exposed_note", value));
+            }
+            cfg.set(s.key, &value);
+        }
     }
     Ok(())
 }
@@ -648,6 +750,42 @@ mod tests {
                 s.name
             );
         }
+    }
+
+    #[test]
+    fn colors_parse_and_are_stored_lowercase() {
+        assert_eq!(parse_color("#A371f7"), Some((0xa3, 0x71, 0xf7)));
+        assert_eq!(parse_color(" a371f7 "), Some((0xa3, 0x71, 0xf7)));
+        for bad in ["", "#a371f", "#a371f7ff", "#gg0000", "red", "#+12345"] {
+            assert_eq!(parse_color(bad), None, "{bad:?}");
+        }
+        assert_eq!(clean_color_input("A3z7#1F7ff"), "#a371f7");
+        assert_eq!(clean_color_input("#"), "#");
+        assert_eq!(clean_color_input("xyz"), "");
+        assert_eq!(clean_color_input(""), "");
+
+        for (pasted, want) in [
+            ("#A371F7", "#a371f7"),
+            ("  a371f7\n", "#a371f7"),
+            ("0xA371F7", "#a371f7"),
+            ("#fff", "#ffffff"),
+            ("rgb(163, 113, 247)", "#a371f7"),
+            ("rgba(163,113,247,0.5)", "#a371f7"),
+            ("rgb(163 113 247 / 50%)", "#a371f7"),
+        ] {
+            assert_eq!(pasted_color(pasted).as_deref(), Some(want), "{pasted:?}");
+        }
+        for not in ["", "#a371f", "red", "rgb(300, 0, 0)", "rgb(1, 2)"] {
+            assert_eq!(pasted_color(not), None, "{not:?}");
+        }
+        // A paste onto a colour replaces it, wherever the cursor was.
+        assert_eq!(color_after_edit("#ff00ff", "#ff00ff#A371F7"), "#a371f7");
+        assert_eq!(color_after_edit("#ff00ff", "#A371F7#ff00ff"), "#a371f7");
+        assert_eq!(color_after_edit("#ff00ff", "#ff0rgb(1, 2, 3)0ff"), "#010203");
+        // Typing, and pasting something that is not a colour, is cleaned.
+        assert_eq!(color_after_edit("#12", "#12a"), "#12a");
+        assert_eq!(color_after_edit("#12", "#12zz"), "#12");
+        assert_eq!(color_after_edit("", "hello"), "#e");
     }
 
     #[test]

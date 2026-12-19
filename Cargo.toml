@@ -1,6 +1,6 @@
 [package]
 name = "nanotorrent"
-version = "0.4.8"
+version = "0.4.9"
 edition = "2024"
 default-run = "nanotorrent-gui"
 description = "NanoTorrent - a tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
@@ -31,7 +31,7 @@ default = ["ui-slint"]
 # The UI: the same window on Windows, Linux and macOS. Turning it off
 # (--no-default-features) gives a headless daemon reachable over the web
 # interface, which is the only other supported configuration.
-ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:png", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
+ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
 
 [dependencies]
 # Actix rather than axum for the web API, chosen for its connection layer, not
@@ -66,7 +66,7 @@ ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", 
 #
 # The four below are already in the tree under actix-web; naming them costs no
 # new crate.
-actix-web = { version = "4", default-features = false, features = ["macros", "compress-gzip", "unicode", "compat"] }
+actix-web = { version = "4", default-features = false, features = ["macros", "compress-gzip", "unicode"] }
 actix-http = { version = "3", default-features = false, features = ["rustls-0_23"] }
 actix-server = "2"
 actix-service = "2"
@@ -139,7 +139,7 @@ librqbit-peer-protocol = { version = "9.1.0", default-features = false }
 # VPN interface someone bound to is actually present. Already in the tree via
 # librqbit-dualstack-sockets, so naming it costs no new crate.
 network-interface = "2"
-maxminddb = "0.33"
+maxminddb = "0.34"
 open = "5.4.1"
 # Generates the self-signed certificate for the web API on first use, so HTTPS
 # works out of the box without asking anyone to run openssl.
@@ -171,7 +171,7 @@ reqwest = { version = "0.13.4", features = ["json", "socks"] }
 # core::dbkey for why the whole file rather than page-by-page. Both are pure
 # rusqlite features - the alternative, bundled-sqlcipher, drags in OpenSSL and
 # with it a Perl build prerequisite, for one feature.
-rusqlite = { version = "0.43.0", features = ["bundled", "functions", "serialize", "hooks"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "functions", "serialize", "hooks"] }
 # Default features deliberately: that selects aws-lc-rs, which the tree already
 # resolves rustls to. Picking `ring` here would compile a second crypto library.
 rustls = "0.23"
@@ -184,9 +184,6 @@ serde_json = "1.0.151"
 # pinning down to match and 0.41 has a different BytesText API - rewriting a
 # working parser to save one crate from the build is the wrong trade.
 quick-xml = "0.42"
-# Decoding res/flags/*.png into Slint images for the peers list. Already in the
-# tree via Slint's own image support, so naming it costs no new crate.
-png = { version = "0.18", optional = true }
 # Clipboard. Slint has no public clipboard API - only TextInput's internal
 # copy/paste - but its winit backend already builds copypasta for exactly that,
 # so naming it directly costs no new crate.
@@ -216,6 +213,9 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # librqbit's own bencode, so a test can parse an info dict exactly the way the
 # engine will. The app itself reads bencode with core::bencode.
 bencode = { version = "9.1.0", package = "librqbit-bencode", default-features = false }
+# Writing the window screenshots (src/ui_slint/shots.rs). Already in the tree
+# via Slint's own image support, so naming it costs no new crate.
+png = "0.18"
 
 [build-dependencies]
 # Compiles src/ui_slint/*.slint. Optional so a headless build does not pay for
@@ -238,12 +238,13 @@ notify-rust = "4"
 
 # Files and magnet links opened from the Finder arrive as an Apple event on
 # the application delegate, not on the command line - see
-# src/ui_slint/macos_open.rs. Already in the tree through Slint; named here
-# with only the classes that file uses.
+# src/ui_slint/macos_open.rs - and NSScreen for the usable screen area a
+# dialog is fitted to (`mac_work_area` in src/ui_slint/mod.rs). Already in the
+# tree through Slint; named here with only the classes those use.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6", optional = true }
-objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSArray", "NSURL", "NSString"] }
-objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSArray", "NSURL", "NSString", "NSGeometry"] }
+objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSScreen"] }
 
 [target.'cfg(windows)'.dependencies]
 tauri-winrt-notification = "0.8"

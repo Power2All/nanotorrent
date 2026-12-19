@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.4.8
+Versioon 0.4.9
 
-- Uus: aken „Lisa torrent(id)“ saab panna torrenti järjekorra algusesse või peatada selle kohe, kui selle metadata on saabunud või failid kontrollitud, ning näitab, kui palju ruumi on vaba kettal, kuhu see salvestab.
-- Uus: paremklõpsumenüü käsk „Nimeta ümber“ annab torrentile oma nime ja võib sellega sobivalt ümber nimetada ka kausta, kus on selle failid.
-- Uus: valik allalaadimis- ja üleslaadimiskiiruse näitamiseks tiitliribal ning aken avaneb nüüd samas suuruses ja kohas, kus see sulgemisel oli.
-- Uus: „Lisa magneti linke“ täitub ise, kui lõikelaual on magnetlink.
-- Parandused: tumeda teemaga on nüüd ka akna tiitliriba tume.
-- Turvalisus: qBittorrentiga ühilduv veebi-API arvestab nüüd lukustamisel ka korraga saadetud sisselogimiskatseid ning käsitleb liiga suuri üleslaadimisi ja veebiseemnete vastuseid turvaliselt.
-- Uuendatud: allalaadimismootor ja kõik muud komponendid. Partnerid, kelle ühendus saabub osadena, nagu puhverserverite taga sageli juhtub, saavad nüüd ühenduse luua.
+- Uus: torrentid värvitakse oleku järgi – roheline allalaadimise ajal, sinine jagamise ajal, hall peatatuna, lilla valmimisel – ja nime ees on sobiv sümbol. Värve saab muuta jaotises „Eelistused“ ning teksti värvimise saab välja lülitada.
+- Uus: valik lisada .!nT veel allalaaditavate failide nimedele, kuni need on valmis.
+- Uus: iga faili prioriteeti saab määrata aknas „Lisa torrent(id)“ enne torrenti lisamist.
+- Uus: veerud „Allalaetud“ ja „Üles laaditud“ torrentide loendis ning veerge saab teisaldada päist lohistades või selle paremklõpsumenüüst.
+- Parandused: tiitliriba kiirused vastavad nüüd torrentide endi kiirustele ning valitud torrenti nimi ei muuda enam värvi. Dialoogid avanevad nüüd täielikult ekraanil, ka suure kuvamõõtkava korral, mitte osaliselt tegumiriba all või ekraani servast väljas.
+- Täiustatud: parem koostöö teiste BitTorrent-klientidega – ainult v2 magnetlingid laaditakse nüüd alla ning libtorrent-põhised kliendid saavad v2-torrentite allalaadimise NanoTorrentist lõpule viia.
+- Uuendatud: allalaadimismootor ja kõik muud komponendid.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

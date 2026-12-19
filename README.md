@@ -39,7 +39,7 @@ here is drawn by Slint, so it is the same window on Windows, Linux and macOS.
 |  |  |
 | --- | --- |
 | <img src="images/02-main-window-light.webp" alt="The light theme"> | <img src="images/03-details-files.webp" alt="The Files tab"> |
-| **Light theme.** Follows the OS by default, or is pinned in Preferences. The toolbar glyphs are drawn rather than shipped as images, so one set works on both. | **Details ▸ Files.** Per-file size, progress and an include toggle, as a tree for multi-file torrents. Peers and Trackers sit beside it. |
+| **Light theme.** Follows the OS by default, or is pinned in Preferences. The toolbar glyphs are drawn rather than shipped as images, so one set works on both. | **Details ▸ Files.** Per-file size, progress and priority - Maximum, High, Normal or Skip, from a click on the cell or the right-click menu - as a tree for multi-file torrents. Peers and Trackers sit beside it. |
 | <img src="images/04-preferences.webp" alt="Preferences"> | <img src="images/07-web-preferences.webp" alt="The web interface's Preferences drawer"> |
 | **Preferences.** Ten tabs - General, Downloads, Speed, Queue and seeding, Connection, Proxy, Web interface, Plugins, Labels and filters, and Database - applied live on OK: the session is rebuilt rather than requiring a restart. The renderer is the exception and is marked as such. | **The same settings, remotely.** The web interface's drawer is generated from the command line's settings registry, so all three surfaces share one list and one validator. |
 | <img src="images/05-web-interface-dark.webp" alt="The web interface, dark"> | <img src="images/06-web-interface-light.webp" alt="The web interface, light"> |
@@ -61,6 +61,30 @@ or build one yourself:
 | Fedora / RHEL / openSUSE | `nanotorrent-<ver>.rpm` | `cargo generate-rpm` |
 | Any Linux (glibc 2.35+) | `nanotorrent-<ver>-x86_64.AppImage` | `linuxdeploy` — one file, no install |
 | macOS | `nanotorrent-<ver>.dmg` | `hdiutil`, from a hand-assembled `.app` |
+
+Or install it with a package manager, which also keeps it up to date:
+
+| Platform | Package manager | Command |
+| --- | --- | --- |
+| Windows | Winget | `winget install Power2All.NanoTorrent` |
+| Windows | Scoop | `scoop bucket add nanotorrent https://github.com/Power2All/scoop-nanotorrent`<br>`scoop install nanotorrent/nanotorrent` |
+| macOS (Apple Silicon) | Homebrew | `brew install --cask power2all/nanotorrent/nanotorrent` |
+
+- **Winget** runs the same installer as the download above, so it asks for
+  administrator rights and claims `.torrent` files and magnet links.
+- **Scoop** unpacks the installer into Scoop's folder without running it: no
+  administrator rights, nothing in Program Files, and `.torrent` files and
+  magnet links stay with whatever had them. Preferences ▸ General ▸ *Set as
+  default for .torrent files & magnet links* claims them.
+- **Homebrew** installs `NanoTorrent.app` into `/Applications` and a
+  `nanotorrent` command for the command-line options. The first launch needs
+  right-click ▸ Open, as below.
+
+The Scoop bucket and the Homebrew tap live in their own repositories,
+[scoop-nanotorrent](https://github.com/Power2All/scoop-nanotorrent) and
+[homebrew-nanotorrent](https://github.com/Power2All/homebrew-nanotorrent), and
+pick up each new release by themselves. Winget is updated by the release
+workflow; see [packaging/winget/README.md](packaging/winget/README.md).
 
 There is also an **MSIX** for the Microsoft Store — `installer/build-msix.ps1`
 builds it, and a GitHub release can publish it automatically. See
@@ -326,7 +350,8 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
 - **Settings database** — the exact original migration SQL (incl. the custom
   `get_known_folder_path()` / `get_user_default_ui_language()` SQLite
   functions); a pre-existing PicoTorrent DB migrates cleanly.
-- **Main window** — torrent list with all 16 columns, a **rendered progress
+- **Main window** — torrent list with PicoTorrent's 16 columns plus the
+  Downloaded and Uploaded totals (kept across restarts), a **rendered progress
   bar** in the Progress column, click-to-sort, multi-select, context menu
   (pause/resume, remove with/without files, force recheck, move storage,
   **set location** — for data you moved yourself, see below —
@@ -338,9 +363,19 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   to fit that one column to its contents, or right-click a header for **Reset
   width of columns**, which fits them all at once. A fit always covers the
   header as well as the cells, so no translation can clip its own caption.
+  Columns can be **moved**: drag a header, or right-click it for **Move column
+  left / right** and **Reset order of columns**; the order is remembered.
   View ▸ Details panel / Status bar / Console are ticked when shown. Progress
   never rounds up: a torrent one piece short reads 99.9%, not a full bar over
   a Downloading status.
+- **Text colours by state** — as qBittorrent's "Use different text colours
+  for torrent states": a torrent's row is green while downloading, blue while
+  seeding, grey when stopped and purple once finished, with a glyph in front
+  of its name in the same colour (arrows, a square, a tick, an hourglass while
+  checking, "!" on an error). On by default. Preferences ▸ General turns the
+  text colour off - the glyph stays - and sets each state's colour; an empty
+  one is the built-in shade, which has a light and a dark version. The web
+  interface follows the same settings.
 - **Toolbar** — icon-only buttons above the list for add magnet, add torrent,
   remove, start and stop, and Preferences, each in its own colour. The three
   that act on a selection grey themselves out without one. The glyphs are drawn
@@ -393,7 +428,10 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   path and file selection as one typed into the dialog. Preferences ▸ **Skip
   "Add torrent" dialog** turns the dialog off for both kinds. Every add reports
   back: how many were added, and how many were already in the list rather than
-  silently doing nothing.
+  silently doing nothing. Each file can be given its **priority** before the
+  torrent is added - Skip, Normal, High or Maximum, from the priority column
+  or a right-click on the file - and Skip is the same setting as the file's
+  checkbox. The web interface's Add dialog offers the same.
 - **Torrent creation** — BitTorrent v1, v2 and hybrid (BEP 52), with tracker /
   comment / private options.
 - **Web interface** — an optional authenticated HTTPS remote: session and
@@ -493,6 +531,13 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   completion. Distinct from "move completed downloads", which moves *out* of
   the save path afterwards; this one keeps partial files off the destination
   disk entirely.
+- **`.!nT` on incomplete files** — Preferences ▸ Downloads, off by default, as
+  qBittorrent's "Append .!qB extension". A file still downloading is named
+  `<name>.!nT` and gets its real name the moment it is complete, so nothing
+  mistakes half a file for a whole one. Switching it either way renames every
+  torrent's files at their next check, and a recheck that finds damage in a
+  finished file gives it the suffix back. Open file, Move storage, Set
+  location and the folder rename all find a file under either name.
 - **Tracker editing** — add, edit or remove a torrent's announce URLs from the
   Trackers tab, in announce **tiers**, editing the URL in place. The changes go
   to the settings database rather than into the `.torrent`: the announce list
@@ -866,11 +911,16 @@ require-encryption toggles for each.
   cannot be served even before a restart. `vendor/librqbit/PATCHES.md` (patches
   0008, 0009 and 0019) has the detail.
 
-  None of the v2 work has crossed a real network. The wire format matches
-  libtorrent's byte for byte, the merkle arithmetic is checked both directions,
-  and the serving path is checked by feeding its answers back through the same
-  verification a receiving client applies — but a live v2 swarm to test against
-  has yet to present itself.
+  Seeding has been checked against libtorrent 2.0.11, over loopback: it
+  downloads a v2-only torrent of four files from NanoTorrent and verifies every
+  one (`seeds_v2_for_an_outside_client` in `src/bittorrent/v2.rs`, ignored by
+  default — it waits for an outside client). That found libtorrent asking for a
+  whole 16 KiB block past the end of the data, which patch 0028 now answers.
+  The wire format matches libtorrent's byte for byte, the merkle arithmetic is
+  checked both directions, and the serving path is checked by feeding its
+  answers back through the same verification a receiving client applies — but
+  it has not crossed a real network: a live v2 swarm to test against has yet to
+  present itself.
 
   One quirk worth knowing: librqbit reads only a magnet's `xt` key, so a hybrid
   link that puts its v1 hash in `xt.1` looks v2-only to it. `v2::normalise_magnet`
@@ -912,6 +962,84 @@ one. Collected so nobody has to file them twice.
   yet.
 
 ## History
+
+**v0.4.9** works through the GitHub issues filed against 0.4.8, follows up a
+colleague's review of the engine against other clients - two of its three
+reports were real faults - and takes two fixes from rqbit's main branch that
+are in no release yet.
+
+- From GitHub requests, each on the desktop and in the web interface:
+  - Text colours by torrent state (issue #44), on by default; see *What's
+    included*. The colours are qBittorrent's, in a light and a dark shade each,
+    and `--set color-downloading` and its five siblings override them.
+  - `.!nT` on incomplete files (#43), off by default. librqbit names a file
+    once, in `init`, so this is engine patch 0027: the storage renames a file
+    as its last piece completes, and back if a recheck finds damage.
+    Everything outside the storage that joins a file name itself looks under
+    both names (`on_disk` in `session.rs`).
+  - A file's priority before the torrent is added (#40), and a priority menu
+    on a right-click in the details panel's Files tab instead of a cell that
+    stepped through the levels one click at a time.
+  - Downloaded and Uploaded as columns of the torrent list (#28), not only in
+    the Overview tab.
+  - Moving columns, by dragging a header or from its right-click menu, kept in
+    `ui.torrent_columns`.
+  - The selected torrent's name changed colour against the rest of its row
+    (#42). The list draws its own cells now, which is also what made the
+    state colours possible.
+  - The title-bar speed did not match the torrents' (#45): it was the engine's
+    session-wide estimate, a five-second average, so it lagged the rows. It is
+    now the sum of the torrents' own speeds.
+  - Windows Start menu (#46): the shortcut notifications need lived at the top
+    level, beside the installer's NanoTorrent folder, so there were two
+    entries. It now goes inside that folder, next to Uninstall; the old one is
+    removed at the next start, and by the uninstaller.
+- From a review of the engine against other clients:
+  - A v2-only magnet could fail to download: the check that sets up its v2
+    handling looked at the link after `normalise_magnet` had dropped its
+    `btmh`. It reads the link as given now (`a_v2_only_magnet_gets_the_v2_interceptor`).
+  - libtorrent 2.0.11 asks for a whole 16 KiB block at the end of a v2
+    torrent, past the last byte. The engine dropped the peer for it, so
+    libtorrent stalled short of the end. Patch 0028 answers exactly that
+    request with the data followed by zeros, rate-limited at its full size like
+    any other block; libtorrent then downloads and verifies every file.
+  - The review also expected files of the same length in one v2 torrent to be
+    refused as duplicate names, since their padding files are named by size.
+    That did not reproduce: librqbit-core 9.1.0 already exempts padding from
+    the check, and `equal_length_files_add_despite_matching_pad_names` keeps
+    it so.
+- From rqbit's main branch, after 9.1.0: adding many torrents at once could
+  quietly skip some of them (patch 0029), and HAVE now goes out for
+  every completed piece - anti-leech tools such as PeerBanHelper ban a client
+  that leaves some out (0030).
+- Changing the renderer offers to restart. A stop signal - a logout, a service
+  manager, Ctrl-C - closes the window the way Quit does; with the web
+  interface on, its server used to take the signal and the window carried on.
+- On Linux the dialogs followed the desktop's light or dark setting rather
+  than NanoTorrent's theme: every window has its own copy of Slint's palette,
+  and only the main window's was set. Each dialog now takes the theme from
+  `AppTheme` in `globals.slint`. Off Windows a dialog taller than the screen
+  also ran off it, there being no work-area query; `clamp_to_screen` now
+  asks macOS for the screen less its menu bar and Dock (`NSScreen`'s
+  `visibleFrame`) and falls back to the monitor's height on Linux, and
+  `whole_limit` keeps the limit to a height Slint sizes alike whether the
+  window grows or shrinks to it - a fractional one left Preferences a pixel
+  too tall, without Ok and Cancel, and blank after a tab switch.
+- A dialog as tall as the screen allowed could still end under the taskbar
+  or the Dock, because the system opens it lower down - Windows cascades it
+  below and to the right of its owner, which on a 1024px screen also put the
+  900px Preferences past the right edge. `clamp_to_screen` now moves such a
+  dialog up and left until all of it is on the screen.
+- The web interface's folder browser came up empty when the folder it starts
+  in did not exist; it now starts at the nearest one that does.
+- The web interface remembers a login that just passed, so the browser's
+  Basic auth no longer costs a full Argon2 hash on every request, and its file
+  tree comes from the same Rust code as the desktop's (`ui::filetree`) rather
+  than a JavaScript copy.
+- 27 translated strings that still said PicoTorrent say NanoTorrent; only the
+  credit keeps the name.
+- Every dependency is updated (96 crates; rusqlite 0.44, maxminddb 0.34), and
+  `cargo audit` is clean.
 
 **v0.4.8** moves the engine to librqbit 9.1.0, updates every dependency, and
 fixes what a security pass over the network-facing code turned up.

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.8
+Version 0.4.9
 
-- Nytt: dialogrutan ”Lägg till torrent(er)” kan lägga en torrent överst i kön eller stoppa den när dess metadata har kommit eller filerna är kontrollerade, och visar hur mycket ledigt utrymme som finns på disken den sparar till.
-- Nytt: ”Byt namn” i högerklicksmenyn ger en torrent ett eget namn och kan byta namn på mappen med dess filer så att de stämmer överens.
-- Nytt: ett alternativ för att visa nedladdnings- och uppladdningshastigheten i namnlisten, och fönstret öppnas nu med den storlek och position det hade när det stängdes.
-- Nytt: ”Lägg till magnetlänk(ar)” fylls i av sig själv när det finns en magnetlänk i urklipp.
-- Korrigeringar: med det mörka temat är nu även fönstrets namnlist mörk.
-- Säkerhet: det qBittorrent-kompatibla webb-API:et räknar nu även inloggningsförsök som skickas samtidigt mot spärren och hanterar för stora uppladdningar och svar från webbseeds säkert.
-- Uppdaterat: nedladdningsmotorn och alla andra komponenter. Jämlikar vars anslutning kommer i delar, vilket är vanligt bakom proxyservrar, kan nu ansluta.
+- Nytt: torrenter färgas efter status – grönt vid nedladdning, blått vid seedning, grått när de är stoppade, lila när de är klara – med en matchande symbol framför namnet. Färgerna kan ändras i ”Inställningar” och textfärgningen kan stängas av.
+- Nytt: ett alternativ för att lägga till .!nT i namnen på filer som fortfarande laddas ned, tills de är klara.
+- Nytt: varje fils prioritet kan ställas in i dialogrutan ”Lägg till torrent(er)” innan torrenten läggs till.
+- Nytt: kolumnerna ”Nedladdade” och ”Uppladdade” i torrentlistan, och kolumner kan flyttas genom att dra i en rubrik eller via dess högerklicksmeny.
+- Korrigeringar: hastigheterna i namnlisten stämmer nu med torrenternas egna, och namnet på en markerad torrent byter inte längre färg. Dialogrutor öppnas nu helt på skärmen, även vid stor skalning, i stället för delvis under aktivitetsfältet eller utanför skärmkanten.
+- Förbättrat: fungerar bättre med andra BitTorrent-klienter – magnetlänkar för enbart v2 laddas ned, och libtorrent-baserade klienter kan slutföra nedladdningen av v2-torrenter från NanoTorrent.
+- Uppdaterat: nedladdningsmotorn och alla andra komponenter.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

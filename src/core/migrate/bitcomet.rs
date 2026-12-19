@@ -131,8 +131,7 @@ mod tests {
 
     impl Profile {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("nt-bc-{}-{tag}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
+            let dir = crate::bittorrent::scratch_dir(&format!("bc-{tag}"));
             std::fs::create_dir_all(dir.join("torrents")).unwrap();
             Profile(dir)
         }

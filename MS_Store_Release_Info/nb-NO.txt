@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Norsk bokmål (Norge) - Partner Center: Norwegian (Bokmal) (nb-NO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent er en Rust-portering av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versjon 0.4.8
+Versjon 0.4.9
 
-- Nytt: Legg til-vinduet kan legge en torrent øverst i køen eller stoppe den så snart metadataene har kommet eller filene er kontrollert, og viser hvor mye plass som er ledig på disken den lagres på.
-- Nytt: Gi nytt navn i høyreklikkmenyen gir en torrent et eget navn, og kan gi mappen filene ligger i samme navn.
-- Nytt: et valg for å vise nedlastings- og opplastingshastigheten i tittellinjen, og vinduet åpnes nå med samme størrelse og plassering som da det ble lukket.
-- Nytt: Legg til magnetlenke fylles ut av seg selv når det ligger en magnetlenke på utklippstavlen.
-- Rettelser: med mørkt tema er nå også vinduets tittellinje mørk.
-- Sikkerhet: det qBittorrent-kompatible web-API-et teller nå påloggingsforsøk sendt samtidig mot utestengingen, og håndterer for store opplastinger og svar fra web-seeder trygt.
-- Oppdatert: nedlastingsmotoren og alle andre komponenter. Likemenn med tilkoblinger som kommer i biter, slik det ofte skjer bak proxyer, kan nå koble til.
+- Nytt: torrenter fargelegges etter tilstand - grønn under nedlasting, blå under deling, grå når de er stoppet, lilla når de er ferdige - med et tilsvarende symbol foran navnet. Fargene kan endres i Innstillinger, og fargingen av teksten kan slås av.
+- Nytt: et valg for å legge til .!nT i navnene på filer som fortsatt lastes ned, til de er ferdige.
+- Nytt: prioriteten til hver fil kan angis i Legg til torrent(er)-vinduet før torrenten legges til.
+- Nytt: kolonnene Nedlastet og Opplastet i torrentlisten, og kolonner kan flyttes ved å dra en overskrift eller fra høyreklikkmenyen dens.
+- Rettelser: hastighetene i tittellinjen stemmer nå med torrentenes egne, og navnet på en valgt torrent skifter ikke lenger farge. Dialogbokser åpnes nå helt på skjermen, også ved stor skjermskalering, i stedet for delvis under oppgavelinjen eller utenfor skjermkanten.
+- Forbedret: fungerer bedre sammen med andre BitTorrent-klienter - magnetlenker som bare er v2, lastes nå ned, og libtorrent-baserte klienter kan fullføre nedlastingen av v2-torrenter fra NanoTorrent.
+- Oppdatert: nedlastingsmotoren og alle andre komponenter.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

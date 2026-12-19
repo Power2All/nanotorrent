@@ -1213,3 +1213,84 @@ one opened nothing.
 
 Covered by `recheck_reads_the_disk` and `set_location_finds_data_moved_by_hand`
 in `src/bittorrent/session_live_tests.rs`, which drive a real session.
+
+## 0027 - ".!nT" on files that are not complete yet
+
+NanoTorrent issue #43 asked for qBittorrent's "Append .!qB extension to
+incomplete files": a file still downloading carries a suffix, so nothing
+mistakes half a file for a whole one. librqbit names a file once, in `init`,
+and never again.
+
+`0027-incomplete-extension.patch` adds:
+
+- `TorrentStorage::on_file_completeness(file_id, complete)`, a no-op by default,
+  forwarded by the three middlewares (and covered by `assert_forwards_defaults`).
+  The engine calls it in two places: for every file at the end of the initial
+  check (`initializing.rs`), and for a file whose last piece just completed
+  (`live/mod.rs`, next to 0021's per-file write release).
+- `FilesystemStorageFactory::incomplete_extension`. With it on, `init` creates
+  a missing file as `<name>.!nT`; with it on or off, `init` opens a file under
+  whichever name it has on disk, the real one first. `on_file_completeness`
+  then renames it to what it should be: the real name when complete or when the
+  option is off, `.!nT` otherwise. So switching the option either way corrects
+  every torrent at its next check, and a recheck that finds damage in a
+  finished file gives it the suffix back.
+- `OpenedFile::rename`, which renames the file on disk while it stays open and
+  stores the new path for the next reopen (0021 reopens by path). Renaming an
+  open file works on unix, and on Windows because std opens with
+  FILE_SHARE_DELETE. A name already taken is refused, not overwritten.
+- `remove_file` deletes under either name.
+
+Everything outside the storage that joins `relative_filename` itself - Open
+file, Move storage, Set location, the folder rename - looks for the `.!nT` name
+as well; that is NanoTorrent's side (`on_disk` in `src/bittorrent/session.rs`).
+The engine's own HTTP API and streaming are not used by NanoTorrent and were
+not changed.
+
+Tests: three in `storage/filesystem/fs.rs` (rename while open, back again,
+switched off, name taken) that, like 0021's, do not run under this repo's
+`cargo test`; and `incomplete_files_carry_the_extension_until_complete` in
+`src/bittorrent/session_live_tests.rs`, which does, against a real session.
+
+## 0028: the end-of-torrent block libtorrent pads
+
+libtorrent 2.0.11 downloading a v2 torrent asks for a full 16 KiB block at the
+very end of the data, where the last file stops sooner. BEP 52 allows a request
+"truncated by the end of a file"; libtorrent pads instead. The engine took the
+oversized request as invalid, `on_download_request` bailed, the peer was
+dropped, and libtorrent never finished. Reproduced with four small files: it
+stalled at 0.7% with `received Request { index: 3, begin: 0, length: 16384 },
+but it is not a valid chunk request`.
+
+`0028-v2-tail-block-request.patch` accepts exactly that request - the last
+piece, block-aligned, at most 16 KiB, ending past the data - and answers it
+with the real bytes followed by zeros, through a new
+`WriterRequest::ReadChunkPadded(chunk, wire_len)`. Every other bad request is
+still refused. The upload scheduler's channel carries the length to send, so
+the padded block is rate-limited at its full size like any other: a peer
+asking for it again and again cannot get past the upload limit.
+
+Test: `seeds_v2_for_an_outside_client` in `src/bittorrent/v2.rs` (ignored)
+seeds such a torrent on 127.0.0.1:46991 for an outside client; libtorrent
+2.0.11 then downloaded and verified all four files.
+
+## 0029, 0030: two fixes from upstream main, after 9.1.0
+
+Both are on rqbit's main branch but in no release yet (9.1.0, 2026-10-29, is
+still the latest). Taken as they are, minus the parts noted.
+
+`0029-already-managed-by-hash-only.patch` is the `session.rs` half of upstream
+582a0d9 ("Fix torrents silently not added when adding many concurrently"). An
+add whose id matched an existing torrent's returned that torrent's handle as
+`AlreadyManaged`, so the add looked successful and nothing was added. Now only
+an info-hash match is "already managed", and an id held by a different torrent
+is an error. The commit's other half, `json.rs` reserving ids atomically, is
+already here as NanoTorrent's own `next_id` fix above; its test needs upstream's
+wire-level harness (4491b61), which is not vendored.
+
+`0030-have-for-every-piece.patch` is upstream 374588c: send HAVE for every
+completed piece, also one the peer's bitfield already claims. Leaving those out
+looked like a client hiding its progress, and anti-leech tools such as
+PeerBanHelper's ProgressCheatBlocker ban that. Uploads disabled still sends
+none. Its e2e test (`tests/e2e_have.rs`) needs the same harness and was left
+out.

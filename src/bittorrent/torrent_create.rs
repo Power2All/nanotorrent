@@ -270,23 +270,11 @@ struct FileV2 {
 /// file without sharing a piece alignment.
 fn hash_file_v2(path: &Path, piece_length: u32) -> Result<FileV2> {
     let blocks_per_piece = piece_length as usize / BLOCK;
-    let mut f = File::open(path).with_context(|| format!("opening {}", path.display()))?;
 
     // SHA-256 each 16 KiB block; the final block is hashed as-is (not padded).
-    let mut leaves: Vec<[u8; 32]> = Vec::new();
-    // A short read only happens at EOF.
-    let mut buf = Vec::with_capacity(BLOCK);
-    loop {
-        buf.clear();
-        let n = (&mut f).take(BLOCK as u64).read_to_end(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        leaves.push(sha256(&buf));
-        if n < BLOCK {
-            break;
-        }
-    }
+    let mut blocks = BlockHasher::new(BLOCK, sha256);
+    stream_file(path, |data| blocks.push(data))?;
+    let mut leaves = blocks.finish();
 
     let num_blocks = leaves.len();
     if num_blocks == 0 {
@@ -324,59 +312,55 @@ fn hash_file_v2(path: &Path, piece_length: u32) -> Result<FileV2> {
 
 // v1 piece hashing (for hybrid), with BEP 47 padding-file alignment
 
-struct V1Hasher {
-    piece_length: usize,
+/// Bytes in, one hash per complete `size`-byte block out.
+///
+/// Takes arbitrary-sized chunks and buffers the remainder, so callers can
+/// stream a file in whatever read size they like without knowing where the
+/// block boundaries fall. The v1 pieces, the v2 leaves of a new torrent, and
+/// the v2 leaves of a piece being checked ([`super::v2`]) all go through it.
+pub(crate) struct BlockHasher<H> {
+    size: usize,
     cur: Vec<u8>,
-    pieces: Vec<u8>,
+    hash: fn(&[u8]) -> H,
+    out: Vec<H>,
 }
 
-impl V1Hasher {
-    /// A hasher that emits one SHA-1 per `piece_length` bytes fed through it.
-    fn new(piece_length: usize) -> Self {
-        V1Hasher {
-            piece_length,
-            cur: Vec::with_capacity(piece_length),
-            pieces: Vec::new(),
-        }
+impl<H> BlockHasher<H> {
+    pub(crate) fn new(size: usize, hash: fn(&[u8]) -> H) -> Self {
+        BlockHasher { size, cur: Vec::with_capacity(size), hash, out: Vec::new() }
     }
 
-    /// Feed bytes in, hashing each complete piece as it fills.
-    ///
-    /// Takes arbitrary-sized chunks and buffers the remainder, so callers can
-    /// stream a file in whatever read size they like without knowing where the
-    /// piece boundaries fall.
-    fn push(&mut self, mut data: &[u8]) {
+    /// Feed bytes in, hashing each complete block as it fills.
+    pub(crate) fn push(&mut self, mut data: &[u8]) {
         while !data.is_empty() {
-            let take = (self.piece_length - self.cur.len()).min(data.len());
+            let take = (self.size - self.cur.len()).min(data.len());
             self.cur.extend_from_slice(&data[..take]);
             data = &data[take..];
-            if self.cur.len() == self.piece_length {
-                self.pieces.extend_from_slice(&sha1(&self.cur));
+            if self.cur.len() == self.size {
+                self.out.push((self.hash)(&self.cur));
                 self.cur.clear();
             }
         }
     }
 
-    /// Zero-pad up to the next piece boundary; returns the padding length (0 if
-    /// already aligned). The padding bytes are hashed into the current piece.
-    fn pad_to_piece(&mut self) -> usize {
-        let pad = (self.piece_length - self.cur.len()) % self.piece_length;
+    /// Zero-pad up to the next block boundary; returns the padding length (0
+    /// if already aligned). The padding bytes are hashed into the current
+    /// block - BEP 47 alignment for a hybrid torrent's v1 pieces.
+    fn pad_to_block(&mut self) -> usize {
+        let pad = (self.size - self.cur.len()) % self.size;
         if pad > 0 {
-            let zeros = vec![0u8; pad];
-            self.push(&zeros);
+            self.push(&vec![0u8; pad]);
         }
         pad
     }
 
-    /// The concatenated piece hashes, flushing a final partial piece.
-    ///
-    /// The last piece of a torrent is short unless the total happens to divide
-    /// evenly, and it is hashed at its real length - not padded.
-    fn finish(mut self) -> Vec<u8> {
+    /// The hashes, flushing a final partial block, which is hashed at its real
+    /// length - not padded.
+    pub(crate) fn finish(mut self) -> Vec<H> {
         if !self.cur.is_empty() {
-            self.pieces.extend_from_slice(&sha1(&self.cur));
+            self.out.push((self.hash)(&self.cur));
         }
-        self.pieces
+        self.out
     }
 }
 
@@ -385,7 +369,7 @@ impl V1Hasher {
 /// Streamed rather than read whole: torrents are made from files far larger
 /// than memory.
 fn stream_file(path: &Path, mut sink: impl FnMut(&[u8])) -> Result<()> {
-    let mut f = File::open(path)?;
+    let mut f = File::open(path).with_context(|| format!("opening {}", path.display()))?;
     let mut buf = vec![0u8; BLOCK];
     loop {
         let n = f.read(&mut buf)?;
@@ -521,7 +505,7 @@ pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
     // A v1-only torrent has no second layout to agree with, and padding files
     // in one would just be dead weight older clients have to skip.
     if want_v1 {
-        let mut hasher = V1Hasher::new(piece_length as usize);
+        let mut hasher = BlockHasher::new(piece_length as usize, sha1);
         if single {
             stream_file(&files[0].abs, |chunk| hasher.push(chunk))?;
             info.push((b"length".to_vec(), Ben::Int(files[0].length as i64)));
@@ -533,7 +517,7 @@ pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
                 // Align every file but the last to a piece boundary with a
                 // BEP 47 padding file. Hybrid only - see above.
                 if hybrid && idx + 1 < files.len() {
-                    let pad = hasher.pad_to_piece();
+                    let pad = hasher.pad_to_block();
                     if pad > 0 {
                         v1_files.push(Ben::pad_entry(pad as u64));
                     }
@@ -541,7 +525,7 @@ pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
             }
             info.push((b"files".to_vec(), Ben::List(v1_files)));
         }
-        info.push((b"pieces".to_vec(), Ben::Bytes(hasher.finish())));
+        info.push((b"pieces".to_vec(), Ben::Bytes(hasher.finish().concat())));
     }
 
     let info = Ben::Dict(info);

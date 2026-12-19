@@ -94,7 +94,7 @@ fn move_finished(session: &Arc<Session>, cfg: &Configuration, hash: &str, name: 
     let Some(destination) = destination(cfg, staged) else {
         return;
     };
-    if same_folder(staged, &destination) {
+    if crate::core::utils::same_folder(staged, &destination) {
         return;
     }
     let destination = match own_dir {
@@ -135,7 +135,7 @@ fn destination(cfg: &Configuration, current: &str) -> Option<String> {
         .get_bool("downloads.incomplete_enabled")
         .then(|| folder(cfg, "downloads.incomplete_path"))
         .flatten()?;
-    same_folder(current, &incomplete)
+    crate::core::utils::same_folder(current, &incomplete)
         .then(|| folder(cfg, "default_save_path"))
         .flatten()
 }
@@ -143,22 +143,6 @@ fn destination(cfg: &Configuration, current: &str) -> Option<String> {
 /// A configured folder, or `None` when it is unset or blank.
 fn folder(cfg: &Configuration, key: &str) -> Option<String> {
     cfg.get_string(key).filter(|p| !p.is_empty())
-}
-
-/// Are these the same folder?
-///
-/// Compared through the filesystem where possible, so `D:\dl` and `D:\dl\` -
-/// and on Windows `d:\DL` - are one place rather than three. Falls back to a
-/// string compare for paths that do not exist yet, which is the honest answer
-/// when there is nothing to canonicalise.
-fn same_folder(a: &str, b: &str) -> bool {
-    match (
-        std::fs::canonicalize(Path::new(a)),
-        std::fs::canonicalize(Path::new(b)),
-    ) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a == b,
-    }
 }
 
 /// Add anything new in the watched folder.

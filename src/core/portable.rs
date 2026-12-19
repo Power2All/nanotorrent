@@ -96,7 +96,7 @@ pub fn copy_candidate(env: &Environment) -> Option<PathBuf> {
         return None;
     }
     let from = Environment::user_data_dir()?;
-    if !from.join(DATABASE_FILE).exists() || same_folder(&from, &env.get_application_data_path()) {
+    if !from.join(DATABASE_FILE).exists() || crate::core::utils::same_folder(&from, env.get_application_data_path()) {
         return None;
     }
     Some(from)
@@ -115,13 +115,6 @@ fn skipped(name: &str) -> bool {
         || name.starts_with("NanoTorrent.sqlite-")
         || name.ends_with(".tmp")
         || PORTABLE_MARKERS.contains(&name)
-}
-
-fn same_folder(a: &Path, b: &Path) -> bool {
-    match (a.canonicalize(), b.canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a == b,
-    }
 }
 
 /// The ordinary profile's database, read out as a plain SQLite file and kept
@@ -257,13 +250,7 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "nanotorrent-portable-test-{name}-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+        crate::bittorrent::scratch_dir(&format!("portable-{name}"))
     }
 
     /// The marker is written where Environment looks for it, and a folder that

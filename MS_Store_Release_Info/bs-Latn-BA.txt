@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Bosanski (Bosna i Hercegovina) - Partner Center: Bosnian (Bosnia and Herzegovina) (bs-Latn-BA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent je Rust port PicoTorrenta autora Viktora Elofssona.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzija 0.4.8
+Verzija 0.4.9
 
-- Novo: dijalog „Dodaj torrente“ može staviti torrent na vrh reda ili ga zaustaviti čim stignu njegovi metapodaci ili se provjere njegove datoteke, a prikazuje i koliko je slobodnog prostora na disku na koji sprema.
-- Novo: „Preimenuj“ u meniju desnog klika daje torrentu vlastito ime, a može i preimenovati folder s njegovim datotekama da se podudara.
-- Novo: opcija za prikaz brzina preuzimanja i slanja u naslovnoj traci, a prozor se sada otvara u veličini i na položaju koje je imao kada je zatvoren.
-- Novo: „Dodaj magnet linkove“ se sam popunjava kada je u međuspremniku magnet link.
-- Ispravke: uz tamnu temu i naslovna traka prozora je sada tamna.
-- Sigurnost: web API kompatibilan s qBittorrentom sada uračunava u zaključavanje i pokušaje prijave poslane odjednom te sigurno obrađuje prevelika slanja i odgovore web seedova.
-- Ažurirano: pogon za preuzimanje i sve ostale komponente. Vršnjaci čija veza stiže u dijelovima, što je često iza proxy servera, sada se mogu povezati.
+- Novo: torrenti su obojeni prema stanju – zeleno dok se preuzimaju, plavo dok se dijele, sivo kada su zaustavljeni, ljubičasto kada su završeni – uz odgovarajući simbol ispred imena. Boje se mogu promijeniti u „Postavkama“, a bojenje teksta isključiti.
+- Novo: opcija za dodavanje .!nT imenima datoteka koje se još preuzimaju, dok ne budu dovršene.
+- Novo: prioritet svake datoteke može se postaviti u dijalogu „Dodaj torrente“ prije nego što se torrent doda.
+- Novo: kolone „Preuzeto“ i „Poslano“ u listi torrenta, a kolone se mogu pomjerati povlačenjem zaglavlja ili iz njegovog menija desnog klika.
+- Ispravke: brzine u naslovnoj traci sada se podudaraju s brzinama samih torrenta, a ime odabranog torrenta više ne mijenja boju. Dijalozi se sada otvaraju u potpunosti na ekranu, i pri velikom skaliranju prikaza, umjesto djelimično ispod trake zadataka ili preko ruba ekrana.
+- Poboljšano: bolji rad s drugim BitTorrent klijentima – magnet linkovi samo za v2 se preuzimaju, a klijenti zasnovani na biblioteci libtorrent mogu dovršiti preuzimanje v2 torrenta s NanoTorrenta.
+- Ažurirano: pogon za preuzimanje i sve ostale komponente.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

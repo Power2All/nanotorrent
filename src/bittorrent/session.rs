@@ -42,6 +42,11 @@ pub struct AddParams {
     pub top_of_queue: bool,
     /// When a started add stops by itself. Ignored when `start_torrent` is off.
     pub stop_condition: StopCondition,
+    /// File priorities picked before adding, by file index: anything but
+    /// Normal, which is the default and stored by not storing it. Skipped files
+    /// belong here as well as out of `only_files` - the Files tab reads the
+    /// table, and a priority changed later rebuilds `only_files` from it.
+    pub file_priorities: HashMap<usize, i64>,
 }
 
 /// qBittorrent's "stop condition" for an add that is started. Serialized as
@@ -385,6 +390,14 @@ struct PendingMagnet {
     error: String,
 }
 
+impl PendingMagnet {
+    /// Not yet fetching, and nothing gone wrong yet.
+    fn new(uri: String, hash: &str, params: AddParams) -> Self {
+        let name = magnet_display_name(&uri).unwrap_or_else(|| hash.to_owned());
+        PendingMagnet { uri, name, params, task: None, error: String::new() }
+    }
+}
+
 /// What a background magnet fetch needs to finish adding the torrent, cloned
 /// into the task because the task outlives any borrow of the session.
 #[derive(Clone)]
@@ -461,6 +474,11 @@ fn fresh_add_options(db: &Arc<Database>, params: &AddParams) -> AddTorrentOption
 
 /// The engine options for adding a magnet, rebuilt for every attempt because
 /// the v2 interceptor collects state and must not be shared between two.
+///
+/// `uri` is the link as given, not [`crate::bittorrent::v2::normalise_magnet`]'s
+/// rewrite: that drops the `btmh`, after which a v2-only link reads as a v1
+/// one and got the engine's SHA-1 metadata check - "info checksum invalid" -
+/// instead of the SHA-256 one, and a hybrid link lost its v2 identity.
 fn magnet_add_options(
     db: &Arc<Database>,
     uri: &str,
@@ -517,9 +535,9 @@ impl MagnetFetch {
         // its failure before its own handle is stored - which would then
         // overwrite it and leave the row looking busy forever.
         let mut pending = self.pending.lock().unwrap();
+        let opts = magnet_add_options(&self.db, &uri, &params);
         let task = self.rt.spawn(async move {
             let rq = this.inner.read().unwrap().clone();
-            let opts = magnet_add_options(&this.db, &fixed, &params);
             let result = rq.add_torrent(AddTorrent::from_url(fixed), Some(opts)).await;
             let handle = match result {
                 Ok(AddTorrentResponse::Added(_, handle))
@@ -1199,8 +1217,23 @@ fn build_session_options(
         incoming_transform: Some(Arc::new(crate::bittorrent::mse::IncomingMseTransform {
             require: cfg.get_bool("libtorrent.require_incoming_encryption"),
         })),
+        // Issue #43: ".!nT" on files that are not complete yet, as qBittorrent's
+        // "Append .!qB extension to incomplete files" (patch 0027).
+        default_storage_factory: Some(
+            librqbit::storage::StorageFactoryExt::boxed(librqbit::storage::filesystem::FilesystemStorageFactory {
+                incomplete_extension: cfg.get_bool("downloads.incomplete_extension"),
+            }),
+        ),
         ..Default::default()
     }
+}
+
+/// Where a torrent's file is on disk: under its own name, or - while it is not
+/// finished, and ".!nT" is on or was when it was written - under that name.
+/// The path as given when neither exists.
+fn on_disk(path: PathBuf) -> PathBuf {
+    let part = librqbit::storage::filesystem::incomplete_path(&path);
+    if !path.exists() && part.exists() { part } else { path }
 }
 
 /// Move an unreadable `session.json` aside so startup can continue.
@@ -1279,11 +1312,15 @@ fn reset_dht_port(path: &std::path::Path) {
 /// cross-drive moves.
 fn move_files(old_folder: &str, new_folder: &str, files: &[PathBuf]) -> std::io::Result<()> {
     for rel in files {
-        let from = std::path::Path::new(old_folder).join(rel);
+        let named = std::path::Path::new(old_folder).join(rel);
+        let from = on_disk(named.clone());
         if !from.exists() {
             continue;
         }
+        // Under the name it has now: an unfinished ".!nT" file stays one, and
+        // is renamed when it finishes, wherever it is by then.
         let to = std::path::Path::new(new_folder).join(rel);
+        let to = if from == named { to } else { librqbit::storage::filesystem::incomplete_path(&to) };
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -1760,7 +1797,7 @@ impl Session {
                 // is not lost.
             }
 
-            let target = if std::path::Path::new(&new_folder).join(&files[0]).exists() {
+            let target = if on_disk(std::path::Path::new(&new_folder).join(&files[0])).exists() {
                 new_folder
             } else {
                 old_folder
@@ -1810,10 +1847,10 @@ impl Session {
         let mut first_missing = false;
 
         if let Some(rel) = &first
-            && !picked.join(rel).exists()
+            && !on_disk(picked.join(rel)).exists()
         {
             let nested = handle.name().map(|n| picked.join(n));
-            match nested.filter(|n| n.join(rel).exists()) {
+            match nested.filter(|n| on_disk(n.join(rel)).exists()) {
                 Some(n) => {
                     tracing::info!("data is one level down; using {}", n.display());
                     new_folder = n.to_string_lossy().into_owned();
@@ -1850,12 +1887,7 @@ impl Session {
         if let Some(m) = self.meta.lock().unwrap().get_mut(hash) {
             m.display_name = stored.clone();
         }
-        let _ = self.db.with(|conn| {
-            conn.execute(
-                "update torrent set display_name = ?1 where info_hash = ?2",
-                rusqlite::params![stored, hash],
-            )
-        });
+        self.set_column(hash, "display_name", stored);
         tracing::info!("{hash} renamed to {name:?}");
     }
 
@@ -1891,9 +1923,18 @@ impl Session {
             .filter_map(|f| f.relative_filename.components().next())
             .map(|c| c.as_os_str())
             .collect();
+        // A top-level file still downloading can carry ".!nT" (patch 0027).
+        let ours = |name: &std::ffi::OsStr| {
+            tops.contains(name)
+                || name
+                    .as_encoded_bytes()
+                    .strip_suffix(librqbit::storage::filesystem::INCOMPLETE_SUFFIX.as_bytes())
+                    // SAFETY: cut just before an ASCII suffix.
+                    .is_some_and(|b| tops.contains(unsafe { std::ffi::OsStr::from_encoded_bytes_unchecked(b) }))
+        };
         let only_ours = || {
             std::fs::read_dir(&folder)
-                .map(|entries| entries.flatten().all(|e| tops.contains(e.file_name().as_os_str())))
+                .map(|entries| entries.flatten().all(|e| ours(&e.file_name())))
                 .unwrap_or(false)
         };
         (named || only_ours()).then_some(folder)
@@ -2219,13 +2260,7 @@ impl Session {
         tracing::info!("magnet added, waiting for metadata: {name}");
         self.magnets.pending.lock().unwrap().insert(
             hash.clone(),
-            PendingMagnet {
-                uri: uri.to_string(),
-                name,
-                params: params.clone(),
-                task: None,
-                error: String::new(),
-            },
+            PendingMagnet::new(uri.to_string(), &hash, params.clone()),
         );
         if params.start_torrent {
             self.magnets.spawn(&hash);
@@ -2266,23 +2301,18 @@ impl Session {
                 .unwrap()
                 .get(hash)
                 .and_then(|m| m.label_id);
-            let name = magnet_display_name(&uri).unwrap_or_else(|| hash.clone());
-            self.magnets.pending.lock().unwrap().insert(
-                hash.clone(),
-                PendingMagnet {
-                    uri,
-                    name,
-                    params: AddParams {
-                        save_path: (!save_path.is_empty()).then_some(save_path),
-                        start_torrent: true,
-                        only_files: None,
-                        label_id,
-                        ..Default::default()
-                    },
-                    task: None,
-                    error: String::new(),
-                },
-            );
+            let params = AddParams {
+                save_path: (!save_path.is_empty()).then_some(save_path),
+                start_torrent: true,
+                only_files: None,
+                label_id,
+                ..Default::default()
+            };
+            self.magnets
+                .pending
+                .lock()
+                .unwrap()
+                .insert(hash.clone(), PendingMagnet::new(uri, hash, params));
             if *running {
                 self.magnets.spawn(hash);
             }
@@ -2308,6 +2338,8 @@ impl Session {
         // Same normalisation as the add path, so the dialog and the add agree
         // on which magnets are usable rather than failing at different points.
         let fixed = crate::bittorrent::v2::normalise_magnet(&uri);
+        // Asked of the link as given: the rewrite above no longer names a v2 hash.
+        let v2_only = crate::bittorrent::v2::magnet_hashes(&uri).is_v2_only();
         let inner = self.rq();
         let task = self.rt.spawn(async move {
             let mut opts = AddTorrentOptions {
@@ -2316,7 +2348,7 @@ impl Session {
             };
             // The preview needs the same treatment as the add, or a v2-only
             // magnet would resolve in the Add dialog and then fail on commit.
-            if crate::bittorrent::v2::magnet_hashes(&fixed).is_v2_only() {
+            if v2_only {
                 let magnet = std::sync::Arc::new(crate::bittorrent::v2::V2Magnet::default());
                 opts.metadata_interceptor = Some(magnet);
             }
@@ -2569,7 +2601,7 @@ fn on_torrent_added(
 
         // Only a NEW row goes to the top: this runs again for a magnet once
         // its metadata is in, and by then it may have been moved by hand.
-        let to_top = {
+        let (to_top, fresh) = {
             let mut meta = meta.lock().unwrap();
             let fresh = !meta.contains_key(&hash);
             let to_top = fresh && params.top_of_queue;
@@ -2581,7 +2613,7 @@ fn on_torrent_added(
             let queue_position = if to_top { 0 } else { meta.len() as i64 };
             meta.entry(hash.clone())
                 .or_insert(TorrentMeta::new(now, params.label_id, queue_position));
-            to_top
+            (to_top, fresh)
         };
 
         let _ = db.with(|conn| {
@@ -2593,7 +2625,19 @@ fn on_torrent_added(
                  values (?1, case when ?4 then 0 else (select count(*) from torrent) end, ?2, ?3) \
                  on conflict (info_hash) do nothing",
                 rusqlite::params![hash, params.label_id, now.timestamp(), to_top],
-            )
+            )?;
+            // The scan task hands these to the engine when the torrent goes
+            // live, as it does a stored priority after a restart.
+            if fresh {
+                for (index, level) in &params.file_priorities {
+                    conn.execute(
+                        "insert or replace into torrent_file_priority (info_hash, file_index, priority) \
+                         values (?1, ?2, ?3)",
+                        rusqlite::params![hash, *index as i64, level.clamp(&PRIORITY_SKIP, &PRIORITY_MAX)],
+                    )?;
+                }
+            }
+            Ok(())
         });
 
         // Port of the torrent_magnet_uri table behaviour.
@@ -2909,7 +2953,7 @@ fn on_torrent_added(
     /// torrent saying it has no limit at all. A single number could not carry
     /// both meanings, which is why the column is nullable.
     pub fn set_ratio_limit(&self, hash: &str, limit: Option<f64>) {
-        self.set_override(hash, "ratio_limit", limit);
+        self.set_column(hash, "ratio_limit", limit);
         tracing::debug!(
             "{hash} ratio limit -> {}",
             limit.map_or(String::from("global"), |r| format!("{r:.2}"))
@@ -2938,16 +2982,16 @@ fn on_torrent_added(
     /// follow the global setting. `read_share_overrides` already reads this
     /// column - until now nothing wrote it.
     pub fn set_seed_time_limit(&self, hash: &str, limit: Option<i64>) {
-        self.set_override(hash, "seed_time_limit", limit);
+        self.set_column(hash, "seed_time_limit", limit);
         tracing::debug!(
             "{hash} seed time limit -> {}",
             limit.map_or(String::from("global"), |m| format!("{m}m"))
         );
     }
 
-    /// Write one share-limit override column. `column` is always one of the
-    /// two literals above, never input - it is spliced into the SQL.
-    fn set_override(&self, hash: &str, column: &'static str, value: impl rusqlite::ToSql) {
+    /// Write one column of a torrent's row. `column` is always a literal at
+    /// the call site, never input - it is spliced into the SQL.
+    fn set_column(&self, hash: &str, column: &'static str, value: impl rusqlite::ToSql) {
         let _ = self.db.with(|conn| {
             conn.execute(
                 &format!("update torrent set {column} = ?1 where info_hash = ?2"),
@@ -3049,15 +3093,15 @@ fn on_torrent_added(
             let mut meta = self.meta.lock().unwrap();
             let mut order: Vec<String> = meta.keys().cloned().collect();
             order.sort_by_key(|h| meta[h].queue_position);
-            for (i, h) in order.iter().enumerate() {
-                if let Some(m) = meta.get_mut(h) {
-                    m.queue_position = i as i64;
-                }
-            }
             order
-                .iter()
+                .into_iter()
                 .enumerate()
-                .map(|(i, h)| (h.clone(), i as i64))
+                .map(|(i, h)| {
+                    if let Some(m) = meta.get_mut(&h) {
+                        m.queue_position = i as i64;
+                    }
+                    (h, i as i64)
+                })
                 .collect()
         };
 
@@ -3095,12 +3139,7 @@ fn on_torrent_added(
             meta.label_id = label_id;
         }
 
-        let _ = self.db.with(|conn| {
-            conn.execute(
-                "update torrent set label_id = ?1 where info_hash = ?2",
-                rusqlite::params![label_id, hash],
-            )
-        });
+        self.set_column(hash, "label_id", label_id);
     }
 
     /// Whether a torrent with this info hash is in the session.
@@ -3120,12 +3159,24 @@ fn on_torrent_added(
         self.rq().get(id)
     }
 
-    /// Session-wide transfer rates for the status bar.
+    /// Session-wide transfer rates: the status bar, the title bar, the web
+    /// interface and plugins.
+    ///
+    /// The sum of the torrents' own rates rather than librqbit's session
+    /// estimator. That one averages over five seconds, the per-torrent one
+    /// over half a second, so with a single torrent the title read 15 MB/s
+    /// beside a row reading 9.5 (issue #45). Summed, the total is always what
+    /// the rows add up to.
     pub fn session_rates(&self) -> (i64, i64) {
-        let stats = self.rq().stats_snapshot();
+        let rates = self.rq().with_torrents(|torrents| {
+            torrents
+                .filter_map(|(_, h)| h.stats().live)
+                .map(|live| (live.download_speed.mbps, live.upload_speed.mbps))
+                .fold((0.0, 0.0), |(d, u), (ld, lu)| (d + ld, u + lu))
+        });
         (
-            (stats.download_speed.mbps * 1024.0 * 1024.0) as i64,
-            (stats.upload_speed.mbps * 1024.0 * 1024.0) as i64,
+            (rates.0 * 1024.0 * 1024.0) as i64,
+            (rates.1 * 1024.0 * 1024.0) as i64,
         )
     }
 
@@ -3419,12 +3470,7 @@ fn on_torrent_added(
         }
 
         for hash in completed_now {
-            let _ = self.db.with(|conn| {
-                conn.execute(
-                    "update torrent set completed_on = ?1 where info_hash = ?2",
-                    rusqlite::params![Local::now().timestamp(), hash],
-                )
-            });
+            self.set_column(&hash, "completed_on", Local::now().timestamp());
         }
 
         // After the lock is back, not during: the write is one transaction for
@@ -3935,7 +3981,7 @@ fn on_torrent_added(
         let handle = self.find(hash)?;
         let metadata = handle.metadata.load_full()?;
         let relative = &metadata.file_infos.get(index)?.relative_filename;
-        Some(handle.output_folder().join(relative))
+        Some(on_disk(handle.output_folder().join(relative)))
     }
 
     /// File list for the Files tab.
@@ -5996,7 +6042,7 @@ mod pending_magnet_tests {
     //! The pieces a magnet waiting for metadata is built from. The waiting
     //! itself needs a live engine and a swarm; what it is keyed by, called and
     //! remembered as does not.
-    use super::{magnet_display_name, magnet_label, magnet_wire_hash, parse_pending_magnets};
+    use super::{AddParams, magnet_add_options, magnet_display_name, magnet_label, magnet_wire_hash, parse_pending_magnets};
 
     const HEX: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -6040,6 +6086,18 @@ mod pending_magnet_tests {
     fn a_nameless_magnet_is_labelled_by_its_hash() {
         assert_eq!(magnet_label(&format!("magnet:?xt=urn:btih:{HEX}")), HEX);
         assert_eq!(magnet_label(&format!("magnet:?xt=urn:btih:{HEX}&dn=")), HEX);
+    }
+
+    /// A v2-only magnet gets the SHA-256 interceptor; its normalised rewrite
+    /// would not, which is why the add path must ask of the link as given.
+    #[test]
+    fn a_v2_only_magnet_gets_the_v2_interceptor() {
+        let db = std::sync::Arc::new(crate::core::database::Database::open_in_memory().unwrap());
+        let uri = "magnet:?xt=urn:btmh:1220caf1e1c30e81cb361b9ee167c4aa64228a7fa4fa9f6105232b28ad099f3a302e&dn=x";
+        let opts = magnet_add_options(&db, uri, &AddParams::default());
+        assert!(opts.metadata_interceptor.is_some() && opts.piece_verifier.is_some());
+        let fixed = crate::bittorrent::v2::normalise_magnet(uri);
+        assert!(magnet_add_options(&db, &fixed, &AddParams::default()).metadata_interceptor.is_none());
     }
 
     #[test]

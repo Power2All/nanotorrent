@@ -44,6 +44,26 @@ const PORTABLE_PORTS: std::ops::Range<u16> = 37550..38550;
 /// A portable profile therefore gets a port of its own, chosen from where it
 /// lives: the same folder always gets the same port, so a second launch of
 /// that copy still finds the first. The ordinary profile keeps the old one.
+/// Wait, up to `within`, for the instance holding this profile's port to let
+/// go of it - for a copy started by a restart, which would otherwise hand its
+/// arguments to the one still shutting down and exit.
+pub fn wait_until_free(env: &Environment, within: std::time::Duration) {
+    wait_for_port(address(env), within);
+}
+
+fn wait_for_port(addr: SocketAddr, within: std::time::Duration) {
+    let until = std::time::Instant::now() + within;
+    while std::time::Instant::now() < until {
+        match TcpListener::bind(addr) {
+            Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            _ => return,
+        }
+    }
+    tracing::warn!("the previous instance still holds {addr}; starting anyway");
+}
+
 pub fn address(env: &Environment) -> SocketAddr {
     let port = if env.is_portable() {
         portable_port(&env.get_application_data_path())
@@ -211,6 +231,23 @@ fn accept_loop(listener: TcpListener, tx: Sender<Vec<String>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A restarted copy waits for the old one to let go of the port, and no
+    /// longer than that.
+    #[test]
+    fn a_restart_waits_for_the_port_and_no_longer() {
+        let held = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = held.local_addr().unwrap();
+        let start = std::time::Instant::now();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            drop(held);
+        });
+        wait_for_port(addr, std::time::Duration::from_secs(10));
+        let took = start.elapsed();
+        assert!(took >= std::time::Duration::from_millis(500), "returned while still held: {took:?}");
+        assert!(took < std::time::Duration::from_secs(5), "kept waiting once free: {took:?}");
+    }
 
     /// A portable profile's port has to be the SAME every time for the same
     /// folder - a second launch of that copy must find the first - different

@@ -255,6 +255,33 @@ impl OpenedFile {
             .ok_or(Error::FsFileIsNone)?)
     }
 
+    /// NanoTorrent patch 0027: the path the file is open under.
+    pub fn path(&self) -> PathBuf {
+        self.file.read().path.clone()
+    }
+
+    /// NanoTorrent patch 0027: rename the file on disk while it stays open,
+    /// and remember the new name for the next reopen. A no-op for a padding
+    /// file, or when it already has that name.
+    ///
+    /// Renaming an open file is fine on unix, and on windows as long as every
+    /// handle to it allows FILE_SHARE_DELETE - std's default, so ours do. A
+    /// handle another program opened without it fails this, and the caller
+    /// tries again at the next check.
+    pub fn rename(&self, to: PathBuf) -> anyhow::Result<()> {
+        let mut g = self.file.write();
+        if g.fd.is_none() || g.path == to {
+            return Ok(());
+        }
+        if to.exists() {
+            anyhow::bail!("{to:?} already exists");
+        }
+        std::fs::rename(&g.path, &to)
+            .with_context(|| format!("error renaming {:?} to {:?}", g.path, to))?;
+        g.path = to;
+        Ok(())
+    }
+
     /// NanoTorrent addition: reopen the file without write access.
     ///
     /// A torrent that has finished downloading, or that has been paused, is not

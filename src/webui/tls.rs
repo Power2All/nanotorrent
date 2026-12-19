@@ -61,7 +61,7 @@ pub fn self_signed(data_dir: &Path) -> Result<ServerConfig> {
 /// Called once, when the configured pair is missing. Browsers will warn about
 /// it - that is inherent to self-signing - but the traffic is still encrypted,
 /// which is what stops Basic credentials crossing the network in clear text.
-fn generate(cert_path: &PathBuf, key_path: &PathBuf) -> Result<()> {
+fn generate(cert_path: &Path, key_path: &Path) -> Result<()> {
     // SANs cover the names this is actually reached by. The LAN address still
     // cannot be predicted - it changes - so reaching the interface by its LAN IP
     // warns even after the certificate is trusted, and the hostname is the
@@ -88,9 +88,8 @@ fn generate(cert_path: &PathBuf, key_path: &PathBuf) -> Result<()> {
     // `signing_key`, not `key_pair`: rcgen 0.14 renamed the field. Same PEM,
     // same PKCS#8 encoding, so certificates written by earlier versions still
     // load - this only changes how the pair is spelled on the way out.
-    std::fs::write(key_path, key.signing_key.serialize_pem())
+    crate::core::utils::write_private(key_path, key.signing_key.serialize_pem().as_bytes())
         .with_context(|| format!("cannot write private key to {}", key_path.display()))?;
-    restrict_permissions(key_path);
 
     tracing::info!(
         "generated a self-signed certificate for the web interface at {}",
@@ -99,24 +98,6 @@ fn generate(cert_path: &PathBuf, key_path: &PathBuf) -> Result<()> {
     Ok(())
 }
 
-/// Make the private key readable only by its owner.
-///
-/// The data folder is per-user on every supported platform, so this is defence
-/// in depth rather than the only barrier - but a world-readable 0644 key file
-/// on a shared Linux box would be a real one.
-#[cfg(unix)]
-fn restrict_permissions(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-    if let Err(err) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)) {
-        tracing::warn!("could not restrict permissions on {}: {err}", path.display());
-    }
-}
-
-/// Windows inherits the per-user ACL of `%LOCALAPPDATA%`, so there is no mode
-/// bit to set. Named rather than cfg'd away at the call site so the Unix branch
-/// does not look optional.
-#[cfg(not(unix))]
-fn restrict_permissions(_path: &Path) {}
 
 /// This machine's hostname, for the certificate's subject alternative names,
 /// so reaching the interface by name rather than by IP still matches.
@@ -162,7 +143,12 @@ fn build(cert_pem: &[u8], key_pem: &[u8]) -> Result<ServerConfig> {
         Err(err) => return Err(anyhow::Error::new(err).context("private key file is not valid PEM")),
     };
 
-    ServerConfig::builder()
+    // The provider named rather than taken from the process default: rustls
+    // 0.23.49 deprecated the implicit form.
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .context("no TLS protocol version the crypto provider supports")?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .context("certificate and private key do not match")

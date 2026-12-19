@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Hausa (Najeriya) - Partner Center: Hausa (Nigeria) (ha-Latn-NG)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent shi ne sigar Rust na PicoTorrent na Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sigar 0.4.8
+Sigar 0.4.9
 
-- Sabo: akwatin “Ƙara torrent” zai iya sa torrent a saman layi ko ya tsayar da shi da zarar metadata ɗinsa ya iso ko an duba fayilolinsa, kuma yana nuna yawan sararin da ke kan faifan da yake adanawa a ciki.
-- Sabo: “Sake suna” a menu na danna-dama yana ba torrent sunan kansa, kuma zai iya sake sunan babban fayil ɗin da fayilolinsa ke ciki don ya dace.
-- Sabo: zaɓi don nuna gudun saukewa da aikawa a sandar take, kuma taga yanzu tana buɗewa da girma da wurin da take da su lokacin da aka rufe ta.
-- Sabo: “Ƙara hanyoyin magnet” yana cika kansa idan akwai hanyar magnet a allon kwafi.
-- Gyare-gyare: da salon duhu, sandar taken taga ma yanzu duhu ce.
-- Tsaro: API na yanar gizo da ya dace da qBittorrent yanzu yana ƙirga yunƙurin shiga da aka aika lokaci ɗaya a cikin kullewarsa, kuma yana sarrafa manyan abubuwan da aka ɗora fiye da kima da amsoshin web seed lafiya.
-- An sabunta: injin saukewa da duk sauran sassa. Takwarorin da haɗinsu ke zuwa guntu-guntu, kamar yadda aka saba a bayan proxy, yanzu za su iya haɗawa.
+- Sabo: ana yi wa torrent launi bisa yanayinsu – kore yayin saukewa, shuɗi yayin rabawa, toka idan an tsayar, shunayya idan an gama – tare da alamar da ta dace a gaban sunan. Ana iya canza launukan a “Zaɓuɓɓuka”, kuma ana iya kashe launin rubutu.
+- Sabo: zaɓi don ƙara .!nT a sunayen fayilolin da ake kan saukewa, har sai sun kammala.
+- Sabo: ana iya saita fifikon kowane fayil a akwatin “Ƙara torrent”, kafin a ƙara torrent ɗin.
+- Sabo: ginshiƙan “An sauke” da “An aika” a jerin torrent, kuma ana iya matsar da ginshiƙai ta jan kanunsu ko daga menu na danna-dama.
+- Gyare-gyare: gudun da ke sandar take yanzu ya yi daidai da na torrent ɗin kansu, kuma sunan torrent da aka zaɓa ba ya sake canza launi. Akwatunan tattaunawa yanzu suna buɗewa gaba ɗaya a kan allo, har a manyan sikelin nuni, maimakon wani sashe ya kasance ƙarƙashin taskbar ko wajen gefen allo.
+- An inganta: yana aiki da kyau tare da sauran manhajojin BitTorrent – hanyoyin magnet na v2 kawai suna sauka, kuma manhajojin da suka dogara da libtorrent za su iya kammala saukar da torrent na v2 daga NanoTorrent.
+- An sabunta: injin saukewa da duk sauran sassa.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.8
+Versi 0.4.9
 
-- Baharu: dialog Tambah boleh meletakkan torrent di atas baris gilir atau menghentikannya sebaik metadatanya tiba atau failnya selesai disemak, dan menunjukkan ruang kosong pada cakera tempat ia disimpan.
-- Baharu: Namakan semula dalam menu klik kanan memberi torrent nama tersendiri, dan boleh menamakan semula folder failnya supaya sepadan.
-- Baharu: pilihan untuk menunjukkan kelajuan muat turun dan muat naik dalam bar tajuk, dan tetingkap kini dibuka pada saiz dan kedudukan semasa ia ditutup.
-- Baharu: Tambah pautan magnet diisi sendiri apabila terdapat pautan magnet dalam papan keratan.
-- Pembaikan: dengan tema gelap, bar tajuk tetingkap kini turut gelap.
-- Keselamatan: API web yang serasi dengan qBittorrent kini mengira percubaan log masuk yang dihantar serentak ke arah sekatan, dan mengendalikan muat naik serta balasan web seed yang terlalu besar dengan selamat.
-- Dikemas kini: enjin muat turun dan semua komponen lain. Rakan yang sambungannya tiba secara berkeping-keping, seperti biasa di sebalik proksi, kini boleh bersambung.
+- Baharu: torrent diwarnakan mengikut keadaannya - hijau semasa memuat turun, biru semasa menyemai, kelabu apabila dihentikan, ungu apabila selesai - dengan simbol sepadan di hadapan namanya. Warna boleh ditukar dalam Keutamaan, dan pewarnaan teks boleh dimatikan.
+- Baharu: pilihan untuk menambah .!nT pada nama fail yang masih dimuat turun, sehingga ia lengkap.
+- Baharu: keutamaan setiap fail boleh ditetapkan dalam dialog Tambah torrent, sebelum torrent ditambah.
+- Baharu: lajur Dimuat turun dan Dimuat naik dalam senarai torrent, dan lajur boleh dialihkan dengan menyeret pengepala atau dari menu klik kanannya.
+- Pembaikan: kelajuan dalam bar tajuk kini sepadan dengan kelajuan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi bertukar warna. Dialog kini dibuka sepenuhnya pada skrin, termasuk pada skala paparan yang besar, dan bukan lagi sebahagiannya di bawah bar tugas atau melepasi tepi skrin.
+- Dipertingkat: berfungsi lebih baik dengan klien BitTorrent lain - pautan magnet khusus v2 kini boleh dimuat turun, dan klien berasaskan libtorrent boleh menyelesaikan muat turun torrent v2 daripada NanoTorrent.
+- Dikemas kini: enjin muat turun dan semua komponen lain.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

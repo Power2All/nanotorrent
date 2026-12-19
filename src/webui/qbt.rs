@@ -32,7 +32,6 @@ use std::time::{Duration, Instant};
 use actix_web::http::header::HeaderMap;
 use actix_web::http::{Method, StatusCode};
 use actix_web::{HttpRequest, HttpResponse, web};
-use rand::RngExt;
 use serde_json::{Value, json};
 
 use super::AppState;
@@ -72,9 +71,7 @@ pub struct Sids(pub(super) Mutex<HashMap<String, Instant>>, pub(super) bool);
 
 impl Sids {
     fn start(&self) -> String {
-        let mut raw = [0u8; 32];
-        rand::rng().fill(&mut raw[..]);
-        let sid: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+        let sid = super::streamtoken::new_token();
 
         let mut map = self.0.lock().unwrap();
         map.retain(|_, seen| seen.elapsed() < SESSION_TIMEOUT);
@@ -949,6 +946,7 @@ fn preferences(st: &AppState) -> Value {
         "save_path": default_save_path(st),
         "temp_path_enabled": cfg.get_bool("downloads.incomplete_enabled"),
         "temp_path": cfg.get_string("downloads.incomplete_path").unwrap_or_default(),
+        "incomplete_files_ext": cfg.get_bool("downloads.incomplete_extension"),
         "auto_tmm_enabled": false,
         "create_subfolder_enabled": true,
         "start_paused_enabled": false,
@@ -1022,6 +1020,12 @@ fn each(st: &AppState, p: &Params, f: impl Fn(&crate::bittorrent::session::Sessi
         f(&st.session, &h);
     }
     ok()
+}
+
+/// The `hash` parameter, lowercased, if a torrent with it is in the session.
+fn existing(st: &AppState, p: &Params) -> Option<String> {
+    let hash = p.get("hash").to_ascii_lowercase();
+    st.session.exists(&hash).then_some(hash)
 }
 
 fn names(list: &str, sep: char) -> Vec<String> {
@@ -1101,7 +1105,6 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             })
         }
         ("torrents", "filePrio") => {
-            let hash = p.get("hash").to_ascii_lowercase();
             let Some(level) = p.get("priority").parse().ok().and_then(from_qbt_priority) else {
                 return Some(fail(StatusCode::BAD_REQUEST, "Priority is not valid"));
             };
@@ -1109,9 +1112,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             else {
                 return Some(fail(StatusCode::BAD_REQUEST, "File IDs must be integers"));
             };
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             let known: Vec<usize> = st.session.files(&hash).iter().map(|f| f.index).collect();
             if known.is_empty() || ids.iter().any(|i| !known.contains(i)) {
                 return Some(fail(StatusCode::CONFLICT, "File ID not found"));
@@ -1220,10 +1221,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
         }
 
         ("torrents", "addTrackers") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             // A new tier for each, after the last: the desktop's "add a tier".
             let tier = st.session.tracker_tiers(&hash).len();
             for (i, url) in names(p.get("urls"), '\n').iter().enumerate() {
@@ -1232,10 +1230,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             ok()
         }
         ("torrents", "editTracker") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             if st.session.edit_tracker(&hash, p.get("url"), p.get("newUrl").trim()) {
                 ok()
             } else {
@@ -1243,10 +1238,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             }
         }
         ("torrents", "rename") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             let name = p.get("name").trim();
             if name.is_empty() {
                 return Some(fail(StatusCode::CONFLICT, "Incorrect torrent name"));
@@ -1258,10 +1250,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
         // without rewriting the metadata: `oldPath` its current name, `newPath`
         // a plain new one. A folder further down is refused.
         ("torrents", "renameFolder") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             let (old, new) = (p.get("oldPath").trim_matches('/'), p.get("newPath").trim_matches('/'));
             let top = st.session.rename_folder_target(&hash);
             if top.as_ref().and_then(|t| t.file_name()).is_none_or(|n| n != old) {
@@ -1273,10 +1262,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             }
         }
         ("torrents", "removeTrackers") => {
-            let hash = p.get("hash").to_ascii_lowercase();
-            if !st.session.exists(&hash) {
-                return Some(not_found());
-            }
+            let Some(hash) = existing(st, &p) else { return Some(not_found()) };
             for url in names(p.get("urls"), '|') {
                 st.session.remove_tracker(&hash, &url);
             }
@@ -1300,11 +1286,14 @@ fn add(st: &web::Data<AppState>, p: Params) -> Reply {
         if crate::ui::torrentfile::parse(bytes).is_err() {
             return fail(StatusCode::UNSUPPORTED_MEDIA_TYPE, "Error: an uploaded file is not a valid torrent file.");
         }
-        sources.push((info_hash_of_file(bytes), AddTorrentSource::TorrentFileBytes(bytes.clone())));
+        // v1 only: a v2-only torrent's identity is not a SHA-1.
+        let hash = crate::core::bencode::dict_get(bytes, b"info")
+            .and_then(|info| crate::bittorrent::metainfo::info_hashes(info).0);
+        sources.push((hash, AddTorrentSource::TorrentFileBytes(bytes.clone())));
     }
     for url in names(p.get("urls"), '\n') {
         if url.starts_with("magnet:") {
-            let hash = crate::bittorrent::v2::magnet_hashes(&url).v1.map(|h| hex(&h));
+            let hash = crate::bittorrent::v2::magnet_hashes(&url).v1.map(|h| librqbit::Id20::new(h).as_string());
             sources.push((hash, AddTorrentSource::MagnetUri(url)));
         } else {
             tracing::warn!("qBittorrent API: not fetching {url} - only magnet links are taken from urls");
@@ -1342,6 +1331,7 @@ fn add(st: &web::Data<AppState>, p: Params) -> Reply {
             "FilesChecked" => StopCondition::FilesChecked,
             _ => StopCondition::None,
         },
+        file_priorities: Default::default(),
     };
     let tags = names(p.get("tags"), ',');
 
@@ -1381,18 +1371,6 @@ fn tag_when_added(st: web::Data<AppState>, hash: String, tags: Vec<String>) {
         });
 }
 
-/// The v1 info hash of a .torrent: SHA-1 over its `info` dictionary. `None`
-/// for a v2-only torrent, whose identity is not that.
-fn info_hash_of_file(bytes: &[u8]) -> Option<String> {
-    use sha1::{Digest, Sha1};
-    let info = crate::core::bencode::dict_get(bytes, b"info")?;
-    crate::core::bencode::dict_get(info, b"pieces")?;
-    Some(hex(&Sha1::digest(info)))
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
 
 #[cfg(test)]
 mod tests {
@@ -1598,17 +1576,5 @@ mod tests {
         assert_eq!(single.save_path, "/data");
         assert_eq!(single.content_path, std::path::Path::new("/data").join("film.mkv").to_string_lossy());
         assert_eq!(single.root, "");
-    }
-
-    #[test]
-    fn a_torrent_files_info_hash_is_the_sha1_of_its_info_dict() {
-        // d4:infod6:lengthi1e4:name1:a12:piece lengthi1e6:pieces0:ee
-        let info = b"d6:lengthi1e4:name1:a12:piece lengthi1e6:pieces0:e";
-        let mut file = b"d4:info".to_vec();
-        file.extend_from_slice(info);
-        file.push(b'e');
-        use sha1::{Digest, Sha1};
-        assert_eq!(info_hash_of_file(&file), Some(hex(&Sha1::digest(info))));
-        assert_eq!(info_hash_of_file(b"d4:infod4:name1:aee"), None, "no pieces: v2-only");
     }
 }

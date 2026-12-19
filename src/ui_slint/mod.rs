@@ -109,36 +109,41 @@ const UI_REFRESH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 /// created, which is what picks the backend.
 fn select_default_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
     if std::env::var_os("SLINT_BACKEND").is_none() {
-        choose_renderer(cfg);
+        let choice = crate::RENDERER_FLAG
+            .get()
+            .cloned()
+            .or_else(|| cfg.and_then(|c| c.get_string("ui.renderer")))
+            .unwrap_or_default();
+        let backend = if choice == "gpu" {
+            // Skia's best GPU surface - wgpu over Direct3D 12, Metal or Vulkan,
+            // then OpenGL on Linux - and its software rasteriser by itself when
+            // none comes up. The low-power adapter: on a machine with two GPUs,
+            // a list repainted once a second has no business waking the big one.
+            if std::env::var_os("WGPU_POWER_PREF").is_none() {
+                // SAFETY: still single-threaded here; nothing else reads the
+                // environment concurrently.
+                unsafe { std::env::set_var("WGPU_POWER_PREF", "low") };
+            }
+            "winit-skia"
+        } else {
+            "winit-skia-software"
+        };
+        let _ = RUNNING_RENDERER.set(if choice == "gpu" { choice } else { String::from("cpu") });
+        tracing::info!("renderer: {backend}");
+        // SAFETY: as above.
+        unsafe { std::env::set_var("SLINT_BACKEND", backend) };
     }
     #[cfg(any(windows, target_os = "macos"))]
     modal::install_backend();
 }
 
-fn choose_renderer(cfg: Option<&crate::core::configuration::Configuration>) {
-    let choice = crate::RENDERER_FLAG
-        .get()
-        .cloned()
-        .or_else(|| cfg.and_then(|c| c.get_string("ui.renderer")))
-        .unwrap_or_default();
-    let backend = if choice == "gpu" {
-        // Skia's best GPU surface - wgpu over Direct3D 12, Metal or Vulkan,
-        // then OpenGL on Linux - and its software rasteriser by itself when
-        // none comes up. The low-power adapter: on a machine with two GPUs,
-        // a list repainted once a second has no business waking the big one.
-        if std::env::var_os("WGPU_POWER_PREF").is_none() {
-            // SAFETY: still single-threaded here; nothing else reads the
-            // environment concurrently.
-            unsafe { std::env::set_var("WGPU_POWER_PREF", "low") };
-        }
-        "winit-skia"
-    } else {
-        "winit-skia-software"
-    };
-    tracing::info!("renderer: {backend}");
-    // SAFETY: as above.
-    unsafe { std::env::set_var("SLINT_BACKEND", backend) };
-}
+/// The renderer this run uses ("cpu" or "gpu"), when NanoTorrent picked it -
+/// unset when SLINT_BACKEND chose. Preferences compares a new choice with it.
+static RUNNING_RENDERER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Set when the user asked to restart; main.rs starts the new copy after this
+/// one has shut down.
+pub static RESTART: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// A finished create-torrent run: the .torrent's bytes or why it failed, the
 /// source it hashed, and whether to add it to the session.
@@ -215,13 +220,15 @@ struct Ui {
     create_slot: Arc<std::sync::Mutex<Option<CreateRun>>>,
     env: Arc<crate::core::environment::Environment>,
     torrent_dialog: RefCell<Option<AddTorrentDialog>>,
-    close_prompt: RefCell<Option<ClosePromptDialog>>,
+    close_prompt: RefCell<Option<RemoveDialog>>,
     /// The one-time "shall I encrypt the database?" question.
     db_prompt: RefCell<Option<ConfirmDialog>>,
     remove_dialog: RefCell<Option<RemoveDialog>>,
     rename_dialog: RefCell<Option<RenameDialog>>,
     /// "The folder could not be renamed: keep the new name or go back?"
     rename_prompt: RefCell<Option<ConfirmDialog>>,
+    /// "Restart now?" after the renderer was changed in Preferences.
+    restart_prompt: RefCell<Option<ConfirmDialog>>,
     pico_dialog: RefCell<Option<PicoImportDialog>>,
     migrate_dialog: RefCell<Option<MigrateProgressDialog>>,
     /// True while a migration's torrents are still arriving. The per-add
@@ -292,9 +299,8 @@ impl Ui {
     }
 }
 
-/// One torrent as the UI shows it. Mirrors the 16 columns of
-/// `mainwindow.rs::sync_list`, including its dash-when-paused rules, so the
-/// two UIs cannot drift into disagreeing about the same torrent.
+/// One torrent as the UI shows it: PicoTorrent's 16 columns, including its
+/// dash-when-paused rules, then the Downloaded and Uploaded totals.
 fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
     let paused = matches!(
         status.state,
@@ -344,7 +350,11 @@ fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
         added: format::date_text(&status.added_on).into(),
         completed: format::opt_date_text(&status.completed_on).into(),
         label: status.label_name.as_str().into(),
+        // Totals, not rates: kept across restarts, so never dashed.
+        downloaded: utils::to_human_file_size(status.all_time_download).into(),
+        uploaded: utils::to_human_file_size(status.all_time_upload).into(),
         selected,
+        state: status.state as i32,
     }
 }
 
@@ -460,6 +470,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         remove_dialog: RefCell::new(None),
         rename_dialog: RefCell::new(None),
         rename_prompt: RefCell::new(None),
+        restart_prompt: RefCell::new(None),
         pico_dialog: RefCell::new(None),
         migrate_dialog: RefCell::new(None),
         migrating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -552,6 +563,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     {
         let (w, u) = (window.as_weak(), ui.clone());
         let away = std::cell::Cell::new(true);
+        let scale = std::cell::Cell::new(window.window().scale_factor());
         modal_timer.start(
             slint::TimerMode::Repeated,
 			std::time::Duration::from_millis(100),
@@ -569,9 +581,12 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
                 // whatever had been behind it wherever nothing had changed.
                 // Slint has no public "repaint everything", so this flips a
                 // near-invisible full-window overlay (`repaint-all`).
+                // The same on a move to a screen with another scaling: the
+                // parts that had not changed stayed drawn at the old scale.
                 let handle = window.window();
                 let gone = handle.is_minimized() || !handle.is_visible();
-                if away.replace(gone) && !gone {
+                let rescaled = scale.replace(handle.scale_factor()) != handle.scale_factor();
+                if (away.replace(gone) && !gone) || rescaled {
                     window.set_repaint_all(!window.get_repaint_all());
                 }
             },
@@ -697,6 +712,16 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
             if let Some(window) = w.upgrade() {
                 window.invoke_action(which.into());
             }
+        });
+    }
+
+    // Start listening to the Wayland clipboard now rather than when Add magnet
+    // first reads it: the compositor sends what is on it when the client gets
+    // focus, and a listener made at that moment can ask before it has heard.
+    {
+        let u = ui.clone();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            let _ = with_clipboard(&u, |_| Ok(()));
         });
     }
 
@@ -855,31 +880,24 @@ const TOAST_DURATION: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Show a transient confirmation at the bottom of the window.
 ///
-/// The counter is what makes rapid copies behave: without it the timer from an
-/// earlier toast would clear a later one early, so each toast only clears the
-/// message if it is still the newest.
+/// One timer for every toast, restarted by each: a rapid second copy gets its
+/// full five seconds rather than being cleared by the first one's timer.
 ///
 /// `is_error` shows it in red, for something that did not work.
 fn toast(window: &MainWindow, text: &str, is_error: bool) {
     thread_local! {
-        static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+        static TIMER: slint::Timer = slint::Timer::default();
     }
 
     window.set_toast(text.into());
     window.set_toast_error(is_error);
-    let mine = GENERATION.with(|g| {
-        g.set(g.get().wrapping_add(1));
-        g.get()
-    });
-
     let weak = window.as_weak();
-    slint::Timer::single_shot(TOAST_DURATION, move || {
-        if GENERATION.with(|g| g.get()) != mine {
-            return;
-        }
-        if let Some(window) = weak.upgrade() {
-            window.set_toast(SharedString::new());
-        }
+    TIMER.with(|t| {
+        t.start(slint::TimerMode::SingleShot, TOAST_DURATION, move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_toast(SharedString::new());
+            }
+        })
     });
 }
 
@@ -948,8 +966,8 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("status", 110.0),
         ("progress", 80.0),
         ("eta", 70.0),
-        ("DL", 90.0),
-        ("UL", 90.0),
+        ("dl_speed", 90.0),
+        ("ul_speed", 90.0),
         ("availability", 90.0),
         ("ratio", 60.0),
         ("seeds", 80.0),
@@ -957,6 +975,11 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("added_on", 130.0),
         ("completed_on", 130.0),
         ("label", 100.0),
+        // Added after the rest, so saved widths and orders - keyed by these
+        // ids - still mean the same columns. DEFAULT_ORDER shows them by the
+        // speeds.
+        ("downloaded", 110.0),
+        ("uploaded", 110.0),
     ],
     &[
         ("name", 260.0),
@@ -1044,8 +1067,138 @@ fn sized_columns(
     (widths, titles, total)
 }
 
+/// Where the torrent list's column order is kept, as comma-separated column ids.
+const COLUMN_ORDER_KEY: &str = "ui.torrent_columns";
+
+/// The torrent list's columns as they first appear: the ids in `COLUMNS`
+/// order, except Downloaded and Uploaded (16, 17), which came later and sit
+/// by the speeds.
+const DEFAULT_ORDER: [i32; 18] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 9, 10, 11, 12, 13, 14, 15];
+
+/// The saved column order, made whole: unknown or repeated ids dropped, and
+/// any column it does not mention - a newer build's - put after the column it
+/// follows in `default`.
+fn column_order(saved: Option<&str>, default: &[i32]) -> Vec<i32> {
+    let mut order: Vec<i32> = Vec::with_capacity(default.len());
+    for id in saved.unwrap_or("").split(',').filter_map(|s| s.trim().parse::<i32>().ok()) {
+        if default.contains(&id) && !order.contains(&id) {
+            order.push(id);
+        }
+    }
+    for (i, &id) in default.iter().enumerate() {
+        if !order.contains(&id) {
+            let at = i
+                .checked_sub(1)
+                .and_then(|p| order.iter().position(|&c| c == default[p]))
+                .map_or(if i == 0 { 0 } else { order.len() }, |p| p + 1);
+            order.insert(at, id);
+        }
+    }
+    order
+}
+
+/// `order` with column `col` moved to position `pos` (clamped).
+fn move_column(order: &[i32], col: i32, pos: usize) -> Vec<i32> {
+    let mut order = order.to_vec();
+    if let Some(from) = order.iter().position(|&c| c == col) {
+        order.remove(from);
+        order.insert(pos.min(order.len()), col);
+    }
+    order
+}
+
+/// Preferences' colour per torrent state, in the order it lists them, with
+/// the `States` ids each one colours (downloading is two states).
+const STATE_COLOR_SETTINGS: [(&str, &[usize]); 6] = [
+    ("color-downloading", &[3, 4]),
+    ("color-seeding", &[6]),
+    ("color-completed", &[7]),
+    ("color-stopped", &[5]),
+    ("color-checking", &[2]),
+    ("color-error", &[1]),
+];
+
+/// The colours set for torrent states, indexed by `States` id, and which of
+/// them are set at all - the rest keep the built-in colour of the theme.
+fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::Color>, Vec<bool>) {
+    let mut custom = vec![slint::Color::default(); 8];
+    let mut overridden = vec![false; 8];
+    for (name, ids) in STATE_COLOR_SETTINGS {
+        let Some((r, g, b)) = crate::cli::find(name)
+            .and_then(|s| cfg.get_string(s.key))
+            .and_then(|v| crate::cli::parse_color(&v))
+        else {
+            continue;
+        };
+        for &i in ids {
+            custom[i] = slint::Color::from_rgb_u8(r, g, b);
+            overridden[i] = true;
+        }
+    }
+    (custom, overridden)
+}
+
+/// The colour chooser's swatches: 12 hues across, from dark to light down,
+/// then a row of greys.
+fn color_palette() -> Vec<slint::Color> {
+    // HSL to RGB, for s = 1. By hand, not via Slint's from_hsva: that
+    // truncates where this rounds, so the darkest red would be #7f0000.
+    fn hsl(h: f32, l: f32) -> slint::Color {
+        let c = 1.0 - (2.0 * l - 1.0).abs();
+        let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+        let (r, g, b) = match (h / 60.0) as u32 {
+            0 => (c, x, 0.0),
+            1 => (x, c, 0.0),
+            2 => (0.0, c, x),
+            3 => (0.0, x, c),
+            4 => (x, 0.0, c),
+            _ => (c, 0.0, x),
+        };
+        let m = l - c / 2.0;
+        let byte = |v: f32| ((v + m) * 255.0).round() as u8;
+        slint::Color::from_rgb_u8(byte(r), byte(g), byte(b))
+    }
+    let mut out = Vec::new();
+    for l in [0.25, 0.35, 0.45, 0.55, 0.65, 0.78] {
+        out.extend((0..12).map(|i| hsl(i as f32 * 30.0, l)));
+    }
+    out.extend((0..12).map(|i| {
+        let v = (i * 255 / 11) as u8;
+        slint::Color::from_rgb_u8(v, v, v)
+    }));
+    out
+}
+
+/// Where column `col`, dragged to `x` along the header, would land: its
+/// position once moved (what `move_column` takes), and the edge between two
+/// columns as they are laid out now, for the line drawn while dragging.
+fn drop_target(widths: &[f32], order: &[i32], col: i32, x: f32) -> (usize, f32) {
+    let width = |c: i32| widths.get(c as usize).copied().unwrap_or(0.0);
+    let mut left = 0.0;
+    let mut pos = 0;
+    for &c in order {
+        if c != col {
+            if x < left + width(c) / 2.0 {
+                return (pos, left);
+            }
+            pos += 1;
+        }
+        left += width(c);
+    }
+    (pos, left)
+}
+
+/// Show and remember a new column order for the torrent list.
+fn set_column_order(window: &MainWindow, ui: &Ui, order: Vec<i32>) {
+    let text = order.iter().map(i32::to_string).collect::<Vec<_>>().join(",");
+    ui.cfg.set_persistent(COLUMN_ORDER_KEY, &text);
+    window.global::<Cols>().set_order(ModelRc::new(VecModel::from(order)));
+}
+
 /// Push every list's columns into `Cols` and `DCols`.
 fn apply_columns(window: &MainWindow, ui: &Rc<Ui>) {
+    let order = column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), &DEFAULT_ORDER);
+    window.global::<Cols>().set_order(ModelRc::new(VecModel::from(order)));
     let d = window.global::<DCols>();
     for (list, name) in RESIZABLE_LISTS.iter().enumerate() {
         let (widths, titles, _) = columns(&ui.tr.borrow(), list, &ui.cfg.get_column_widths(name));
@@ -1226,7 +1379,7 @@ fn fit_overview(window: &MainWindow) {
 fn columns(tr: &Translator, list: usize, saved: &std::collections::HashMap<i64, f32>)
 -> (Vec<f32>, Vec<SharedString>, f32) {
     let captions = COLUMNS[list].iter().map(|&(key, base)| {
-        let caption = if matches!(key, "#" | "DL" | "UL") { key.into() } else { ui_string(tr, key) };
+        let caption = if key == "#" { key.into() } else { ui_string(tr, key) };
         (caption, base)
     });
     // 12px of cell padding. The torrent list adds room for the "  ^" sort
@@ -1254,15 +1407,68 @@ where
         .on_s(move |_revision, key| ui_string(&u.tr.borrow(), key.as_str()));
 }
 
-/// Put text on the system clipboard.
-///
-/// A fresh context per call rather than one held open: X11 hands the selection
-/// to whoever asked last, and keeping a provider alive there means owning it
-/// for the process lifetime, which is not what a one-shot copy wants.
-fn copy_to_clipboard(window: &MainWindow, ui: &Rc<Ui>, text: String) {
-    use copypasta::ClipboardProvider;
+type ClipResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync + 'static>>;
 
-    let result = copypasta::ClipboardContext::new().and_then(|mut ctx| ctx.set_contents(text));
+#[cfg(all(unix, not(target_os = "macos")))]
+thread_local! {
+    /// The Wayland clipboard, made once from the main window's connection and
+    /// kept: Wayland only tells a client what is on the clipboard while it is
+    /// listening, and a copy is served from here for as long as it lives.
+    ///
+    /// Leaked rather than owned: dropping it at exit would wind down its
+    /// worker against a display the backend may already have closed.
+    static WAYLAND_CLIPBOARD: RefCell<Option<&'static mut copypasta::wayland_clipboard::Clipboard>> =
+        const { RefCell::new(None) };
+}
+
+/// Run `f` against the system clipboard.
+///
+/// On Wayland it is read natively. The X11 one is not a fallback there: KWin
+/// only brings the X11 clipboard up to date while an X11 window has focus, so
+/// a native Wayland window reading it got a stale copy - a magnet link copied
+/// in the browser never reached the Add magnet box.
+///
+/// Elsewhere, a fresh context per call rather than one held open: X11 hands
+/// the selection to whoever asked last, and keeping a provider alive there
+/// means owning it for the process lifetime, which a one-shot copy does not want.
+fn with_clipboard<R>(
+    ui: &Ui,
+    f: impl FnOnce(&mut dyn copypasta::ClipboardProvider) -> ClipResult<R>,
+) -> ClipResult<R> {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(display) = wayland_display(ui) {
+        return WAYLAND_CLIPBOARD.with_borrow_mut(|clip| {
+            // SAFETY: the main window's wl_display is the backend's one
+            // connection, open until the process exits.
+            let clip = clip.get_or_insert_with(|| {
+                Box::leak(Box::new(unsafe {
+                    copypasta::wayland_clipboard::create_clipboards_from_external(display).1
+                }))
+            });
+            f(&mut **clip)
+        });
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    let _ = ui;
+    f(&mut copypasta::ClipboardContext::new()?)
+}
+
+/// The main window's wl_display, when it is on Wayland and has been shown.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn wayland_display(ui: &Ui) -> Option<*mut std::ffi::c_void> {
+    use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+
+    let window = ui.main.borrow().as_ref()?.upgrade()?;
+    let handle = window.window().window_handle();
+    match handle.display_handle().ok()?.as_raw() {
+        RawDisplayHandle::Wayland(wayland) => Some(wayland.display.as_ptr()),
+        _ => None,
+    }
+}
+
+/// Put text on the system clipboard.
+fn copy_to_clipboard(window: &MainWindow, ui: &Rc<Ui>, text: String) {
+    let result = with_clipboard(ui, |clip| clip.set_contents(text));
     match result {
         // Confirming here rather than at each call site: the clipboard gives
         // no visible feedback of its own, so a copy that says nothing looks
@@ -1290,6 +1496,7 @@ where
     T: slint::ComponentHandle + 'static,
     for<'a> L<'a>: slint::Global<'a, T>,
     for<'a> Screen<'a>: slint::Global<'a, T>,
+    for<'a> AppTheme<'a>: slint::Global<'a, T>,
 {
     // Globals are per top-level component, not per process: every dialog gets
     // its own copy of L, and an unwired one returns "" - which showed up as a
@@ -1375,10 +1582,11 @@ fn dismiss<T: slint::ComponentHandle>(ui: &Rc<Ui>, dialog: &T) {
 /// site covers every route out of a dialog - Ok, Cancel, Escape, the X - with
 /// one rule, and the 100ms tick this runs on lands well after the close
 /// animation has started, so nothing is cut short.
-fn dialog_visible<T: slint::ComponentHandle>(
-    slot: &RefCell<Option<T>>,
-    owner: &MainWindow,
-) -> bool {
+fn dialog_visible<T>(slot: &RefCell<Option<T>>, owner: &MainWindow) -> bool
+where
+    T: slint::ComponentHandle,
+    for<'a> Repaint<'a>: slint::Global<'a, T>,
+{
     {
         let borrowed = slot.borrow();
         let Some(dialog) = borrowed.as_ref() else {
@@ -1389,6 +1597,14 @@ fn dialog_visible<T: slint::ComponentHandle>(
         // does not destroy a window the user only put away for a moment.
         if dialog.window().is_visible() {
             modal::own(dialog, owner);
+            // Moved to a screen with another scaling: repaint all of it - see
+            // Repaint in globals.slint.
+            let repaint = dialog.global::<Repaint>();
+            let scale = dialog.window().scale_factor();
+            if repaint.get_scale() != scale {
+                repaint.set_scale(scale);
+                repaint.set_flip(!repaint.get_flip());
+            }
             return true;
         }
     }
@@ -1408,7 +1624,8 @@ macro_rules! for_each_dialog {
     ($ui:ident, |$slot:ident| $body:expr) => {
         for_each_dialog!(@ $ui, $slot, $body; magnet_dialog, prefs_dialog, about_dialog,
             cli_help_dialog, update_dialog, create_dialog, torrent_dialog, close_prompt,
-            db_prompt, remove_dialog, rename_dialog, rename_prompt, pico_dialog, migrate_dialog)
+            db_prompt, remove_dialog, rename_dialog, rename_prompt, restart_prompt, pico_dialog,
+            migrate_dialog)
     };
     (@ $ui:ident, $slot:ident, $body:expr; $($field:ident),*) => {
         $({
@@ -1627,6 +1844,14 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
             .borrow_mut()
             .retain(|h| live.contains(h.as_str()));
     }
+
+    // Read each tick rather than pushed on save: Preferences, `--set` and the
+    // web interface all change it, and this is the one place all three reach.
+    window.set_state_colors(ui.cfg.get_bool("ui.state_colors"));
+    let (custom, overridden) = state_colors(&ui.cfg);
+    let states = window.global::<States>();
+    states.set_custom(ModelRc::new(VecModel::from(custom)));
+    states.set_overridden(ModelRc::new(VecModel::from(overridden)));
 
     let selected = ui.selected.borrow().clone();
     let mapped: Vec<Row> = rows
@@ -2029,204 +2254,7 @@ fn drain_notifications(window: &MainWindow, ui: &Rc<Ui>) {
     }
 }
 
-/// One row of a flattened file tree.
-struct TreeRow<'a> {
-    /// Position in the list of paths handed in, or `None` for a folder row.
-    /// Only real files map back to the torrent's file list, which is what the
-    /// include checkboxes and the priority column act on.
-    index: Option<usize>,
-    /// Nesting level, drawn as indentation - Slint has no tree widget.
-    depth: usize,
-    /// The leaf: a file name, or the last component of a folder.
-    name: &'a str,
-    /// A folder's full path, and the key under which "this one is shut" is
-    /// remembered. Empty on a file row.
-    ///
-    /// The full path rather than the leaf, because leaf names repeat - two
-    /// seasons each holding a `Subs` folder would otherwise fold together -
-    /// and because the details panel rebuilds this list once a second, so a
-    /// folder has to be recognisable across a rebuild to stay open.
-    path: String,
-    /// Which ancestor columns still have a guide line running through this
-    /// row: bit `l` set means the folder at level `l` has more entries below
-    /// this one, so its line carries on down past it.
-    ///
-    /// A bitmask rather than a `Vec<bool>` per row because this list is
-    /// rebuilt once a second and handed straight to the markup, which has no
-    /// bit operators and reads it back with a divide - one int marshals far
-    /// more cheaply than a nested model would.
-    ///
-    /// Filled by [`connectors`], not by the tree walk.
-    guides: u32,
-    /// Last entry in its folder, so its connector is an elbow rather than a
-    /// tee and the guide stops at it. Filled by [`connectors`].
-    last: bool,
-}
-
-/// Group torrent file paths into a directory tree, flattened back out into
-/// rows.
-fn file_tree<'a>(paths: impl Iterator<Item = &'a str>) -> Vec<TreeRow<'a>> {
-    // A BTreeMap so sibling folders come out sorted rather than in whatever
-    // order the metainfo happened to use. The empty path sorts first, which
-    // puts root-level files above the folders.
-    let mut tree: std::collections::BTreeMap<Vec<&str>, Vec<(usize, &str)>> =
-        std::collections::BTreeMap::new();
-    for (index, path) in paths.enumerate() {
-        let mut parts: Vec<&str> = path.split(['/', '\\']).collect();
-        let leaf = parts.pop().unwrap_or("");
-        tree.entry(parts).or_default().push((index, leaf));
-    }
-
-    let mut rows = Vec::new();
-    let mut open_dirs: Vec<&str> = Vec::new();
-    for (dir, entries) in tree {
-        // Emit only the folder components this path does not already share
-        // with the previous one, so a deep tree does not repeat its parents.
-        let shared = dir
-            .iter()
-            .zip(open_dirs.iter())
-            .take_while(|(a, b)| a == b)
-            .count();
-        for (depth, name) in dir.iter().enumerate().skip(shared) {
-            rows.push(TreeRow {
-                index: None,
-                depth,
-                name,
-                path: dir[..=depth].join("/"),
-                guides: 0,
-                last: false,
-            });
-        }
-        for (index, leaf) in entries {
-            rows.push(TreeRow {
-                index: Some(index),
-                depth: dir.len(),
-                name: leaf,
-                path: String::new(),
-                guides: 0,
-                last: false,
-            });
-        }
-        open_dirs = dir;
-    }
-    connectors(&mut rows);
-    rows
-}
-
-/// Which icon a file row draws, chosen from its extension.
-///
-/// Kept in step with `FileGlyph` in app.slint, which draws one shape per
-/// value. The matching lives here rather than in the markup because Slint has
-/// no string handling worth the name - the answer crosses as an int, and these
-/// discriminants are that int, so they must not be renumbered on one side
-/// only.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(i32)]
-enum FileKind {
-    Generic = 0,
-    Video = 1,
-    Audio = 2,
-    Image = 3,
-    Archive = 4,
-    Disc = 5,
-    Document = 6,
-    Subtitle = 7,
-    Program = 8,
-    Code = 9,
-}
-
-/// Pick a file's icon from the end of its name.
-///
-/// A name with no dot, or a dotfile like `.gitignore` whose whole name is the
-/// "extension", falls through to [`FileKind::Generic`] rather than being
-/// matched on something that is not a type.
-fn file_kind(name: &str) -> FileKind {
-    let Some((stem, ext)) = name.rsplit_once('.') else {
-        return FileKind::Generic;
-    };
-    if stem.is_empty() {
-        return FileKind::Generic;
-    }
-    match ext.to_ascii_lowercase().as_str() {
-        // `ts` is a transport stream here, not TypeScript: this list is read
-        // against what actually turns up inside torrents.
-        "mkv" | "mp4" | "avi" | "mov" | "wmv" | "m4v" | "mpg" | "mpeg" | "flv" | "webm" | "ts"
-        | "m2ts" | "mts" | "vob" | "ogv" | "divx" | "rm" | "rmvb" | "asf" | "3gp" => {
-            FileKind::Video
-        }
-        "mp3" | "flac" | "wav" | "aac" | "ogg" | "oga" | "opus" | "m4a" | "wma" | "alac" | "ape"
-        | "aiff" | "aif" | "mid" | "midi" | "mka" | "wv" | "dsf" => FileKind::Audio,
-        "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "svg" | "heic"
-        | "avif" | "jxl" | "psd" => FileKind::Image,
-        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "zst" | "tgz" | "tbz" | "cab"
-        | "arj" | "ace" | "lzh" | "r00" | "r01" => FileKind::Archive,
-        "iso" | "img" | "bin" | "cue" | "mdf" | "mds" | "nrg" | "ccd" => FileKind::Disc,
-        "pdf" | "epub" | "mobi" | "azw" | "azw3" | "djvu" | "cbz" | "cbr" | "doc" | "docx"
-        | "odt" | "rtf" | "txt" | "md" | "nfo" | "log" | "xls" | "xlsx" | "ods" | "ppt"
-        | "pptx" | "odp" => FileKind::Document,
-        "srt" | "sub" | "idx" | "ass" | "ssa" | "vtt" | "sup" | "smi" => FileKind::Subtitle,
-        "exe" | "msi" | "msix" | "appx" | "bat" | "cmd" | "ps1" | "sh" | "apk" | "dmg" | "deb"
-        | "rpm" | "appimage" | "jar" => FileKind::Program,
-        "json" | "xml" | "html" | "htm" | "css" | "js" | "py" | "rs" | "c" | "cpp" | "cc" | "h"
-        | "hpp" | "java" | "cs" | "go" | "rb" | "php" | "sql" | "yml" | "yaml" | "toml" | "ini"
-        | "cfg" | "conf" | "csv" | "tsv" | "db" | "sqlite" => FileKind::Code,
-        _ => FileKind::Generic,
-    }
-}
-
-/// Deepest level that still gets a guide line drawn.
-///
-/// The mask is 32 bits and a torrent nesting deeper than this has bigger
-/// problems than its indentation; rows past it keep their ancestors' lines and
-/// simply stop gaining new ones, which beats shifting off the end of the int.
-const MAX_GUIDE_DEPTH: usize = 31;
-
-/// Work out each row's connector: which ancestor columns carry a line through
-/// it, and whether it is the last of its siblings.
-///
-/// Both are properties of the whole tree, so this runs before [`prune`] and
-/// survives it: folding a folder removes its children from the list but
-/// changes nothing about who its own next sibling is, and a row whose ancestor
-/// is folded is not on screen to be drawn.
-fn connectors(rows: &mut [TreeRow<'_>]) {
-    // Backwards: a row has a later sibling if another row at the same depth
-    // follows it before anything shallower does. `resize` on the way past is
-    // what scopes that to one folder - stepping out to depth d throws away
-    // everything deeper, which belonged to the row being left.
-    let mut later = vec![false; rows.len()];
-    let mut seen: Vec<bool> = Vec::new();
-    for (i, row) in rows.iter().enumerate().rev() {
-        let depth = row.depth.min(MAX_GUIDE_DEPTH);
-        seen.resize(depth + 1, false);
-        later[i] = seen[depth];
-        seen[depth] = true;
-    }
-
-    // Forwards, carrying the mask down: a row inherits its ancestors' columns,
-    // then records its own for the rows beneath it.
-    let mut mask: u32 = 0;
-    for (i, row) in rows.iter_mut().enumerate() {
-        let depth = row.depth.min(MAX_GUIDE_DEPTH) as u32;
-        // Shifted down one, because a column belongs to the node whose elbow
-        // is drawn in it: column `l` carries the chain of the ancestor at depth
-        // `l + 1`, and the row's own column, `depth - 1`, is the elbow itself
-        // and comes from `last` instead. Reading the ancestor at depth `l`
-        // there instead is off by one and shows a folder's line continuing
-        // down past its own last child.
-        row.guides = match depth {
-            0 => 0,
-            _ => (mask >> 1) & ((1u32 << (depth - 1)) - 1),
-        };
-        row.last = !later[i];
-        if later[i] {
-            mask |= 1u32 << depth;
-        } else {
-            mask &= !(1u32 << depth);
-        }
-        // Deeper bits belonged to the subtree just left behind.
-        mask &= (1u32 << depth).wrapping_mul(2).wrapping_sub(1);
-    }
-}
+use crate::ui::filetree::{TreeRow, file_kind, file_tree};
 
 /// Drop every row under a folder that is shut.
 ///
@@ -2666,9 +2694,6 @@ fn wire_selection(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
         });
     }
     {
-        // Clicking a file's priority steps it to the next level and redraws.
-        // The redraw is immediate rather than waiting for the one-second tick:
-        // a cell that does not change when clicked reads as a dead control.
         let w = window.as_weak();
         window.on_edit_tracker(move || {
             let Some(window) = w.upgrade() else { return };
@@ -2755,25 +2780,14 @@ fn wire_selection(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     }
     {
         let (w, u) = (window.as_weak(), ui.clone());
-        window.on_cycle_file_priority(move |index| {
+        // A file's priority, picked from its menu. Redrawn now rather than on
+        // the one-second tick: a cell that does not change when clicked reads
+        // as a dead control.
+        window.on_set_file_priority(move |index, level| {
             let (Some(window), Some(hash)) = (w.upgrade(), u.detail_hash.borrow().clone()) else {
                 return;
             };
-            let index = index.max(0) as usize;
-            let now = u
-                .session
-                .file_priorities(&hash)
-                .get(&index)
-                .copied()
-                .unwrap_or(session::PRIORITY_NORMAL);
-            // Skip -> Normal -> High -> Maximum -> Skip. Wrapping rather than
-            // stopping at either end, or there would be no way back with one
-            // control.
-            let next = match now {
-                session::PRIORITY_MAX => session::PRIORITY_SKIP,
-                level => level + 1,
-            };
-            u.session.set_file_priority(&hash, index, next);
+            u.session.set_file_priority(&hash, index.max(0) as usize, level.into());
             refresh_detail_tab(&window, &u, &hash);
         });
     }
@@ -3063,8 +3077,11 @@ fn open_confirm(
         dialog.set_heading(heading.into());
         dialog.set_subject(subject.into());
         dialog.set_note(note.into());
-        dialog.set_primary_text(tr.i18n(primary).into());
-        dialog.set_secondary_text(secondary.map(|key| tr.i18n(key)).unwrap_or_default().into());
+        dialog.set_primary_text(ui_string(&tr, primary));
+        dialog.set_secondary_text(secondary.map(|key| ui_string(&tr, key)).unwrap_or_default());
+        if setting_key == CONFIRM_TRACKER_KEY {
+            dialog.set_window_title(ui_string(&tr, "trackers"));
+        }
     }
 
     {
@@ -3282,6 +3299,44 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
         });
     }
 
+    // Moving a torrent-list column: from the header menu (a position), or by
+    // dragging it (a point along the header, turned into a position here,
+    // where the widths can be summed).
+    {
+        let (w, u) = (window.as_weak(), ui.clone());
+        window.on_column_move_to(move |col, pos| {
+            let Some(window) = w.upgrade() else { return };
+            let current: Vec<i32> = window.global::<Cols>().get_order().iter().collect();
+            let order = if col < 0 {
+                DEFAULT_ORDER.to_vec()
+            } else {
+                move_column(&current, col, pos.max(0) as usize)
+            };
+            set_column_order(&window, &u, order);
+        });
+    }
+    {
+        let (w, u) = (window.as_weak(), ui.clone());
+        window.on_column_dropped(move |col, x| {
+            let Some(window) = w.upgrade() else { return };
+            let cols = window.global::<Cols>();
+            let widths: Vec<f32> = cols.get_w().iter().collect();
+            let current: Vec<i32> = cols.get_order().iter().collect();
+            let (pos, _) = drop_target(&widths, &current, col, x);
+            set_column_order(&window, &u, move_column(&current, col, pos));
+        });
+    }
+    {
+        let w = window.as_weak();
+        window.on_column_drag(move |col, x| {
+            let Some(window) = w.upgrade() else { return };
+            let cols = window.global::<Cols>();
+            let widths: Vec<f32> = cols.get_w().iter().collect();
+            let current: Vec<i32> = cols.get_order().iter().collect();
+            cols.set_drop_x(drop_target(&widths, &current, col, x).1);
+        });
+    }
+
     {
         let u = ui.clone();
         window.on_column_resized(move |list, column, width| {
@@ -3357,9 +3412,8 @@ fn open_add_magnet(ui: &Rc<Ui>) {
 
     // A magnet link on the clipboard is almost always why this was opened.
     {
-        use copypasta::ClipboardProvider;
-        let copied = copypasta::ClipboardContext::new()
-            .and_then(|mut ctx| ctx.get_contents())
+        let copied = with_clipboard(ui, |clip| clip.get_contents())
+            .inspect_err(|err| tracing::debug!("cannot read the clipboard: {err}"))
             .unwrap_or_default();
         let links = crate::ui::torrentfile::clipboard_magnets(&copied);
         if !links.is_empty() {
@@ -3493,6 +3547,11 @@ struct AddBatch {
     dialog: slint::Weak<AddTorrentDialog>,
     entries: RefCell<Vec<AddEntry>>,
     excluded: Vec<RefCell<HashSet<usize>>>,
+    /// Files set to High or Maximum, by index. Skip is `excluded` - the tick
+    /// and the priority are one setting - and Normal is not storing one.
+    levels: Vec<RefCell<HashMap<usize, i64>>>,
+    /// The four level names, translated once for the life of the dialog.
+    level_names: [SharedString; 4],
     shut: Vec<RefCell<HashSet<String>>>,
     /// One file model per torrent, kept for the life of the dialog so ticking
     /// files in one, looking at another and coming back keeps the first one's
@@ -3521,19 +3580,36 @@ impl AddBatch {
         let shown: Vec<&crate::ui::torrentfile::ParsedFile> =
             t.files.iter().filter(|f| !f.padding).collect();
         let out = self.excluded[i].borrow();
+        let levels = self.levels[i].borrow();
+        let level_of = |index: usize| {
+            if out.contains(&index) {
+                session::PRIORITY_SKIP
+            } else {
+                levels.get(&index).copied().unwrap_or(session::PRIORITY_NORMAL)
+            }
+        };
         let folded = self.shut[i].borrow();
         // Every folder holding an unticked file, and every folder holding a
         // ticked one, at any depth. In the first only: unticked. In the second
         // only: ticked. In both: partly, drawn as a box with a dash - and
         // ticking it takes the whole folder back.
         let (mut off, mut on) = (HashSet::new(), HashSet::new());
+        // Each folder's level when all its files share one, None when they
+        // differ - a folder shows a level only when it has a single one.
+        let mut folder_level: HashMap<String, Option<i64>> = HashMap::new();
         for f in &shown {
             let set = if out.contains(&f.index) { &mut off } else { &mut on };
             let parts: Vec<&str> = f.path.split(['/', '\\']).collect();
             for d in 1..parts.len() {
                 set.insert(parts[..d].join("/"));
+                let level = level_of(f.index);
+                folder_level
+                    .entry(parts[..d].join("/"))
+                    .and_modify(|l| if *l != Some(level) { *l = None })
+                    .or_insert(Some(level));
             }
         }
+        let name_of = |level: i64| self.level_names[level.clamp(0, 3) as usize].clone();
         // The details tab's row type; progress and priority stay at their
         // defaults, which this dialog never draws.
         let rows: Vec<FileEntryRow> = prune(file_tree(shown.iter().map(|f| f.path.as_str())), &folded)
@@ -3545,6 +3621,8 @@ impl AddBatch {
                     name: row.name.into(),
                     size: utils::to_human_file_size(shown[at].size as i64).into(),
                     included: !out.contains(&shown[at].index),
+                    priority: level_of(shown[at].index) as i32,
+                    priority_name: name_of(level_of(shown[at].index)),
                     guides: row.guides as i32,
                     last: row.last,
                     kind: file_kind(row.name) as i32,
@@ -3556,6 +3634,13 @@ impl AddBatch {
                     name: row.name.into(),
                     included: !off.contains(&row.path),
                     partial: off.contains(&row.path) && on.contains(&row.path),
+                    priority: folder_level.get(&row.path).copied().flatten().map_or(-1, |l| l as i32),
+                    priority_name: folder_level
+                        .get(&row.path)
+                        .copied()
+                        .flatten()
+                        .map(name_of)
+                        .unwrap_or_default(),
                     expanded: !folded.contains(&row.path),
                     guides: row.guides as i32,
                     last: row.last,
@@ -3753,6 +3838,11 @@ fn show_next_pending(ui: &Rc<Ui>) {
     let batch = Rc::new(AddBatch {
         dialog: dialog.as_weak(),
         excluded: entries.iter().map(|_| RefCell::new(HashSet::new())).collect(),
+        levels: entries.iter().map(|_| RefCell::new(HashMap::new())).collect(),
+        level_names: {
+            let tr = ui.tr.borrow();
+            [0, 1, 2, 3].map(|l| ui_string(&tr, priority_key(l)))
+        },
         shut: entries.iter().map(|_| RefCell::new(HashSet::new())).collect(),
         file_models: entries.iter().map(|_| Rc::new(VecModel::default())).collect(),
         entries: RefCell::new(entries),
@@ -3839,6 +3929,44 @@ fn show_next_pending(ui: &Rc<Ui>) {
         });
     }
 
+    {
+        let (weak, b) = (dialog.as_weak(), batch.clone());
+        dialog.on_set_priority(move |index, folder, level| {
+            let Some(d) = weak.upgrade() else { return };
+            let Ok(sel) = usize::try_from(d.get_selected_torrent()) else {
+                return;
+            };
+            {
+                let entries = b.entries.borrow();
+                let (Some(AddEntry { source: AddSource::Torrent(_, t), .. }), Some(out), Some(levels)) =
+                    (entries.get(sel), b.excluded.get(sel), b.levels.get(sel))
+                else {
+                    return;
+                };
+                let (mut out, mut levels) = (out.borrow_mut(), levels.borrow_mut());
+                let level = i64::from(level);
+                // One file, or every file under the folder that was clicked.
+                for f in t.files.iter().filter(|f| {
+                    !f.padding
+                        && (usize::try_from(index) == Ok(f.index)
+                            || (index < 0 && in_folder(&f.path, &folder)))
+                }) {
+                    if level == session::PRIORITY_SKIP {
+                        out.insert(f.index);
+                    } else {
+                        out.remove(&f.index);
+                    }
+                    if level > session::PRIORITY_NORMAL {
+                        levels.insert(f.index, level);
+                    } else {
+                        levels.remove(&f.index);
+                    }
+                }
+            }
+            b.redraw(sel);
+        });
+    }
+
     dialog.on_browse(browse(&dialog, ui, "save_torrent_to", AddTorrentDialog::set_save_path));
 
     // `changed save-path` does not fire for the value set above, before the
@@ -3897,6 +4025,11 @@ fn show_next_pending(ui: &Rc<Ui>) {
                     }
                     AddSource::Magnet(_) => None,
                 };
+                // Every level other than Normal, skipped files included, so
+                // the Files tab and a later priority change start from what
+                // was picked here (see AddParams::file_priorities).
+                let mut file_priorities = b.levels[i].borrow().clone();
+                file_priorities.extend(b.excluded[i].borrow().iter().map(|&f| (f, session::PRIORITY_SKIP)));
 
                 entry.add(
                     &u,
@@ -3904,6 +4037,7 @@ fn show_next_pending(ui: &Rc<Ui>) {
                         save_path: save_path.clone(),
                         start_torrent: start,
                         only_files,
+                        file_priorities,
                         top_of_queue,
                         stop_condition,
                         ..Default::default()
@@ -3952,10 +4086,9 @@ fn close_add_dialog(ui: &Rc<Ui>, d: &AddTorrentDialog) {
     show_next_pending(ui);
 }
 
-/// Themes and close actions, in the order the combo boxes show them. Kept
-/// beside the load/save pair so an index cannot mean one thing going in and
-/// another coming out.
-const THEMES: [&str; 3] = ["system", "light", "dark"];
+// The combo boxes list these in the order of the stored values in cli.rs, so
+// an index means the same thing going in as coming out.
+use crate::cli::{CLOSE_ACTIONS, SHARE_ACTIONS, THEMES, TLS_MODES};
 
 /// The name a combo box's selected index stands for, or the first name when the
 /// index is outside the list.
@@ -3970,7 +4103,11 @@ fn pick<'a>(names: &[&'a str], index: i32) -> &'a str {
         .and_then(|i| names.get(i))
         .unwrap_or(&names[0])
 }
-const CLOSE_ACTIONS: [&str; 3] = ["ask", "minimize", "exit"];
+
+/// The index of a stored name in its list, or the first entry's.
+fn position(names: &[&str], value: Option<&str>) -> i32 {
+    value.and_then(|v| names.iter().position(|n| *n == v)).unwrap_or(0) as i32
+}
 
 /// Bump one component's `L.revision`, which re-evaluates every caption bound
 /// through `L.s(L.revision, ...)` in it.
@@ -4048,10 +4185,6 @@ fn apply_language(window: &MainWindow, ui: &Rc<Ui>) {
     }
 }
 
-/// TLS modes in the order the combo box lists them, and the values stored in
-/// `webui.tls_mode`.
-const TLS_MODES: [&str; 3] = ["self-signed", "custom", "off"];
-
 /// Why the current web-interface settings would be refused at startup, or an
 /// empty string when they are fine.
 ///
@@ -4067,7 +4200,7 @@ fn web_warning(d: &PreferencesDialog, tr: &Translator, password_set: bool) -> St
     }
     let bind = d.get_web_bind();
     let loopback = bind.is_empty() || bind == "127.0.0.1" || bind == "::1" || bind == "localhost";
-    let tls = pick(&TLS_MODES, d.get_web_tls_index());
+    let tls = pick(TLS_MODES, d.get_web_tls_index());
     if tls == "off" && !loopback {
         return tr.i18n("web_needs_tls");
     }
@@ -4235,7 +4368,7 @@ fn save_web(d: &PreferencesDialog, ui: &Rc<Ui>) {
     cfg.set("webui.username", &d.get_web_username().to_string());
     cfg.set(
         "webui.tls_mode",
-        &pick(&TLS_MODES, d.get_web_tls_index()),
+        &pick(TLS_MODES, d.get_web_tls_index()),
     );
     cfg.set("webui.tls_cert_path", &d.get_web_cert_path().to_string());
     cfg.set("webui.tls_key_path", &d.get_web_key_path().to_string());
@@ -4423,7 +4556,8 @@ fn wire_rules(dialog: &PreferencesDialog, ui: &Rc<Ui>) {
     }
 }
 
-/// Tell a dialog how tall the screen will let it be, in logical pixels.
+/// Tell a dialog how tall the screen will let it be, in logical pixels, and
+/// move it up if it would still end below the usable part of the screen.
 ///
 /// The work area is reported in physical pixels; a layout speaks logical ones,
 /// and on a 200% display the two differ by a factor of two - using the raw
@@ -4460,23 +4594,118 @@ where
             return;
         }
 
-        // The monitor this window is on, not the primary one: with two screens
-        // the two are routinely different heights, and asking the wrong one is
-        // how a dialog ends up taller than the screen showing it.
-        let at = window.window().position();
-        let Some(physical) = crate::core::utils::work_area_height_at(at.x, at.y) else {
-            return; // not wired up on this platform - leave it unclamped
-        };
         let scale = window.window().scale_factor();
         if !(scale.is_finite() && scale > 0.0) {
             return;
         }
+        // The monitor this window is on, not the primary one: with two screens
+        // the two are routinely different heights, and asking the wrong one is
+        // how a dialog ends up taller than the screen showing it.
+        let at = window.window().position();
+        #[cfg(windows)]
+        let area = crate::core::utils::work_area_at(at.x, at.y);
+        #[cfg(target_os = "macos")]
+        let area = mac_work_area(at.x, at.y, scale);
+        // No work-area query here: the whole monitor, less a panel's worth.
+        // ponytail: PANEL is a guess; a taller panel still covers the bottom
+        // of a dialog that wants the whole screen.
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let area = {
+            use slint::winit_030::WinitWindowAccessor;
+            const PANEL: f32 = 48.0;
+            window
+                .window()
+                .with_winit_window(|w| {
+                    w.current_monitor().map(|m| {
+                        let (at, size) = (m.position(), m.size());
+                        let bottom = at.y + size.height as i32 - (PANEL * scale) as i32;
+                        (at.x, at.y, at.x + size.width as i32, bottom)
+                    })
+                })
+                .flatten()
+        };
+        let Some((left, top, right, bottom)) = area else {
+            return; // nothing to ask - leave it unclamped
+        };
+
         const CHROME: f32 = 56.0;
-        let usable = (physical / scale) - CHROME;
-        if usable.is_finite() && usable > 200.0 {
-            window.global::<Screen>().set_limit(usable);
+        let usable = whole_limit((bottom - top) as f32 / scale - CHROME, scale);
+        if !(usable.is_finite() && usable > 200.0) {
+            return;
+        }
+        window.global::<Screen>().set_limit(usable);
+
+        // Then all of it on the screen. The system opens a dialog where it
+        // likes - Windows cascades it below and to the right of its owner,
+        // macOS below the menu bar - so one as tall as the usable area ended
+        // under the taskbar or the Dock, and on a 1024px screen the 900px
+        // Preferences ran off the right edge; Ok and Cancel went with both.
+        // Moved up and left just far enough. A Wayland compositor ignores
+        // this, and places windows itself.
+        // Both borders together, which the client size leaves out.
+        const EDGES: f32 = 16.0;
+        let size = window.window().size();
+        let height = (size.height as f32 / scale).min(usable);
+        let outer_h = ((height + CHROME) * scale).ceil() as i32;
+        let outer_w = (size.width as f32 + EDGES * scale).ceil() as i32;
+        let x = if at.x + outer_w > right { (right - outer_w).max(left) } else { at.x };
+        let y = if at.y + outer_h > bottom { (bottom - outer_h).max(top) } else { at.y };
+        if (x, y) != (at.x, at.y) {
+            window.window().set_position(slint::PhysicalPosition::new(x, y));
         }
     });
+}
+
+/// The usable part of the screen showing `(x, y)` - without the menu bar and
+/// the Dock - as its left, top, right and bottom edge in the physical pixels
+/// winit places windows in: AppKit's points flipped against the main display,
+/// times `scale`, which is how winit converts a window's frame.
+#[cfg(target_os = "macos")]
+fn mac_work_area(x: i32, y: i32, scale: f32) -> Option<(i32, i32, i32, i32)> {
+    use objc2_app_kit::NSScreen;
+    use objc2_foundation::NSRect;
+
+    let mtm = objc2::MainThreadMarker::new()?;
+    let screens = NSScreen::screens(mtm);
+    if screens.count() == 0 {
+        return None;
+    }
+    // Screen 0 is the one with the menu bar, which AppKit's y runs up from.
+    let main_height = screens.objectAtIndex(0).frame().size.height;
+    let flip = |r: NSRect| (main_height - r.origin.y - r.size.height, main_height - r.origin.y);
+    let s = f64::from(scale);
+    let (px, py) = (f64::from(x) / s, f64::from(y) / s);
+    let on = (0..screens.count())
+        .map(|i| screens.objectAtIndex(i))
+        .find(|screen| {
+            let frame = screen.frame();
+            let (top, bottom) = flip(frame);
+            px >= frame.origin.x && px < frame.origin.x + frame.size.width && py >= top && py < bottom
+        })
+        .unwrap_or_else(|| screens.objectAtIndex(0));
+    let visible = on.visibleFrame();
+    let (top, bottom) = flip(visible);
+    let (left, right) = (visible.origin.x, visible.origin.x + visible.size.width);
+    let px = |v: f64| (v * s).round() as i32;
+    Some((px(left), px(top), px(right), px(bottom)))
+}
+
+/// The tallest whole logical height, at most `logical`, that rounds UP to its
+/// physical size at `scale`.
+///
+/// Slint sizes a min == max window two ways: shrinking to round(h * scale),
+/// growing to a whole logical h (`round_up_logical` in its winit backend).
+/// Anything else and the two disagree by a pixel: at 140% on 1080px the limit
+/// was 667.43, the window came out 935px instead of 934, Preferences lost Ok
+/// and Cancel off the bottom, and after a tab switch resized it, it drew
+/// nothing at all.
+fn whole_limit(logical: f32, scale: f32) -> f32 {
+    let sf = f64::from(scale);
+    let mut h = logical.floor();
+    while h > 200.0 && (f64::from(h) * sf).round() < f64::from(h) * sf {
+        h -= 1.0;
+    }
+    h
 }
 
 /// Rebuild the Plugins list from disk.
@@ -4659,12 +4888,26 @@ fn open_preferences(ui: &Rc<Ui>) {
     };
 
     fill_preferences(&dialog, ui);
+    {
+        let colors = dialog.global::<ColorText>();
+        colors.on_is_color(|t| crate::cli::parse_color(&t).is_some());
+        colors.on_hex(|c| format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue()).into());
+        colors.on_after_edit(|old, new| crate::cli::color_after_edit(&old, &new).into());
+        colors.set_palette(ModelRc::new(VecModel::from(color_palette())));
+        colors.on_parse(|t| {
+            crate::cli::parse_color(&t)
+                .map(|(r, g, b)| slint::Color::from_rgb_u8(r, g, b))
+                .unwrap_or_default()
+        });
+    }
 
     {
         let (weak, u) = (dialog.as_weak(), ui.clone());
         dialog.on_accepted(move || {
             let Some(d) = weak.upgrade() else { return };
+            let renderer_before = u.cfg.get_string("ui.renderer").unwrap_or_default();
             save_preferences(&d, &u);
+            let renderer_now = u.cfg.get_string("ui.renderer").unwrap_or_default();
             // After the settings are written, not before: restart reads them
             // back from the database.
             let web_ok = apply_web(&d, &u);
@@ -4674,6 +4917,8 @@ fn open_preferences(ui: &Rc<Ui>) {
                 apply_language(&window, &u);
                 let theme = theme_id(&u.cfg);
                 modal::theme_title_bar(&window, &theme);
+                // Preferences stays open after Ok, so it switches too.
+                modal::theme_title_bar(&d, &theme);
                 window.set_theme_id(theme.into());
             }
             // Rebuild the librqbit session with the new settings, exactly as
@@ -4685,6 +4930,13 @@ fn open_preferences(ui: &Rc<Ui>) {
             // only setting here that can be refused outright.
             if web_ok {
                 dismiss(&u, &d);
+            }
+            // Last, so the question comes up over the main window rather than
+            // under a Preferences about to close.
+            if renderer_now != renderer_before
+                && RUNNING_RENDERER.get().is_none_or(|running| *running != renderer_now)
+            {
+                ask_restart(&u, &renderer_before);
             }
         });
     }
@@ -4814,14 +5066,104 @@ fn strings(ui: &Ui, keys: &[&str]) -> ModelRc<SharedString> {
     ))
 }
 
+/// The Preferences checkboxes that are one stored setting each: the dialog's
+/// setter and getter, and the key. Written once, so a checkbox cannot be loaded
+/// from one key and saved to another. `$each` gets the rows.
+macro_rules! checkbox_settings {
+    ($each:ident) => {
+        $each! {
+        set_skip_add_dialog get_skip_add_dialog "skip_add_torrent_dialog";
+        set_show_in_tray get_show_in_tray "show_in_notification_area";
+        set_minimize_to_tray get_minimize_to_tray "minimize_to_notification_area";
+        set_check_updates get_check_updates "update_checks.enabled";
+        set_show_padding_files get_show_padding_files "ui.show_padding_files";
+        set_speed_in_title get_speed_in_title "ui.speed_in_title";
+        set_state_colors get_state_colors "ui.state_colors";
+        set_start_with_system get_start_with_system "ui.autostart";
+        set_pause_on_low_disk get_pause_on_low_disk "pause_on_low_disk_space";
+        set_limit_download get_limit_download "libtorrent.enable_download_rate_limit";
+        set_limit_upload get_limit_upload "libtorrent.enable_upload_rate_limit";
+        set_enable_dht get_enable_dht "libtorrent.enable_dht";
+        set_enable_lsd get_enable_lsd "libtorrent.enable_lsd";
+        set_enable_utp get_enable_utp "libtorrent.enable_utp";
+        set_enable_pex get_enable_pex "libtorrent.enable_pex";
+        set_enable_geoip get_enable_geoip "geoip.enabled";
+        set_enable_ipfilter get_enable_ipfilter "ipfilter.enabled";
+        set_require_outgoing_encryption get_require_outgoing_encryption "libtorrent.require_outgoing_encryption";
+        set_require_incoming_encryption get_require_incoming_encryption "libtorrent.require_incoming_encryption";
+        set_anonymous_mode get_anonymous_mode "libtorrent.anonymous_mode";
+        set_strict_network get_strict_network "network.strict";
+        set_proxy_hostnames get_proxy_hostnames "libtorrent.proxy_hostnames";
+        set_proxy_peers get_proxy_peers "libtorrent.proxy_peers";
+        set_proxy_trackers get_proxy_trackers "libtorrent.proxy_trackers";
+        set_incomplete_enabled get_incomplete_enabled "downloads.incomplete_enabled";
+        set_incomplete_extension get_incomplete_extension "downloads.incomplete_extension";
+        set_move_completed get_move_completed "move_completed_downloads";
+        set_watch_enabled get_watch_enabled "watch.enabled";
+        set_watch_start get_watch_start "watch.start";
+        set_alt_enabled get_alt_enabled "speed.alt_enabled";
+        set_schedule_enabled get_schedule_enabled "speed.schedule_enabled";
+        set_share_limits_enabled get_share_limits_enabled "queue.share_limit_enabled";
+        set_confirm_remove get_confirm_remove CONFIRM_REMOVE_KEY;
+        set_confirm_tracker get_confirm_tracker CONFIRM_TRACKER_KEY;
+        set_notify_complete get_notify_complete crate::core::toast::ENABLED_KEY;
+        }
+    };
+}
+
+/// Preferences' text fields that are a setting as typed. The network bind
+/// interface is not one: it is trimmed on the way in.
+macro_rules! text_settings {
+    ($each:ident) => {
+        $each! {
+        set_save_path get_save_path "default_save_path";
+        set_ipfilter_path get_ipfilter_path "ipfilter.file_path";
+        set_proxy_host get_proxy_host "libtorrent.proxy_host";
+        set_proxy_username get_proxy_username "libtorrent.proxy_username";
+        set_proxy_password get_proxy_password "libtorrent.proxy_password";
+        set_incomplete_path get_incomplete_path "downloads.incomplete_path";
+        set_move_completed_path get_move_completed_path "move_completed_downloads_path";
+        set_watch_path get_watch_path "watch.path";
+        }
+    };
+}
+
+/// Preferences' number fields: shown empty when unset, and stored only when
+/// what was typed is a number (`set_num`).
+macro_rules! number_settings {
+    ($each:ident) => {
+        $each! {
+        set_low_disk_limit get_low_disk_limit "pause_on_low_disk_space_limit";
+        set_active_limit get_active_limit "libtorrent.active_limit";
+        set_active_downloads get_active_downloads "libtorrent.active_downloads";
+        set_active_seeds get_active_seeds "libtorrent.active_seeds";
+        set_download_limit get_download_limit "libtorrent.download_rate_limit";
+        set_upload_limit get_upload_limit "libtorrent.upload_rate_limit";
+        set_proxy_port get_proxy_port "libtorrent.proxy_port";
+        }
+    };
+}
+
 /// Fill the plain settings from the database.
 ///
 /// Called on open and again on re-open: the dialog is kept alive between
 /// showings, so without this it would still hold whatever was typed last time.
 fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     let cfg = &ui.cfg;
+    macro_rules! load {
+        ($($set:ident $get:ident $key:expr;)*) => { $( d.$set(cfg.get_bool($key)); )* };
+    }
+    checkbox_settings!(load);
     // A stored string, or "" when there is none.
     let text = |key: &str| -> SharedString { cfg.get_string(key).unwrap_or_default().into() };
+    macro_rules! load_text {
+        ($($set:ident $get:ident $key:expr;)*) => { $( d.$set(text($key)); )* };
+    }
+    text_settings!(load_text);
+    macro_rules! load_number {
+        ($($set:ident $get:ident $key:expr;)*) => { $( d.$set(num(cfg.get_int($key))); )* };
+    }
+    number_settings!(load_number);
 
     // Translator::languages(), not EMBEDDED_LANGS: that is raw alphabetical
     // (build.rs sorts the filenames), whereas this puts English first and
@@ -4851,52 +5193,33 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     d.set_language_index(index as i32);
 
     d.set_themes(strings(ui, &["theme_system", "theme_light", "theme_dark"]));
-    let theme = cfg
-        .get_string("theme_id")
-        .unwrap_or_else(|| String::from("system"));
-    d.set_theme_index(THEMES.iter().position(|t| *t == theme).unwrap_or(0) as i32);
+    d.set_theme_index(position(THEMES, cfg.get_string("theme_id").as_deref()));
 
     d.set_close_actions(strings(
         ui,
         &["close_ask_every_time", "close_minimize_short", "close_exit"],
     ));
     // close_action is persistent - it survives restore-defaults, unlike the rest.
-    let close = cfg.get_persistent("ui.close_action").unwrap_or_default();
-    d.set_close_action_index(CLOSE_ACTIONS.iter().position(|a| *a == close).unwrap_or(0) as i32);
+    d.set_close_action_index(position(CLOSE_ACTIONS, cfg.get_persistent("ui.close_action").as_deref()));
 
-    d.set_skip_add_dialog(cfg.get_bool("skip_add_torrent_dialog"));
-    d.set_confirm_remove(cfg.get_bool(CONFIRM_REMOVE_KEY));
-    d.set_confirm_tracker(cfg.get_bool(CONFIRM_TRACKER_KEY));
-    d.set_show_in_tray(cfg.get_bool("show_in_notification_area"));
-    d.set_minimize_to_tray(cfg.get_bool("minimize_to_notification_area"));
-    d.set_notify_complete(cfg.get_bool(crate::core::toast::ENABLED_KEY));
-    d.set_check_updates(cfg.get_bool("update_checks.enabled"));
-    d.set_show_padding_files(cfg.get_bool("ui.show_padding_files"));
-    d.set_speed_in_title(cfg.get_bool("ui.speed_in_title"));
-    d.set_start_with_system(cfg.get_bool("ui.autostart"));
+    let texts: Vec<SharedString> = STATE_COLOR_SETTINGS
+        .iter()
+        .map(|(name, _)| {
+            crate::cli::find(name)
+                .and_then(|s| cfg.get_string(s.key))
+                .unwrap_or_default()
+                .into()
+        })
+        .collect();
+    d.set_state_color_texts(ModelRc::new(VecModel::from(texts)));
     d.set_autostart_available(crate::core::autostart::available());
-    let startup = cfg.get_string("ui.startup_window").unwrap_or_default();
-    d.set_startup_window_index(
-        crate::cli::STARTUP_WINDOWS.iter().position(|w| *w == startup).unwrap_or(0) as i32,
-    );
-    let renderer = cfg.get_string("ui.renderer").unwrap_or_default();
-    d.set_renderer_index(crate::cli::RENDERERS.iter().position(|r| *r == renderer).unwrap_or(0) as i32);
+    d.set_startup_window_index(position(crate::cli::STARTUP_WINDOWS, cfg.get_string("ui.startup_window").as_deref()));
+    d.set_renderer_index(position(crate::cli::RENDERERS, cfg.get_string("ui.renderer").as_deref()));
     // Windows only, and not inside the MSIX container: there the writes are
     // virtualised where the shell cannot see them, so the button would claim to
     // do something and do nothing. The manifest declares the associations for a
     // packaged install anyway.
     d.set_can_associate(cfg!(windows) && crate::core::environment::needs_own_windows_identity());
-
-    d.set_save_path(text("default_save_path"));
-    d.set_pause_on_low_disk(cfg.get_bool("pause_on_low_disk_space"));
-    d.set_low_disk_limit(num(cfg.get_int("pause_on_low_disk_space_limit")));
-    d.set_active_limit(num(cfg.get_int("libtorrent.active_limit")));
-    d.set_active_downloads(num(cfg.get_int("libtorrent.active_downloads")));
-    d.set_active_seeds(num(cfg.get_int("libtorrent.active_seeds")));
-    d.set_limit_download(cfg.get_bool("libtorrent.enable_download_rate_limit"));
-    d.set_download_limit(num(cfg.get_int("libtorrent.download_rate_limit")));
-    d.set_limit_upload(cfg.get_bool("libtorrent.enable_upload_rate_limit"));
-    d.set_upload_limit(num(cfg.get_int("libtorrent.upload_rate_limit")));
 
     // Listen interfaces are rows in their own table; the dialog edits the
     // first, which is what the Win32 one does too.
@@ -4910,17 +5233,6 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     );
     d.set_listen_port(num(iface.as_ref().map(|i| i.port as i64)));
 
-    d.set_enable_dht(cfg.get_bool("libtorrent.enable_dht"));
-    d.set_enable_lsd(cfg.get_bool("libtorrent.enable_lsd"));
-    d.set_enable_utp(cfg.get_bool("libtorrent.enable_utp"));
-    d.set_enable_pex(cfg.get_bool("libtorrent.enable_pex"));
-    d.set_enable_geoip(cfg.get_bool("geoip.enabled"));
-    d.set_enable_ipfilter(cfg.get_bool("ipfilter.enabled"));
-    d.set_ipfilter_path(text("ipfilter.file_path"));
-    d.set_require_outgoing_encryption(cfg.get_bool("libtorrent.require_outgoing_encryption"));
-    d.set_require_incoming_encryption(cfg.get_bool("libtorrent.require_incoming_encryption"));
-    d.set_anonymous_mode(cfg.get_bool("libtorrent.anonymous_mode"));
-
     d.set_proxy_types(strings(
         ui,
         &[
@@ -4933,24 +5245,8 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         ],
     ));
     d.set_proxy_type_index(cfg.get_int("libtorrent.proxy_type").unwrap_or(0) as i32);
-    d.set_proxy_host(text("libtorrent.proxy_host"));
-    d.set_proxy_port(num(cfg.get_int("libtorrent.proxy_port")));
-    d.set_proxy_username(text("libtorrent.proxy_username"));
-    d.set_proxy_password(text("libtorrent.proxy_password"));
     d.set_bind_interface(text("network.bind_interface"));
-    d.set_strict_network(cfg.get_bool("network.strict"));
-    d.set_proxy_hostnames(cfg.get_bool("libtorrent.proxy_hostnames"));
-    d.set_proxy_peers(cfg.get_bool("libtorrent.proxy_peers"));
-    d.set_proxy_trackers(cfg.get_bool("libtorrent.proxy_trackers"));
 
-    // Downloads: the two staging folders and the watched one.
-    d.set_incomplete_enabled(cfg.get_bool("downloads.incomplete_enabled"));
-    d.set_incomplete_path(text("downloads.incomplete_path"));
-    d.set_move_completed(cfg.get_bool("move_completed_downloads"));
-    d.set_move_completed_path(text("move_completed_downloads_path"));
-    d.set_watch_enabled(cfg.get_bool("watch.enabled"));
-    d.set_watch_path(text("watch.path"));
-    d.set_watch_start(cfg.get_bool("watch.start"));
     // "None" first, so index 0 is always the no-label choice and the rest line
     // up with `get_labels()`.
     let labels = cfg.get_labels();
@@ -4967,10 +5263,8 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     );
 
     // Speed.
-    d.set_alt_enabled(cfg.get_bool("speed.alt_enabled"));
     d.set_alt_download_limit(cfg.get_int("speed.alt_download_rate").unwrap_or(0).to_string().into());
     d.set_alt_upload_limit(cfg.get_int("speed.alt_upload_rate").unwrap_or(0).to_string().into());
-    d.set_schedule_enabled(cfg.get_bool("speed.schedule_enabled"));
     d.set_schedule_from(clock(cfg.get_int("speed.schedule_from").unwrap_or(480)).into());
     d.set_schedule_to(clock(cfg.get_int("speed.schedule_to").unwrap_or(1320)).into());
     d.set_weekday_names(ModelRc::new(VecModel::from(
@@ -4985,7 +5279,6 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
 
     // Queue and seeding. The ratio is stored in hundredths and shown as a
     // ratio, which is the whole reason it goes through a string here.
-    d.set_share_limits_enabled(cfg.get_bool("queue.share_limit_enabled"));
     d.set_share_ratio_limit(
         format!("{:.2}", cfg.get_int("libtorrent.share_ratio_limit").unwrap_or(0) as f64 / 100.0)
             .into(),
@@ -4995,11 +5288,7 @@ fn load_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         ui,
         &["share_action_pause", "share_action_remove", "share_action_remove_data"],
     ));
-    d.set_share_action_index(match cfg.get_string("queue.share_limit_action").as_deref() {
-        Some("remove") => 1,
-        Some("remove_with_data") => 2,
-        _ => 0,
-    });
+    d.set_share_action_index(position(SHARE_ACTIONS, cfg.get_string("queue.share_limit_action").as_deref()));
 
     show_tags(d, ui);
 
@@ -5180,13 +5469,9 @@ fn clock(minutes: i64) -> String {
 /// what `None` means to the caller - a half-typed "1" must not be read as
 /// one minute past midnight and saved.
 fn minutes_past_midnight(text: &str) -> Option<i64> {
-    let (hours, minutes) = text.trim().split_once(':')?;
-    let hours: i64 = hours.trim().parse().ok()?;
-    let minutes: i64 = minutes.trim().parse().ok()?;
-    if !(0..24).contains(&hours) || !(0..60).contains(&minutes) {
-        return None;
-    }
-    Some(hours * 60 + minutes)
+    use chrono::Timelike;
+    let t = chrono::NaiveTime::parse_from_str(text.trim(), "%H:%M").ok()?;
+    Some(i64::from(t.hour() * 60 + t.minute()))
 }
 
 /// Write back the Downloads, Speed and Queue tabs.
@@ -5196,37 +5481,17 @@ fn minutes_past_midnight(text: &str) -> Option<i64> {
 /// the rest of the dialog: unparseable input leaves the stored setting alone
 /// rather than writing a zero over it.
 fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Configuration) {
-    cfg.set("downloads.incomplete_enabled", &d.get_incomplete_enabled());
-    cfg.set("downloads.incomplete_path", &d.get_incomplete_path().to_string());
-    cfg.set("move_completed_downloads", &d.get_move_completed());
-    cfg.set(
-        "move_completed_downloads_path",
-        &d.get_move_completed_path().to_string(),
-    );
-    cfg.set("watch.enabled", &d.get_watch_enabled());
-    cfg.set("watch.path", &d.get_watch_path().to_string());
-    cfg.set("watch.start", &d.get_watch_start());
     // Index 0 is "none"; everything after it indexes `get_labels()`.
-    let picked = d.get_watch_label_index();
-    cfg.set(
-        "watch.label_id",
-        &if picked >= 1 {
-            cfg.get_labels()
-                .get(picked as usize - 1)
-                .map_or(-1, |l| i64::from(l.id))
-        } else {
-            -1
-        },
-    );
+    let labels = cfg.get_labels();
+    let picked = menu_pick(d.get_watch_label_index(), &labels).map_or(-1, |l| i64::from(l.id));
+    cfg.set("watch.label_id", &picked);
 
-    cfg.set("speed.alt_enabled", &d.get_alt_enabled());
     if let Ok(kb) = d.get_alt_download_limit().trim().parse::<i64>() {
         cfg.set("speed.alt_download_rate", &kb.max(0));
     }
     if let Ok(kb) = d.get_alt_upload_limit().trim().parse::<i64>() {
         cfg.set("speed.alt_upload_rate", &kb.max(0));
     }
-    cfg.set("speed.schedule_enabled", &d.get_schedule_enabled());
     if let Some(from) = minutes_past_midnight(&d.get_schedule_from()) {
         cfg.set("speed.schedule_from", &from);
     }
@@ -5242,7 +5507,6 @@ fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Config
         .fold(0i64, |mask, (day, _)| mask | (1 << day));
     cfg.set("speed.schedule_days", &mask);
 
-    cfg.set("queue.share_limit_enabled", &d.get_share_limits_enabled());
     // Shown as a ratio, stored in hundredths - see the migration.
     if let Ok(ratio) = d.get_share_ratio_limit().trim().parse::<f64>()
         && ratio.is_finite()
@@ -5253,14 +5517,7 @@ fn save_transfer(d: &PreferencesDialog, cfg: &crate::core::configuration::Config
     if let Ok(minutes) = d.get_seed_time_limit().trim().parse::<i64>() {
         cfg.set("queue.seed_time_limit", &minutes);
     }
-    cfg.set(
-        "queue.share_limit_action",
-        &match d.get_share_action_index() {
-            1 => "remove",
-            2 => "remove_with_data",
-            _ => "pause",
-        },
-    );
+    cfg.set("queue.share_limit_action", &pick(SHARE_ACTIONS, d.get_share_action_index()));
 }
 
 /// Report what an export or import did, in the tab that asked for it.
@@ -5299,6 +5556,20 @@ fn show_db_state(d: &PreferencesDialog, ui: &Rc<Ui>) {
 /// effect.
 fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     let cfg = &ui.cfg;
+    // First, so everything below - autostart::sync, the session - reads the
+    // new values.
+    macro_rules! save {
+        ($($set:ident $get:ident $key:expr;)*) => { $( cfg.set($key, &d.$get()); )* };
+    }
+    checkbox_settings!(save);
+    macro_rules! save_text {
+        ($($set:ident $get:ident $key:expr;)*) => { $( cfg.set($key, &d.$get().to_string()); )* };
+    }
+    text_settings!(save_text);
+    macro_rules! save_number {
+        ($($set:ident $get:ident $key:expr;)*) => { $( set_num(cfg, $key, &d.$get()); )* };
+    }
+    number_settings!(save_number);
 
     save_web(d, ui);
     save_plugins(d, ui);
@@ -5312,52 +5583,25 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
     }
     cfg.set(
         "theme_id",
-        &pick(&THEMES, d.get_theme_index()),
+        &pick(THEMES, d.get_theme_index()),
     );
     cfg.set_persistent(
         "ui.close_action",
-        pick(&CLOSE_ACTIONS, d.get_close_action_index()),
+        pick(CLOSE_ACTIONS, d.get_close_action_index()),
     );
 
-    cfg.set("skip_add_torrent_dialog", &d.get_skip_add_dialog());
-    cfg.set(CONFIRM_REMOVE_KEY, &d.get_confirm_remove());
-    cfg.set(CONFIRM_TRACKER_KEY, &d.get_confirm_tracker());
-    cfg.set("show_in_notification_area", &d.get_show_in_tray());
-    cfg.set("minimize_to_notification_area", &d.get_minimize_to_tray());
-    cfg.set(crate::core::toast::ENABLED_KEY, &d.get_notify_complete());
-    cfg.set("update_checks.enabled", &d.get_check_updates());
-    cfg.set("ui.show_padding_files", &d.get_show_padding_files());
-    cfg.set("ui.speed_in_title", &d.get_speed_in_title());
+    // Through the CLI's own setter, so a colour typed as "A371F7" is stored as
+    // "#a371f7" and one that is not a colour is refused, keeping the old one.
+    for ((name, _), text) in STATE_COLOR_SETTINGS.iter().zip(d.get_state_color_texts().iter()) {
+        if let Some(s) = crate::cli::find(name)
+            && let Err(err) = crate::cli::set(cfg, s, &text, &ui.tr.borrow())
+        {
+            tracing::warn!("{err:#}");
+        }
+    }
     cfg.set("ui.startup_window", &pick(crate::cli::STARTUP_WINDOWS, d.get_startup_window_index()).to_string());
     cfg.set("ui.renderer", &pick(crate::cli::RENDERERS, d.get_renderer_index()).to_string());
-    cfg.set("ui.autostart", &d.get_start_with_system());
     crate::core::autostart::sync(cfg);
-
-    cfg.set("default_save_path", &d.get_save_path().to_string());
-    cfg.set("pause_on_low_disk_space", &d.get_pause_on_low_disk());
-    set_num(
-        cfg,
-        "pause_on_low_disk_space_limit",
-        &d.get_low_disk_limit(),
-    );
-    set_num(cfg, "libtorrent.active_limit", &d.get_active_limit());
-    set_num(
-        cfg,
-        "libtorrent.active_downloads",
-        &d.get_active_downloads(),
-    );
-    set_num(cfg, "libtorrent.active_seeds", &d.get_active_seeds());
-    cfg.set(
-        "libtorrent.enable_download_rate_limit",
-        &d.get_limit_download(),
-    );
-    set_num(
-        cfg,
-        "libtorrent.download_rate_limit",
-        &d.get_download_limit(),
-    );
-    cfg.set("libtorrent.enable_upload_rate_limit", &d.get_limit_upload());
-    set_num(cfg, "libtorrent.upload_rate_limit", &d.get_upload_limit());
 
     if let Some(mut iface) = cfg.get_listen_interfaces().into_iter().next() {
         iface.address = d.get_listen_address().to_string();
@@ -5367,42 +5611,11 @@ fn save_preferences(d: &PreferencesDialog, ui: &Rc<Ui>) {
         cfg.upsert_listen_interface(&iface);
     }
 
-    cfg.set("libtorrent.enable_dht", &d.get_enable_dht());
-    cfg.set("libtorrent.enable_lsd", &d.get_enable_lsd());
-    cfg.set("libtorrent.enable_utp", &d.get_enable_utp());
-    cfg.set("libtorrent.enable_pex", &d.get_enable_pex());
-    cfg.set("geoip.enabled", &d.get_enable_geoip());
-    cfg.set("ipfilter.enabled", &d.get_enable_ipfilter());
-    cfg.set("ipfilter.file_path", &d.get_ipfilter_path().to_string());
-    cfg.set(
-        "libtorrent.require_outgoing_encryption",
-        &d.get_require_outgoing_encryption(),
-    );
-    cfg.set(
-        "libtorrent.require_incoming_encryption",
-        &d.get_require_incoming_encryption(),
-    );
-    cfg.set("libtorrent.anonymous_mode", &d.get_anonymous_mode());
-
     cfg.set("libtorrent.proxy_type", &(d.get_proxy_type_index() as i64));
-    cfg.set("libtorrent.proxy_host", &d.get_proxy_host().to_string());
-    set_num(cfg, "libtorrent.proxy_port", &d.get_proxy_port());
-    cfg.set(
-        "libtorrent.proxy_username",
-        &d.get_proxy_username().to_string(),
-    );
-    cfg.set(
-        "libtorrent.proxy_password",
-        &d.get_proxy_password().to_string(),
-    );
     cfg.set(
         "network.bind_interface",
         &d.get_bind_interface().trim().to_string(),
     );
-    cfg.set("network.strict", &d.get_strict_network());
-    cfg.set("libtorrent.proxy_hostnames", &d.get_proxy_hostnames());
-    cfg.set("libtorrent.proxy_peers", &d.get_proxy_peers());
-    cfg.set("libtorrent.proxy_trackers", &d.get_proxy_trackers());
 }
 
 /// A numeric setting as text for a LineEdit, empty when unset - so a field
@@ -5457,6 +5670,8 @@ fn sort_rows(rows: &mut [TorrentStatus], column: usize, ascending: bool) {
             13 => a.added_on.cmp(&b.added_on),
             14 => a.completed_on.cmp(&b.completed_on),
             15 => s(&a.label_name, &b.label_name),
+            16 => a.all_time_download.cmp(&b.all_time_download),
+            17 => a.all_time_upload.cmp(&b.all_time_upload),
             _ => Ordering::Equal,
         };
         // Name breaks ties, so equal values do not shuffle between ticks -
@@ -5471,6 +5686,64 @@ fn sort_rows(rows: &mut [TorrentStatus], column: usize, ascending: bool) {
 mod tests {
     use super::*;
     use crate::bittorrent::torrentstatus::State;
+
+    /// A dialog limit Slint sizes the same way whether the window shrinks to
+    /// it or grows to it - see `whole_limit`.
+    #[test]
+    fn a_dialog_limit_is_a_whole_height_that_rounds_up() {
+        // 1080px at 140% less the margins: 934.4px, which was a 935px window.
+        assert_eq!(whole_limit(667.43, 1.4), 667.0); // 933.8 -> 934
+        // 668 * 1.4 = 935.2 rounds DOWN, so it gives way to 667.
+        assert_eq!(whole_limit(668.0, 1.4), 667.0);
+        assert_eq!(whole_limit(700.5, 1.0), 700.0);
+        assert_eq!(whole_limit(500.9, 2.0), 500.0);
+        for scale in [1.0_f32, 1.25, 1.4, 1.5, 1.75, 2.0, 2.25] {
+            for h in 300..1200 {
+                let limit = whole_limit(h as f32 + 0.37, scale);
+                let target = f64::from(limit) * f64::from(scale);
+                assert_eq!(limit.fract(), 0.0);
+                assert!(target.round() >= target, "{limit} at {scale}");
+            }
+        }
+    }
+
+    /// The swatches round to the codes people expect: the darkest red is
+    /// #800000, not #7f0000 (the window_screenshots test clicks it).
+    #[test]
+    fn the_colour_swatches_round() {
+        let p = color_palette();
+        assert_eq!(p.len(), 84);
+        let rgb = |c: slint::Color| (c.red(), c.green(), c.blue());
+        assert_eq!(rgb(p[0]), (128, 0, 0));
+        assert_eq!(rgb(p[4]), (0, 128, 0)); // 120°, l = 0.25
+        assert_eq!(rgb(p[83]), (255, 255, 255));
+    }
+
+    /// A saved column order is made whole, and a move lands where asked.
+    #[test]
+    fn column_order_survives_bad_input_and_moves() {
+        assert_eq!(column_order(None, &[0, 1, 2, 3]), vec![0, 1, 2, 3]);
+        // Unknown, repeated and junk ids dropped; the missing one put back
+        // after the column it follows by default.
+        assert_eq!(column_order(Some("3, 1,1,9,x,-2,0"), &[0, 1, 2, 3]), vec![3, 1, 2, 0]);
+        // A newer build's columns (4, 5 - shown after 1 by default) land after
+        // 1 in an order saved before they existed, wherever 1 was moved to.
+        assert_eq!(column_order(Some("2,1,0,3"), &[0, 1, 4, 5, 2, 3]), vec![2, 1, 4, 5, 0, 3]);
+        assert_eq!(column_order(None, &DEFAULT_ORDER), DEFAULT_ORDER.to_vec());
+        // Every column exactly once.
+        let mut all = DEFAULT_ORDER.to_vec();
+        all.sort_unstable();
+        assert_eq!(all, (0..COLUMNS[0].len() as i32).collect::<Vec<_>>());
+        assert_eq!(move_column(&[0, 1, 2, 3], 1, 3), vec![0, 2, 3, 1]);
+        assert_eq!(move_column(&[0, 1, 2, 3], 3, 0), vec![3, 0, 1, 2]);
+        assert_eq!(move_column(&[0, 1, 2, 3], 2, 99), vec![0, 1, 3, 2]);
+        // Four 100px columns; 1 dragged. Over 0's left half: to the front, line
+        // at 0. Over 3's right half: to the end, line at the right edge.
+        let w = [100.0; 4];
+        assert_eq!(drop_target(&w, &[0, 1, 2, 3], 1, 20.0), (0, 0.0));
+        assert_eq!(drop_target(&w, &[0, 1, 2, 3], 1, 390.0), (3, 400.0));
+        assert_eq!(drop_target(&w, &[0, 1, 2, 3], 1, 260.0), (2, 300.0));
+    }
 
     /// The stored window geometry reads back as it was written, and a value
     /// no real window could have is refused rather than restored.
@@ -5762,6 +6035,41 @@ fn open_rename(ui: &Rc<Ui>, hash: &str) {
     });
     dialog.on_cancelled(closer(&dialog, ui));
     present(ui, &ui.rename_dialog, dialog);
+}
+
+/// The renderer was changed in Preferences, and is only picked at start-up:
+/// restart now, keep the change for the next start, or take it back.
+fn ask_restart(ui: &Rc<Ui>, renderer_before: &str) {
+    let Ok(dialog) = ConfirmDialog::new()
+        .inspect_err(|e| tracing::error!("cannot create the restart question: {e}"))
+    else {
+        return;
+    };
+    dialog.set_title_key("renderer_restart_title".into());
+    dialog.set_heading("renderer_restart_title".into());
+    dialog.set_body("renderer_restart_body".into());
+    dialog.set_other_text("cancel".into());
+    dialog.set_no_text("database_not_now".into());
+    dialog.set_yes_text("renderer_restart_now".into());
+    let (weak, u) = (dialog.as_weak(), ui.clone());
+    dialog.on_chosen(move |now| {
+        if let Some(d) = weak.upgrade() {
+            dismiss(&u, &d);
+        }
+        if now {
+            // main.rs starts the new copy once this one has shut down.
+            RESTART.store(true, std::sync::atomic::Ordering::Relaxed);
+            let _ = slint::quit_event_loop();
+        }
+    });
+    let (weak, u, before) = (dialog.as_weak(), ui.clone(), renderer_before.to_owned());
+    dialog.on_other(move || {
+        u.cfg.set("ui.renderer", &before);
+        if let Some(d) = weak.upgrade() {
+            dismiss(&u, &d);
+        }
+    });
+    present(ui, &ui.restart_prompt, dialog);
 }
 
 /// The folder would not rename: say why, and keep the new name or go back.
@@ -6366,7 +6674,9 @@ fn ask_on_close(window: &MainWindow, ui: &Rc<Ui>) {
         return;
     }
 
-    let dialog = match ClosePromptDialog::new() {
+    // The confirmation dialog, worded for this: exit is the second action,
+    // minimising the safe first one.
+    let dialog = match RemoveDialog::new() {
         Ok(d) => d,
         Err(err) => {
             // Without a prompt the safe answer is to keep running: the tray
@@ -6377,10 +6687,20 @@ fn ask_on_close(window: &MainWindow, ui: &Rc<Ui>) {
     };
 
     {
+        // ui_string, as the markup's L.s would: "&Exit" loses its marker.
+        let tr = ui.tr.borrow();
+        dialog.set_window_title("NanoTorrent".into());
+        dialog.set_subject(ui_string(&tr, "close_prompt_body"));
+        dialog.set_remember_text(ui_string(&tr, "close_remember"));
+        dialog.set_primary_text(ui_string(&tr, "close_minimize"));
+        dialog.set_secondary_text(ui_string(&tr, "amp_exit"));
+    }
+
+    {
         let (weak, u, w) = (dialog.as_weak(), ui.clone(), window.as_weak());
-        dialog.on_chosen(move |exit| {
+        dialog.on_chosen(move |exit, remember| {
             let Some(d) = weak.upgrade() else { return };
-            if d.get_remember() {
+            if remember {
                 u.cfg
                     .set_persistent("ui.close_action", if exit { "exit" } else { "minimize" });
             }
@@ -6489,7 +6809,7 @@ mod file_tree_tests {
     /// The icon comes off the extension, case and all.
     #[test]
     fn an_extension_picks_the_icon() {
-        use super::{FileKind, file_kind};
+        use crate::ui::filetree::{FileKind, file_kind};
         for (name, want) in [
             ("The.Show.S01E01.1080p.mkv", FileKind::Video),
             ("01 - track.FLAC", FileKind::Audio),
@@ -6511,7 +6831,7 @@ mod file_tree_tests {
     /// a name ending in a dot has an empty one.
     #[test]
     fn a_name_without_an_extension_stays_generic() {
-        use super::{FileKind, file_kind};
+        use crate::ui::filetree::{FileKind, file_kind};
         for name in ["README", ".gitignore", "trailing.", "no_dot_at_all"] {
             assert_eq!(file_kind(name), FileKind::Generic, "{name}");
         }
@@ -6521,7 +6841,7 @@ mod file_tree_tests {
     /// it is the one extension in the table where the obvious reading is wrong.
     #[test]
     fn ts_is_video_here() {
-        use super::{FileKind, file_kind};
+        use crate::ui::filetree::{FileKind, file_kind};
         assert_eq!(file_kind("episode.ts"), FileKind::Video);
     }
 
@@ -6589,7 +6909,7 @@ mod file_tree_tests {
     /// free to be renumbered on one side.
     #[test]
     fn the_kind_numbering_matches_the_markup() {
-        use super::FileKind;
+        use crate::ui::filetree::FileKind;
         assert_eq!(
             [
                 FileKind::Generic as i32,
@@ -6625,56 +6945,22 @@ mod file_tree_tests {
         }
     }
 
-    /// The web interface draws the same icons from its own copy of this table,
-    /// because the tree is rendered in the browser. Two tables that must agree
-    /// and cannot be shared: this is what keeps them honest, and it reads the
-    /// shipped page rather than a copy of it.
-    ///
-    /// A mismatch is not cosmetic - the same file would get one icon in the
-    /// window and another in the browser, which is exactly the sort of thing
-    /// nobody notices until a user reports it.
+    /// The web interface gets each file's kind from the server, by name
+    /// (`crate::ui::filetree`), and draws it from its own `GLYPHS` table. A
+    /// name the page has no glyph for would quietly fall back to the generic
+    /// file, so every kind must be there - read from the shipped page.
     #[test]
-    fn the_web_file_icons_match_the_desktops() {
-        use super::{FileKind, file_kind};
+    fn the_web_page_draws_every_file_kind() {
+        use crate::ui::filetree::FileKind::*;
 
         let html = include_str!("../webui/index.html");
-        let start = html.find("const KINDS = {").expect("no KINDS table in the page");
-        let end = html[start..].find("};").expect("KINDS never closed") + start;
-        let table = &html[start..end];
-
-        let mut checked = 0;
-        for line in table.lines() {
-            // `  video: "mkv mp4 ...",`
-            let Some((name, rest)) = line.split_once(':') else { continue };
-            let name = name.trim();
-            let Some(exts) = rest.split('"').nth(1) else { continue };
-            if name.is_empty() || name.starts_with("const") {
-                continue;
-            }
-            let want = match name {
-                "video" => FileKind::Video,
-                "audio" => FileKind::Audio,
-                "image" => FileKind::Image,
-                "archive" => FileKind::Archive,
-                "disc" => FileKind::Disc,
-                "document" => FileKind::Document,
-                "subtitle" => FileKind::Subtitle,
-                "program" => FileKind::Program,
-                "code" => FileKind::Code,
-                other => panic!("the page has a kind this side does not: {other}"),
-            };
-            for ext in exts.split_whitespace() {
-                assert_eq!(
-                    file_kind(&format!("x.{ext}")),
-                    want,
-                    "the page files .{ext} as {name}; this side does not"
-                );
-                checked += 1;
-            }
+        let start = html.find("const GLYPHS = {").expect("no GLYPHS table in the page");
+        let table = &html[start..];
+        for kind in [Generic, Video, Audio, Image, Archive, Disc, Document, Subtitle, Program, Code] {
+            let name = serde_json::to_value(kind).unwrap();
+            let name = name.as_str().unwrap();
+            assert!(table.contains(&format!("\n  {name}: [")), "GLYPHS has no {name}");
         }
-        // A table that silently stopped parsing would pass every assertion
-        // above by making none of them.
-        assert!(checked > 100, "only {checked} extensions checked - did the table parse?");
     }
 
     /// The connectors, read back as the tree they draw.
@@ -6895,6 +7181,20 @@ mod ui_string_tests {
 }
 
 #[cfg(test)]
+mod schedule_tests {
+    #[test]
+    fn only_a_whole_time_of_day_is_read() {
+        use super::minutes_past_midnight as m;
+        assert_eq!(m("00:00"), Some(0));
+        assert_eq!(m(" 9:05 "), Some(545));
+        assert_eq!(m("23:59"), Some(1439));
+        for bad in ["1", "24:00", "12:60", "12:", "ab:cd", ""] {
+            assert_eq!(m(bad), None, "{bad:?}");
+        }
+    }
+}
+
+#[cfg(test)]
 mod column_tests {
     use super::{caption_width, columns};
     use crate::ui::translator::Translator;
@@ -6910,8 +7210,8 @@ mod column_tests {
     fn total_is_the_sum_of_the_widths() {
         for locale in ["en-US", "nl-NL", "ja-JP", "ru-RU"] {
             let (widths, titles, total) = columns(&tr(locale), 0, &Default::default());
-            assert_eq!(widths.len(), 16, "{locale}");
-            assert_eq!(titles.len(), 16, "{locale}");
+            assert_eq!(widths.len(), super::COLUMNS[0].len(), "{locale}");
+            assert_eq!(titles.len(), super::COLUMNS[0].len(), "{locale}");
             let sum: f32 = widths.iter().sum();
             assert!((total - sum).abs() < 0.01, "{locale}: {total} != {sum}");
         }

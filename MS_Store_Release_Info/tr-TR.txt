@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.8 - Microsoft Store listing
+NanoTorrent 0.4.9 - Microsoft Store listing
 Language: Türkçe (Türkiye) - Partner Center: Turkish (Turkey) (tr-TR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sürüm 0.4.8
+Sürüm 0.4.9
 
-- Yeni: “Torrent(ler) ekle” penceresi bir torrenti sıranın en üstüne koyabilir ya da metadata'sı geldiğinde veya dosyaları denetlendiğinde durdurabilir; ayrıca kaydedileceği diskte ne kadar boş alan olduğunu gösterir.
-- Yeni: sağ tık menüsündeki “Yeniden adlandır” torrente kendine ait bir ad verir ve dosyalarının bulunduğu klasörü de buna göre yeniden adlandırabilir.
-- Yeni: indirme ve gönderme hızlarını başlık çubuğunda gösteren bir seçenek; pencere artık kapatıldığındaki boyut ve konumda açılıyor.
-- Yeni: panoda bir magnet bağlantısı varsa “Magnet link(ler) ekle” kendiliğinden doluyor.
-- Düzeltmeler: koyu temada pencerenin başlık çubuğu da artık koyu.
-- Güvenlik: qBittorrent uyumlu web API artık aynı anda gönderilen oturum açma denemelerini de kilitleme sayısına katıyor, aşırı büyük yüklemeleri ve web seed yanıtlarını güvenle işliyor.
-- Güncellendi: indirme motoru ve diğer tüm bileşenler. Proxy arkasında sık görüldüğü gibi bağlantısı parça parça gelen eşler artık bağlanabiliyor.
+- Yeni: torrentler durumlarına göre renkleniyor – indirilirken yeşil, paylaşılırken mavi, durdurulduğunda gri, tamamlandığında mor – ve adın önünde buna uygun bir simge var. Renkler “Tercihler”den değiştirilebilir, metin renklendirmesi kapatılabilir.
+- Yeni: hâlâ inmekte olan dosyaların adlarına, tamamlanana kadar .!nT ekleme seçeneği.
+- Yeni: her dosyanın önceliği, torrent eklenmeden önce “Torrent(ler) ekle” penceresinde ayarlanabilir.
+- Yeni: torrent listesinde “İndirilmiş” ve “Yüklenmiş” sütunları; sütunlar başlık sürüklenerek veya başlığın sağ tık menüsünden taşınabilir.
+- Düzeltmeler: başlık çubuğundaki hızlar artık torrentlerin kendi hızlarıyla aynı ve seçili bir torrentin adı artık renk değiştirmiyor. İletişim kutuları artık büyük ekran ölçeklendirmesinde de kısmen görev çubuğunun altında ya da ekran kenarının dışında değil, tamamen ekranda açılıyor.
+- İyileştirildi: diğer BitTorrent istemcileriyle daha iyi çalışıyor – yalnızca v2 olan magnet bağlantıları indiriliyor ve libtorrent tabanlı istemciler v2 torrentleri NanoTorrent'ten indirmeyi tamamlayabiliyor.
+- Güncellendi: indirme motoru ve diğer tüm bileşenler.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -426,6 +426,14 @@ fn run() -> anyhow::Result<()> {
     // which profile this is - a portable copy has a port of its own.
     let env = Arc::new(Environment::create());
 
+    // Started by a restart (ui_slint::RESTART): wait for the copy that started
+    // this one to finish shutting down, or this would just hand over to it.
+    if std::env::var_os(RESTARTED_ENV).is_some() {
+        // SAFETY: still single-threaded here, as with the renderer variables.
+        unsafe { std::env::remove_var(RESTARTED_ENV) };
+        ipc::wait_until_free(&env, std::time::Duration::from_secs(60));
+    }
+
     // Port of the IPC single-instance handling in main.cpp.
     let server = match ipc::init(&args, &env)? {
         ipc::Instance::Primary(server) => Some(server),
@@ -714,12 +722,45 @@ fn run_ui(ctx: AppContext) -> anyhow::Result<()> {
         // without `stop` since v0.2.0, leaving the engine's resume state as
         // of its last periodic save rather than as of the exit.
         let session = ctx.session.clone();
+        // A stop signal - a logout, a service manager, Ctrl-C in a terminal -
+        // closes the window the way Quit does, so the session is still stopped
+        // and saved below. Before, the web server's own handler took SIGTERM
+        // once the web interface was on, and the window ran on regardless.
+        let (stop_tx, stop_rx) = std::sync::mpsc::channel();
+        spawn_stop_signals(&session.handle(), stop_tx);
+        std::thread::spawn(move || {
+            if stop_rx.recv().is_ok() {
+                let _ = slint::quit_event_loop();
+            }
+        });
         let result = ui_slint::run(ctx);
         tracing::info!("window closed, shutting down");
         session.stop();
+        if ui_slint::RESTART.load(Ordering::Relaxed) {
+            restart();
+        }
         return result;
     }
     run_headless(ctx)
+}
+
+/// Marks a copy started by [`restart`].
+#[cfg(feature = "ui-slint")]
+const RESTARTED_ENV: &str = "NANOTORRENT_RESTARTED";
+
+/// Start a new copy of NanoTorrent, which waits for this one to be gone. No
+/// arguments: a `--renderer` for this run would override the very choice the
+/// restart is for, and the torrents this run was started with are added
+/// already. The profile follows from where the program is, as at any start.
+#[cfg(feature = "ui-slint")]
+fn restart() {
+    let started = core::autostart::program().and_then(|exe| {
+        std::process::Command::new(exe).env(RESTARTED_ENV, "1").spawn().map_err(Into::into)
+    });
+    match started {
+        Ok(_) => tracing::info!("restarting"),
+        Err(err) => tracing::error!("could not restart: {err:#}"),
+    }
 }
 
 /// How often a headless run does what the window's refresh tick does.

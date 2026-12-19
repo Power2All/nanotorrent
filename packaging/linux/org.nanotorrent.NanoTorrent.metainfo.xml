@@ -99,6 +99,16 @@
   </screenshots>
 
   <releases>
+    <release version="0.4.9" date="2026-12-18">
+      <description>
+        <p>Torrents can be coloured by their state - green while downloading, blue while seeding, grey when stopped, purple when finished - with a matching symbol in front of the name. The colours can be changed in Preferences, or the text colouring switched off.</p>
+        <p>Files still downloading can carry a .!nT extension until they are complete. Each file can be given its priority in the Add dialog, before the torrent is added. The torrent list has Downloaded and Uploaded columns, and its columns can be moved by dragging a header or from its right-click menu.</p>
+        <p>The download and upload speeds in the title bar now match the torrents' own, and the selected torrent's name no longer changes colour against the rest of its row.</p>
+        <p>Dialogs follow NanoTorrent's own light or dark theme rather than the desktop's, and fit on the screen at large display scales. The web interface's folder browser opens even when the folder it starts in is missing.</p>
+        <p>The download engine works better with other clients: v2-only magnet links download, libtorrent no longer stops just short of the end of a v2 torrent it downloads from NanoTorrent, adding many torrents at once no longer skips some, and every finished piece is announced to peers.</p>
+        <p>Updated components throughout.</p>
+      </description>
+    </release>
     <release version="0.4.8" date="2026-12-04">
       <description>
         <p>The Add dialog can put a torrent at the top of the queue, stop it once its metadata has arrived or its files are checked, and shows the free space on the target disk. Add magnet link fills itself in from the clipboard.</p>

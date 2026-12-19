@@ -1,0 +1,393 @@
+diff --git a/src/storage/filesystem/fs.rs b/src/storage/filesystem/fs.rs
+index 1586e0a..454ee9a 100644
+--- a/src/storage/filesystem/fs.rs
++++ b/src/storage/filesystem/fs.rs
+@@ -17,7 +17,23 @@ use crate::storage::{StorageFactory, TorrentStorage};
+ use super::opened_file::OpenedFile;
+ 
+ #[derive(Default, Clone, Copy)]
+-pub struct FilesystemStorageFactory {}
++pub struct FilesystemStorageFactory {
++    /// NanoTorrent patch 0027: give files that are not complete yet
++    /// [`INCOMPLETE_SUFFIX`] on the end of their name, as qBittorrent's
++    /// "Append .!qB extension to incomplete files" does.
++    pub incomplete_extension: bool,
++}
++
++/// NanoTorrent patch 0027: what an incomplete file's name ends in, when
++/// [`FilesystemStorageFactory::incomplete_extension`] is on.
++pub const INCOMPLETE_SUFFIX: &str = ".!nT";
++
++/// `path` with [`INCOMPLETE_SUFFIX`] on the end.
++pub fn incomplete_path(path: &Path) -> PathBuf {
++    let mut s = path.as_os_str().to_owned();
++    s.push(INCOMPLETE_SUFFIX);
++    s.into()
++}
+ 
+ impl StorageFactory for FilesystemStorageFactory {
+     type Storage = FilesystemStorage;
+@@ -30,6 +46,7 @@ impl StorageFactory for FilesystemStorageFactory {
+         Ok(FilesystemStorage {
+             output_folder: shared.options.output_folder.clone(),
+             opened_files: Default::default(),
++            incomplete_extension: self.incomplete_extension,
+         })
+     }
+ 
+@@ -41,6 +58,7 @@ impl StorageFactory for FilesystemStorageFactory {
+ pub struct FilesystemStorage {
+     pub(crate) output_folder: PathBuf,
+     pub(crate) opened_files: Vec<OpenedFile>,
++    pub(crate) incomplete_extension: bool,
+ }
+ 
+ impl FilesystemStorage {
+@@ -53,6 +71,7 @@ impl FilesystemStorage {
+                 .map(|f| f.take_clone())
+                 .collect::<anyhow::Result<Vec<_>>>()?,
+             output_folder: self.output_folder.clone(),
++            incomplete_extension: self.incomplete_extension,
+         })
+     }
+ }
+@@ -132,7 +151,36 @@ impl TorrentStorage for FilesystemStorage {
+     }
+ 
+     fn remove_file(&self, _file_id: usize, filename: &Path) -> anyhow::Result<()> {
+-        Ok(std::fs::remove_file(safe_join(&self.output_folder, filename)?)?)
++        // NanoTorrent patch 0027: under either name - whether the extension is
++        // on now says nothing about what it was when the file was written.
++        let path = safe_join(&self.output_folder, filename)?;
++        let part = incomplete_path(&path);
++        if part.exists() {
++            std::fs::remove_file(&part)?;
++            if !path.exists() {
++                return Ok(());
++            }
++        }
++        Ok(std::fs::remove_file(path)?)
++    }
++
++    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
++        let f = self.opened_files.get(file_id).context("no such file")?;
++        let current = f.path();
++        let stripped = current
++            .as_os_str()
++            .as_encoded_bytes()
++            .strip_suffix(INCOMPLETE_SUFFIX.as_bytes())
++            // SAFETY: cut just before an ASCII suffix, which is a boundary the
++            // encoded-bytes contract allows splitting at.
++            .map(|b| PathBuf::from(unsafe { std::ffi::OsStr::from_encoded_bytes_unchecked(b) }));
++        let full = stripped.unwrap_or(current);
++        let wanted = if self.incomplete_extension && !complete {
++            incomplete_path(&full)
++        } else {
++            full
++        };
++        f.rename(wanted)
+     }
+ 
+     fn ensure_file_length(&self, file_id: usize, len: u64) -> anyhow::Result<()> {
+@@ -150,6 +198,7 @@ impl TorrentStorage for FilesystemStorage {
+                 .map(|f| f.take_clone())
+                 .collect::<anyhow::Result<Vec<_>>>()?,
+             output_folder: self.output_folder.clone(),
++            incomplete_extension: self.incomplete_extension,
+         }))
+     }
+ 
+@@ -202,6 +251,16 @@ impl TorrentStorage for FilesystemStorage {
+                 continue;
+             };
+             std::fs::create_dir_all(full_path.parent().context("bug: no parent")?)?;
++            // NanoTorrent patch 0027: open the file under whichever name it has
++            // on disk - the real one first - and create a new one under the
++            // incomplete name when that is on. The initial check then renames
++            // whatever is wrong (`on_file_completeness`).
++            let part = incomplete_path(&full_path);
++            let full_path = if !full_path.exists() && (part.exists() || self.incomplete_extension) {
++                part
++            } else {
++                full_path
++            };
+             let f = if shared.options.allow_overwrite {
+                 OpenOptions::new()
+                     .create(true)
+@@ -231,3 +290,67 @@ impl TorrentStorage for FilesystemStorage {
+         Ok(())
+     }
+ }
++
++/// NanoTorrent patch 0027: a file renamed while open keeps working under the
++/// new name - the write path, the read path and the reopen after its write
++/// access is released - and the rename goes both ways.
++#[cfg(test)]
++mod nanotorrent_incomplete_extension_tests {
++    use super::{FilesystemStorage, INCOMPLETE_SUFFIX, incomplete_path};
++    use super::OpenedFile;
++    use crate::storage::TorrentStorage;
++    use std::fs::OpenOptions;
++
++    fn storage(dir: &std::path::Path, extension: bool) -> FilesystemStorage {
++        let part = incomplete_path(&dir.join("file.bin"));
++        let f = OpenOptions::new().create(true).read(true).write(true).open(&part).unwrap();
++        FilesystemStorage {
++            output_folder: dir.to_path_buf(),
++            opened_files: vec![OpenedFile::new(part, f)],
++            incomplete_extension: extension,
++        }
++    }
++
++    #[test]
++    fn a_finished_file_gets_its_name_and_stays_usable() {
++        let td = tempfile::TempDir::with_prefix("nt_partext").unwrap();
++        let full = td.path().join("file.bin");
++        let s = storage(td.path(), true);
++        s.pwrite_all(0, 0, b"hello").unwrap();
++
++        s.on_file_completeness(0, true).unwrap();
++        assert!(full.exists() && !incomplete_path(&full).exists());
++
++        // Still the same open file, now under the real name.
++        s.pwrite_all(0, 5, b" world").unwrap();
++        s.release_write_access(Some(0)).unwrap();
++        let mut buf = [0u8; 11];
++        s.pread_exact(0, 0, &mut buf).unwrap();
++        assert_eq!(&buf, b"hello world");
++        // Reopened for writing by the new name, not the old one.
++        s.pwrite_all(0, 0, b"H").unwrap();
++        assert_eq!(std::fs::read(&full).unwrap(), b"Hello world");
++
++        // Unfinished again - a recheck that found damage - and it goes back.
++        s.on_file_completeness(0, false).unwrap();
++        assert!(!full.exists() && incomplete_path(&full).exists());
++        assert!(incomplete_path(&full).to_string_lossy().ends_with(INCOMPLETE_SUFFIX));
++    }
++
++    #[test]
++    fn switched_off_an_unfinished_file_gets_its_name_back() {
++        let td = tempfile::TempDir::with_prefix("nt_partext_off").unwrap();
++        let s = storage(td.path(), false);
++        s.on_file_completeness(0, false).unwrap();
++        assert!(td.path().join("file.bin").exists());
++    }
++
++    #[test]
++    fn a_name_already_taken_is_not_overwritten() {
++        let td = tempfile::TempDir::with_prefix("nt_partext_taken").unwrap();
++        let s = storage(td.path(), true);
++        std::fs::write(td.path().join("file.bin"), b"someone else's").unwrap();
++        assert!(s.on_file_completeness(0, true).is_err());
++        assert_eq!(std::fs::read(td.path().join("file.bin")).unwrap(), b"someone else's");
++    }
++}
+diff --git a/src/storage/filesystem/mod.rs b/src/storage/filesystem/mod.rs
+index 1e4b46f..ae66726 100644
+--- a/src/storage/filesystem/mod.rs
++++ b/src/storage/filesystem/mod.rs
+@@ -2,5 +2,5 @@ mod fs;
+ mod opened_file;
+ mod sparse;
+ 
+-pub use fs::{FilesystemStorage, FilesystemStorageFactory};
++pub use fs::{FilesystemStorage, FilesystemStorageFactory, INCOMPLETE_SUFFIX, incomplete_path};
+ pub use opened_file::OurFileExt;
+diff --git a/src/storage/filesystem/opened_file.rs b/src/storage/filesystem/opened_file.rs
+index efe6251..fa94e5d 100644
+--- a/src/storage/filesystem/opened_file.rs
++++ b/src/storage/filesystem/opened_file.rs
+@@ -255,6 +255,33 @@ impl OpenedFile {
+             .ok_or(Error::FsFileIsNone)?)
+     }
+ 
++    /// NanoTorrent patch 0027: the path the file is open under.
++    pub fn path(&self) -> PathBuf {
++        self.file.read().path.clone()
++    }
++
++    /// NanoTorrent patch 0027: rename the file on disk while it stays open,
++    /// and remember the new name for the next reopen. A no-op for a padding
++    /// file, or when it already has that name.
++    ///
++    /// Renaming an open file is fine on unix, and on windows as long as every
++    /// handle to it allows FILE_SHARE_DELETE - std's default, so ours do. A
++    /// handle another program opened without it fails this, and the caller
++    /// tries again at the next check.
++    pub fn rename(&self, to: PathBuf) -> anyhow::Result<()> {
++        let mut g = self.file.write();
++        if g.fd.is_none() || g.path == to {
++            return Ok(());
++        }
++        if to.exists() {
++            anyhow::bail!("{to:?} already exists");
++        }
++        std::fs::rename(&g.path, &to)
++            .with_context(|| format!("error renaming {:?} to {:?}", g.path, to))?;
++        g.path = to;
++        Ok(())
++    }
++
+     /// NanoTorrent addition: reopen the file without write access.
+     ///
+     /// A torrent that has finished downloading, or that has been paused, is not
+diff --git a/src/storage/middleware/slow.rs b/src/storage/middleware/slow.rs
+index a9e4d2b..78560b1 100644
+--- a/src/storage/middleware/slow.rs
++++ b/src/storage/middleware/slow.rs
+@@ -117,6 +117,10 @@ impl<U: TorrentStorage> TorrentStorage for SlowStorage<U> {
+     fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
+         self.underlying.release_write_access(file)
+     }
++
++    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
++        self.underlying.on_file_completeness(file_id, complete)
++    }
+     fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
+         anyhow::bail!("not implemented")
+     }
+diff --git a/src/storage/middleware/timing.rs b/src/storage/middleware/timing.rs
+index 8b9a394..011e2de 100644
+--- a/src/storage/middleware/timing.rs
++++ b/src/storage/middleware/timing.rs
+@@ -103,6 +103,10 @@ impl<U: TorrentStorage> TorrentStorage for TimingStorage<U> {
+     fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
+         self.underlying.release_write_access(file)
+     }
++
++    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
++        self.underlying.on_file_completeness(file_id, complete)
++    }
+     fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
+         Ok(Box::new(TimingStorage {
+             underlying: self.underlying.take()?,
+diff --git a/src/storage/middleware/write_through_cache.rs b/src/storage/middleware/write_through_cache.rs
+index f38c43c..6b7b4bb 100644
+--- a/src/storage/middleware/write_through_cache.rs
++++ b/src/storage/middleware/write_through_cache.rs
+@@ -118,6 +118,10 @@ impl<U: TorrentStorage> TorrentStorage for WriteThroughCacheStorage<U> {
+     fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
+         self.underlying.release_write_access(file)
+     }
++
++    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
++        self.underlying.on_file_completeness(file_id, complete)
++    }
+     fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>> {
+         let replacement_cache = LruCache::new(NonZeroUsize::new(1).context("unreachable")?);
+         let lru = std::mem::replace(&mut *self.lru.write(), replacement_cache);
+diff --git a/src/storage/mod.rs b/src/storage/mod.rs
+index 8a623a7..32e8eef 100644
+--- a/src/storage/mod.rs
++++ b/src/storage/mod.rs
+@@ -197,6 +197,17 @@ pub trait TorrentStorage: Send + Sync {
+     fn release_write_access(&self, _file: Option<usize>) -> anyhow::Result<()> {
+         Ok(())
+     }
++
++    /// NanoTorrent addition (patch 0027): whether a file is complete, so a
++    /// storage that names incomplete files differently - qBittorrent's
++    /// ".!qB", NanoTorrent's ".!nT" - can give it its real name, or take it
++    /// back. Told when a file's last piece is verified, and for every file
++    /// once the initial check knows what is there.
++    ///
++    /// Default implementation does nothing.
++    fn on_file_completeness(&self, _file_id: usize, _complete: bool) -> anyhow::Result<()> {
++        Ok(())
++    }
+ }
+ 
+ impl<U: TorrentStorage + ?Sized> TorrentStorage for Box<U> {
+@@ -248,6 +259,10 @@ impl<U: TorrentStorage + ?Sized> TorrentStorage for Box<U> {
+     fn release_write_access(&self, file: Option<usize>) -> anyhow::Result<()> {
+         (**self).release_write_access(file)
+     }
++
++    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
++        (**self).on_file_completeness(file_id, complete)
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/src/storage/test_util.rs b/src/storage/test_util.rs
+index 159aa4f..d2c7f0a 100644
+--- a/src/storage/test_util.rs
++++ b/src/storage/test_util.rs
+@@ -30,6 +30,8 @@ pub(crate) fn piece(id: u32) -> ValidPieceIndex {
+ pub(crate) struct Probe {
+     /// The pieces on_piece_completed() was called for, in order.
+     pub completed: Mutex<Vec<u32>>,
++    /// NanoTorrent patch 0027: what on_file_completeness() was told, in order.
++    pub completeness: Mutex<Vec<(usize, bool)>>,
+ }
+ 
+ impl TorrentStorage for Probe {
+@@ -69,6 +71,11 @@ impl TorrentStorage for Probe {
+         self.completed.lock().push(piece_index.get());
+         Ok(())
+     }
++
++    fn on_file_completeness(&self, file_id: usize, complete: bool) -> anyhow::Result<()> {
++        self.completeness.lock().push((file_id, complete));
++        Ok(())
++    }
+ }
+ 
+ // Everything a wrapper has to pass through to the storage it wraps and can't decide on
+@@ -81,4 +88,11 @@ pub(crate) fn assert_forwards_defaults<S: TorrentStorage>(storage: &S, probe: &P
+         "on_piece_completed() didn't reach the storage: a store that makes a piece \
+          visible there never gets told"
+     );
++    storage.on_file_completeness(3, true).unwrap();
++    assert_eq!(
++        *probe.completeness.lock(),
++        vec![(3, true)],
++        "on_file_completeness() didn't reach the storage: a file finished under a \
++         middleware would keep its incomplete name"
++    );
+ }
+diff --git a/src/torrent_state/initializing.rs b/src/torrent_state/initializing.rs
+index 6fe2d49..daf2a1b 100644
+--- a/src/torrent_state/initializing.rs
++++ b/src/torrent_state/initializing.rs
+@@ -322,6 +322,22 @@ impl TorrentStateInitializing {
+                         }
+                     }
+                 }
++                // NanoTorrent patch 0027: every file's name to match what the
++                // check found - finished ones lose an incomplete suffix left by
++                // an earlier run, unfinished ones gain it if that is switched
++                // on, and all of them lose it if it was switched off.
++                for (idx, fi) in self.metadata.file_infos.iter().enumerate() {
++                    if fi.attrs.padding {
++                        continue;
++                    }
++                    let complete = chunk_tracker.is_file_finished(fi);
++                    if let Err(err) = self.files.on_file_completeness(idx, complete) {
++                        warn!(
++                            id=?self.shared.id, info_hash = ?self.shared.info_hash,
++                            "Error renaming {:?}: {:#}", fi.relative_filename, err
++                        );
++                    }
++                }
+                 Ok::<_, anyhow::Error>(())
+             })
+             .await?;
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+index 24e0781..ce16034 100644
+--- a/src/torrent_state/live/mod.rs
++++ b/src/torrent_state/live/mod.rs
+@@ -1122,6 +1122,13 @@ impl TorrentStateLive {
+         // files and the state lock is on the hot path.
+         for idx in completed_files {
+             self.release_storage_write_access(Some(idx));
++            // NanoTorrent patch 0027: the file can have its real name now.
++            if let Err(e) = self.files.on_file_completeness(idx, true) {
++                warn!(
++                    id = self.shared.id, info_hash = ?self.shared.info_hash, file = idx,
++                    "error renaming the finished file: {e:#}"
++                );
++            }
+         }
+         // Belt for the whole torrent. Every selected file was released above as
+         // it completed, so this is mostly redundant - it costs one sweep at a
