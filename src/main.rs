@@ -744,8 +744,8 @@ fn run_ui(ctx: AppContext) -> anyhow::Result<()> {
     run_headless(ctx)
 }
 
-/// Marks a copy started by [`restart`].
-#[cfg(feature = "ui-slint")]
+/// Marks a copy started by [`restart`]. Read in a headless build too, which
+/// never sets it.
 const RESTARTED_ENV: &str = "NANOTORRENT_RESTARTED";
 
 /// Start a new copy of NanoTorrent, which waits for this one to be gone. No

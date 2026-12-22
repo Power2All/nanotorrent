@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Gaeilge (Éire) - Partner Center: Irish (Ireland) (ga-IE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Is leagan Rust de PicoTorrent le Viktor Elofsson é NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Leagan 0.4.9
+Leagan 0.4.10
 
 - Nua: tá dath ar thorrentanna de réir a staide – glas agus iad á n-íoslódáil, gorm agus iad á síolú, liath nuair atá siad stoptha, corcra nuair atá siad críochnaithe – le siombail mheaitseála roimh an ainm. Is féidir na dathanna a athrú in “Sainroghanna”, agus is féidir dathú an téacs a mhúchadh.
 - Nua: rogha chun .!nT a chur le hainmneacha comhad atá fós á n-íoslódáil, go dtí go mbíonn siad críochnaithe.

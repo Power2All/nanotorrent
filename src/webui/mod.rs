@@ -210,9 +210,13 @@ struct SessionInfo {
     speed_in_title: bool,
     /// Preferences > "Use different text colours for torrent states".
     state_colors: bool,
-    /// The colours set per state ("seeding" -> "#4493f8"); a state missing
-    /// here keeps the page's built-in colour.
+    /// The colours set per state ("seeding" -> "#4493f8"), and for "progress"
+    /// and "selection"; one missing here keeps the page's built-in colour.
     state_color_overrides: HashMap<&'static str, String>,
+    /// Preferences > "Outline the text on a selected row" / "Shadow under the
+    /// text on a selected row".
+    selected_text_outline: bool,
+    selected_text_shadow: bool,
 }
 
 #[derive(Serialize)]
@@ -488,7 +492,7 @@ fn session_info(state: &AppState, torrents: usize) -> SessionInfo {
         alt_speed: state.cfg.get_bool("speed.alt_enabled"),
         speed_in_title: state.cfg.get_bool("ui.speed_in_title"),
         state_colors: state.cfg.get_bool("ui.state_colors"),
-        state_color_overrides: ["downloading", "seeding", "completed", "stopped", "checking", "error"]
+        state_color_overrides: ["downloading", "seeding", "completed", "stopped", "checking", "error", "progress", "selection"]
             .into_iter()
             .filter_map(|n| {
                 let v = state.cfg.get_string(&format!("ui.state_color.{n}"))?;
@@ -496,6 +500,8 @@ fn session_info(state: &AppState, torrents: usize) -> SessionInfo {
                 Some((n, format!("#{r:02x}{g:02x}{b:02x}")))
             })
             .collect(),
+        selected_text_outline: state.cfg.get_bool("ui.selected_text_outline"),
+        selected_text_shadow: state.cfg.get_bool("ui.selected_text_shadow"),
     }
 }
 

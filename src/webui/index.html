@@ -217,7 +217,7 @@ td.name { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-spa
   position: relative; width: 100%; min-width: 3rem; height: 1.1rem;
   background: var(--bar-bg); border-radius: 4px; overflow: hidden;
 }
-.bar > i { position: absolute; inset: 0 auto 0 0; background: var(--bar); display: block; }
+.bar > i { position: absolute; inset: 0 auto 0 0; background: var(--st-progress, var(--bar)); display: block; }
 /* The label sits over both the grey track and the coloured fill, so neither a
    light nor a dark colour is readable everywhere. A halo in the page
    background keeps it legible over both, in both themes. */
@@ -572,7 +572,16 @@ td { overflow: hidden; text-overflow: ellipsis; }
 }
 .grip:hover { background: var(--accent); opacity: .5; }
 body.resizing { cursor: col-resize; user-select: none; }
-tr.sel td { background: var(--panel); }
+tr.sel td { background: var(--st-selection, var(--panel)); }
+/* Preferences > outline and/or shadow the text on a selected row, so its
+   colours read on any selection colour. The outline is four one-pixel shadows
+   in the page colour: -webkit-text-stroke draws inside the glyphs and thins
+   them. */
+:root.sel-outline tr.sel td { text-shadow: -1px 0 var(--bg), 1px 0 var(--bg), 0 -1px var(--bg), 0 1px var(--bg); }
+:root.sel-shadow tr.sel td { text-shadow: 1px 1px 0 #000000a0; }
+:root.sel-outline.sel-shadow tr.sel td {
+  text-shadow: -1px 0 var(--bg), 1px 0 var(--bg), 0 -1px var(--bg), 0 1px var(--bg), 2px 2px 0 #000000a0;
+}
 tbody tr { cursor: default; }
 
 /* Plugin index rows. */
@@ -1023,6 +1032,9 @@ function pastedColor(text) {
 // current theme: a probe with the state's class and its --st-* override unset,
 // so the stylesheet's fallback is what it gets.
 function defaultStateColor(name) {
+  // Not states: the bars' and the selection's own colours, from the theme.
+  const own = { progress: "--bar", selection: "--panel" }[name];
+  if (own) return getComputedStyle(document.documentElement).getPropertyValue(own).trim();
   const cls = { downloading: "downloading", seeding: "uploading", completed: "uploading_paused",
     stopped: "downloading_paused", checking: "checking_files", error: "error" }[name];
   const probe = document.createElement("span");
@@ -1832,11 +1844,13 @@ function applySnapshot(info, list, errors) {
   $("dl").textContent = speed(info.download_rate);
   $("ul").textContent = speed(info.upload_rate);
   stateColors = info.state_colors;
-  for (const n of ["downloading", "seeding", "completed", "stopped", "checking", "error"]) {
+  for (const n of ["downloading", "seeding", "completed", "stopped", "checking", "error", "progress", "selection"]) {
     const v = (info.state_color_overrides || {})[n];
     if (v) document.documentElement.style.setProperty("--st-" + n, v);
     else document.documentElement.style.removeProperty("--st-" + n);
   }
+  document.documentElement.classList.toggle("sel-outline", !!info.selected_text_outline);
+  document.documentElement.classList.toggle("sel-shadow", !!info.selected_text_shadow);
   document.title = info.speed_in_title
     ? T.title_speeds.replace("{0}", speed(info.download_rate)).replace("{1}", speed(info.upload_rate)) + " NanoTorrent"
     : "NanoTorrent";

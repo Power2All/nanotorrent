@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Lietuvių (Lietuva) - Partner Center: Lithuanian (Lithuania) (lt-LT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.4.9
+Versija 0.4.10
 
 - Nauja: torrentai spalvinami pagal būseną - žali, kol atsiunčiami, mėlyni, kol skleidžiami, pilki, kai sustabdyti, violetiniai, kai baigti - su atitinkamu simboliu prieš pavadinimą. Spalvas galima pakeisti skiltyje „Parametrai“, o teksto spalvinimą - išjungti.
 - Nauja: parinktis pridėti .!nT prie dar atsiunčiamų failų pavadinimų, kol jie bus baigti siųsti.

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Türkçe (Türkiye) - Partner Center: Turkish (Turkey) (tr-TR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sürüm 0.4.9
+Sürüm 0.4.10
 
 - Yeni: torrentler durumlarına göre renkleniyor – indirilirken yeşil, paylaşılırken mavi, durdurulduğunda gri, tamamlandığında mor – ve adın önünde buna uygun bir simge var. Renkler “Tercihler”den değiştirilebilir, metin renklendirmesi kapatılabilir.
 - Yeni: hâlâ inmekte olan dosyaların adlarına, tamamlanana kadar .!nT ekleme seçeneği.

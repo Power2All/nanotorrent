@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: 日本語 (日本) - Partner Center: Japanese (Japan) (ja-JP)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent は Viktor Elofsson 氏による PicoTorrent の Rust 移植版で�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-バージョン 0.4.9
+バージョン 0.4.10
 
 - 新機能: torrent が状態に応じて色分けされるようになりました（ダウンロード中は緑、シード中は青、停止中は灰色、完了後は紫）。名前の前には対応する記号が付きます。色は「環境設定」で変更でき、文字の色付けはオフにできます。
 - 新機能: ダウンロード中のファイルの名前に、完了するまで .!nT を付けるオプションを追加しました。

@@ -127,13 +127,18 @@ pub fn install_backend() {
 /// On Linux the window manager draws the decorations and has no per-window
 /// say in their colour, so only the content is themed - through `AppTheme`,
 /// which a Dialog puts into its palette (globals.slint).
+///
+/// Called as each window is shown, so it is also where a window gets its icon
+/// on Wayland, which has to be sent per window (see `wayland_icon`).
 pub fn theme_title_bar<T>(window: &T, theme_id: &str)
 where
-    T: ComponentHandle,
+    T: ComponentHandle + 'static,
     for<'a> AppTheme<'a>: slint::Global<'a, T>,
 {
     remember_theme(theme_id);
     window.global::<AppTheme>().set_id(theme_id.into());
+    #[cfg(target_os = "linux")]
+    super::wayland_icon::set(window.as_weak(), 50);
     #[cfg(any(windows, target_os = "macos"))]
     {
         use slint::winit_030::WinitWindowAccessor;

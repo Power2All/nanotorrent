@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Nederlands (Nederland) - Partner Center: Dutch (Netherlands) (nl-NL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versie 0.4.9
+Versie 0.4.10
 
 - Nieuw: torrents krijgen een kleur naar hun status - groen tijdens downloaden, blauw tijdens seeden, grijs als ze gestopt zijn, paars als ze klaar zijn - met een bijpassend symbool voor de naam. De kleuren zijn aan te passen in Voorkeuren, en het kleuren van de tekst kan uit.
 - Nieuw: een optie om .!nT toe te voegen aan de namen van bestanden die nog worden gedownload, tot ze compleet zijn.

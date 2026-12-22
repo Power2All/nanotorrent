@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: አማርኛ (ኢትዮጵያ) - Partner Center: Amharic (Ethiopia) (am-ET)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent የViktor Elofsson PicoTorrent የRust ዓይነት ነው።
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-ስሪት 0.4.9
+ስሪት 0.4.10
 
 - አዲስ፦ ቶረንቶች እንደ ሁኔታቸው ቀለም ይይዛሉ — ሲወርዱ አረንጓዴ፣ ሲያጋሩ ሰማያዊ፣ ሲቆሙ ግራጫ፣ ሲጠናቀቁ ሐምራዊ — ከስማቸው ፊትም ተዛማጅ ምልክት አላቸው። ቀለሞቹን በ«ምርጫዎች» ውስጥ መቀየር፣ የጽሑፉን ቀለም ማድረግም ማጥፋት ይቻላል።
 - አዲስ፦ ገና በመውረድ ላይ ባሉ ፋይሎች ስም ላይ እስኪጠናቀቁ ድረስ .!nT የማከል አማራጭ።

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: العربية (السعودية) - Partner Center: Arabic (Saudi Arabia) (ar-SA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Store listings > ar-SA. The character limits shown are Microsoft's.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-الإصدار 0.4.9
+الإصدار 0.4.10
 
 - جديد: تُلوَّن التورنتات حسب حالتها (أخضر أثناء التحميل، وأزرق أثناء البذر، ورمادي عند الإيقاف، وبنفسجي عند الاكتمال) مع رمز مطابق أمام الاسم. يمكن تغيير الألوان في «خيارات و تفضيلات»، ويمكن إيقاف تلوين النص.
 - جديد: خيار لإضافة .!nT إلى أسماء الملفات التي لا يزال تحميلها جاريًا، حتى يكتمل.

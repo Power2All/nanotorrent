@@ -1,6 +1,6 @@
 [package]
 name = "nanotorrent"
-version = "0.4.9"
+version = "0.4.10"
 edition = "2024"
 default-run = "nanotorrent-gui"
 description = "NanoTorrent - a tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
@@ -31,7 +31,7 @@ default = ["ui-slint"]
 # The UI: the same window on Windows, Linux and macOS. Turning it off
 # (--no-default-features) gives a headless daemon reachable over the web
 # interface, which is the only other supported configuration.
-ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
+ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:wayland-client", "dep:wayland-backend", "dep:wayland-protocols", "dep:png"]
 
 [dependencies]
 # Actix rather than axum for the web API, chosen for its connection layer, not
@@ -180,10 +180,10 @@ serde_json = "1.0.151"
 # XML for plugins: parse_xml, so a feed reader plugin does not have to write a
 # parser in Rhai.
 #
-# 0.42, not the 0.41 librqbit-upnp pins, so two versions are compiled. Tried
+# 0.43, not the 0.41 librqbit-upnp pins, so two versions are compiled. Tried
 # pinning down to match and 0.41 has a different BytesText API - rewriting a
 # working parser to save one crate from the build is the wrong trade.
-quick-xml = "0.42"
+quick-xml = "0.43"
 # Clipboard. Slint has no public clipboard API - only TextInput's internal
 # copy/paste - but its winit backend already builds copypasta for exactly that,
 # so naming it directly costs no new crate.
@@ -227,6 +227,17 @@ winresource = "0.1.31"
 
 # statvfs, for the free-space check that pauses torrents before the disk
 # fills. Windows uses GetDiskFreeSpaceExW from winapi below instead.
+# The window icon on Wayland, through xdg-toplevel-icon-v1 (src/ui_slint/
+# wayland_icon.rs). All four are already in the tree under Slint's winit and
+# image loading, at these versions and with these features, so naming them
+# adds no crate.
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = { version = "0.31", optional = true }
+wayland-backend = { version = "0.3", optional = true, features = ["client_system"] }
+wayland-protocols = { version = "0.32", optional = true, features = ["client", "staging"] }
+# Decoding the icon for it. Also a dev-dependency, for the screenshots.
+png = { version = "0.18", optional = true }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 # Desktop notifications on Linux (D-Bus) and macOS. Windows has its own path

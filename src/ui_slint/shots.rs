@@ -245,6 +245,24 @@ fn script() {
         pump(1200);
         shoot(window.window(), name, Some(MAIN));
     }
+    // Issue #50: the selected row on an orange selection, its text plain,
+    // outlined, shadowed and both - read from the settings on the next tick.
+    ui.cfg.set("ui.state_color.selection", &"#e8740c");
+    for theme in ["light", "dark"] {
+        window.set_theme_id(theme.into());
+        for (outline, shadow, name) in
+            [(false, false, "plain"), (true, false, "outline"), (false, true, "shadow"), (true, true, "both")]
+        {
+            ui.cfg.set("ui.selected_text_outline", &outline);
+            ui.cfg.set("ui.selected_text_shadow", &shadow);
+            pump(1200);
+            shoot(window.window(), &format!("main-selected-{name}-{theme}"), Some(MAIN));
+        }
+    }
+    ui.cfg.set("ui.state_color.selection", &"");
+    ui.cfg.set("ui.selected_text_outline", &false);
+    ui.cfg.set("ui.selected_text_shadow", &false);
+
     window.set_theme_id("light".into());
     for (tab, name) in [(1, "main-details-files"), (2, "main-details-peers"), (3, "main-details-trackers")] {
         window.set_current_tab(tab);
@@ -413,6 +431,15 @@ fn script() {
     pump(100);
     let after = slint::Model::row_data(&prefs.get_state_color_texts(), 1).unwrap_or_default();
     assert_eq!(after, "#a371f7", "a pasted colour did not replace the field");
+    // Issue #50: the example rows follow what is set, before Ok - an orange
+    // selection with its text outlined and shadowed.
+    let mut texts: Vec<slint::SharedString> = slint::Model::iter(&prefs.get_state_color_texts()).collect();
+    texts[7] = "#e8740c".into();
+    prefs.set_state_color_texts(slint::ModelRc::new(slint::VecModel::from(texts)));
+    prefs.set_selected_outline(true);
+    prefs.set_selected_shadow(true);
+    pump(200);
+    shoot(prefs.window(), "preferences-selection-example", None);
     let _ = prefs.hide();
 
     window.invoke_action("about".into());

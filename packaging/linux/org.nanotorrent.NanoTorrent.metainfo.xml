@@ -99,6 +99,7 @@
   </screenshots>
 
   <releases>
+    <release version="0.4.10" date="2026-12-22" type="development"/>
     <release version="0.4.9" date="2026-12-18">
       <description>
         <p>Torrents can be coloured by their state - green while downloading, blue while seeding, grey when stopped, purple when finished - with a matching symbol in front of the name. The colours can be changed in Preferences, or the text colouring switched off.</p>

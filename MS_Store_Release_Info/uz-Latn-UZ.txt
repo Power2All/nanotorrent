@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Oʻzbekcha (Oʻzbekiston) - Partner Center: Uzbek (Uzbekistan) (uz-Latn-UZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.4.9
+Versiya 0.4.10
 
 - Yangi: torrentlar holatiga qarab ranglanadi – yuklab olinayotganda yashil, tarqatilayotganda koʻk, toʻxtatilganda kulrang, tugaganda binafsha – nom oldida esa mos belgi turadi. Ranglarni “Afzalliklar”da oʻzgartirish, matnni ranglashni esa oʻchirib qoʻyish mumkin.
 - Yangi: hali yuklab olinayotgan fayllar nomiga ular tugaguncha .!nT qoʻshish parametri.

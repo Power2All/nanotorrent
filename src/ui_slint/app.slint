@@ -11,7 +11,7 @@
 //
 // The layout this was matched against is captured in docs/ui-baseline/.
 
-import { Clip, L, TipBox, Dialog, Screen, States, ColorText, Repaint, AppTheme } from "globals.slint";
+import { Clip, L, TipBox, Dialog, Screen, States, ColorText, Repaint, AppTheme, RowText } from "globals.slint";
 import { DetailTab, TabStrip, PathIcon, GearIcon, WebTabIcon, ConnectionIcon } from "tabs.slint";
 export { Clip, L, Screen, States, ColorText, Repaint, AppTheme }
 
@@ -199,21 +199,24 @@ component DCell inherits Rectangle {
     in property <length> indent: 0px;
     /// Overridden on a selected row, which needs the palette's other pair.
     in property <brush> fg: Palette.foreground;
+    /// On a selected torrent row, from Preferences (`States.outline`/`shadow`).
+    in property <bool> outline;
+    in property <bool> shadow;
     width: root.w;
-    Text {
+    RowText {
         text: root.text;
         // Mixed toward the background rather than a fixed grey, so it reads as
         // faded on both palettes - the same trick the tab strip uses.
-        color: root.dim
+        ink: root.dim
             ? root.fg.mix(Palette.background, 0.45)
             : root.fg;
         x: 6px + root.indent;
         width: parent.width - 12px - root.indent;
         height: parent.height;
         font-size: root.font-size;
-        horizontal-alignment: root.align;
-        vertical-alignment: center;
-        overflow: elide;
+        align: root.align;
+        outline: root.outline;
+        shadow: root.shadow;
     }
 }
 
@@ -940,10 +943,15 @@ component TorrentCell inherits Rectangle {
         StateIcon {
             x: 6px; y: (parent.height - self.height) / 2;
             state: root.data.state;
-            // Blue on the blue selection disappears.
-            ink: root.data.selected ? Palette.foreground : States.ink(root.data.state);
+            // Blue on the blue selection disappears - unless the row's text
+            // is outlined or shadowed, which keeps its colours.
+            ink: root.data.selected && !States.lifted() ? Palette.foreground : States.ink(root.data.state);
         }
-        DCell { font-size: 13px; w: Cols.w[0]; indent: 18px; text: root.data.name; fg: root.ink; }
+        DCell {
+            font-size: 13px; w: Cols.w[0]; indent: 18px; text: root.data.name; fg: root.ink;
+            outline: root.data.selected && States.outline;
+            shadow: root.data.selected && States.shadow;
+        }
     }
 
     // The cell StandardTableView could never draw.
@@ -958,7 +966,7 @@ component TorrentCell inherits Rectangle {
             x: 0;
             width: parent.width * root.data.progress;
             height: parent.height;
-            background: #2f6fb5;
+            background: States.progress();
             border-radius: 3px;
         }
         Text {
@@ -980,6 +988,8 @@ component TorrentCell inherits Rectangle {
         font-size: 13px;
         w: Cols.w[root.column];
         fg: root.ink;
+        outline: root.data.selected && States.outline;
+        shadow: root.data.selected && States.shadow;
         // Status, Added on, Completed on and Label read left to right.
         align: root.column == 4 || (root.column >= 13 && root.column <= 15) ? left : right;
         text: root.column == 1 ? root.data.queue
@@ -2322,7 +2332,7 @@ export component MainWindow inherits Window {
                             // Above its neighbours while it is being dragged,
                             // so the caption can follow the mouse over them.
                             z: head-ta.dragging ? 10 : 0;
-                            background: head-ta.dragging ? Palette.selection-background.with-alpha(0.25) : transparent;
+                            background: head-ta.dragging ? States.selection().with-alpha(0.25) : transparent;
                             head-ta := TouchArea {
                                 // Press and drag sideways to move the column,
                                 // as in qBittorrent; a press without a drag
@@ -2465,12 +2475,13 @@ export component MainWindow inherits Window {
                     for row[i] in root.rows: Rectangle {
                         height: root.row-h;
                         background: row.selected
-                            ? Palette.selection-background
+                            ? States.selection()
                             : (mod(i, 2) == 0 ? transparent : Palette.alternate-background);
                         // Issue #44, as qBittorrent's "Use different text
                         // colours for torrent states". Not on a selected row:
-                        // green or purple on the blue selection is unreadable.
-                        property <brush> ink: root.state-colors && !row.selected
+                        // green or purple on the blue selection is unreadable -
+                        // unless Preferences outlines or shadows that text.
+                        property <brush> ink: root.state-colors && (!row.selected || States.lifted())
                             ? States.ink(row.state)
                             : Palette.foreground;
 
@@ -2654,7 +2665,7 @@ export component MainWindow inherits Window {
                             source: root.d-pieces;
                             image-fit: fill;
                             image-rendering: pixelated;
-                            colorize: #2f6fb5;
+                            colorize: States.progress();
                         }
                         // Drawn over the held layer: a piece in flight is not
                         // held yet, so the two never claim the same piece -
@@ -2828,7 +2839,7 @@ export component MainWindow inherits Window {
                                 for f[i] in root.detail-files: Rectangle {
                                     height: root.file-row-h;
                                     background: i == root.file-row
-                                        ? Palette.selection-background
+                                        ? States.selection()
                                         : (mod(i, 2) == 0 ? transparent : Palette.alternate-background);
                                     // Behind the cells, so the priority cell's
                                     // own TouchArea still gets its clicks: this
@@ -3064,7 +3075,7 @@ export component MainWindow inherits Window {
                                     // Selected wins over the zebra stripe, the
                                     // same order the torrent list uses.
                                     background: i == root.tracker-selected
-                                        ? Palette.selection-background
+                                        ? States.selection()
                                         : (mod(i, 2) == 0 ? transparent : Palette.alternate-background);
 
                                     // Tier headings and the DHT/LSD/PeX rows

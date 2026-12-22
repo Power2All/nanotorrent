@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: 한국어 (대한민국) - Partner Center: Korean (Korea) (ko-KR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent은 Viktor Elofsson의 PicoTorrent을 Rust로 이식한 것입니다.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-버전 0.4.9
+버전 0.4.10
 
 - 새 기능: 토렌트가 상태에 따라 색으로 표시됩니다. 다운로드 중에는 녹색, 시드 중에는 파란색, 정지되면 회색, 완료되면 보라색이며 이름 앞에 해당하는 기호도 표시됩니다. 색은 '설정'에서 바꿀 수 있고 글자 색 표시는 끌 수 있습니다.
 - 새 기능: 아직 다운로드 중인 파일 이름에 완료될 때까지 .!nT를 붙이는 옵션이 추가되었습니다.

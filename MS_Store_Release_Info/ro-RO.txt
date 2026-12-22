@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.4.9
+Versiunea 0.4.10
 
 - Nou: torrentele sunt colorate după stare - verde în timpul descărcării, albastru în timpul partajării, gri când sunt oprite, mov când sunt terminate - cu un simbol potrivit în fața numelui. Culorile se pot schimba în Preferințe, iar colorarea textului se poate dezactiva.
 - Nou: o opțiune de a adăuga .!nT la numele fișierelor care încă se descarcă, până când sunt complete.

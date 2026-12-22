@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: 繁體中文 (台灣) - app locale zh-TW - Partner Center: Chinese (Traditional) (zh-Hant)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.4.9
+版本 0.4.10
 
 - 新功能：種子依狀態著色——下載中為綠色，做種中為藍色，已停止為灰色，已完成為紫色——名稱前還有對應的符號。顏色可在「偏好設定」中變更，也可關閉文字著色。
 - 新功能：可在仍在下載的檔案名稱後加上 .!nT，直到下載完成。

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Norsk bokmål (Norge) - Partner Center: Norwegian (Bokmal) (nb-NO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent er en Rust-portering av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versjon 0.4.9
+Versjon 0.4.10
 
 - Nytt: torrenter fargelegges etter tilstand - grønn under nedlasting, blå under deling, grå når de er stoppet, lilla når de er ferdige - med et tilsvarende symbol foran navnet. Fargene kan endres i Innstillinger, og fargingen av teksten kan slås av.
 - Nytt: et valg for å legge til .!nT i navnene på filer som fortsatt lastes ned, til de er ferdige.

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Slovenčina (Slovensko) - Partner Center: Slovak (Slovakia) (sk-SK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzia 0.4.9
+Verzia 0.4.10
 
 - Novinka: torrenty sú zafarbené podľa stavu – zelená pri sťahovaní, modrá pri seedovaní, sivá po zastavení, fialová po dokončení – a pred názvom je zodpovedajúci symbol. Farby sa dajú zmeniť v Nastaveniach a farbenie textu sa dá vypnúť.
 - Novinka: voľba pridávať .!nT k názvom súborov, ktoré sa ešte sťahujú, kým nie sú dokončené.

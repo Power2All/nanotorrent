@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.9
+Versi 0.4.10
 
 - Baharu: torrent diwarnakan mengikut keadaannya - hijau semasa memuat turun, biru semasa menyemai, kelabu apabila dihentikan, ungu apabila selesai - dengan simbol sepadan di hadapan namanya. Warna boleh ditukar dalam Keutamaan, dan pewarnaan teks boleh dimatikan.
 - Baharu: pilihan untuk menambah .!nT pada nama fail yang masih dimuat turun, sehingga ia lengkap.

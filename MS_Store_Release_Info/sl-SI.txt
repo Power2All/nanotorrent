@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.4.9
+Različica 0.4.10
 
 - Novo: torrenti so obarvani glede na stanje – zeleno med prejemanjem, modro med sejanjem, sivo, ko so ustavljeni, vijolično, ko so končani – pred imenom pa je ustrezen simbol. Barve lahko spremenite v oknu »Nastavitve«, barvanje besedila pa izklopite.
 - Novo: možnost, da se imenom datotek, ki se še prenašajo, doda .!nT, dokler niso dokončane.

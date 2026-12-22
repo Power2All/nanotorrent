@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Bahasa Indonesia (Indonesia) - Partner Center: Indonesian (Indonesia) (id-ID)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.9
+Versi 0.4.10
 
 - Baru: torrent kini diberi warna sesuai statusnya – hijau saat mengunduh, biru saat seeding, abu-abu saat dihentikan, ungu saat selesai – dengan simbol yang sesuai di depan namanya. Warnanya dapat diubah di “Preferensi”, dan pewarnaan teks dapat dimatikan.
 - Baru: opsi untuk menambahkan .!nT ke nama file yang masih diunduh, hingga selesai.

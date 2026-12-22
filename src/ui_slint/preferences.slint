@@ -9,7 +9,7 @@
 // take effect the moment a digit lands.
 
 import { Button, CheckBox, ComboBox, LineEdit, ListView, ScrollView, Palette } from "std-widgets.slint";
-import { L, TipBox, Dialog, Screen, States, ColorText } from "globals.slint";
+import { L, TipBox, Dialog, Screen, States, ColorText, RowText } from "globals.slint";
 import { DetailTab, TabStrip, GearIcon, GeneralIcon, DownloadsIcon, ConnectionIcon,
          ProxyTabIcon, WebTabIcon, PluginsIcon, LabelsIcon,
          DatabaseIcon, SpeedIcon, QueueIcon } from "tabs.slint";
@@ -265,8 +265,18 @@ export component PreferencesDialog inherits Dialog {
     in-out property <bool> speed-in-title;
     in-out property <bool> state-colors;
     /// One colour per state, as typed: "#rrggbb", or empty for the built-in
-    /// one. In the order of the rows under "Use different text colours".
-    in-out property <[string]> state-color-texts: ["", "", "", "", "", ""];
+    /// one. In the order of the rows under "Use different text colours", then
+    /// the progress bars and the selection.
+    in-out property <[string]> state-color-texts: ["", "", "", "", "", "", "", ""];
+    in-out property <bool> selected-outline;
+    in-out property <bool> selected-shadow;
+    /// Row `i` of the colours as it would look: what is typed if it is a
+    /// colour, the built-in one (`States` id `st`) otherwise.
+    pure function shown-color(i: int, st: int) -> color {
+        return ColorText.is-color(root.state-color-texts[i])
+            ? ColorText.parse(root.state-color-texts[i])
+            : States.default-ink(st);
+    }
     // The colour chooser: which row opened it, where, and a count of picks so
     // that row's field can follow.
     property <int> chooser-index;
@@ -604,14 +614,19 @@ export component PreferencesDialog inherits Dialog {
                 CheckBox { text: L.s(L.revision, "show_speed_in_title_bar"); checked <=> root.speed-in-title; }
                 CheckBox { text: L.s(L.revision, "use_state_colors"); checked <=> root.state-colors; }
                 // Downloading, seeding, completed, stopped, checking, error -
-                // the States ids each colours (downloading is 3 and 4).
-                for st[i] in [3, 6, 7, 5, 2, 1]: Labelled {
-                    label: "      " + (
+                // the States ids each colours (downloading is 3 and 4) - then
+                // the progress bars (8) and the selection (9), which are not
+                // state colours and do not wait for the checkbox above.
+                for st[i] in [3, 6, 7, 5, 2, 1, 8, 9]: Labelled {
+                    property <bool> on: root.state-colors || st >= 8;
+                    label: (st < 8 ? "      " : "") + (
                         st == 3 ? L.s(L.revision, "state_downloading") :
                         st == 6 ? L.s(L.revision, "state_uploading") :
                         st == 7 ? L.s(L.revision, "state_uploading_paused") :
                         st == 5 ? L.s(L.revision, "state_downloading_paused") :
                         st == 2 ? L.s(L.revision, "state_downloading_checking") :
+                        st == 8 ? L.s(L.revision, "progress_bar_color") :
+                        st == 9 ? L.s(L.revision, "selection_color") :
                         L.s(L.revision, "state_color_error"));
                     HorizontalLayout {
                         spacing: 8px;
@@ -621,16 +636,12 @@ export component PreferencesDialog inherits Dialog {
                             height: 24px;
                             y: (parent.height - self.height) / 2;
                             border-radius: 4px;
-                            border-width: swatch-ta.has-hover && root.state-colors ? 2px : 1px;
-                            border-color: swatch-ta.has-hover && root.state-colors ? Palette.accent-background : Palette.border;
-                            // What it will look like: what is typed if it is a
-                            // colour, the built-in one otherwise.
-                            background: ColorText.is-color(root.state-color-texts[i])
-                                ? ColorText.parse(root.state-color-texts[i])
-                                : States.default-ink(st);
-                            opacity: root.state-colors ? 1 : 0.4;
+                            border-width: swatch-ta.has-hover && on ? 2px : 1px;
+                            border-color: swatch-ta.has-hover && on ? Palette.accent-background : Palette.border;
+                            background: root.shown-color(i, st);
+                            opacity: on ? 1 : 0.4;
                             swatch-ta := TouchArea {
-                                enabled: root.state-colors;
+                                enabled: on;
                                 mouse-cursor: pointer;
                                 clicked => {
                                     root.chooser-index = i;
@@ -648,7 +659,7 @@ export component PreferencesDialog inherits Dialog {
                         }
                         field := LineEdit {
                             width: 120px;
-                            enabled: root.state-colors;
+                            enabled: on;
                             text: root.state-color-texts[i];
                             // The colour used now, as its code.
                             placeholder-text: ColorText.hex(States.default-ink(st));
@@ -665,6 +676,64 @@ export component PreferencesDialog inherits Dialog {
                             }
                         }
                     }
+                }
+                CheckBox { text: L.s(L.revision, "selected_text_outline"); checked <=> root.selected-outline; }
+                CheckBox { text: L.s(L.revision, "selected_text_shadow"); checked <=> root.selected-shadow; }
+                // Two rows of the torrent list as they will look - one plain,
+                // one selected - drawn from what is set above, before Ok.
+                Labelled {
+                    label: "      " + L.s(L.revision, "color_example");
+                    Rectangle {
+                        width: 320px;
+                        height: 48px;
+                        border-width: 1px;
+                        border-color: Palette.border;
+                        for r[n] in [
+                            { st: 3, ci: 0, text: L.s(L.revision, "state_downloading"), done: 0.62 },
+                            { st: 6, ci: 1, text: L.s(L.revision, "state_uploading"), done: 1.0 },
+                        ]: sample := Rectangle {
+                            property <bool> selected: n == 1;
+                            // As the list decides it: state colours on, and on
+                            // a selected row only when outlined or shadowed.
+                            property <color> text-ink: root.state-colors
+                                && (!self.selected || root.selected-outline || root.selected-shadow)
+                                ? root.shown-color(r.ci, r.st) : Palette.foreground;
+                            x: 1px;
+                            y: 1px + n * 23px;
+                            width: parent.width - 2px;
+                            height: 23px;
+                            background: self.selected ? root.shown-color(7, 9) : transparent;
+                            RowText {
+                                x: 6px;
+                                width: 150px;
+                                text: r.text;
+                                font-size: 13px;
+                                ink: sample.text-ink;
+                                outline: sample.selected && root.selected-outline;
+                                shadow: sample.selected && root.selected-shadow;
+                            }
+                            Rectangle {
+                                x: 170px;
+                                width: parent.width - 178px;
+                                height: 14px;
+                                background: #00000022;
+                                border-radius: 3px;
+                                Rectangle {
+                                    x: 0;
+                                    width: parent.width * r.done;
+                                    background: root.shown-color(6, 8);
+                                    border-radius: 3px;
+                                }
+                                Text {
+                                    text: r.done >= 1.0 ? "100 %" : floor(r.done * 1000) / 10 + " %";
+                                    font-size: 11px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
                 }
                 CheckBox { text: L.s(L.revision, "start_with_system"); checked <=> root.start-with-system; enabled: root.autostart-available; }
                 Labelled {

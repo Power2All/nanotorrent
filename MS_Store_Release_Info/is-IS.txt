@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Íslenska (Ísland) - Partner Center: Icelandic (Iceland) (is-IS)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Útgáfa 0.4.9
+Útgáfa 0.4.10
 
 - Nýtt: torrentar eru litaðir eftir stöðu – grænir í niðurhali, bláir í deilingu, gráir þegar þeir eru stöðvaðir, fjólubláir þegar þeim er lokið – með samsvarandi tákni framan við nafnið. Litunum má breyta í „Kjörstillingar“ og slökkva á litun textans.
 - Nýtt: valkostur til að bæta .!nT við nöfn skráa sem eru enn í niðurhali, þar til þær eru fullgerðar.

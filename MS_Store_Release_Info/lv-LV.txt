@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Latviešu (Latvija) - Partner Center: Latvian (Latvia) (lv-LV)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent ir Viktora Elofsona PicoTorrent pārnesums uz Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.4.9
+Versija 0.4.10
 
 - Jaunums: torrenti tiek iekrāsoti pēc stāvokļa - zaļi lejupielādes laikā, zili izplatīšanas laikā, pelēki, kad apturēti, violeti, kad pabeigti - ar atbilstošu simbolu pirms nosaukuma. Krāsas var mainīt sadaļā „Konfigurācija“, un teksta iekrāsošanu var izslēgt.
 - Jaunums: iespēja pievienot .!nT to failu nosaukumiem, kas vēl tiek lejupielādēti, līdz tie ir pabeigti.

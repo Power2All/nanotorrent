@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Cymraeg (Y Deyrnas Unedig) - Partner Center: Welsh (United Kingdom) (cy-GB)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Trosiad Rust o PicoTorrent gan Viktor Elofsson yw NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Fersiwn 0.4.9
+Fersiwn 0.4.10
 
 - Newydd: mae torrentau’n cael eu lliwio yn ôl eu cyflwr – gwyrdd wrth lawrlwytho, glas wrth hadu, llwyd pan fyddan nhw wedi’u stopio, porffor pan fyddan nhw wedi gorffen – gyda symbol cyfatebol o flaen yr enw. Gellir newid y lliwiau yn “Dewisiadau”, a diffodd lliwio’r testun.
 - Newydd: opsiwn i ychwanegu .!nT at enwau ffeiliau sy’n dal i lawrlwytho, nes eu bod yn gyflawn.

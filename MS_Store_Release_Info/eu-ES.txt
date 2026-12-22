@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.9 bertsioa
+0.4.10 bertsioa
 
 - Berria: torrentak egoeraren arabera koloreztatzen dira (berdea deskargatzen ari direnean, urdina partekatzen ari direnean, grisa geldituta daudenean, morea amaituta daudenean), eta izenaren aurrean bat datorren ikur bat dute. Koloreak «Hobespenak» atalean alda daitezke, eta testuaren koloreztatzea desaktiba daiteke.
 - Berria: oraindik deskargatzen ari diren fitxategien izenei .!nT gehitzeko aukera, osatu arte.

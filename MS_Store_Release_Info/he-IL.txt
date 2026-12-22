@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: עברית (ישראל) - Partner Center: Hebrew (Israel) (he-IL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Store listings > he-IL. The character limits shown are Microsoft's.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-גרסה 0.4.9
+גרסה 0.4.10
 
 - חדש: טורנטים נצבעים לפי מצבם – ירוק בזמן הורדה, כחול בזמן שיתוף, אפור כשהם עצורים, סגול כשהם הסתיימו – עם סמל תואם לפני השם. אפשר לשנות את הצבעים ב„העדפות”, ולכבות את צביעת הטקסט.
 - חדש: אפשרות להוסיף ‎.!nT לשמות של קבצים שעדיין בהורדה, עד שההורדה שלהם מסתיימת.

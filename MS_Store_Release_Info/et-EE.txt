@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.4.9
+Versioon 0.4.10
 
 - Uus: torrentid värvitakse oleku järgi – roheline allalaadimise ajal, sinine jagamise ajal, hall peatatuna, lilla valmimisel – ja nime ees on sobiv sümbol. Värve saab muuta jaotises „Eelistused“ ning teksti värvimise saab välja lülitada.
 - Uus: valik lisada .!nT veel allalaaditavate failide nimedele, kuni need on valmis.

@@ -107,10 +107,15 @@ export component TipBox inherits Rectangle {
 // 2 checking, 3 and 4 downloading, 5 stopped, 6 seeding, 7 finished), as
 // qBittorrent's "Use different text colours for torrent states" (issue #44).
 // The built-in colours differ per theme; Preferences can set one of its own
-// per state, which Rust puts in `custom` and `overridden`.
+// per state, which Rust puts in `custom` and `overridden`. Ids 8 and 9 are not
+// states: the progress bars and a selected row's background (issue #50).
 export global States {
     in property <[color]> custom;
     in property <[bool]> overridden;
+    /// Preferences > "Outline the text on a selected row" and "Shadow under
+    /// the text on a selected row".
+    in property <bool> outline;
+    in property <bool> shadow;
     pure function pick(dark: color, light: color) -> color {
         Palette.color-scheme == ColorScheme.dark ? dark : light
     }
@@ -121,10 +126,59 @@ export global States {
         if (state == 5) { return pick(#8b949e, #656d76); }
         if (state == 6) { return pick(#4493f8, #0969da); }
         if (state == 7) { return pick(#a371f7, #8250df); }
+        // The blue the bars have always been, on both themes: it carries the
+        // percentage in either theme's text colour.
+        if (state == 8) { return #2f6fb5; }
+        if (state == 9) { return Palette.selection-background; }
         return Palette.foreground;
     }
     public pure function ink(state: int) -> color {
         return root.overridden[state] ? root.custom[state] : root.default-ink(state);
+    }
+    public pure function progress() -> color { return root.ink(8); }
+    public pure function selection() -> color { return root.ink(9); }
+    /// Whether a selected row keeps its state colours: only with an outline or
+    /// a shadow to hold them apart from the selection.
+    public pure function lifted() -> bool { return root.outline || root.shadow; }
+}
+
+// A line of row text, outlined and/or shadowed when asked, so it stays legible
+// on a selection of any colour. Text has no shadow of its own: the shadow is a
+// dark copy one pixel down and right, which every renderer can draw. The
+// outline is Text's stroke, which the software renderer may leave out - the
+// text is still there, just without it.
+export component RowText inherits Rectangle {
+    in property <string> text;
+    in property <brush> ink: Palette.foreground;
+    in property <length> font-size: 12px;
+    in property <TextHorizontalAlignment> align: left;
+    in property <bool> outline;
+    in property <bool> shadow;
+    if root.shadow: Text {
+        x: 1px;
+        y: 1px;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: #000000a0;
+        font-size: root.font-size;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        x: 0;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: root.ink;
+        font-size: root.font-size;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        overflow: elide;
+        stroke: root.outline ? Palette.background : transparent;
+        stroke-width: root.outline ? 1px : 0px;
+        stroke-style: outside;
     }
 }
 

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Filipino (Pilipinas) - Partner Center: Filipino (Philippines) (fil-PH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Bersyon 0.4.9
+Bersyon 0.4.10
 
 - Bago: may kulay na ang mga torrent ayon sa kanilang estado – berde habang nagda-download, asul habang nagse-seed, abo kapag nakahinto, lila kapag tapos na – na may katugmang simbolo sa unahan ng pangalan. Mapapalitan ang mga kulay sa “Mga kagustuhan”, at maaaring patayin ang pagkukulay ng teksto.
 - Bago: isang opsyon para idagdag ang .!nT sa pangalan ng mga file na nagda-download pa, hanggang makumpleto ang mga ito.

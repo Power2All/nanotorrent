@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Tiếng Việt (Việt Nam) - Partner Center: Vietnamese (Vietnam) (vi-VN)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Phiên bản 0.4.9
+Phiên bản 0.4.10
 
 - Mới: torrent được tô màu theo trạng thái – xanh lá khi đang tải xuống, xanh dương khi đang seed, xám khi đã dừng, tím khi đã hoàn tất – kèm biểu tượng tương ứng trước tên. Có thể đổi màu trong “Cài đặt” và tắt tô màu chữ.
 - Mới: tùy chọn thêm .!nT vào tên các tệp đang tải xuống, cho đến khi tải xong.

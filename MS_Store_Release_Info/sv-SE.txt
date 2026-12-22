@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.9
+Version 0.4.10
 
 - Nytt: torrenter färgas efter status – grönt vid nedladdning, blått vid seedning, grått när de är stoppade, lila när de är klara – med en matchande symbol framför namnet. Färgerna kan ändras i ”Inställningar” och textfärgningen kan stängas av.
 - Nytt: ett alternativ för att lägga till .!nT i namnen på filer som fortfarande laddas ned, tills de är klara.

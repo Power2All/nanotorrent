@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Italiano (Italia) - Partner Center: Italian (Italy) (it-IT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent è un port in Rust di PicoTorrent, di Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versione 0.4.9
+Versione 0.4.10
 
 - Novità: i torrent sono colorati in base allo stato – verde durante il download, blu durante il seeding, grigio quando sono fermi, viola quando sono completati – con un simbolo corrispondente davanti al nome. I colori si possono cambiare in «Impostazioni» e la colorazione del testo si può disattivare.
 - Novità: un’opzione per aggiungere .!nT al nome dei file ancora in download, finché non sono completi.

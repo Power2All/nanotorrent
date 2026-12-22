@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Hausa (Najeriya) - Partner Center: Hausa (Nigeria) (ha-Latn-NG)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,7 +28,7 @@ NanoTorrent shi ne sigar Rust na PicoTorrent na Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sigar 0.4.9
+Sigar 0.4.10
 
 - Sabo: ana yi wa torrent launi bisa yanayinsu – kore yayin saukewa, shuɗi yayin rabawa, toka idan an tsayar, shunayya idan an gama – tare da alamar da ta dace a gaban sunan. Ana iya canza launukan a “Zaɓuɓɓuka”, kuma ana iya kashe launin rubutu.
 - Sabo: zaɓi don ƙara .!nT a sunayen fayilolin da ake kan saukewa, har sai sun kammala.
