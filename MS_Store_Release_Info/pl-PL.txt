@@ -30,13 +30,13 @@ NanoTorrent to port PicoTorrenta autorstwa Viktora Elofssona na język Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Wersja 0.4.10
 
-- Nowość: torrenty są kolorowane według stanu - zielone podczas pobierania, niebieskie podczas seedowania, szare po zatrzymaniu, fioletowe po ukończeniu - z pasującym symbolem przed nazwą. Kolory można zmienić w Preferencjach, a kolorowanie tekstu wyłączyć.
-- Nowość: opcja dodawania .!nT do nazw plików, które są jeszcze pobierane, aż do ich ukończenia.
-- Nowość: priorytet każdego pliku można ustawić w oknie Dodaj torrent(y), zanim torrent zostanie dodany.
-- Nowość: kolumny Pobrano i Wysłano na liście torrentów, a kolumny można przenosić, przeciągając nagłówek lub z jego menu kontekstowego.
-- Poprawki: prędkości na pasku tytułu zgadzają się teraz z prędkościami samych torrentów, a nazwa zaznaczonego torrenta nie zmienia już koloru. Okna dialogowe otwierają się teraz w całości na ekranie, także przy dużym skalowaniu, zamiast częściowo pod paskiem zadań lub poza krawędzią ekranu.
-- Ulepszono: lepsza współpraca z innymi klientami BitTorrent - linki magnet tylko dla v2 są teraz pobierane, a klienty oparte na libtorrent mogą do końca pobrać torrenty v2 z NanoTorrent.
-- Zaktualizowano: silnik pobierania i wszystkie pozostałe składniki.
+Pilna poprawka i aktualizacja silnika pobierania.
+
+- Poprawki: torrent wyłącznie BitTorrent v2 mógł po ponownym uruchomieniu, ponownym sprawdzeniu lub przeniesieniu wrócić jako inny torrent, z 0%. Torrenty, którym już się to przytrafiło, trzeba dodać ponownie. Torrenty hybrydowe pozostają teraz także w swoim roju v2.
+- Poprawki: klienty oparte na libtorrent mogą teraz pobierać z NanoTorrent skróty fragmentów torrenta v2, a linki magnet tylko dla v2 można teraz rozwiązać z klientów opartych na libtorrent. Torrent dodany z linku magnet v2 zachowuje swoje skróty, więc po ponownym uruchomieniu nadal jest seedowany.
+- Nowość: pliki .torrent można upuszczać na okno.
+- Nowość: kolory pasków postępu i zaznaczonego wiersza oraz obrys lub cień tekstu w zaznaczonym wierszu, dzięki czemu kolory stanu pozostają czytelne.
+- Zaktualizowano: silnik pobierania i inne składniki.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

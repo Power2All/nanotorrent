@@ -30,13 +30,13 @@ NanoTorrent është një port në Rust i PicoTorrent nga Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versioni 0.4.10
 
-- E re: torrentet ngjyrosen sipas gjendjes – jeshile gjatë shkarkimit, blu gjatë shpërndarjes, gri kur janë ndalur, vjollcë kur kanë përfunduar – me një simbol përkatës para emrit. Ngjyrat mund të ndryshohen te «Parapëlqime», dhe ngjyrosja e tekstit mund të çaktivizohet.
-- E re: një opsion për t'u shtuar .!nT emrave të skedarëve që ende po shkarkohen, derisa të përfundojnë.
-- E re: përparësia e çdo skedari mund të caktohet te dritarja «Shto torrente», para se të shtohet torrenti.
-- E re: kolonat «Shkarkuar» dhe «Dërguar» në listën e torrenteve, dhe kolonat mund të zhvendosen duke tërhequr kokën e kolonës ose nga menyja e saj e klikimit të djathtë.
-- Rregullime: shpejtësitë në shiritin e titullit tani përputhen me ato të vetë torrenteve, dhe emri i një torrenti të përzgjedhur nuk ndryshon më ngjyrë. Dritaret e dialogut tani hapen plotësisht në ekran, edhe me shkallëzim të madh të ekranit, në vend që të dalin pjesërisht nën shiritin e detyrave ose përtej skajit të ekranit.
-- Përmirësuar: punon më mirë me klientët e tjerë BitTorrent – lidhjet magnet vetëm për v2 shkarkohen, dhe klientët e bazuar në libtorrent mund të përfundojnë shkarkimin e torrenteve v2 nga NanoTorrent.
-- Përditësuar: motori i shkarkimit dhe çdo komponent tjetër.
+Një rregullim i shpejtë dhe përditësim i motorit të shkarkimit.
+
+- Rregulluar: një torrent vetëm për BitTorrent v2 mund të rikthehej pas një rinisjeje, rikontrolli ose zhvendosjeje si një torrent tjetër, në 0%. Torrentet të cilave u ka ndodhur tashmë kjo duhet të shtohen sërish. Torrentet hibride tani qëndrojnë gjithashtu në tufën e tyre v2.
+- Rregulluar: klientët e bazuar në libtorrent tani mund të marrin nga NanoTorrent vlerat hash të pjesëve të një torrenti v2, dhe lidhjet magnet vetëm për v2 tani mund të zgjidhen nga klientët e bazuar në libtorrent. Një torrent i shtuar nga një lidhje magnet v2 i ruan vlerat e veta hash, prandaj vazhdon shpërndarjen pas një rinisjeje.
+- E re: skedarët .torrent mund të lëshohen mbi dritare.
+- E re: ngjyra për shiritat e progresit dhe rreshtin e përzgjedhur, si dhe një kontur ose hije për tekstin në rreshtin e përzgjedhur, që ngjyrat e gjendjes të mbeten të lexueshme.
+- Përditësuar: motori i shkarkimit dhe komponentë të tjerë.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -30,13 +30,13 @@ NanoTorrent ni toleo la Rust la PicoTorrent ya Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Toleo 0.4.10
 
-- Mpya: torrent hupakwa rangi kulingana na hali yake – kijani inapopakua, buluu inaposambaza, kijivu inaposimamishwa, zambarau inapokamilika – pamoja na alama inayolingana mbele ya jina. Rangi zinaweza kubadilishwa katika “Mapendeleo”, na upakaji rangi wa maandishi unaweza kuzimwa.
-- Mpya: chaguo la kuongeza .!nT kwenye majina ya faili ambazo bado zinapakuliwa, hadi zitakapokamilika.
-- Mpya: kipaumbele cha kila faili kinaweza kuwekwa katika kidirisha cha “Ongeza torrent”, kabla torrent haijaongezwa.
-- Mpya: safu wima za “Imepakuliwa” na “Imepakiwa” kwenye orodha ya torrent, na safu wima zinaweza kuhamishwa kwa kuburuta kichwa chake au kupitia menyu yake ya kubofya kulia.
-- Marekebisho: kasi kwenye upau wa kichwa sasa zinalingana na zile za torrent zenyewe, na jina la torrent iliyochaguliwa halibadilishi rangi tena. Visanduku vya mazungumzo sasa vinafunguka kikamilifu kwenye skrini, hata kwenye vipimo vikubwa vya onyesho, badala ya kwa sehemu chini ya upau wa kazi au nje ya ukingo wa skrini.
-- Imeboreshwa: inafanya kazi vizuri zaidi na programu nyingine za BitTorrent – viungo vya magnet vya v2 pekee vinapakuliwa, na programu zinazotegemea libtorrent zinaweza kukamilisha kupakua torrent za v2 kutoka NanoTorrent.
-- Imesasishwa: injini ya kupakua na kila kipengele kingine.
+Marekebisho ya haraka na sasisho la injini ya kupakua.
+
+- Imerekebishwa: torrent ya BitTorrent v2 pekee ingeweza kurudi kama torrent tofauti, ikiwa 0%, baada ya kuwasha upya, kukagua upya au kuhamishwa. Torrent ambazo tayari zimekumbwa na hili zinahitaji kuongezwa tena. Torrent mseto sasa pia hubaki katika kundi lao la v2.
+- Imerekebishwa: programu zinazotegemea libtorrent sasa zinaweza kupata heshi za vipande vya torrent ya v2 kutoka NanoTorrent, na viungo vya magnet vya v2 pekee sasa vinaweza kutatuliwa kutoka kwa programu zinazotegemea libtorrent. Torrent iliyoongezwa kwa kiungo cha magnet cha v2 huhifadhi heshi zake, hivyo huendelea kusambaza baada ya kuwasha upya.
+- Mpya: faili za .torrent zinaweza kuburutwa na kudondoshwa kwenye dirisha.
+- Mpya: rangi za pau za maendeleo na safu mlalo iliyochaguliwa, pamoja na mstari wa ukingo au kivuli kwa maandishi ya safu mlalo iliyochaguliwa, ili rangi za hali ziendelee kusomeka.
+- Imesasishwa: injini ya kupakua na vipengele vingine.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

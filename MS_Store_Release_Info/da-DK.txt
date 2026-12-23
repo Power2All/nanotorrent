@@ -30,13 +30,13 @@ NanoTorrent er en Rust-portering af PicoTorrent af Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Version 0.4.10
 
-- Nyt: torrents farves efter deres tilstand – grøn under download, blå under seeding, grå når de er stoppet, lilla når de er færdige – med et tilsvarende symbol foran navnet. Farverne kan ændres under »Indstillinger«, og farvningen af teksten kan slås fra.
-- Nyt: en indstilling, der tilføjer .!nT til navnene på filer, der stadig downloades, indtil de er færdige.
-- Nyt: hver fils prioritet kan indstilles i dialogen »Tilføj torrent(s)«, før torrenten tilføjes.
-- Nyt: kolonnerne »Downloadet« og »Uploadet« i torrentlisten, og kolonner kan flyttes ved at trække i en overskrift eller fra dens højrekliksmenu.
-- Rettelser: hastighederne i titellinjen svarer nu til torrenternes egne, og navnet på en markeret torrent skifter ikke længere farve. Dialogbokse åbner nu helt på skærmen, også ved stor skærmskalering, i stedet for delvis under proceslinjen eller ud over skærmkanten.
-- Forbedret: fungerer bedre sammen med andre BitTorrent-klienter – rene v2-magnetlinks downloades nu, og libtorrent-baserede klienter kan downloade v2-torrents fra NanoTorrent færdigt.
-- Opdateret: downloadmotoren og alle andre komponenter.
+En hurtig rettelse og en opdatering af downloadmotoren.
+
+- Rettet: en ren BitTorrent v2-torrent kunne efter en genstart, en ny kontrol eller en flytning komme tilbage som en anden torrent, på 0%. Torrents, som det allerede er sket for, skal tilføjes igen. Hybride torrents bliver nu også i deres v2-sværm.
+- Rettet: libtorrent-baserede klienter kan nu hente en v2-torrents hashværdier for stykkerne fra NanoTorrent, og rene v2-magnetlinks kan nu slås op via sådanne klienter. En torrent, der er tilføjet via et v2-magnetlink, beholder sine hashværdier og seeder derfor efter en genstart.
+- Nyt: .torrent-filer kan trækkes og slippes på vinduet.
+- Nyt: farver til statuslinjerne og den markerede række samt en kontur eller skygge til teksten på en markeret række, så tilstandsfarverne forbliver læsbare.
+- Opdateret: downloadmotoren og andre komponenter.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -30,13 +30,13 @@ NanoTorrent è un port in Rust di PicoTorrent, di Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versione 0.4.10
 
-- Novità: i torrent sono colorati in base allo stato – verde durante il download, blu durante il seeding, grigio quando sono fermi, viola quando sono completati – con un simbolo corrispondente davanti al nome. I colori si possono cambiare in «Impostazioni» e la colorazione del testo si può disattivare.
-- Novità: un’opzione per aggiungere .!nT al nome dei file ancora in download, finché non sono completi.
-- Novità: la priorità di ogni file si può impostare nella finestra «Aggiungi torrent», prima che il torrent venga aggiunto.
-- Novità: colonne «Scaricato» e «Inviato» nell’elenco dei torrent, e le colonne si possono spostare trascinandone l’intestazione o dal suo menu del tasto destro.
-- Correzioni: le velocità nella barra del titolo ora corrispondono a quelle dei torrent stessi, e il nome di un torrent selezionato non cambia più colore. Le finestre di dialogo ora si aprono interamente sullo schermo, anche con un ridimensionamento elevato, invece di finire in parte sotto la barra delle applicazioni o oltre il bordo dello schermo.
-- Migliorato: funziona meglio con gli altri client BitTorrent – i link magnet solo v2 vengono scaricati, e i client basati su libtorrent possono completare il download di torrent v2 da NanoTorrent.
-- Aggiornato: il motore di download e tutti gli altri componenti.
+Una correzione urgente e un aggiornamento del motore di download.
+
+- Correzione: un torrent solo BitTorrent v2 poteva tornare come un torrent diverso, allo 0%, dopo un riavvio, un ricontrollo o uno spostamento. I torrent a cui è già successo vanno aggiunti di nuovo. Ora anche i torrent ibridi restano nel loro swarm v2.
+- Correzione: i client basati su libtorrent ora possono ottenere da NanoTorrent gli hash dei pezzi di un torrent v2, e i link magnet solo v2 si risolvono tramite questi client. Un torrent aggiunto con un link magnet v2 conserva i suoi hash, quindi continua il seeding dopo un riavvio.
+- Novità: i file .torrent si possono trascinare sulla finestra.
+- Novità: colori per le barre di avanzamento e per la riga selezionata, e un contorno o un’ombra per il testo di una riga selezionata, così i colori di stato restano leggibili.
+- Aggiornato: il motore di download e altri componenti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

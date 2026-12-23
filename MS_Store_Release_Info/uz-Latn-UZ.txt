@@ -30,13 +30,13 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versiya 0.4.10
 
-- Yangi: torrentlar holatiga qarab ranglanadi – yuklab olinayotganda yashil, tarqatilayotganda koʻk, toʻxtatilganda kulrang, tugaganda binafsha – nom oldida esa mos belgi turadi. Ranglarni “Afzalliklar”da oʻzgartirish, matnni ranglashni esa oʻchirib qoʻyish mumkin.
-- Yangi: hali yuklab olinayotgan fayllar nomiga ular tugaguncha .!nT qoʻshish parametri.
-- Yangi: har bir faylning ustuvorligini torrent qoʻshilishidan oldin “Torrent qoʻshish” oynasida belgilash mumkin.
-- Yangi: torrentlar roʻyxatida “Yuklab olingan” va “Yuklangan” ustunlari; ustunlarni sarlavhasini sudrab yoki uning oʻng tugma menyusidan koʻchirish mumkin.
-- Tuzatishlar: sarlavha panelidagi tezliklar endi torrentlarning oʻz tezliklariga mos keladi, tanlangan torrent nomi esa endi rangini oʻzgartirmaydi. Dialog oynalari endi katta ekran masshtabida ham qisman vazifalar paneli ostida yoki ekran chetidan tashqarida emas, balki toʻliq ekranda ochiladi.
-- Yaxshilandi: boshqa BitTorrent mijozlari bilan yaxshiroq ishlaydi – faqat v2 uchun magnit havolalar yuklab olinadi, libtorrent asosidagi mijozlar esa NanoTorrent dasturidan v2 torrentlarni yuklab olishni yakunlay oladi.
-- Yangilandi: yuklab olish dvigateli va boshqa barcha komponentlar.
+Shoshilinch tuzatish va yuklab olish dvigateli yangilanishi.
+
+- Tuzatildi: faqat BitTorrent v2 uchun torrent qayta ishga tushirish, qayta tekshirish yoki koʻchirishdan soʻng 0% holatida boshqa torrent sifatida qaytishi mumkin edi. Bu allaqachon roʻy bergan torrentlarni qaytadan qoʻshish kerak. Gibrid torrentlar ham endi oʻz v2 toʻdasida qoladi.
+- Tuzatildi: libtorrent asosidagi mijozlar endi NanoTorrent dasturidan v2 torrent boʻlaklarining xeshlarini olishi mumkin, faqat v2 uchun magnit havolalarni esa endi libtorrent asosidagi mijozlardan aniqlash mumkin. v2 magnit havolasi orqali qoʻshilgan torrent oʻz xeshlarini saqlab qoladi, shuning uchun qayta ishga tushirilgandan keyin ham tarqatishda davom etadi.
+- Yangi: .torrent fayllarini oynaga sudrab tashlash mumkin.
+- Yangi: jarayon chiziqlari va tanlangan qator uchun ranglar, shuningdek tanlangan qatordagi matn uchun kontur yoki soya, shunda holat ranglari oʻqiladigan boʻlib qoladi.
+- Yangilandi: yuklab olish dvigateli va boshqa komponentlar.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

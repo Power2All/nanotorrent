@@ -30,13 +30,13 @@ NanoTorrent is a Rust port of PicoTorrent by Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Version 0.4.10
 
-- New: torrents are colored by their state - green while downloading, blue while seeding, gray when stopped, purple when finished - with a matching symbol in front of the name. The colors can be changed in Preferences, and the text coloring switched off.
-- New: an option to add .!nT to the names of files that are still downloading, until they are complete.
-- New: each file's priority can be set in the Add torrent(s) dialog, before the torrent is added.
-- New: Downloaded and Uploaded columns in the torrent list, and columns can be moved by dragging a header or from its right-click menu.
-- Fixes: the speeds in the title bar now match the torrents' own, and a selected torrent's name no longer changes color. Dialogs now open fully on the screen, also at large display scales, instead of partly under the taskbar or off its edge.
-- Improved: works better with other BitTorrent clients - v2-only magnet links download, and libtorrent-based clients can finish downloading v2 torrents from NanoTorrent.
-- Updated: the download engine and every other component.
+A hotfix and download engine update.
+
+- Fixed: a BitTorrent v2-only torrent could come back from a restart, a recheck or a move as a different torrent, at 0%. Torrents this already happened to need to be added again. Hybrid torrents now stay in their v2 swarm too.
+- Fixed: libtorrent-based clients can now get a v2 torrent's piece hashes from NanoTorrent, and v2-only magnet links can now be resolved from libtorrent-based clients. A torrent added by a v2 magnet link keeps its hashes, so it seeds after a restart.
+- New: .torrent files can be dropped on the window.
+- New: colors for the progress bars and the selected row, and an outline or shadow for the text on a selected row, so the state colors stay readable.
+- Updated: the download engine and other components.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

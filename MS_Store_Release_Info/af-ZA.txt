@@ -30,13 +30,13 @@ NanoTorrent is 'n Rust-oordrag van PicoTorrent deur Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Weergawe 0.4.10
 
-- Nuut: torrents kry 'n kleur volgens hul toestand – groen terwyl dit aflaai, blou terwyl dit saai, grys wanneer dit gestop is, pers wanneer dit klaar is – met 'n bypassende simbool voor die naam. Die kleure kan in “Voorkeure” verander word, en die inkleur van die teks kan afgeskakel word.
-- Nuut: 'n opsie om .!nT by die name van lêers te voeg wat nog besig is om af te laai, totdat hulle volledig is.
-- Nuut: elke lêer se prioriteit kan in die venster “Voeg torrent(s) by” gestel word voordat die torrent bygevoeg word.
-- Nuut: die kolomme “Afgelaai” en “Opgelaai” in die torrentlys, en kolomme kan geskuif word deur 'n opskrif te sleep of via sy regskliekkieslys.
-- Regstellings: die spoed in die titelbalk stem nou ooreen met dié van die torrents self, en 'n gekose torrent se naam verander nie meer van kleur nie. Dialoogvensters maak nou heeltemal op die skerm oop, ook by groot skermskale, in plaas van deels onder die taakbalk of oor die rand van die skerm.
-- Verbeter: werk beter saam met ander BitTorrent-kliënte – magneetskakels wat net v2 is, laai nou af, en kliënte gebaseer op libtorrent kan v2-torrents van NanoTorrent klaar aflaai.
-- Bygewerk: die aflaai-enjin en elke ander komponent.
+'n Dringende regstelling en 'n bywerking van die aflaai-enjin.
+
+- Reggestel: 'n torrent wat net BitTorrent v2 is, kon ná 'n herbegin, 'n hertoets of 'n skuif as 'n ander torrent terugkom, op 0%. Torrents waarmee dit reeds gebeur het, moet weer bygevoeg word. Hibriede torrents bly nou ook in hul v2-swerm.
+- Reggestel: kliënte gebaseer op libtorrent kan nou 'n v2-torrent se stukkontrolewaardes van NanoTorrent kry, en magneetskakels wat net v2 is, kan nou ook vanaf sulke kliënte opgelos word. 'n Torrent wat via 'n v2-magneetskakel bygevoeg is, behou sy kontrolewaardes en saai dus ná 'n herbegin.
+- Nuut: .torrent-lêers kan na die venster gesleep en daar gelos word.
+- Nuut: kleure vir die vorderingsbalke en die gekose ry, en 'n omlyning of skaduwee vir die teks op 'n gekose ry, sodat die toestandkleure leesbaar bly.
+- Bygewerk: die aflaai-enjin en ander komponente.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

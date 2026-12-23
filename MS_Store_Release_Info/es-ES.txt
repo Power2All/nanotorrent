@@ -30,13 +30,13 @@ NanoTorrent es una adaptación a Rust de PicoTorrent, de Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versión 0.4.10
 
-- Novedad: los torrents se colorean según su estado (verde mientras se descargan, azul mientras se siembran, gris cuando están detenidos, morado cuando han terminado) con un símbolo a juego delante del nombre. Los colores se pueden cambiar en «Preferencias», y el coloreado del texto se puede desactivar.
-- Novedad: una opción para añadir .!nT al nombre de los archivos que aún se están descargando, hasta que se completen.
-- Novedad: la prioridad de cada archivo se puede establecer en el diálogo «Añadir torrent(s)», antes de añadir el torrent.
-- Novedad: columnas «Descargado» y «Subido» en la lista de torrents, y las columnas se pueden mover arrastrando un encabezado o desde su menú del botón derecho.
-- Correcciones: las velocidades de la barra de título ahora coinciden con las de los propios torrents, y el nombre de un torrent seleccionado ya no cambia de color. Los cuadros de diálogo ahora se abren por completo en la pantalla, también con escalas de pantalla grandes, en lugar de quedar en parte bajo la barra de tareas o fuera del borde.
-- Mejora: funciona mejor con otros clientes BitTorrent: los enlaces magnéticos solo v2 ya se descargan, y los clientes basados en libtorrent pueden terminar de descargar torrents v2 desde NanoTorrent.
-- Actualizado: el motor de descarga y todos los demás componentes.
+Una corrección urgente y una actualización del motor de descarga.
+
+- Corregido: un torrent solo BitTorrent v2 podía volver tras un reinicio, una nueva comprobación o un traslado como un torrent distinto, al 0%. Los torrents a los que ya les ha ocurrido deben añadirse de nuevo. Los torrents híbridos ahora también permanecen en su enjambre v2.
+- Corregido: los clientes basados en libtorrent ahora pueden obtener de NanoTorrent las sumas de verificación de las piezas de un torrent v2, y los enlaces magnéticos solo v2 ya se pueden resolver a partir de esos clientes. Un torrent añadido mediante un enlace magnético v2 conserva sus sumas de verificación, por lo que sigue sembrando tras un reinicio.
+- Novedad: se pueden arrastrar y soltar archivos .torrent sobre la ventana.
+- Novedad: colores para las barras de progreso y la fila seleccionada, y un contorno o una sombra para el texto de una fila seleccionada, para que los colores de estado sigan siendo legibles.
+- Actualizado: el motor de descarga y otros componentes.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

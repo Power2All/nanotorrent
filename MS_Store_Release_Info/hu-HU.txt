@@ -30,13 +30,13 @@ A NanoTorrent Viktor Elofsson PicoTorrentjének Rust nyelvű átirata.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 0.4.10-es verzió
 
-- Újdonság: a torrentek állapotuk szerint színezve jelennek meg – letöltés közben zöld, seedelés közben kék, leállítva szürke, befejezve lila –, a név előtt megfelelő szimbólummal. A színek a Beállításokban módosíthatók, a szöveg színezése pedig kikapcsolható.
-- Újdonság: beállítás, amellyel a még letöltés alatt álló fájlok neve .!nT végződést kap, amíg el nem készülnek.
-- Újdonság: a Hozzáadás ablakban minden fájl prioritása beállítható, még a torrent hozzáadása előtt.
-- Újdonság: Letöltve és Feltöltve oszlop a torrentlistában, és az oszlopok áthelyezhetők a fejléc húzásával vagy a jobb gombos menüjéből.
-- Javítások: a címsorban látható sebességek mostantól egyeznek a torrentek saját sebességével, és a kijelölt torrent neve már nem vált színt. A párbeszédablakok mostantól nagy kijelzőméretezésnél is teljesen a képernyőn nyílnak meg, nem részben a tálca alatt vagy a képernyő szélén túl.
-- Továbbfejlesztve: jobban együttműködik más BitTorrent kliensekkel – a csak v2-es mágnes linkek letöltődnek, a libtorrent alapú kliensek pedig be tudják fejezni a v2 torrentek letöltését a NanoTorrentből.
-- Frissítve: a letöltőmotor és minden más összetevő.
+Gyorsjavítás és a letöltőmotor frissítése.
+
+- Javítva: egy csak BitTorrent v2-es torrent újraindítás, újraellenőrzés vagy áthelyezés után más torrentként, 0%-on térhetett vissza. Azokat a torrenteket, amelyekkel ez már megtörtént, újra hozzá kell adni. A hibrid torrentek mostantól a v2-es rajukban is megmaradnak.
+- Javítva: a libtorrent alapú kliensek mostantól lekérhetik a NanoTorrentből egy v2 torrent darabjainak hash-eit, a csak v2-es mágnes linkek pedig ezeken a klienseken keresztül feloldhatók. A v2-es mágnes linkkel hozzáadott torrent megtartja a hash-eit, így újraindítás után is seedel.
+- Újdonság: a .torrent fájlok ráhúzhatók az ablakra.
+- Újdonság: színek a folyamatjelző sávokhoz és a kijelölt sorhoz, valamint körvonal vagy árnyék a kijelölt sor szövegéhez, hogy az állapotszínek olvashatók maradjanak.
+- Frissítve: a letöltőmotor és más összetevők.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

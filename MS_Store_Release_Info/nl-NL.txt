@@ -30,13 +30,13 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versie 0.4.10
 
-- Nieuw: torrents krijgen een kleur naar hun status - groen tijdens downloaden, blauw tijdens seeden, grijs als ze gestopt zijn, paars als ze klaar zijn - met een bijpassend symbool voor de naam. De kleuren zijn aan te passen in Voorkeuren, en het kleuren van de tekst kan uit.
-- Nieuw: een optie om .!nT toe te voegen aan de namen van bestanden die nog worden gedownload, tot ze compleet zijn.
-- Nieuw: de prioriteit van elk bestand is in te stellen in het venster Torrent(s) toevoegen, voordat de torrent wordt toegevoegd.
-- Nieuw: de kolommen Gedownload en Geüpload in de torrentlijst, en kolommen zijn te verplaatsen door een kolomkop te slepen of via het rechtermuisknopmenu daarvan.
-- Opgelost: de snelheden in de titelbalk komen nu overeen met die van de torrents zelf, en de naam van een geselecteerde torrent verandert niet meer van kleur. Dialoogvensters openen nu volledig op het scherm, ook bij een grote weergaveschaal, in plaats van deels onder de taakbalk of over de schermrand.
-- Verbeterd: werkt beter samen met andere BitTorrent-clients - magnetlinks voor alleen v2 downloaden nu, en clients op basis van libtorrent kunnen v2-torrents van NanoTorrent volledig downloaden.
-- Bijgewerkt: de downloadengine en alle andere onderdelen.
+Een snelle reparatie en een update van de downloadengine.
+
+- Opgelost: een torrent die alleen BitTorrent v2 is, kon na een herstart, een hercontrole of een verplaatsing terugkomen als een andere torrent, op 0%. Torrents waarbij dit al is gebeurd, moeten opnieuw worden toegevoegd. Hybride torrents blijven nu ook in hun v2-zwerm.
+- Opgelost: clients op basis van libtorrent kunnen nu de stukhashes van een v2-torrent van NanoTorrent krijgen, en magnetlinks voor alleen v2 kunnen nu worden opgehaald bij clients op basis van libtorrent. Een torrent die via een v2-magnetlink is toegevoegd, behoudt zijn hashes en blijft dus na een herstart seeden.
+- Nieuw: .torrent-bestanden kunnen op het venster worden neergezet.
+- Nieuw: kleuren voor de voortgangsbalken en de geselecteerde rij, en een omlijning of schaduw voor de tekst op een geselecteerde rij, zodat de statuskleuren leesbaar blijven.
+- Bijgewerkt: de downloadengine en andere onderdelen.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

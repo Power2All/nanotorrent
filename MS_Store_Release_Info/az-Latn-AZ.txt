@@ -30,13 +30,13 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versiya 0.4.10
 
-- Yeni: torrentlər vəziyyətinə görə rənglənir — endirilərkən yaşıl, paylanarkən mavi, dayandırılanda boz, başa çatanda bənövşəyi — adın qarşısında isə uyğun simvol olur. Rəngləri «Nizamlamalar»da dəyişmək, mətnin rənglənməsini isə söndürmək olar.
-- Yeni: hələ endirilməkdə olan faylların adlarına tamamlanana qədər .!nT əlavə etmək üçün seçim.
-- Yeni: hər faylın prioriteti torrent əlavə edilməzdən əvvəl «Torrent əlavə et» pəncərəsində təyin edilə bilər.
-- Yeni: torrent siyahısında «Endirilib» və «Göndərilib» sütunları; sütunların yerini başlığı sürükləyərək və ya onun sağ klik menyusundan dəyişmək olar.
-- Düzəlişlər: başlıq zolağındakı sürətlər indi torrentlərin öz sürətlərinə uyğundur, seçilmiş torrentin adı isə artıq rəngini dəyişmir. Dialoq pəncərələri indi böyük ekran miqyasında da qismən tapşırıq panelinin altında və ya ekranın kənarından kənarda deyil, tamamilə ekranda açılır.
-- Təkmilləşdirildi: digər BitTorrent klientləri ilə daha yaxşı işləyir — yalnız v2 olan magnet keçidləri endirilir, libtorrent əsaslı klientlər isə NanoTorrent-dən v2 torrentlərinin endirilməsini başa çatdıra bilir.
-- Yeniləndi: endirmə mühərriki və bütün digər komponentlər.
+Təcili düzəliş və endirmə mühərrikinin yenilənməsi.
+
+- Düzəldildi: yalnız BitTorrent v2 olan torrent yenidən başladılma, təkrar yoxlama və ya köçürmədən sonra başqa torrent kimi, 0%-də geri qayıda bilirdi. Bunun artıq baş verdiyi torrentlər yenidən əlavə edilməlidir. Hibrid torrentlər də indi öz v2 sürüsündə qalır.
+- Düzəldildi: libtorrent əsaslı klientlər indi v2 torrentinin hissə heşlərini NanoTorrent-dən ala bilir, yalnız v2 olan magnet keçidləri isə artıq bu klientlərdən həll oluna bilir. v2 magnet keçidi ilə əlavə edilmiş torrent heşlərini saxlayır, buna görə də yenidən başladıldıqdan sonra paylamağa davam edir.
+- Yeni: .torrent fayllarını pəncərənin üzərinə sürükləyib buraxmaq olar.
+- Yeni: irəliləyiş zolaqları və seçilmiş sətir üçün rənglər, seçilmiş sətirdəki mətn üçün isə kontur və ya kölgə — vəziyyət rəngləri oxunaqlı qalsın deyə.
+- Yeniləndi: endirmə mühərriki və digər komponentlər.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

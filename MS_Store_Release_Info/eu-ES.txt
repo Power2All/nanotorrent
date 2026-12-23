@@ -30,13 +30,13 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 0.4.10 bertsioa
 
-- Berria: torrentak egoeraren arabera koloreztatzen dira (berdea deskargatzen ari direnean, urdina partekatzen ari direnean, grisa geldituta daudenean, morea amaituta daudenean), eta izenaren aurrean bat datorren ikur bat dute. Koloreak «Hobespenak» atalean alda daitezke, eta testuaren koloreztatzea desaktiba daiteke.
-- Berria: oraindik deskargatzen ari diren fitxategien izenei .!nT gehitzeko aukera, osatu arte.
-- Berria: fitxategi bakoitzaren lehentasuna «Gehitu torrentak» leihoan ezar daiteke, torrenta gehitu aurretik.
-- Berria: «Deskargatuta» eta «Igota» zutabeak torrent-zerrendan, eta zutabeak mugi daitezke goiburua arrastatuz edo haren eskuineko klikaren menutik.
-- Zuzenketak: titulu-barrako abiadurak orain torrenten beraien abiadurekin bat datoz, eta hautatutako torrent baten izenak ez du jada kolorez aldatzen. Elkarrizketa-koadroak orain osorik irekitzen dira pantailan, pantaila-eskala handiekin ere, zati bat ataza-barraren azpian edo ertzetik kanpo geratu beharrean.
-- Hobetuta: hobeto dabil beste BitTorrent bezeroekin: v2 soilik diren magnet estekak deskargatzen dira orain, eta libtorrent-en oinarritutako bezeroek NanoTorrent-etik v2 torrentak deskargatzen amaitu dezakete.
-- Eguneratuta: deskarga-motorra eta gainerako osagai guztiak.
+Premiazko zuzenketa bat eta deskarga-motorraren eguneratze bat.
+
+- Zuzenduta: BitTorrent v2 soilik zen torrent bat, berrabiarazi, berriro egiaztatu edo lekuz aldatu ondoren, beste torrent bat bezala itzul zitekeen, 0%-an. Dagoeneko hori gertatu zaien torrentak berriro gehitu behar dira. Torrent hibridoak ere beren v2 erlauntzan geratzen dira orain.
+- Zuzenduta: libtorrent-en oinarritutako bezeroek orain v2 torrent baten zatien laburpenak lor ditzakete NanoTorrent-etik, eta v2 soilik diren magnet estekak bezero horien bidez ebatz daitezke orain. v2 magnet esteka baten bidez gehitutako torrent batek bere laburpenak gordetzen ditu, eta, beraz, berrabiarazi ondoren ere partekatzen jarraitzen du.
+- Berria: .torrent fitxategiak leihora arrastatu eta jaregin daitezke.
+- Berria: koloreak aurrerapen-barrentzat eta hautatutako errenkadarentzat, eta ingerada edo itzala hautatutako errenkadako testuarentzat, egoera-koloreak irakurgarri egon daitezen.
+- Eguneratuta: deskarga-motorra eta beste osagai batzuk.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

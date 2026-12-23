@@ -30,13 +30,13 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verze 0.4.10
 
-- Novinka: torrenty jsou obarveny podle stavu – zeleně při stahování, modře při seedování, šedě po zastavení, fialově po dokončení – a před názvem mají odpovídající symbol. Barvy lze změnit v „Nastavení“ a obarvení textu vypnout.
-- Novinka: volba přidávat .!nT k názvům souborů, které se ještě stahují, dokud nejsou dokončeny.
-- Novinka: prioritu každého souboru lze nastavit v dialogu „Přidat torrent(y)“ ještě před přidáním torrentu.
-- Novinka: sloupce „Staženo“ a „Odesláno“ v seznamu torrentů; sloupce lze přesouvat přetažením záhlaví nebo z jeho kontextové nabídky.
-- Opravy: rychlosti v záhlaví okna nyní odpovídají rychlostem samotných torrentů a název vybraného torrentu už nemění barvu. Dialogová okna se nyní otevírají celá na obrazovce, i při velkém měřítku zobrazení, místo aby částečně zasahovala pod hlavní panel nebo za okraj obrazovky.
-- Vylepšení: lepší spolupráce s ostatními BitTorrent klienty – magnet odkazy pouze pro v2 se stáhnou a klienti založení na libtorrent mohou dokončit stahování v2 torrentů z NanoTorrentu.
-- Aktualizováno: stahovací jádro a všechny ostatní součásti.
+Rychlá oprava a aktualizace stahovacího jádra.
+
+- Opraveno: torrent pouze pro BitTorrent v2 se mohl po restartu, opětovné kontrole nebo přesunu vrátit jako jiný torrent, na 0%. Torrenty, kterých se to už týká, je třeba přidat znovu. Hybridní torrenty nyní také zůstávají ve svém v2 roji.
+- Opraveno: klienti založení na libtorrent nyní mohou z NanoTorrentu získat hashe částí v2 torrentu a magnet odkazy pouze pro v2 lze nyní vyřešit přes tyto klienty. Torrent přidaný přes v2 magnet odkaz si své hashe ponechá, takže po restartu dál seeduje.
+- Novinka: soubory .torrent lze přetáhnout do okna.
+- Novinka: barvy pro ukazatele průběhu a vybraný řádek a obrys nebo stín textu na vybraném řádku, aby barvy stavů zůstaly čitelné.
+- Aktualizováno: stahovací jádro a další součásti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

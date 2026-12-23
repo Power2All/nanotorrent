@@ -30,13 +30,13 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verzia 0.4.10
 
-- Novinka: torrenty sú zafarbené podľa stavu – zelená pri sťahovaní, modrá pri seedovaní, sivá po zastavení, fialová po dokončení – a pred názvom je zodpovedajúci symbol. Farby sa dajú zmeniť v Nastaveniach a farbenie textu sa dá vypnúť.
-- Novinka: voľba pridávať .!nT k názvom súborov, ktoré sa ešte sťahujú, kým nie sú dokončené.
-- Novinka: prioritu každého súboru možno nastaviť v okne Pridať torrent(y) ešte pred pridaním torrentu.
-- Novinka: stĺpce Stiahnuté a Odoslané v zozname torrentov; stĺpce sa dajú presúvať ťahaním záhlavia alebo z jeho kontextovej ponuky.
-- Opravy: rýchlosti v záhlaví okna sa teraz zhodujú s rýchlosťami samotných torrentov a názov vybraného torrentu už nemení farbu. Dialógové okná sa teraz otvárajú celé na obrazovke, aj pri veľkej mierke zobrazenia, namiesto toho, aby čiastočne zasahovali pod panel úloh alebo za okraj obrazovky.
-- Vylepšené: lepšia spolupráca s inými BitTorrent klientmi – magnet odkazy len pre v2 sa stiahnu a klienti založení na libtorrent môžu dokončiť sťahovanie v2 torrentov z aplikácie NanoTorrent.
-- Aktualizované: sťahovací engine a všetky ostatné súčasti.
+Rýchla oprava a aktualizácia sťahovacieho enginu.
+
+- Opravené: torrent len pre BitTorrent v2 sa mohol po reštarte, opätovnej kontrole alebo presune vrátiť ako iný torrent s 0%. Torrenty, ktorých sa to už týka, treba pridať znova. Hybridné torrenty teraz tiež zostávajú vo svojom v2 roji.
+- Opravené: klienti založení na libtorrent teraz môžu z aplikácie NanoTorrent získať hashe častí v2 torrentu a magnet odkazy len pre v2 sa teraz dajú vyriešiť z klientov založených na libtorrent. Torrent pridaný cez v2 magnet odkaz si zachová svoje hashe, takže po reštarte ďalej seeduje.
+- Novinka: súbory .torrent možno pretiahnuť do okna.
+- Novinka: farby pre indikátory priebehu a vybraný riadok a obrys alebo tieň textu vo vybranom riadku, aby farby stavov zostali čitateľné.
+- Aktualizované: sťahovací engine a ďalšie súčasti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

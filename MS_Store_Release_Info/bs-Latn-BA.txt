@@ -30,13 +30,13 @@ NanoTorrent je Rust port PicoTorrenta autora Viktora Elofssona.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verzija 0.4.10
 
-- Novo: torrenti su obojeni prema stanju – zeleno dok se preuzimaju, plavo dok se dijele, sivo kada su zaustavljeni, ljubičasto kada su završeni – uz odgovarajući simbol ispred imena. Boje se mogu promijeniti u „Postavkama“, a bojenje teksta isključiti.
-- Novo: opcija za dodavanje .!nT imenima datoteka koje se još preuzimaju, dok ne budu dovršene.
-- Novo: prioritet svake datoteke može se postaviti u dijalogu „Dodaj torrente“ prije nego što se torrent doda.
-- Novo: kolone „Preuzeto“ i „Poslano“ u listi torrenta, a kolone se mogu pomjerati povlačenjem zaglavlja ili iz njegovog menija desnog klika.
-- Ispravke: brzine u naslovnoj traci sada se podudaraju s brzinama samih torrenta, a ime odabranog torrenta više ne mijenja boju. Dijalozi se sada otvaraju u potpunosti na ekranu, i pri velikom skaliranju prikaza, umjesto djelimično ispod trake zadataka ili preko ruba ekrana.
-- Poboljšano: bolji rad s drugim BitTorrent klijentima – magnet linkovi samo za v2 se preuzimaju, a klijenti zasnovani na biblioteci libtorrent mogu dovršiti preuzimanje v2 torrenta s NanoTorrenta.
-- Ažurirano: pogon za preuzimanje i sve ostale komponente.
+Hitna ispravka i ažuriranje pogona za preuzimanje.
+
+- Ispravljeno: torrent samo za BitTorrent v2 mogao se nakon ponovnog pokretanja, ponovne provjere ili premještanja vratiti kao drugi torrent, na 0%. Torrente kojima se to već dogodilo treba ponovo dodati. Hibridni torrenti sada također ostaju u svom v2 roju.
+- Ispravljeno: klijenti zasnovani na biblioteci libtorrent sada mogu od NanoTorrenta dobiti heš vrijednosti dijelova v2 torrenta, a magnet linkovi samo za v2 sada se mogu razriješiti preko takvih klijenata. Torrent dodan putem v2 magnet linka zadržava svoje heš vrijednosti, pa nastavlja dijeliti i nakon ponovnog pokretanja.
+- Novo: .torrent datoteke mogu se prevući i ispustiti na prozor.
+- Novo: boje za trake napretka i odabrani red te obrub ili sjena za tekst u odabranom redu, kako bi boje stanja ostale čitljive.
+- Ažurirano: pogon za preuzimanje i ostale komponente.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -30,13 +30,13 @@ Is leagan Rust de PicoTorrent le Viktor Elofsson é NanoTorrent.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Leagan 0.4.10
 
-- Nua: tá dath ar thorrentanna de réir a staide – glas agus iad á n-íoslódáil, gorm agus iad á síolú, liath nuair atá siad stoptha, corcra nuair atá siad críochnaithe – le siombail mheaitseála roimh an ainm. Is féidir na dathanna a athrú in “Sainroghanna”, agus is féidir dathú an téacs a mhúchadh.
-- Nua: rogha chun .!nT a chur le hainmneacha comhad atá fós á n-íoslódáil, go dtí go mbíonn siad críochnaithe.
-- Nua: is féidir tosaíocht gach comhaid a shocrú sa bhosca “Cuir torrentanna leis”, sula gcuirtear an torrent leis.
-- Nua: colúin “Íoslódáilte” agus “Uaslódáilte” i liosta na dtorrentanna, agus is féidir colúin a bhogadh trí cheanntásc a tharraingt nó óna roghchlár deaschliceála.
-- Ceartúcháin: tagann na luasanna sa bharra teidil le luasanna na dtorrentanna féin anois, agus ní athraíonn ainm torrent roghnaithe a dhath a thuilleadh. Osclaíonn dialóga go hiomlán ar an scáileán anois, fiú ag scálaí taispeána móra, seachas go páirteach faoin mbarra tascanna nó thar imeall an scáileáin.
-- Feabhsaithe: oibríonn sé níos fearr le cliaint BitTorrent eile – íoslódáiltear naisc magnet atá v2 amháin, agus is féidir le cliaint atá bunaithe ar libtorrent íoslódáil torrentanna v2 ó NanoTorrent a chríochnú.
-- Nuashonraithe: an t-inneall íoslódála agus gach comhpháirt eile.
+Ceartúchán práinneach agus nuashonrú ar an inneall íoslódála.
+
+- Ceartaithe: d’fhéadfadh torrent atá BitTorrent v2 amháin teacht ar ais mar thorrent eile, ag 0%, tar éis atosú, athsheiceáil nó bogadh. Ní mór torrentanna ar tharla sé seo dóibh cheana a chur leis arís. Fanann torrentanna hibrideacha ina saithe v2 anois freisin.
+- Ceartaithe: is féidir le cliaint atá bunaithe ar libtorrent haiseanna píosaí torrent v2 a fháil ó NanoTorrent anois, agus réitítear naisc magnet atá v2 amháin ó na cliaint sin. Coinníonn torrent a cuireadh leis trí nasc magnet v2 a haiseanna, agus mar sin síolaíonn sé tar éis atosú.
+- Nua: is féidir comhaid .torrent a scaoileadh ar an bhfuinneog.
+- Nua: dathanna do na barraí dul chun cinn agus don ró roghnaithe, agus imlíne nó scáth don téacs ar ró roghnaithe, ionas go bhfanfaidh dathanna na staide inléite.
+- Nuashonraithe: an t-inneall íoslódála agus comhpháirteanna eile.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

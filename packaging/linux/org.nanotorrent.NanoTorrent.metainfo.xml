@@ -99,7 +99,15 @@
   </screenshots>
 
   <releases>
-    <release version="0.4.10" date="2026-12-22" type="development"/>
+    <release version="0.4.10" date="2026-12-23">
+      <description>
+        <p>A hotfix and download engine update.</p>
+        <p>A BitTorrent v2-only torrent could come back from a restart, a recheck or a move as a different torrent, at 0 %. Torrents this already happened to need to be added again. Hybrid torrents now stay in their v2 swarm too.</p>
+        <p>Clients built on libtorrent can now get a v2 torrent's piece hashes from NanoTorrent, and v2-only magnet links can now be resolved from those clients. A torrent added by a v2 magnet link keeps its hashes, so it seeds after a restart.</p>
+        <p>Torrent files can be dropped on the window, except on Wayland. The progress bars and the selected row have colours of their own, and the text on a selected row can have an outline or a shadow, so the state colours stay readable.</p>
+        <p>On Wayland, the window shows NanoTorrent's icon instead of a generic one. Updated components throughout.</p>
+      </description>
+    </release>
     <release version="0.4.9" date="2026-12-18">
       <description>
         <p>Torrents can be coloured by their state - green while downloading, blue while seeding, grey when stopped, purple when finished - with a matching symbol in front of the name. The colours can be changed in Preferences, or the text colouring switched off.</p>

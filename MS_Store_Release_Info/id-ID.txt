@@ -30,13 +30,13 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versi 0.4.10
 
-- Baru: torrent kini diberi warna sesuai statusnya – hijau saat mengunduh, biru saat seeding, abu-abu saat dihentikan, ungu saat selesai – dengan simbol yang sesuai di depan namanya. Warnanya dapat diubah di “Preferensi”, dan pewarnaan teks dapat dimatikan.
-- Baru: opsi untuk menambahkan .!nT ke nama file yang masih diunduh, hingga selesai.
-- Baru: prioritas setiap file dapat diatur di dialog “Tambah torrent”, sebelum torrent ditambahkan.
-- Baru: kolom “Terunduh” dan “Terunggah” di daftar torrent, dan kolom dapat dipindahkan dengan menyeret header atau dari menu klik kanannya.
-- Perbaikan: kecepatan di bilah judul kini sama dengan kecepatan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi berubah warna. Dialog kini terbuka sepenuhnya di layar, juga pada skala tampilan besar, alih-alih sebagian di bawah taskbar atau melewati tepi layar.
-- Ditingkatkan: bekerja lebih baik dengan klien BitTorrent lain – tautan magnet khusus v2 kini dapat diunduh, dan klien berbasis libtorrent dapat menyelesaikan unduhan torrent v2 dari NanoTorrent.
-- Diperbarui: mesin unduhan dan semua komponen lainnya.
+Perbaikan cepat dan pembaruan mesin unduhan.
+
+- Diperbaiki: torrent khusus BitTorrent v2 dapat kembali sebagai torrent lain, pada 0%, setelah dimulai ulang, diperiksa ulang, atau dipindahkan. Torrent yang sudah mengalami hal ini perlu ditambahkan lagi. Torrent hibrida kini juga tetap berada di swarm v2-nya.
+- Diperbaiki: klien berbasis libtorrent kini dapat memperoleh hash bagian torrent v2 dari NanoTorrent, dan tautan magnet khusus v2 kini dapat di-resolve melalui klien tersebut. Torrent yang ditambahkan lewat tautan magnet v2 menyimpan hash-nya, sehingga tetap seeding setelah dimulai ulang.
+- Baru: file .torrent dapat diseret dan dilepas ke jendela.
+- Baru: warna untuk bilah progres dan baris yang dipilih, serta garis tepi atau bayangan untuk teks pada baris yang dipilih, agar warna status tetap mudah dibaca.
+- Diperbarui: mesin unduhan dan komponen lainnya.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -30,13 +30,13 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versija 0.4.10
 
-- Nauja: torrentai spalvinami pagal būseną - žali, kol atsiunčiami, mėlyni, kol skleidžiami, pilki, kai sustabdyti, violetiniai, kai baigti - su atitinkamu simboliu prieš pavadinimą. Spalvas galima pakeisti skiltyje „Parametrai“, o teksto spalvinimą - išjungti.
-- Nauja: parinktis pridėti .!nT prie dar atsiunčiamų failų pavadinimų, kol jie bus baigti siųsti.
-- Nauja: kiekvieno failo prioritetą galima nustatyti lange „Pridėti torentą (-us)“, prieš pridedant torrentą.
-- Nauja: torrentų sąraše stulpeliai „Parsiųsta“ ir „Išsiųsta“, o stulpelius galima perkelti tempiant antraštę arba per jos dešiniojo spustelėjimo meniu.
-- Pataisymai: greitis pavadinimo juostoje dabar sutampa su pačių torrentų greičiu, o pažymėto torrento pavadinimas nebekeičia spalvos. Dialogo langai dabar atsidaro visi ekrane, net ir naudojant didelį ekrano mastelį, o ne iš dalies po užduočių juosta ar už ekrano krašto.
-- Patobulinta: geriau veikia su kitomis BitTorrent programomis - magnet nuorodos, skirtos tik v2, dabar atsiunčiamos, o libtorrent pagrįstos programos gali iki galo atsisiųsti v2 torrentus iš NanoTorrent.
-- Atnaujinta: atsiuntimo variklis ir visi kiti komponentai.
+Skubus pataisymas ir atsiuntimo variklio atnaujinimas.
+
+- Pataisymai: tik BitTorrent v2 torrentas po paleidimo iš naujo, pakartotinio patikrinimo ar perkėlimo galėjo grįžti kaip kitas torrentas, ties 0%. Torrentus, kuriems tai jau nutiko, reikia pridėti iš naujo. Hibridiniai torrentai dabar taip pat lieka savo v2 spiečiuje.
+- Pataisymai: libtorrent pagrįstos programos dabar gali gauti v2 torrento dalių maišos reikšmes iš NanoTorrent, o tik v2 magnet nuorodas dabar galima išspręsti iš libtorrent pagrįstų programų. Per v2 magnet nuorodą pridėtas torrentas išsaugo savo maišos reikšmes, todėl po paleidimo iš naujo jis toliau skleidžiamas.
+- Nauja: .torrent failus galima nutempti į langą.
+- Nauja: eigos juostų ir pažymėtos eilutės spalvos, taip pat pažymėtos eilutės teksto kontūras arba šešėlis, kad būsenų spalvos išliktų įskaitomos.
+- Atnaujinta: atsiuntimo variklis ir kiti komponentai.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
