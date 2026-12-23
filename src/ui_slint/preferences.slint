@@ -273,7 +273,7 @@ export component PreferencesDialog inherits Dialog {
     /// Row `i` of the colours as it would look: what is typed if it is a
     /// colour, the built-in one (`States` id `st`) otherwise.
     pure function shown-color(i: int, st: int) -> color {
-        return ColorText.is-color(root.state-color-texts[i])
+        return ColorText.parse(root.state-color-texts[i]).alpha > 0
             ? ColorText.parse(root.state-color-texts[i])
             : States.default-ink(st);
     }

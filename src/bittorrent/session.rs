@@ -5500,21 +5500,23 @@ mod tests {
         }
 
         // And each shape is prepared the right way round.
-        use crate::bittorrent::v2::V2Prep;
+        let applied = |bytes: Vec<u8>| {
+            let mut opts = librqbit::AddTorrentOptions::default();
+            let out = crate::bittorrent::v2::apply(bytes.into(), &mut opts).unwrap();
+            (out, opts)
+        };
 
-        let v2_bytes = build(V::V2);
-        match crate::bittorrent::v2::prepare(&v2_bytes).unwrap() {
-            V2Prep::V2Only(p) => {
-                assert_eq!(p.files, 1);
-                assert_eq!(p.pieces, 2, "300 KiB over 256 KiB pieces");
-            }
-            _ => panic!("v2-only was not recognised"),
-        }
+        let (synthetic, opts) = applied(build(V::V2));
+        assert!(opts.override_info_hash.is_some(), "v2-only was not recognised");
+        assert!(opts.piece_verifier.is_some(), "v2-only without its verifier");
+        assert_eq!(crate::ui::torrentfile::parse(&synthetic).unwrap().files.len(), 1);
+        let meta = crate::bittorrent::v2::parse(&build(V::V2)).unwrap().unwrap();
+        assert_eq!(meta.layout.pieces.len(), 2, "300 KiB over 256 KiB pieces");
 
         // A hybrid keeps its v1 half - but must also carry the second hash, or
         // it only ever joins half of its swarm.
-        match crate::bittorrent::v2::prepare(&build(V::Hybrid)).unwrap() {
-            V2Prep::Hybrid { secondary, .. } => {
+        match applied(build(V::Hybrid)).1.secondary_info_hash {
+            Some(secondary) => {
                 let meta = crate::bittorrent::v2::parse(&build(V::Hybrid))
                     .unwrap()
                     .unwrap();
@@ -5524,14 +5526,14 @@ mod tests {
                     "the secondary hash is not the truncated v2 one"
                 );
             }
-            _ => panic!("a hybrid was not recognised as one"),
+            None => panic!("a hybrid was not recognised as one"),
         }
 
+        let v1 = build(V::V1);
+        let (out, opts) = applied(v1.clone());
+        assert_eq!(out, v1, "a v1 torrent was reshaped");
         assert!(
-            matches!(
-                crate::bittorrent::v2::prepare(&build(V::V1)).unwrap(),
-                V2Prep::V1Only
-            ),
+            opts.secondary_info_hash.is_none() && opts.override_info_hash.is_none(),
             "a v1 torrent was treated as something else"
         );
     }

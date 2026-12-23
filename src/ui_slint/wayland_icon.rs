@@ -34,11 +34,9 @@ use wayland_protocols::xdg::toplevel_icon::v1::client::xdg_toplevel_icon_v1::Xdg
 
 const ICON_PNG: &[u8] = include_bytes!("../../res/app-256.png");
 
-/// Give a window its icon once its native window exists. Slint creates that
-/// when its event loop gets there, which can be after `show()` returned, so
-/// this waits for it - `tries` times 20 ms, as `minimize_once_created` does.
-pub fn set<T: ComponentHandle + 'static>(weak: slint::Weak<T>, tries: u32) {
-    let Some(c) = weak.upgrade() else { return };
+/// Give a window its icon. Its native window must exist: see
+/// `modal::once_created`.
+pub fn set<T: ComponentHandle>(c: &T) {
     let sent = c.window().with_winit_window(|w| {
         let Ok(display) = w.display_handle() else { return };
         // X11 windows carry the icon Slint gives them; this is Wayland only.
@@ -52,8 +50,6 @@ pub fn set<T: ComponentHandle + 'static>(weak: slint::Weak<T>, tries: u32) {
     if sent.is_some() {
         // The icon is double-buffered: it applies on the window's next commit.
         c.window().request_redraw();
-    } else if tries > 0 {
-        slint::Timer::single_shot(std::time::Duration::from_millis(20), move || set(weak, tries - 1));
     }
 }
 
@@ -104,23 +100,11 @@ fn send(display: *mut c_void, toplevel: *mut c_void) -> anyhow::Result<()> {
 
 /// A square PNG as wl_shm's ARGB8888: premultiplied, little-endian B, G, R, A.
 fn argb(png_bytes: &[u8]) -> anyhow::Result<(i32, Vec<u8>)> {
-    let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
-    decoder.set_transformations(png::Transformations::normalize_to_color8());
-    let mut reader = decoder.read_info()?;
-    let mut buf = vec![0; reader.output_buffer_size().unwrap_or(0)];
-    let frame = reader.next_frame(&mut buf)?;
-    anyhow::ensure!(
-        frame.width == frame.height && frame.color_type == png::ColorType::Rgba,
-        "the icon is not a square RGBA image"
-    );
-    let premultiply = |c: u8, a: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
-    let pixels = buf[..frame.buffer_size()]
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|p| [premultiply(p[2], p[3]), premultiply(p[1], p[3]), premultiply(p[0], p[3]), p[3]])
-        .collect();
-    Ok((i32::try_from(frame.width)?, pixels))
+    let image = slint::Image::load_from_data(png_bytes, Some("png"))?;
+    let buf = image.to_rgba8_premultiplied().ok_or_else(|| anyhow::anyhow!("the icon has no pixels"))?;
+    anyhow::ensure!(buf.width() == buf.height(), "the icon is not square");
+    let pixels = buf.as_slice().iter().flat_map(|p| [p.b, p.g, p.r, p.a]).collect();
+    Ok((i32::try_from(buf.width())?, pixels))
 }
 
 /// `bytes` in an anonymous in-memory file, for the compositor to map.

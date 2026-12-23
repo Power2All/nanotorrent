@@ -677,7 +677,10 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
             .map_err(|e| anyhow::anyhow!("failed to show the Slint window: {e}"))?;
         modal::theme_title_bar(&window, &theme_id(&ui.cfg));
         if matches!(startup.as_str(), "minimized" | "tray") {
-            modal::minimize_once_created(window.as_weak(), 50);
+            modal::once_created(window.as_weak(), |w| {
+                use slint::winit_030::WinitWindowAccessor;
+                w.window().with_winit_window(|w| w.set_minimized(true));
+            });
         }
     }
 
@@ -1124,11 +1127,10 @@ const STATE_COLOR_SETTINGS: [(&str, &[usize]); 8] = [
     ("color-selection", &[9]),
 ];
 
-/// The colours set for torrent states, indexed by `States` id, and which of
-/// them are set at all - the rest keep the built-in colour of the theme.
-fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::Color>, Vec<bool>) {
+/// The colours set for torrent states, indexed by `States` id. Transparent
+/// where none is set: those keep the built-in colour of the theme.
+fn state_colors(cfg: &crate::core::configuration::Configuration) -> Vec<slint::Color> {
     let mut custom = vec![slint::Color::default(); 10];
-    let mut overridden = vec![false; 10];
     for (name, ids) in STATE_COLOR_SETTINGS {
         let Some((r, g, b)) = crate::cli::find(name)
             .and_then(|s| cfg.get_string(s.key))
@@ -1138,10 +1140,9 @@ fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::
         };
         for &i in ids {
             custom[i] = slint::Color::from_rgb_u8(r, g, b);
-            overridden[i] = true;
         }
     }
-    (custom, overridden)
+    custom
 }
 
 /// The colour chooser's swatches: 12 hues across, from dark to light down,
@@ -1884,10 +1885,8 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     // Read each tick rather than pushed on save: Preferences, `--set` and the
     // web interface all change it, and this is the one place all three reach.
     window.set_state_colors(ui.cfg.get_bool("ui.state_colors"));
-    let (custom, overridden) = state_colors(&ui.cfg);
     let states = window.global::<States>();
-    states.set_custom(ModelRc::new(VecModel::from(custom)));
-    states.set_overridden(ModelRc::new(VecModel::from(overridden)));
+    states.set_custom(ModelRc::new(VecModel::from(state_colors(&ui.cfg))));
     states.set_outline(ui.cfg.get_bool("ui.selected_text_outline"));
     states.set_shadow(ui.cfg.get_bool("ui.selected_text_shadow"));
 
@@ -4928,7 +4927,6 @@ fn open_preferences(ui: &Rc<Ui>) {
     fill_preferences(&dialog, ui);
     {
         let colors = dialog.global::<ColorText>();
-        colors.on_is_color(|t| crate::cli::parse_color(&t).is_some());
         colors.on_hex(|c| format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue()).into());
         colors.on_after_edit(|old, new| crate::cli::color_after_edit(&old, &new).into());
         colors.set_palette(ModelRc::new(VecModel::from(color_palette())));

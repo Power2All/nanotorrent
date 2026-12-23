@@ -174,16 +174,6 @@ pub fn help_text(tr: &Translator) -> String {
 /// What is logged when neither `--log-level` nor RUST_LOG says otherwise.
 const DEFAULT_LOG_FILTER: &str = "info,nanotorrent=debug";
 
-/// Take `--log-level` and its value out of `args`, as a filter for
-/// tracing-subscriber's `EnvFilter`. `None` when the flag is not there.
-///
-/// A level - error, warn, info, debug, trace or off - is NanoTorrent's own
-/// level. Finer than info, dependencies stay at info, for the reason given
-/// where the default is used: `debug` for everything would be librqbit tracing
-/// every block of every piece. Anything with `=` or `,` in it is a filter in
-/// RUST_LOG's syntax, passed on as it is, for when a dependency is the thing
-/// to watch. A bare word that is neither is refused rather than read as a
-/// module name, which is what `EnvFilter` would make of a misspelt level.
 /// Take `--flag VALUE` or `--flag=VALUE` out of the arguments: the value,
 /// trimmed and lower-cased (empty when it is missing), or `None` without the
 /// flag.
@@ -199,6 +189,16 @@ fn take_flag_value(args: &mut Vec<String>, flag: &str) -> Option<String> {
     Some(value.trim().to_ascii_lowercase())
 }
 
+/// Take `--log-level` and its value out of `args`, as a filter for
+/// tracing-subscriber's `EnvFilter`. `None` when the flag is not there.
+///
+/// A level - error, warn, info, debug, trace or off - is NanoTorrent's own
+/// level. Finer than info, dependencies stay at info, for the reason given
+/// where the default is used: `debug` for everything would be librqbit tracing
+/// every block of every piece. Anything with `=` or `,` in it is a filter in
+/// RUST_LOG's syntax, passed on as it is, for when a dependency is the thing
+/// to watch. A bare word that is neither is refused rather than read as a
+/// module name, which is what `EnvFilter` would make of a misspelt level.
 fn take_log_level(args: &mut Vec<String>) -> anyhow::Result<Option<String>> {
     const LEVELS: [&str; 6] = ["off", "error", "warn", "info", "debug", "trace"];
     let Some(value) = take_flag_value(args, "--log-level") else {

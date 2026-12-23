@@ -138,7 +138,7 @@ where
     remember_theme(theme_id);
     window.global::<AppTheme>().set_id(theme_id.into());
     #[cfg(target_os = "linux")]
-    super::wayland_icon::set(window.as_weak(), 50);
+    once_created(window.as_weak(), super::wayland_icon::set);
     #[cfg(any(windows, target_os = "macos"))]
     {
         use slint::winit_030::WinitWindowAccessor;
@@ -168,18 +168,23 @@ pub fn remembered_theme() -> &'static str {
     }
 }
 
-/// Minimise a window that was just shown. Slint creates the native window
-/// when its event loop gets there, which can be after `show()` returned, and
-/// drops a minimise asked for before then ("winit is missing attributes"), so
-/// this waits for it - 50 tries of 20 ms.
-pub fn minimize_once_created<T: ComponentHandle + 'static>(weak: slint::Weak<T>, tries: u32) {
-    use slint::winit_030::WinitWindowAccessor;
-    let Some(c) = weak.upgrade() else { return };
-    if c.window().with_winit_window(|w| w.set_minimized(true)).is_none() && tries > 0 {
-        slint::Timer::single_shot(std::time::Duration::from_millis(20), move || {
-            minimize_once_created(weak, tries - 1)
-        });
+/// Run `f` once a window that was just shown has its native window. Slint
+/// creates that when its event loop gets there, which can be after `show()`
+/// returned, and drops what is asked of it before then (a minimise: "winit is
+/// missing attributes"), so this waits for it - up to 50 tries of 20 ms.
+pub fn once_created<T: ComponentHandle + 'static>(weak: slint::Weak<T>, f: impl FnOnce(&T) + 'static) {
+    fn attempt<T: ComponentHandle + 'static>(weak: slint::Weak<T>, f: impl FnOnce(&T) + 'static, tries: u32) {
+        use slint::winit_030::WinitWindowAccessor;
+        let Some(c) = weak.upgrade() else { return };
+        if c.window().with_winit_window(|_| ()).is_some() {
+            f(&c);
+        } else if tries > 0 {
+            slint::Timer::single_shot(std::time::Duration::from_millis(20), move || {
+                attempt(weak, f, tries - 1)
+            });
+        }
     }
+    attempt(weak, f, 50);
 }
 
 /// The Win32 handle behind a Slint window, or `None` before it is shown.

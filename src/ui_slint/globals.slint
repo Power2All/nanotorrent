@@ -107,11 +107,11 @@ export component TipBox inherits Rectangle {
 // 2 checking, 3 and 4 downloading, 5 stopped, 6 seeding, 7 finished), as
 // qBittorrent's "Use different text colours for torrent states" (issue #44).
 // The built-in colours differ per theme; Preferences can set one of its own
-// per state, which Rust puts in `custom` and `overridden`. Ids 8 and 9 are not
+// per state, which Rust puts in `custom` - transparent where none is set,
+// since a set colour is always opaque. Ids 8 and 9 are not
 // states: the progress bars and a selected row's background (issue #50).
 export global States {
     in property <[color]> custom;
-    in property <[bool]> overridden;
     /// Preferences > "Outline the text on a selected row" and "Shadow under
     /// the text on a selected row".
     in property <bool> outline;
@@ -133,7 +133,7 @@ export global States {
         return Palette.foreground;
     }
     public pure function ink(state: int) -> color {
-        return root.overridden[state] ? root.custom[state] : root.default-ink(state);
+        return root.custom[state].alpha > 0 ? root.custom[state] : root.default-ink(state);
     }
     public pure function progress() -> color { return root.ink(8); }
     public pure function selection() -> color { return root.ink(9); }
@@ -185,7 +185,7 @@ export component RowText inherits Rectangle {
 // Colours as "#a371f7" text, for Preferences' state colours - Slint cannot
 // convert between the two itself.
 export global ColorText {
-    pure callback is-color(string) -> bool;
+    /// Transparent for anything that is not a colour.
     pure callback parse(string) -> color;
     pure callback hex(color) -> string;
     /// What the field holds after an edit from the first text to the second:

@@ -1,4 +1,4 @@
-// Display formatting shared by both UI implementations - ports the
+// Display formatting for the UI - ports the
 // value-to-string mapping from ui/models/torrentlistmodel.cpp.
 
 use crate::bittorrent::torrentstatus::{State, TorrentStatus};

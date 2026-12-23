@@ -66,15 +66,8 @@ fn main() {
         }
     }
 
-    // No build timestamp is stamped in here any more, and `rerun-if-changed=src`
-    // went with it - that directive existed only to keep the stamp fresh, and
-    // nothing else in this file reads `src/` (the Slint compile declares
-    // `src/ui_slint` for itself).
-    //
-    // A timestamp compiled into the binary makes two builds of identical source
-    // two different files, which costs anyone the ability to check a download
-    // against a hash they computed themselves. `buildinfo::build_stamp` reads
-    // the executable's own modification time at run time instead.
+    // No build timestamp: it would make identical source build to different
+    // files. `buildinfo::build_stamp` reads the executable's mtime instead.
 }
 
 /// Compiles the Slint UI into OUT_DIR when the `ui-slint` feature is on.

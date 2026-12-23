@@ -996,7 +996,7 @@ one. Collected so nobody has to file them twice.
   `.desktop` file was named exactly after the app id - as with an AppImage
   that an integration tool had installed as `org.nanotorrent.nanotorrent.desktop`.
   Each window now sends its icon itself (`xdg-toplevel-icon-v1`; see
-  *Platform notes*). The four crates it needs were already in the tree under
+  *Platform notes*). The three crates it needs were already in the tree under
   Slint.
 - BitTorrent v2, from comparing with [spill](https://github.com/spillrs/spill),
   a new Rust engine with BEP 52 built in and tested against libtorrent:
@@ -1017,6 +1017,10 @@ one. Collected so nobody has to file them twice.
   - A v2-only magnet serves the piece layers it fetched, and stores them, so
     it seeds after a restart without fetching them again.
   - A hybrid `.torrent` without `piece layers` is accepted instead of refused.
+  - Answering a peer's hash request no longer rehashes the whole file each
+    time: the tree is built once, a reply is capped at libtorrent's 8192
+    hashes, and a `proof_layers` of `u32::MAX` is refused instead of
+    overflowing.
 - Updated: 20 crates within their versions, and quick-xml 0.42 to 0.43, which
   needed no code changes.
 
