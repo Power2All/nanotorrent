@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Filipino (Pilipinas) - Partner Center: Filipino (Philippines) (fil-PH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Bersyon 0.4.9
+Bersyon 0.4.10
 
-- Bago: may kulay na ang mga torrent ayon sa kanilang estado – berde habang nagda-download, asul habang nagse-seed, abo kapag nakahinto, lila kapag tapos na – na may katugmang simbolo sa unahan ng pangalan. Mapapalitan ang mga kulay sa “Mga kagustuhan”, at maaaring patayin ang pagkukulay ng teksto.
-- Bago: isang opsyon para idagdag ang .!nT sa pangalan ng mga file na nagda-download pa, hanggang makumpleto ang mga ito.
-- Bago: maaari nang itakda ang priyoridad ng bawat file sa dialog na “Magdagdag ng torrent”, bago idagdag ang torrent.
-- Bago: mga column na “Na-download” at “Na-upload” sa listahan ng torrent, at maaaring ilipat ang mga column sa pag-drag ng header o mula sa right-click menu nito.
-- Mga ayos: tugma na ang mga bilis sa title bar sa sariling bilis ng mga torrent, at hindi na nagbabago ang kulay ng pangalan ng napiling torrent. Buo nang nagbubukas sa screen ang mga dialog, pati sa malalaking display scale, sa halip na bahagyang nasa ilalim ng taskbar o lampas sa gilid nito.
-- Pinahusay: mas maayos nang gumagana kasama ng ibang BitTorrent client – nagda-download na ang mga magnet link na v2 lamang, at kaya nang tapusin ng mga client na batay sa libtorrent ang pag-download ng mga v2 torrent mula sa NanoTorrent.
-- Na-update: ang download engine at lahat ng iba pang bahagi.
+Isang hotfix at update ng download engine.
+
+- Naayos: ang torrent na BitTorrent v2 lamang ay maaaring bumalik bilang ibang torrent, sa 0%, pagkatapos ng restart, recheck o paglipat. Kailangang idagdag muli ang mga torrent na naapektuhan na nito. Nananatili na rin sa kanilang v2 swarm ang mga hybrid na torrent.
+- Naayos: makukuha na ng mga client na batay sa libtorrent ang mga piece hash ng isang v2 torrent mula sa NanoTorrent, at nare-resolve na mula sa mga client na iyon ang mga magnet link na v2 lamang. Pinananatili ng torrent na idinagdag gamit ang v2 magnet link ang mga hash nito, kaya nagse-seed ito pagkatapos ng restart.
+- Bago: maaari nang i-drop ang mga .torrent file sa window.
+- Bago: mga kulay para sa mga progress bar at sa napiling row, at outline o anino para sa teksto ng napiling row, para manatiling nababasa ang mga kulay ng estado.
+- Na-update: ang download engine at iba pang bahagi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

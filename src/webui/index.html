@@ -217,7 +217,7 @@ td.name { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-spa
   position: relative; width: 100%; min-width: 3rem; height: 1.1rem;
   background: var(--bar-bg); border-radius: 4px; overflow: hidden;
 }
-.bar > i { position: absolute; inset: 0 auto 0 0; background: var(--bar); display: block; }
+.bar > i { position: absolute; inset: 0 auto 0 0; background: var(--st-progress, var(--bar)); display: block; }
 /* The label sits over both the grey track and the coloured fill, so neither a
    light nor a dark colour is readable everywhere. A halo in the page
    background keeps it legible over both, in both themes. */
@@ -572,7 +572,16 @@ td { overflow: hidden; text-overflow: ellipsis; }
 }
 .grip:hover { background: var(--accent); opacity: .5; }
 body.resizing { cursor: col-resize; user-select: none; }
-tr.sel td { background: var(--panel); }
+tr.sel td { background: var(--st-selection, var(--panel)); }
+/* Preferences > outline and/or shadow the text on a selected row, so its
+   colours read on any selection colour. The outline is four one-pixel shadows
+   in the page colour: -webkit-text-stroke draws inside the glyphs and thins
+   them. */
+:root.sel-outline tr.sel td { text-shadow: -1px 0 var(--bg), 1px 0 var(--bg), 0 -1px var(--bg), 0 1px var(--bg); }
+:root.sel-shadow tr.sel td { text-shadow: 1px 1px 0 #000000a0; }
+:root.sel-outline.sel-shadow tr.sel td {
+  text-shadow: -1px 0 var(--bg), 1px 0 var(--bg), 0 -1px var(--bg), 0 1px var(--bg), 2px 2px 0 #000000a0;
+}
 tbody tr { cursor: default; }
 
 /* Plugin index rows. */
@@ -959,6 +968,8 @@ th .arrow { opacity: .75; font-size: .8em; }
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
+// An element with its properties set - assigned, so `textContent` stays text.
+const elem = (tag, props) => Object.assign(document.createElement(tag), props);
 
 // --- formatting -------------------------------------------------------------
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -1023,10 +1034,12 @@ function pastedColor(text) {
 // current theme: a probe with the state's class and its --st-* override unset,
 // so the stylesheet's fallback is what it gets.
 function defaultStateColor(name) {
+  // Not states: the bars' and the selection's own colours, from the theme.
+  const own = { progress: "--bar", selection: "--panel" }[name];
+  if (own) return getComputedStyle(document.documentElement).getPropertyValue(own).trim();
   const cls = { downloading: "downloading", seeding: "uploading", completed: "uploading_paused",
     stopped: "downloading_paused", checking: "checking_files", error: "error" }[name];
-  const probe = document.createElement("span");
-  probe.className = "st-" + cls;
+  const probe = elem("span", { className: "st-" + cls });
   probe.style.setProperty("--st-" + name, "initial");
   document.body.append(probe);
   const rgb = getComputedStyle(probe).color.match(/\d+/g) || [128, 128, 128];
@@ -1037,14 +1050,8 @@ function defaultStateColor(name) {
 function stateIcon(t) {
   const d = STATE_ICONS[stateKey(t)];
   if (!d) return null;
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 20 20");
+  const svg = svgPath(d, 20);
   svg.setAttribute("class", "st-icon st-" + stateKey(t));
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(NS, "path");
-  path.setAttribute("d", d);
-  svg.append(path);
   return svg;
 }
 
@@ -1065,8 +1072,7 @@ function stateText(t) {
 }
 
 function toast(message, kind) {
-  const el = document.createElement("div");
-  el.className = "toast" + (kind === "info" ? " info" : "");
+  const el = elem("div", { className: "toast" + (kind === "info" ? " info" : "") });
   el.textContent = message;                       // never innerHTML - see header
   $("toasts").append(el);
   setTimeout(() => el.remove(), 8000);
@@ -1163,8 +1169,7 @@ function glyph(kind) {
 
 // A glyph in its own span, sized by CSS.
 function twig(kind, extra) {
-  const span = document.createElement("span");
-  span.className = "tw" + (extra ? " " + extra : "");
+  const span = elem("span", { className: "tw" + (extra ? " " + extra : "") });
   span.append(glyph(kind));
   return span;
 }
@@ -1174,8 +1179,7 @@ function treeGutter(row) {
   const gut = document.createElement("span");
   gut.className = "gut";
   for (let l = 0; l < row.depth; l++) {
-    const cell = document.createElement("span");
-    cell.className = "gcell";
+    const cell = elem("span", { className: "gcell" });
     if (l === row.depth - 1) {
       cell.classList.add("el");
       if (!row.last) cell.classList.add("cont");
@@ -1205,8 +1209,7 @@ function pruneTree(rows, folded) {
 
 // A folder row for either list. `cls` is the row class that list uses.
 function folderRow(row, folded, cls, onToggle) {
-  const el = document.createElement("div");
-  el.className = `${cls} f-dir`;
+  const el = elem("div", { className: `${cls} f-dir` });
   const name = document.createElement("span");
   name.className = cls === "lrow" ? "grow" : "f-name";
   // Never innerHTML: a folder name comes out of the torrent.
@@ -1253,10 +1256,7 @@ async function api(method, path, body) {
 // read by anyone hovering or using a screen reader, but stop deciding how wide
 // the column has to be.
 function iconButton(kind, title, cls, onClick) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "ico" + (cls ? " " + cls : "");
-  b.title = title;
+  const b = elem("button", { type: "button", className: "ico" + (cls ? " " + cls : ""), title });
   b.setAttribute("aria-label", title);
   b.append(glyph(kind));
   b.addEventListener("click", onClick);
@@ -1264,8 +1264,7 @@ function iconButton(kind, title, cls, onClick) {
 }
 
 function actionButton(text, cls, onClick) {
-  const b = document.createElement("button");
-  b.textContent = text;
+  const b = elem("button", { textContent: text });
   if (cls) b.className = cls;
   b.addEventListener("click", onClick);
   return b;
@@ -1313,21 +1312,17 @@ function renderRows(all) {
     bar.className = "bar";
     const fill = document.createElement("i");
     fill.style.width = Math.round(t.progress * 100) + "%";
-    const label = document.createElement("span");
-    label.textContent = (t.progress * 100).toFixed(1) + "%";
+    const label = elem("span", { textContent: (t.progress * 100).toFixed(1) + "%" });
     bar.append(fill, label);
     prog.append(bar);
 
     const state = cell(row);
-    const s = document.createElement("div");
-    s.className = "state" + (t.error ? " err" : t.state === "uploading" ? " up" : "");
+    const s = elem("div", { className: "state" + (t.error ? " err" : t.state === "uploading" ? " up" : "") });
     s.textContent = stateText(t);
     if (t.error) s.title = t.error;
     state.append(s);
     if (!t.paused && t.eta_seconds !== null) {
-      const e = document.createElement("div");
-      e.className = "state";
-      e.textContent = T.eta + " " + eta(t.eta_seconds);
+      const e = elem("div", { className: "state", textContent: T.eta + " " + eta(t.eta_seconds) });
       state.append(e);
     }
 
@@ -1339,8 +1334,7 @@ function renderRows(all) {
     // `act` opts out of the ellipsis clipping every other cell wants: three
     // buttons are not text and must not be cut in half.
     const actions = cell(row, undefined, "act");
-    const box = document.createElement("div");
-    box.className = "actions";
+    const box = elem("div", { className: "actions" });
     box.append(
       t.paused
         ? iconButton("play", T.resume, "", () => act(() => api("POST", `/api/torrents/${t.info_hash}/resume`)))
@@ -1443,13 +1437,10 @@ function sentence(text) {
 }
 
 function prefControl(s) {
-  const wrap = document.createElement("div");
-  wrap.className = "pref";
+  const wrap = elem("div", { className: "pref" });
 
   const id = "pref-" + s.name;
-  const label = document.createElement("label");
-  label.htmlFor = id;
-  label.textContent = sentence(s.description);
+  const label = elem("label", { htmlFor: id, textContent: sentence(s.description) });
   // Whether this gets a tooltip depends on whether it ends up clipped, which
   // is not known until it has been laid out. markClipped() decides, and reads
   // the text back from here.
@@ -1473,8 +1464,7 @@ function prefControl(s) {
     const tick = document.createElement("span");
     tick.className = "tick";
     tick.textContent = "\u2713";
-    const text = document.createElement("span");
-    text.textContent = sentence(s.description);
+    const text = elem("span", { textContent: sentence(s.description) });
     // The clipped element is the span, but the tooltip belongs on the whole
     // button - that is what the pointer is over.
     toggle.dataset.full = text.textContent;
@@ -1524,9 +1514,7 @@ function prefControl(s) {
   if (s.kind !== "bool") row.append(input);
 
   if (s.unit) {
-    const u = document.createElement("span");
-    u.className = "unit";
-    u.textContent = s.unit;
+    const u = elem("span", { className: "unit", textContent: s.unit });
     row.append(u);
   }
   // A colour: the text box stays (empty means the built-in colour, which a
@@ -1536,8 +1524,7 @@ function prefControl(s) {
     const builtIn = defaultStateColor(s.name.replace("color-", ""));
     input.placeholder = builtIn;
     input.maxLength = 7;
-    const pick = document.createElement("input");
-    pick.type = "color";
+    const pick = elem("input", { type: "color" });
     const valid = (v) => /^#[0-9a-f]{6}$/i.test(v);
     pick.value = valid(input.value) ? input.value : builtIn;
     pick.addEventListener("input", () => {
@@ -1565,9 +1552,7 @@ function prefControl(s) {
   }
   // A folder setting gets the same picker the Add dialog uses.
   if (s.kind === "dir") {
-    const browse = document.createElement("button");
-    browse.type = "button";
-    browse.textContent = T.browse_folder;
+    const browse = elem("button", { type: "button", textContent: T.browse_folder });
     browse.addEventListener("click", () => {
       openBrowser(input.value || null, (path) => {
         input.value = path;
@@ -1629,8 +1614,7 @@ async function loadPrefs() {
     const sections = await api("GET", "/api/settings");
     body.textContent = "";
     for (const sec of sections) {
-      const h = document.createElement("h3");
-      h.textContent = sec.name;
+      const h = elem("h3", { textContent: sec.name });
       body.append(h);
       for (const s of sec.settings) body.append(prefControl(s));
     }
@@ -1832,11 +1816,13 @@ function applySnapshot(info, list, errors) {
   $("dl").textContent = speed(info.download_rate);
   $("ul").textContent = speed(info.upload_rate);
   stateColors = info.state_colors;
-  for (const n of ["downloading", "seeding", "completed", "stopped", "checking", "error"]) {
+  for (const n of ["downloading", "seeding", "completed", "stopped", "checking", "error", "progress", "selection"]) {
     const v = (info.state_color_overrides || {})[n];
     if (v) document.documentElement.style.setProperty("--st-" + n, v);
     else document.documentElement.style.removeProperty("--st-" + n);
   }
+  document.documentElement.classList.toggle("sel-outline", !!info.selected_text_outline);
+  document.documentElement.classList.toggle("sel-shadow", !!info.selected_text_shadow);
   document.title = info.speed_in_title
     ? T.title_speeds.replace("{0}", speed(info.download_rate)).replace("{1}", speed(info.upload_rate)) + " NanoTorrent"
     : "NanoTorrent";
@@ -2171,11 +2157,8 @@ function renderFiles() {
       continue;
     }
     const f = t.files[r.index];
-    const row = document.createElement("div");
-    row.className = "f-item";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = t.included[r.index];
+    const row = elem("div", { className: "f-item" });
+    const cb = elem("input", { type: "checkbox", checked: t.included[r.index] });
     cb.addEventListener("change", () => {
       t.included[r.index] = cb.checked;
       // Skip and the tick are one setting: ticking a skipped file back in
@@ -2194,8 +2177,7 @@ function renderFiles() {
     size.textContent = bytes(f.size);
     // Issue #40: the priority before adding, as the details panel offers it
     // after. Skip is the unticked box, so the two always agree.
-    const pick = document.createElement("select");
-    pick.className = "f-prio";
+    const pick = elem("select", { className: "f-prio" });
     const level = t.included[r.index] ? t.levels[r.index] : 0;
     for (const [value, text] of PRIORITIES) {
       pick.append(new Option(text, value, false, value === level));
@@ -2375,15 +2357,12 @@ let plugCurrent = null;
 let plugTimer = 0;
 
 function plugRow(r, kind) {
-  const el = document.createElement("div");
-  el.className = "plug-row" + (r.selected ? " sel" : "");
+  const el = elem("div", { className: "plug-row" + (r.selected ? " sel" : "") });
   const t = document.createElement("span");
   t.textContent = r.title;                        // never innerHTML - see header
   el.append(t);
   if (r.subtitle) {
-    const s = document.createElement("span");
-    s.className = "sub";
-    s.textContent = r.subtitle;
+    const s = elem("span", { className: "sub", textContent: r.subtitle });
     el.append(s);
   }
   el.onclick = () => plugSend({ kind, id: r.id });
@@ -2411,8 +2390,7 @@ function drawPlugForm(s) {
   box.textContent = "";
 
   for (const f of s.fields) {
-    const wrap = document.createElement("div");
-    wrap.className = "pref";
+    const wrap = elem("div", { className: "pref" });
 
     let control;
     if (f.kind === "check") {
@@ -2445,23 +2423,18 @@ function drawPlugForm(s) {
     control.dataset.field = f.id;
 
     if (f.hint) {
-      const hint = document.createElement("div");
-      hint.className = "unit";
+      const hint = elem("div", { className: "unit" });
       hint.textContent = f.hint;
       wrap.append(hint);
     }
     box.append(wrap);
   }
 
-  const foot = document.createElement("div");
-  foot.className = "addrow";
-  const cancel = document.createElement("button");
-  cancel.type = "button";
+  const foot = elem("div", { className: "addrow" });
+  const cancel = elem("button", { type: "button" });
   cancel.textContent = T.cancel;
   cancel.onclick = () => plugSend({ kind: "formcancel", id: s.form_id });
-  const save = document.createElement("button");
-  save.type = "button";
-  save.className = "primary";
+  const save = elem("button", { type: "button", className: "primary" });
   save.textContent = T.save;
   save.onclick = () => {
     // A checkbox travels as "1" or "", so every value is a string and the
@@ -2517,9 +2490,7 @@ async function plugDraw() {
   const buttons = $("plug-buttons");
   buttons.textContent = "";
   for (const [id, label] of s.buttons) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = label;
+    const b = elem("button", { type: "button", textContent: label });
     b.onclick = () => plugSend({ kind: "button", id });
     buttons.append(b);
   }
@@ -2764,9 +2735,7 @@ function showFileMenu(x, y, f) {
   closeFileMenu();
   if (!fileMenu.length) return;
 
-  const menu = document.createElement("div");
-  menu.className = "ctxmenu";
-  menu.id = "file-ctx";
+  const menu = elem("div", { className: "ctxmenu", id: "file-ctx" });
   for (const item of fileMenu) {
     const b = document.createElement("button");
     b.type = "button";                            // inside a method="dialog" form
@@ -2803,14 +2772,11 @@ function drawFiles({ files, tree }) {
       continue;
     }
     const f = files[r.index];
-    const row = document.createElement("div");
-    row.className = "lrow";
-    const name = document.createElement("span");
-    name.className = "grow";
+    const row = elem("div", { className: "lrow" });
+    const name = elem("span", { className: "grow" });
     name.textContent = r.name;                  // attacker-controlled
     name.title = f.name;
-    const size = document.createElement("span");
-    size.className = "num";
+    const size = elem("span", { className: "num" });
     size.textContent = `${bytes(f.length)} - ${(f.progress * 100).toFixed(0)}%`;
     const pick = document.createElement("select");
     for (const [value, text] of PRIORITIES) {
@@ -2830,17 +2796,13 @@ function drawFiles({ files, tree }) {
       // A real link, so middle-click and "open in new tab" behave: the browser
       // is the player here, and for a container it cannot decode the user wants
       // to reach for the address bar.
-      const play = document.createElement("a");
-      play.className = "btn";
+      const play = elem("a", { className: "btn" });
       play.textContent = T.play;
       play.title = T.play_in_browser;
       play.href = url;
       play.target = "_blank";
       play.rel = "noopener";
-      const copy = document.createElement("button");
-      copy.type = "button";
-      copy.className = "btn";
-      copy.textContent = T.copy_stream_url;
+      const copy = elem("button", { type: "button", className: "btn", textContent: T.copy_stream_url });
       copy.title = T.copy_stream_url_hint;
       copy.addEventListener("click", async () => {
         // Absolute, because it is going into another application.
@@ -2865,9 +2827,7 @@ function drawFiles({ files, tree }) {
         showFileMenu(e.clientX, e.clientY, f);
       });
       // And a button, because a phone has no right mouse button.
-      const more = document.createElement("button");
-      more.type = "button";
-      more.className = "btn";
+      const more = elem("button", { type: "button", className: "btn" });
       more.textContent = "\u22EF";               // midline horizontal ellipsis
       more.title = T.actions;
       more.setAttribute("aria-label", T.actions);
@@ -2892,8 +2852,7 @@ function drawTrackers(rows) {
   detTiers = rows.filter((r) => r.kind === "tier").length;
 
   for (const r of rows) {
-    const row = document.createElement("div");
-    row.className = "lrow";
+    const row = elem("div", { className: "lrow" });
     const label = document.createElement("span");
     label.className = "grow" + (r.kind === "tier" ? " trk-tier" : r.kind === "source" ? " trk-src" : "");
     label.textContent = r.label;                // attacker-controlled
@@ -2901,8 +2860,7 @@ function drawTrackers(rows) {
     row.append(label);
 
     if (r.kind !== "tier") {
-      const status = document.createElement("span");
-      status.className = "num";
+      const status = elem("span", { className: "num" });
       const counts = r.seeders !== null && r.leechers !== null
         ? ` - ${T.seeds} ${r.seeders} / ${T.leeches} ${r.leechers}`
         : "";
@@ -2958,17 +2916,13 @@ function drawTags(meta) {
   const box = $("tdet-tags");
   box.textContent = "";
   if (!meta.all.length) {
-    const none = document.createElement("span");
-    none.className = "num";
-    none.textContent = T.no_tags_yet;
+    const none = elem("span", { className: "num", textContent: T.no_tags_yet });
     box.append(none);
     return;
   }
   for (const name of meta.all) {
     const label = document.createElement("label");
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = meta.on.includes(name);
+    const cb = elem("input", { type: "checkbox", checked: meta.on.includes(name) });
     cb.addEventListener("change", () => saveTags());
     cb.dataset.tag = name;
     const text = document.createElement("span");
@@ -3192,19 +3146,14 @@ function closeColMenu() {
 function showColMenu(x, y, c) {
   closeColMenu();
   const pos = colOrder.indexOf(c);
-  const menu = document.createElement("div");
-  menu.className = "ctxmenu";
-  menu.id = "col-ctx";
+  const menu = elem("div", { className: "ctxmenu", id: "col-ctx" });
   menu.style.position = "fixed";
   for (const [label, enabled, run] of [
     [T.move_column_left, pos > 0, () => moveColumn(c, pos - 1)],
     [T.move_column_right, pos < colOrder.length - 1, () => moveColumn(c, pos + 1)],
     [T.reset_column_order, true, () => moveColumn()],
   ]) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = label;
-    b.disabled = !enabled;
+    const b = elem("button", { type: "button", textContent: label, disabled: !enabled });
     b.addEventListener("click", () => { closeColMenu(); run(); });
     menu.append(b);
   }
@@ -3385,9 +3334,7 @@ async function drawPlugList() {
     return;
   }
   if (!list.length) {
-    const p = document.createElement("div");
-    p.className = "pl-note";
-    p.textContent = T.plugins_none;
+    const p = elem("div", { className: "pl-note", textContent: T.plugins_none });
     box.append(p);
     return;
   }
@@ -3396,10 +3343,7 @@ async function drawPlugList() {
     const row = document.createElement("div");
     row.className = "pl-row";
 
-    const on = document.createElement("input");
-    on.type = "checkbox";
-    on.checked = p.enabled;
-    on.title = T.plugins;
+    const on = elem("input", { type: "checkbox", checked: p.enabled, title: T.plugins });
     on.onchange = async () => {
       on.disabled = true;
       try {
@@ -3417,15 +3361,12 @@ async function drawPlugList() {
 
     const main = document.createElement("div");
     main.className = "pl-main";
-    const nm = document.createElement("div");
-    nm.className = "pl-name";
+    const nm = elem("div", { className: "pl-name" });
     nm.textContent = p.title || p.name;      // never innerHTML - see header
     main.append(nm);
     const [cls, note] = plugNote(p);
     if (note) {
-      const n = document.createElement("div");
-      n.className = "pl-note" + (cls ? " " + cls : "");
-      n.textContent = note;
+      const n = elem("div", { className: "pl-note" + (cls ? " " + cls : ""), textContent: note });
       main.append(n);
     }
 
@@ -3435,8 +3376,7 @@ async function drawPlugList() {
     // (see `ui_icon`), and this way it could not become markup even if it were
     // not.
     if (p.enabled && p.has_window && p.icon) {
-      const holder = document.createElement("span");
-      holder.className = "pl-icon";
+      const holder = elem("span", { className: "pl-icon" });
       holder.append(svgPath(p.icon, 16));
       row.append(holder);
     }
@@ -3446,14 +3386,12 @@ async function drawPlugList() {
     // Both buttons always, disabled when they would do nothing. A row whose
     // shape changes with what the plugin supports reads as something broken;
     // a greyed button reads as "not this one".
-    const open = document.createElement("button");
-    open.type = "button";
+    const open = elem("button", { type: "button" });
     open.textContent = T.open;
     open.disabled = !p.has_window;
     open.onclick = () => { $("plugs").close(); plugOpen(p.name); };
 
-    const cog = document.createElement("button");
-    cog.type = "button";
+    const cog = elem("button", { type: "button" });
     cog.className = "pl-cog";
     cog.title = T.plugins_configure;
     cog.disabled = !p.configurable;
@@ -3495,8 +3433,7 @@ function installChartGrip(svgId, which) {
   const svg = $(svgId);
   const box = svg.parentElement;
   if (box.querySelector(".cgrip")) return;
-  const grip = document.createElement("div");
-  grip.className = "cgrip";
+  const grip = elem("div", { className: "cgrip" });
   // Sits at the right-hand edge of this chart's own box.
   grip.style.left = "";
   grip.style.right = "auto";
@@ -3644,9 +3581,7 @@ function paintHeaders() {
     const old = th.querySelector(".arrow");
     if (old) old.remove();
     if (s && i === sortCol) {
-      const a = document.createElement("span");
-      a.className = "arrow";
-      a.textContent = sortDir === 1 ? " \u25B2" : " \u25BC";
+      const a = elem("span", { className: "arrow", textContent: sortDir === 1 ? " \u25B2" : " \u25BC" });
       th.append(a);
     }
     if (s && !th.dataset.wired) {

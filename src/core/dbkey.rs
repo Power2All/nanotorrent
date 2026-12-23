@@ -92,13 +92,7 @@ const NONCE: usize = 24;
 /// being that the file protects the database from other *accounts*, not from
 /// someone who takes the whole folder.
 pub fn key_path(env: &Environment) -> PathBuf {
-    key_path_in(&env.get_application_data_path())
-}
-
-/// The key file of the profile in `dir` - which need not be this copy's own,
-/// as when a portable copy reads the ordinary profile it is taking over.
-pub fn key_path_in(dir: &std::path::Path) -> PathBuf {
-    dir.join(KEY_FILE)
+    env.get_application_data_path().join(KEY_FILE)
 }
 
 /// The key file's name, beside `NanoTorrent.sqlite`.
@@ -179,7 +173,7 @@ pub fn load(env: &Environment) -> Result<Option<[u8; 32]>> {
 
 /// [`load`], for the profile in `dir`.
 pub fn load_from(dir: &std::path::Path) -> Result<Option<[u8; 32]>> {
-    let path = key_path_in(dir);
+    let path = dir.join(KEY_FILE);
     if !path.exists() {
         return Ok(None);
     }

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.4.9
+Versiunea 0.4.10
 
-- Nou: torrentele sunt colorate după stare - verde în timpul descărcării, albastru în timpul partajării, gri când sunt oprite, mov când sunt terminate - cu un simbol potrivit în fața numelui. Culorile se pot schimba în Preferințe, iar colorarea textului se poate dezactiva.
-- Nou: o opțiune de a adăuga .!nT la numele fișierelor care încă se descarcă, până când sunt complete.
-- Nou: prioritatea fiecărui fișier se poate seta în fereastra Adaugă torrent(e), înainte ca torrentul să fie adăugat.
-- Nou: coloanele Descărcat și Încărcat în lista de torrente, iar coloanele se pot muta trăgând de un antet sau din meniul său de clic dreapta.
-- Remedieri: vitezele din bara de titlu corespund acum cu cele ale torrentelor înseși, iar numele unui torrent selectat nu își mai schimbă culoarea. Casetele de dialog se deschid acum în întregime pe ecran, și la scalări mari ale afișajului, în loc să rămână parțial sub bara de activități sau dincolo de marginea ecranului.
-- Îmbunătățit: funcționează mai bine cu alți clienți BitTorrent - linkurile magnet doar v2 se descarcă acum, iar clienții bazați pe libtorrent pot termina descărcarea torrentelor v2 de la NanoTorrent.
-- Actualizat: motorul de descărcare și toate celelalte componente.
+O remediere urgentă și o actualizare a motorului de descărcare.
+
+- Remedieri: un torrent doar BitTorrent v2 putea reveni după o repornire, o reverificare sau o mutare ca un alt torrent, la 0%. Torrentele cărora li s-a întâmplat deja acest lucru trebuie adăugate din nou. Torrentele hibride rămân acum și ele în roiul lor v2.
+- Remedieri: clienții bazați pe libtorrent pot obține acum de la NanoTorrent hash-urile fragmentelor unui torrent v2, iar linkurile magnet doar v2 pot fi acum rezolvate de la clienți bazați pe libtorrent. Un torrent adăugat printr-un link magnet v2 își păstrează hash-urile, deci continuă partajarea după o repornire.
+- Nou: fișierele .torrent pot fi trase și plasate pe fereastră.
+- Nou: culori pentru barele de progres și pentru rândul selectat, plus un contur sau o umbră pentru textul de pe un rând selectat, astfel încât culorile stărilor să rămână lizibile.
+- Actualizat: motorul de descărcare și alte componente.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

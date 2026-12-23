@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Türkçe (Türkiye) - Partner Center: Turkish (Turkey) (tr-TR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sürüm 0.4.9
+Sürüm 0.4.10
 
-- Yeni: torrentler durumlarına göre renkleniyor – indirilirken yeşil, paylaşılırken mavi, durdurulduğunda gri, tamamlandığında mor – ve adın önünde buna uygun bir simge var. Renkler “Tercihler”den değiştirilebilir, metin renklendirmesi kapatılabilir.
-- Yeni: hâlâ inmekte olan dosyaların adlarına, tamamlanana kadar .!nT ekleme seçeneği.
-- Yeni: her dosyanın önceliği, torrent eklenmeden önce “Torrent(ler) ekle” penceresinde ayarlanabilir.
-- Yeni: torrent listesinde “İndirilmiş” ve “Yüklenmiş” sütunları; sütunlar başlık sürüklenerek veya başlığın sağ tık menüsünden taşınabilir.
-- Düzeltmeler: başlık çubuğundaki hızlar artık torrentlerin kendi hızlarıyla aynı ve seçili bir torrentin adı artık renk değiştirmiyor. İletişim kutuları artık büyük ekran ölçeklendirmesinde de kısmen görev çubuğunun altında ya da ekran kenarının dışında değil, tamamen ekranda açılıyor.
-- İyileştirildi: diğer BitTorrent istemcileriyle daha iyi çalışıyor – yalnızca v2 olan magnet bağlantıları indiriliyor ve libtorrent tabanlı istemciler v2 torrentleri NanoTorrent'ten indirmeyi tamamlayabiliyor.
-- Güncellendi: indirme motoru ve diğer tüm bileşenler.
+Acil düzeltme ve indirme motoru güncellemesi.
+
+- Düzeltildi: yalnızca BitTorrent v2 olan bir torrent; yeniden başlatma, yeniden denetleme veya taşıma sonrasında 0% ilerlemeyle farklı bir torrent olarak geri gelebiliyordu. Bunun zaten yaşandığı torrentlerin yeniden eklenmesi gerekiyor. Hibrit torrentler de artık kendi v2 sürülerinde kalıyor.
+- Düzeltildi: libtorrent tabanlı istemciler artık bir v2 torrentin parça özet değerlerini NanoTorrent'ten alabiliyor ve yalnızca v2 olan magnet bağlantıları artık libtorrent tabanlı istemcilerden çözümlenebiliyor. v2 magnet bağlantısıyla eklenen bir torrent özet değerlerini koruduğundan yeniden başlatmanın ardından paylaşıma devam ediyor.
+- Yeni: .torrent dosyaları pencerenin üzerine bırakılabilir.
+- Yeni: ilerleme çubukları ve seçili satır için renkler, ayrıca seçili satırdaki metin için dış çizgi veya gölge; böylece durum renkleri okunaklı kalıyor.
+- Güncellendi: indirme motoru ve diğer bileşenler.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

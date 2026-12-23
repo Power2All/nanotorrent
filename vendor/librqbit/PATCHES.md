@@ -651,37 +651,38 @@ against an exhaustive search over 200 generated queues.
 
 ## What is still missing for v2
 
-Downloading is complete, for `.torrent` files and magnets alike. Seeding now
-answers hash requests (patch 0019 above). What is left:
+Downloading is complete, for `.torrent` files and magnets alike, and seeding
+answers hash requests (0019). Patch 0031 made all of it survive a restart, and
+lets a v2-only magnet serve the layers it fetched. What is left:
 
 - **Leaf-layer hash requests are rejected.** A `.torrent` carries the piece
   layer, not the 16 KiB block layer, so those hashes could only be produced by
-  reading and hashing the data itself. No client asks for them in the case
-  that matters - resolving a v2 magnet wants the piece layer - but a client
-  that did would get a `hash reject` rather than an answer.
-- **The seams are add-time only, so nothing v2 survives a restart.**
-  `override_info_hash`, `override_info_bytes`, `piece_verifier` and the new
-  `hash_provider` are all `#[serde(skip)]` on `AddTorrentOptions`, and
-  `session_persistence` neither stores nor restores any of them - it re-adds a
-  torrent from its own record, which has no idea the seams existed. A torrent
-  added in this session serves hashes; the same torrent after a restart does
-  not, until it is re-added from its `.torrent`.
+  reading and hashing the data itself (spill does: under an upload slot, one
+  piece at most, checked against the piece hash first). libtorrent asks for
+  them only to find the bad block in a piece that failed; resolving a magnet
+  wants the piece layer.
+- **A hybrid without `piece layers`** - every hybrid magnet - joins both
+  swarms but serves no hashes. spill rebuilds the layers from the finished,
+  SHA-1-verified data; that would be a full read of the payload.
+- **A hybrid's two halves are not checked against each other.** spill refuses
+  a hybrid whose v1 and v2 file lists disagree, and checks both hashes per
+  piece when it has the layers. We verify the v1 half only.
 
-  That is not new with this patch - it is how every v2 seam has always worked -
-  but serving hashes is the first feature where the consequence is visible to
-  other people rather than only to us. Fixing it means teaching persistence to
-  carry the v2 identity, which is a larger job than this patch and touches the
-  restore path for every torrent.
-- **A v2-only magnet cannot be seeded from scratch even within a session.**
-  Resolving one gets the piece layer from peers, but that layer lives in the
-  `V2Magnet` interceptor and is never installed as a `hash_provider`, so we can
-  verify with it but not serve it.
+**The proof-hash count** (fixed alongside 0031, in `src/bittorrent/v2.rs`):
+`proof_layers` counts from the base layer, and the uncles inside the requested
+run's own subtree are not sent - libtorrent's `merkle_tree::get_hashes`, and
+`hash_picker::add_hashes` throws away any answer with another count. We had
+counted from the run's root, which agreed with itself in every test and with
+libtorrent only for runs of two. libtorrent asks for a whole piece layer as
+`{count: N, proof_layers: log2(N) - 1}`, which we rejected for any file of
+three or more pieces; and for files over 512 pieces we asked libtorrent for
+too few uncles to verify what it sent. Found by comparing with spill, which is
+interop-tested against libtorrent 2.1.2. A single-hash request (libtorrent 2.1
+sends them) is answered too, with its own sibling first.
 
-Also worth knowing: none of the v2 work has been tested against a real v2
-swarm, only against torrents NanoTorrent builds itself. The wire format matches
-libtorrent's byte for byte, the merkle arithmetic is checked both directions,
-and the serving path is checked by feeding its answers back through the same
-verification a receiving client applies - but no byte has crossed a network.
+Also worth knowing: the hash exchange has been checked against libtorrent's
+source, not a running libtorrent. Seeding a `.torrent` was tested against
+libtorrent 2.0.11 over loopback, but that client had the piece layers already.
 
 ## Retired patches
 
@@ -1294,3 +1295,34 @@ looked like a client hiding its progress, and anti-leech tools such as
 PeerBanHelper's ProgressCheatBlocker ban that. Uploads disabled still sends
 none. Its e2e test (`tests/e2e_have.rs`) needs the same harness and was left
 out.
+
+## 0031 - v2 on every add, not just the first
+
+Everything that makes a v2 torrent what it is to the engine - the wire hash
+(`override_info_hash`), the merkle verifier, the hash provider, a hybrid's
+second swarm - is an `AddTorrentOptions` field, and session persistence stores
+none of them. It stores the `.torrent` bytes and re-adds from those. For a
+v2-only torrent those were the **synthetic** v1 bytes, so a restart brought it
+back as a different torrent: the SHA-1 of the synthetic info dict as its hash,
+0 %, and filler `pieces` that no piece could ever match. NanoTorrent rebuilds
+the engine when Preferences are applied, and forgets and re-adds a torrent for
+recheck, move, set location and tracker edits, so all of those did it too.
+Hybrids came back in the v1 swarm only, serving no hashes.
+
+Three seams, all `None` by default:
+
+- `SessionOptions::torrent_bytes_hook` (`TorrentBytesHook`) sees the bytes of
+  every `.torrent` add, persistence's included, and returns the bytes to parse
+  while setting options for that add. NanoTorrent installs `v2::apply`, so a
+  v2 torrent is prepared the same way whichever path added it.
+- `AddTorrentOptions::override_torrent_bytes` replaces the stored `.torrent`.
+  A v2-only torrent keeps its real one, so the next re-add starts from the
+  original rather than the model. Exporting the `.torrent` now gives the real
+  file too.
+- `MetadataInterceptor::torrent_bytes` lets a v2 magnet add the `piece layers`
+  it fetched to the `.torrent` the engine builds from the info dict. Without
+  them a restart would have an info dict and no way to verify a piece.
+
+Torrents added before this patch and restarted since are already stored as
+their synthetic model; nothing in that file says which v2 torrent it was, so
+those need adding again from their `.torrent` or magnet.

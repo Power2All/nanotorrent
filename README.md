@@ -374,7 +374,12 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   of its name in the same colour (arrows, a square, a tick, an hourglass while
   checking, "!" on an error). On by default. Preferences ▸ General turns the
   text colour off - the glyph stays - and sets each state's colour; an empty
-  one is the built-in shade, which has a light and a dark version. The web
+  one is the built-in shade, which has a light and a dark version. The
+  progress bars and the selected row's background have a colour of their own
+  there too (the bars are blue, the selection is the desktop's), and the text
+  on a selected row can be **outlined**, **shadowed**, or both, so it keeps its
+  state colour on any selection rather than giving way to plain text. Two
+  example rows under the settings show the result before Ok. The web
   interface follows the same settings.
 - **Toolbar** — icon-only buttons above the list for add magnet, add torrent,
   remove, start and stop, and Preferences, each in its own colour. The three
@@ -425,7 +430,11 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   and keeps waiting across a restart. So does a
   magnet opened from a browser, the shell or a second instance, which is the
   point: a magnet clicked outside the application gets the same say over save
-  path and file selection as one typed into the dialog. Preferences ▸ **Skip
+  path and file selection as one typed into the dialog. `.torrent` files
+  **dropped on the window** take the same route, several at once into one
+  dialog - on Windows, macOS and X11; winit 0.30 does not report drops on
+  Wayland, so there they do nothing. The web interface takes drops in any
+  browser. Preferences ▸ **Skip
   "Add torrent" dialog** turns the dialog off for both kinds. Every add reports
   back: how many were added, and how many were already in the list rather than
   silently doing nothing. Each file can be given its **priority** before the
@@ -897,19 +906,20 @@ require-encryption toggles for each.
   with iteration order as the tiebreak. So priorities still decide which file
   gets attention, and the first/last-piece behaviour survives wherever rarity
   does not discriminate — which is most of the time in a healthy swarm.
-- **v2 seeding works for the session a torrent was added in.** A torrent added
-  from a `.torrent` serves its piece layers, so someone else can bootstrap a v2
-  magnet from us, and the v2 handshake bit goes on for exactly those torrents.
+- **v2 seeding.** A torrent added from a `.torrent` serves its piece layers,
+  so someone else can bootstrap a v2 magnet from us, and the v2 handshake bit
+  goes on for exactly those torrents. A v2-only magnet serves the layers it
+  fetched as soon as they verify, and keeps them in its stored `.torrent`.
+  All of it survives a restart, applying Preferences, recheck, move and
+  tracker edits: every `.torrent` add, persistence's own included, goes
+  through `v2::apply` (engine patch 0031). Before that, a v2-only torrent came
+  back from any of those as a different torrent that could not verify a piece.
 
-  What remains is one root cause and two symptoms. The engine's v2 seams —
-  the identity override, the piece verifier and now the hash provider — are all
-  add-time options that session persistence does not carry, so after a restart
-  a restored torrent has none of them and serves nothing until it is re-added
-  from its `.torrent`. Separately, leaf-layer (16 KiB) hash requests are
-  rejected rather than computed from the data, and a v2-only magnet's layers
-  are held by the resolver rather than installed as a provider, so a magnet
-  cannot be served even before a restart. `vendor/librqbit/PATCHES.md` (patches
-  0008, 0009 and 0019) has the detail.
+  Still missing: leaf-layer (16 KiB) hash requests are rejected rather than
+  computed from the data, a hybrid without `piece layers` (every hybrid
+  magnet) serves no hashes, and a hybrid's v1 and v2 halves are not checked
+  against each other. `vendor/librqbit/PATCHES.md` (0008, 0009, 0019, 0031)
+  has the detail.
 
   Seeding has been checked against libtorrent 2.0.11, over loopback: it
   downloads a v2-only torrent of four files from NanoTorrent and verifies every
@@ -953,15 +963,66 @@ one. Collected so nobody has to file them twice.
   another client registered it system-wide. That is anti-hijacking, and it
   applies to every application equally; the associations button registers
   NanoTorrent and opens Settings ▸ Default apps so you can confirm it.
-- On **Wayland** the window icon comes from the installed `.desktop` entry, so a
-  binary run straight from `target/release` shows a generic icon until
-  `packaging/linux/install-desktop-entry.sh` has been run. The packages do this
-  for you. There is now an `xdg-toplevel-icon-v1` protocol for setting one
-  directly, but winit 0.30 does not implement it — its Wayland
-  `set_window_icon` is an empty function — so nothing below Slint can use it
-  yet.
+- On **Wayland** each window sends its own icon through
+  `xdg-toplevel-icon-v1` (KWin 6.1 and later, and other compositors with the
+  protocol), so the icon is right without a matching `.desktop` entry - for a
+  binary run straight from `target/release`, or an AppImage integrated under a
+  different file name. winit 0.30 does not implement the protocol - its
+  Wayland `set_window_icon` is an empty function - but hands out the raw
+  `xdg_toplevel`, and `src/ui_slint/wayland_icon.rs` sends it from there on a
+  queue of its own. A compositor without the protocol falls back to the
+  `.desktop` entry named after the app id, `org.nanotorrent.NanoTorrent`,
+  which `packaging/linux/install-desktop-entry.sh` and the packages install.
 
 ## History
+
+**v0.4.10** takes two more GitHub requests.
+
+- `.torrent` files can be dropped on the window (#49). Slint has no drop
+  event; winit's is reached through `on_winit_window_event`, and the files
+  go to `handle_params`, as double-clicked ones do. Not on Wayland, which
+  winit 0.30 does not support for drops. The web interface already took
+  drops.
+- More colours (#50): the progress bars, which were a fixed blue, and the
+  selection, which followed the desktop's accent and could clash with them -
+  orange on blue for the reporter. `--set color-progress` and
+  `color-selection`, and two checkboxes that outline and/or shadow the text on
+  a selected row (`RowText` in `globals.slint`: the shadow is a second copy of
+  the text, one pixel down and right; the outline is `Text`'s stroke). With
+  either on, a selected row keeps its state colours. Preferences shows two
+  example rows that follow the settings before Ok. Migration
+  `20261222000000` adds the four settings.
+- The window icon on Wayland. KDE showed its generic "W" whenever no
+  `.desktop` file was named exactly after the app id - as with an AppImage
+  that an integration tool had installed as `org.nanotorrent.nanotorrent.desktop`.
+  Each window now sends its icon itself (`xdg-toplevel-icon-v1`; see
+  *Platform notes*). The three crates it needs were already in the tree under
+  Slint.
+- BitTorrent v2, from comparing with [spill](https://github.com/spillrs/spill),
+  a new Rust engine with BEP 52 built in and tested against libtorrent:
+  - A v2-only torrent came back from a restart - or from applying
+    Preferences, a recheck, a move or a tracker edit - as a different torrent,
+    under the hash of its synthetic v1 model, at 0 % and unable to verify a
+    piece. Hybrids came back in their v1 swarm only. Every `.torrent` add now
+    goes through `v2::apply`, persistence's included (patch 0031), and a
+    v2-only torrent keeps its real `.torrent` (`v2_torrents_are_still_v2_after_a_restart`,
+    `a_v2_only_torrent_rechecks_complete`). Ones already restarted under
+    0.4.9 or earlier need adding again.
+  - The hash exchange counted proof hashes differently from libtorrent, which
+    drops any answer with another count. A libtorrent peer asking us for a
+    file's piece layer got a reject for any file of three or more pieces, and
+    a v2-only magnet with a file over 512 pieces could not resolve from
+    libtorrent. Now as libtorrent counts, single-hash requests included
+    (`libtorrents_own_requests_are_answered`).
+  - A v2-only magnet serves the piece layers it fetched, and stores them, so
+    it seeds after a restart without fetching them again.
+  - A hybrid `.torrent` without `piece layers` is accepted instead of refused.
+  - Answering a peer's hash request no longer rehashes the whole file each
+    time: the tree is built once, a reply is capped at libtorrent's 8192
+    hashes, and a `proof_layers` of `u32::MAX` is refused instead of
+    overflowing.
+- Updated: 20 crates within their versions, and quick-xml 0.42 to 0.43, which
+  needed no code changes.
 
 **v0.4.9** works through the GitHub issues filed against 0.4.8, follows up a
 colleague's review of the engine against other clients - two of its three

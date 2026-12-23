@@ -620,3 +620,43 @@ fn incomplete_files_carry_the_extension_until_complete() {
     live.remove(&lone_hash, true);
     assert!(!lone_part.exists() && !lone_full.exists(), "the incomplete file was left behind");
 }
+
+/// What a v2 torrent is to the engine - its wire hash, its merkle verifier,
+/// its hash provider, a hybrid's second swarm - comes from the add options,
+/// which persistence does not store. A restart (or applying Preferences, which
+/// rebuilds the engine the same way) used to bring a v2-only torrent back from
+/// its synthetic v1 bytes: another hash, 0 %, and no piece that could ever
+/// verify. Now every add of a `.torrent` goes through `v2::apply`.
+#[test]
+fn v2_torrents_are_still_v2_after_a_restart() {
+    let mut live = Live::start("v2-restart");
+    let v2 = live.seed(&folder(&live.data().join("v2")), TorrentVersion::V2);
+    let hybrid = live.seed(&folder(&live.data().join("hybrid")), TorrentVersion::Hybrid);
+    let v2_hash = live.status(&v2).info_hash_v2;
+    assert!(v2_hash.is_some(), "the control: a v2-only torrent shows its v2 hash");
+
+    live.restart();
+
+    let t = live.wait(&v2, "the v2-only torrent to come back complete", |t| t.progress >= 1.0);
+    assert_eq!(t.info_hash_v2, v2_hash, "it came back as a different torrent");
+    // Only the merkle verifier can pass this: the synthetic `pieces` are filler.
+    live.s().recheck(&v2);
+    live.wait(&v2, "a recheck after the restart to find every piece", |t| {
+        t.progress >= 1.0 && t.state != State::CheckingFiles
+    });
+    let handle = live.s().find(&hybrid).unwrap();
+    assert!(handle.secondary_info_hash().is_some(), "the hybrid left its v2 swarm");
+}
+
+/// Recheck, move and tracker edits all forget a torrent and add it back from
+/// its stored bytes. For a v2-only torrent those were the synthetic v1 bytes,
+/// whose `pieces` are filler: the recheck failed every piece.
+#[test]
+fn a_v2_only_torrent_rechecks_complete() {
+    let live = Live::start("v2-recheck");
+    let hash = live.seed(&folder(&live.data().join("v2")), TorrentVersion::V2);
+    live.s().recheck(&hash);
+    live.wait(&hash, "the recheck to find every piece", |t| {
+        t.progress >= 1.0 && t.state != State::CheckingFiles
+    });
+}

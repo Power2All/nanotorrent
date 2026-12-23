@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Latviešu (Latvija) - Partner Center: Latvian (Latvia) (lv-LV)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent ir Viktora Elofsona PicoTorrent pārnesums uz Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.4.9
+Versija 0.4.10
 
-- Jaunums: torrenti tiek iekrāsoti pēc stāvokļa - zaļi lejupielādes laikā, zili izplatīšanas laikā, pelēki, kad apturēti, violeti, kad pabeigti - ar atbilstošu simbolu pirms nosaukuma. Krāsas var mainīt sadaļā „Konfigurācija“, un teksta iekrāsošanu var izslēgt.
-- Jaunums: iespēja pievienot .!nT to failu nosaukumiem, kas vēl tiek lejupielādēti, līdz tie ir pabeigti.
-- Jaunums: katra faila prioritāti var iestatīt logā „Pievienot“, pirms torrents tiek pievienots.
-- Jaunums: torrentu sarakstā kolonnas „Lejupielādēts“ un „Augšupielādēts“, un kolonnas var pārvietot, velkot virsrakstu vai no tā labā klikšķa izvēlnes.
-- Labojumi: ātrumi virsrakstjoslā tagad atbilst pašu torrentu ātrumiem, un atlasītā torrenta nosaukums vairs nemaina krāsu. Dialoglodziņi tagad atveras pilnībā ekrānā, arī pie liela displeja mēroga, nevis daļēji zem uzdevumjoslas vai aiz ekrāna malas.
-- Uzlabots: labāka sadarbība ar citiem BitTorrent klientiem - magnet saites, kas paredzētas tikai v2, tagad lejupielādējas, un klienti, kuru pamatā ir libtorrent, var pabeigt v2 torrentu lejupielādi no NanoTorrent.
-- Atjaunināts: lejupielādes dzinējs un visi pārējie komponenti.
+Ātrais labojums un lejupielādes dzinēja atjauninājums.
+
+- Labojumi: tikai BitTorrent v2 torrents pēc restartēšanas, atkārtotas pārbaudes vai pārvietošanas varēja atgriezties kā cits torrents ar 0%. Torrenti, ar kuriem tas jau noticis, jāpievieno vēlreiz. Hibrīdie torrenti tagad arī paliek savā v2 spietā.
+- Labojumi: klienti, kuru pamatā ir libtorrent, tagad var saņemt v2 torrenta daļu jaucējvērtības no NanoTorrent, un magnet saites, kas paredzētas tikai v2, tagad var atrisināt no klientiem, kuru pamatā ir libtorrent. Torrents, kas pievienots ar v2 magnet saiti, saglabā savas jaucējvērtības, tāpēc pēc restartēšanas tas turpina izplatīšanu.
+- Jaunums: .torrent failus var ievilkt logā.
+- Jaunums: krāsas progresa joslām un atlasītajai rindai, kā arī kontūra vai ēna atlasītās rindas tekstam, lai stāvokļu krāsas paliktu labi salasāmas.
+- Atjaunināts: lejupielādes dzinējs un citi komponenti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

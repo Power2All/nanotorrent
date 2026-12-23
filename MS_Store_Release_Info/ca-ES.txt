@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Català (Espanya) - Partner Center: Catalan (Spain) (ca-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ El NanoTorrent és una adaptació en Rust del PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versió 0.4.9
+Versió 0.4.10
 
-- Novetat: els torrents es pinten segons el seu estat (verd mentre es baixen, blau mentre es comparteixen, gris quan estan aturats, violeta quan han acabat) amb un símbol a joc davant del nom. Els colors es poden canviar a «Preferències», i es pot desactivar el color del text.
-- Novetat: una opció per afegir .!nT al nom dels fitxers que encara s'estan baixant, fins que es completin.
-- Novetat: la prioritat de cada fitxer es pot definir al diàleg «Afegeix torrent(s)», abans d'afegir el torrent.
-- Novetat: columnes «Descarregat» i «Carregat» a la llista de torrents, i les columnes es poden moure arrossegant-ne la capçalera o des del seu menú del botó dret.
-- Correccions: les velocitats de la barra de títol ara coincideixen amb les dels mateixos torrents, i el nom d'un torrent seleccionat ja no canvia de color. Els diàlegs ara s'obren sencers a la pantalla, també amb escales de visualització grans, en lloc de quedar en part sota la barra de tasques o fora de la vora de la pantalla.
-- Millora: funciona millor amb altres clients BitTorrent: els enllaços magnètics només v2 ja es baixen, i els clients basats en libtorrent poden acabar de baixar torrents v2 des de NanoTorrent.
-- Actualitzat: el motor de baixada i tots els altres components.
+Una correcció urgent i una actualització del motor de baixada.
+
+- Corregit: un torrent només BitTorrent v2 podia tornar, després d'un reinici, una reverificació o un trasllat, com un torrent diferent, al 0%. Els torrents als quals ja els ha passat s'han d'afegir de nou. Els torrents híbrids ara també es mantenen al seu eixam v2.
+- Corregit: els clients basats en libtorrent ara poden obtenir de NanoTorrent els resums de les peces d'un torrent v2, i els enllaços magnètics només v2 ara es poden resoldre a partir d'aquests clients. Un torrent afegit amb un enllaç magnètic v2 conserva els seus resums i, per tant, continua compartint després d'un reinici.
+- Novetat: es poden arrossegar i deixar anar fitxers .torrent a la finestra.
+- Novetat: colors per a les barres de progrés i la fila seleccionada, i un contorn o una ombra per al text d'una fila seleccionada, perquè els colors d'estat continuïn sent llegibles.
+- Actualitzat: el motor de baixada i altres components.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -68,6 +68,8 @@ mod flags;
 mod macos_open;
 mod modal;
 mod pluginwindow;
+#[cfg(target_os = "linux")]
+mod wayland_icon;
 
 // One UI update every two seconds is sufficient for transfer-rate text, ETA,
 // and the chart. More importantly, it halves the number of full list-model
@@ -530,6 +532,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         });
     }
     wire_filters(&window, &ui, &model);
+    accept_dropped_files(&window, &ui);
 
     // Torrents named on the command line, before the first paint so they are
     // already in the list when it appears.
@@ -674,7 +677,10 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
             .map_err(|e| anyhow::anyhow!("failed to show the Slint window: {e}"))?;
         modal::theme_title_bar(&window, &theme_id(&ui.cfg));
         if matches!(startup.as_str(), "minimized" | "tray") {
-            modal::minimize_once_created(window.as_weak(), 50);
+            modal::once_created(window.as_weak(), |w| {
+                use slint::winit_030::WinitWindowAccessor;
+                w.window().with_winit_window(|w| w.set_minimized(true));
+            });
         }
     }
 
@@ -1108,21 +1114,23 @@ fn move_column(order: &[i32], col: i32, pos: usize) -> Vec<i32> {
 }
 
 /// Preferences' colour per torrent state, in the order it lists them, with
-/// the `States` ids each one colours (downloading is two states).
-const STATE_COLOR_SETTINGS: [(&str, &[usize]); 6] = [
+/// the `States` ids each one colours (downloading is two states). The last two
+/// are not states: `States` keeps the progress bars at 8 and the selection at 9.
+const STATE_COLOR_SETTINGS: [(&str, &[usize]); 8] = [
     ("color-downloading", &[3, 4]),
     ("color-seeding", &[6]),
     ("color-completed", &[7]),
     ("color-stopped", &[5]),
     ("color-checking", &[2]),
     ("color-error", &[1]),
+    ("color-progress", &[8]),
+    ("color-selection", &[9]),
 ];
 
-/// The colours set for torrent states, indexed by `States` id, and which of
-/// them are set at all - the rest keep the built-in colour of the theme.
-fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::Color>, Vec<bool>) {
-    let mut custom = vec![slint::Color::default(); 8];
-    let mut overridden = vec![false; 8];
+/// The colours set for torrent states, indexed by `States` id. Transparent
+/// where none is set: those keep the built-in colour of the theme.
+fn state_colors(cfg: &crate::core::configuration::Configuration) -> Vec<slint::Color> {
+    let mut custom = vec![slint::Color::default(); 10];
     for (name, ids) in STATE_COLOR_SETTINGS {
         let Some((r, g, b)) = crate::cli::find(name)
             .and_then(|s| cfg.get_string(s.key))
@@ -1132,10 +1140,9 @@ fn state_colors(cfg: &crate::core::configuration::Configuration) -> (Vec<slint::
         };
         for &i in ids {
             custom[i] = slint::Color::from_rgb_u8(r, g, b);
-            overridden[i] = true;
         }
     }
-    (custom, overridden)
+    custom
 }
 
 /// The colour chooser's swatches: 12 hues across, from dark to light down,
@@ -1694,6 +1701,36 @@ fn restore(window: &MainWindow) {
     modal::raise(window);
 }
 
+/// `.torrent` files dropped on the window (issue #49) go where double-clicked
+/// ones do, through [`handle_params`]: the Add dialog, unless Preferences skips
+/// it. Anything else dropped is ignored there.
+///
+/// Slint has no drop event of its own; winit's is used underneath. winit sends
+/// one event per file, all in the same turn of the event loop, so they are
+/// gathered and handed over together a moment later - one Add dialog for five
+/// files, not five dialogs in a row.
+///
+/// ponytail: winit 0.30 reports drops on Windows, macOS and X11, not Wayland,
+/// so on a Wayland session nothing arrives here. Revisit with winit 0.31.
+fn accept_dropped_files(window: &MainWindow, ui: &Rc<Ui>) {
+    use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+    let dropped: Rc<RefCell<Vec<String>>> = Rc::default();
+    let ui = ui.clone();
+    window.window().on_winit_window_event(move |_, event| {
+        if let WindowEvent::DroppedFile(path) = event {
+            if dropped.borrow().is_empty() {
+                let (dropped, ui) = (dropped.clone(), ui.clone());
+                slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                    let paths = std::mem::take(&mut *dropped.borrow_mut());
+                    handle_params(&ui, &paths);
+                });
+            }
+            dropped.borrow_mut().push(path.to_string_lossy().into_owned());
+        }
+        EventResult::Propagate
+    });
+}
+
 /// Handle `.torrent` paths and `magnet:` links from argv, or forwarded by a
 /// second instance.
 ///
@@ -1848,10 +1885,10 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     // Read each tick rather than pushed on save: Preferences, `--set` and the
     // web interface all change it, and this is the one place all three reach.
     window.set_state_colors(ui.cfg.get_bool("ui.state_colors"));
-    let (custom, overridden) = state_colors(&ui.cfg);
     let states = window.global::<States>();
-    states.set_custom(ModelRc::new(VecModel::from(custom)));
-    states.set_overridden(ModelRc::new(VecModel::from(overridden)));
+    states.set_custom(ModelRc::new(VecModel::from(state_colors(&ui.cfg))));
+    states.set_outline(ui.cfg.get_bool("ui.selected_text_outline"));
+    states.set_shadow(ui.cfg.get_bool("ui.selected_text_shadow"));
 
     let selected = ui.selected.borrow().clone();
     let mapped: Vec<Row> = rows
@@ -4890,7 +4927,6 @@ fn open_preferences(ui: &Rc<Ui>) {
     fill_preferences(&dialog, ui);
     {
         let colors = dialog.global::<ColorText>();
-        colors.on_is_color(|t| crate::cli::parse_color(&t).is_some());
         colors.on_hex(|c| format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue()).into());
         colors.on_after_edit(|old, new| crate::cli::color_after_edit(&old, &new).into());
         colors.set_palette(ModelRc::new(VecModel::from(color_palette())));
@@ -5079,6 +5115,8 @@ macro_rules! checkbox_settings {
         set_show_padding_files get_show_padding_files "ui.show_padding_files";
         set_speed_in_title get_speed_in_title "ui.speed_in_title";
         set_state_colors get_state_colors "ui.state_colors";
+        set_selected_outline get_selected_outline "ui.selected_text_outline";
+        set_selected_shadow get_selected_shadow "ui.selected_text_shadow";
         set_start_with_system get_start_with_system "ui.autostart";
         set_pause_on_low_disk get_pause_on_low_disk "pause_on_low_disk_space";
         set_limit_download get_limit_download "libtorrent.enable_download_rate_limit";

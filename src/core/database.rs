@@ -83,6 +83,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     migration!("20261205010000_incomplete_extension"),
     migration!("20261205020000_quote_choice_defaults"),
     migration!("20261205030000_state_color_choices"),
+    migration!("20261222000000_selection_colors"),
 ];
 
 /// The settings database, open.

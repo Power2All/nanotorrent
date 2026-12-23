@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Norsk bokmål (Norge) - Partner Center: Norwegian (Bokmal) (nb-NO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent er en Rust-portering av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versjon 0.4.9
+Versjon 0.4.10
 
-- Nytt: torrenter fargelegges etter tilstand - grønn under nedlasting, blå under deling, grå når de er stoppet, lilla når de er ferdige - med et tilsvarende symbol foran navnet. Fargene kan endres i Innstillinger, og fargingen av teksten kan slås av.
-- Nytt: et valg for å legge til .!nT i navnene på filer som fortsatt lastes ned, til de er ferdige.
-- Nytt: prioriteten til hver fil kan angis i Legg til torrent(er)-vinduet før torrenten legges til.
-- Nytt: kolonnene Nedlastet og Opplastet i torrentlisten, og kolonner kan flyttes ved å dra en overskrift eller fra høyreklikkmenyen dens.
-- Rettelser: hastighetene i tittellinjen stemmer nå med torrentenes egne, og navnet på en valgt torrent skifter ikke lenger farge. Dialogbokser åpnes nå helt på skjermen, også ved stor skjermskalering, i stedet for delvis under oppgavelinjen eller utenfor skjermkanten.
-- Forbedret: fungerer bedre sammen med andre BitTorrent-klienter - magnetlenker som bare er v2, lastes nå ned, og libtorrent-baserte klienter kan fullføre nedlastingen av v2-torrenter fra NanoTorrent.
-- Oppdatert: nedlastingsmotoren og alle andre komponenter.
+En hurtigrettelse og en oppdatering av nedlastingsmotoren.
+
+- Rettelser: en torrent som bare er BitTorrent v2, kunne etter en omstart, en ny kontroll eller en flytting komme tilbake som en annen torrent, på 0%. Torrenter dette allerede har skjedd med, må legges til på nytt. Hybride torrenter blir nå også værende i v2-svermen sin.
+- Rettelser: libtorrent-baserte klienter kan nå hente delhashene til en v2-torrent fra NanoTorrent, og magnetlenker som bare er v2, kan nå løses opp fra libtorrent-baserte klienter. En torrent lagt til med en v2-magnetlenke beholder hashene sine, så den deles videre etter en omstart.
+- Nytt: .torrent-filer kan slippes på vinduet.
+- Nytt: farger for fremdriftsindikatorene og den valgte raden, og en kontur eller skygge for teksten på en valgt rad, slik at tilstandsfargene forblir lesbare.
+- Oppdatert: nedlastingsmotoren og andre komponenter.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

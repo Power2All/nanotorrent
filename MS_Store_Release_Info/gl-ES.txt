@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Galego (España) - Partner Center: Galician (Spain) (gl-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent é un porte a Rust de PicoTorrent de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versión 0.4.9
+Versión 0.4.10
 
-- Novidade: os torrents coloréanse segundo o seu estado – verde mentres descargan, azul mentres sementan, gris cando están detidos, morado cando rematan – cun símbolo a xogo diante do nome. As cores pódense cambiar en «Preferencias», e a coloración do texto pódese desactivar.
-- Novidade: unha opción para engadir .!nT aos nomes dos ficheiros que aínda se están a descargar, ata que estean completos.
-- Novidade: a prioridade de cada ficheiro pódese axustar no diálogo «Engadir torrents», antes de engadir o torrent.
-- Novidade: columnas «Descargado» e «Enviado» na lista de torrents, e as columnas pódense mover arrastrando unha cabeceira ou desde o seu menú do botón dereito.
-- Correccións: as velocidades da barra de título agora coinciden coas dos propios torrents, e o nome dun torrent seleccionado xa non cambia de cor. Os diálogos ábrense agora enteiros na pantalla, tamén con escalas de visualización grandes, en vez de quedar en parte baixo a barra de tarefas ou fóra do bordo.
-- Mellorado: funciona mellor con outros clientes BitTorrent – as ligazóns magnet só v2 descárganse, e os clientes baseados en libtorrent poden rematar de descargar torrents v2 desde NanoTorrent.
-- Actualizado: o motor de descarga e todos os demais compoñentes.
+Unha corrección urxente e unha actualización do motor de descarga.
+
+- Corrixido: un torrent só BitTorrent v2 podía volver como outro torrent, ao 0%, tras un reinicio, unha reverificación ou un traslado. Os torrents aos que xa lles pasou isto deben engadirse de novo. Os torrents híbridos agora tamén permanecen no seu enxame v2.
+- Corrixido: os clientes baseados en libtorrent agora poden obter de NanoTorrent os hashes das pezas dun torrent v2, e as ligazóns magnet só v2 resólvense a partir destes clientes. Un torrent engadido mediante unha ligazón magnet v2 conserva os seus hashes, polo que segue sementando tras un reinicio.
+- Novidade: os ficheiros .torrent pódense soltar na xanela.
+- Novidade: cores para as barras de progreso e a fila seleccionada, e un contorno ou unha sombra para o texto dunha fila seleccionada, para que as cores de estado sigan sendo lexibles.
+- Actualizado: o motor de descarga e outros compoñentes.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

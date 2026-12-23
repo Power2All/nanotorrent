@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.4.9
+Versioon 0.4.10
 
-- Uus: torrentid värvitakse oleku järgi – roheline allalaadimise ajal, sinine jagamise ajal, hall peatatuna, lilla valmimisel – ja nime ees on sobiv sümbol. Värve saab muuta jaotises „Eelistused“ ning teksti värvimise saab välja lülitada.
-- Uus: valik lisada .!nT veel allalaaditavate failide nimedele, kuni need on valmis.
-- Uus: iga faili prioriteeti saab määrata aknas „Lisa torrent(id)“ enne torrenti lisamist.
-- Uus: veerud „Allalaetud“ ja „Üles laaditud“ torrentide loendis ning veerge saab teisaldada päist lohistades või selle paremklõpsumenüüst.
-- Parandused: tiitliriba kiirused vastavad nüüd torrentide endi kiirustele ning valitud torrenti nimi ei muuda enam värvi. Dialoogid avanevad nüüd täielikult ekraanil, ka suure kuvamõõtkava korral, mitte osaliselt tegumiriba all või ekraani servast väljas.
-- Täiustatud: parem koostöö teiste BitTorrent-klientidega – ainult v2 magnetlingid laaditakse nüüd alla ning libtorrent-põhised kliendid saavad v2-torrentite allalaadimise NanoTorrentist lõpule viia.
-- Uuendatud: allalaadimismootor ja kõik muud komponendid.
+Kiirparandus ja allalaadimismootori uuendus.
+
+- Parandatud: ainult BitTorrent v2 torrent võis pärast taaskäivitust, uuesti kontrollimist või teisaldamist tagasi tulla teise torrentina, 0% peal. Torrentid, millega see on juba juhtunud, tuleb uuesti lisada. Hübriidtorrentid jäävad nüüd samuti oma v2 parve.
+- Parandatud: libtorrent-põhised kliendid saavad nüüd NanoTorrentist v2-torrenti tükkide räsid ning ainult v2 magnetlinke saab nüüd selliste klientide kaudu lahendada. v2 magnetlingi kaudu lisatud torrent säilitab oma räsid ja jagab seetõttu ka pärast taaskäivitust.
+- Uus: .torrent-faile saab aknale lohistada.
+- Uus: värvid edenemisribadele ja valitud reale ning valitud rea tekstile kontuur või vari, et olekuvärvid jääksid loetavaks.
+- Uuendatud: allalaadimismootor ja muud komponendid.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

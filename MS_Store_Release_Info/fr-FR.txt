@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Français (France) - Partner Center: French (France) (fr-FR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent est un portage en Rust de PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.9
+Version 0.4.10
 
-- Nouveauté : les torrents sont colorés selon leur état – vert en téléchargement, bleu en partage, gris à l’arrêt, violet une fois terminés – avec un symbole assorti devant le nom. Les couleurs se modifient dans les Paramètres, et la coloration du texte peut être désactivée.
-- Nouveauté : une option pour ajouter .!nT au nom des fichiers encore en cours de téléchargement, jusqu’à ce qu’ils soient complets.
-- Nouveauté : la priorité de chaque fichier peut être définie dans la fenêtre Ajouter torrent(s), avant l’ajout du torrent.
-- Nouveauté : colonnes Téléchargé et Partagé dans la liste des torrents, et les colonnes peuvent être déplacées en faisant glisser un en-tête ou depuis son menu contextuel.
-- Corrections : les vitesses de la barre de titre correspondent désormais à celles des torrents eux-mêmes, et le nom d’un torrent sélectionné ne change plus de couleur. Les boîtes de dialogue s’ouvrent désormais entièrement à l’écran, y compris avec une grande mise à l’échelle, au lieu d’apparaître en partie sous la barre des tâches ou au-delà du bord de l’écran.
-- Amélioration : meilleure compatibilité avec les autres clients BitTorrent – les liens magnet uniquement v2 se téléchargent, et les clients basés sur libtorrent peuvent terminer le téléchargement de torrents v2 depuis NanoTorrent.
-- Mise à jour : le moteur de téléchargement et tous les autres composants.
+Un correctif et une mise à jour du moteur de téléchargement.
+
+- Correction : un torrent uniquement BitTorrent v2 pouvait revenir comme un autre torrent, à 0%, après un redémarrage, une revérification ou un déplacement. Les torrents déjà concernés doivent être ajoutés à nouveau. Les torrents hybrides restent désormais aussi dans leur essaim v2.
+- Correction : les clients basés sur libtorrent peuvent désormais obtenir auprès de NanoTorrent les hachages des pièces d’un torrent v2, et les liens magnet uniquement v2 peuvent être résolus auprès de ces clients. Un torrent ajouté par un lien magnet v2 conserve ses hachages, et reste donc en partage après un redémarrage.
+- Nouveauté : les fichiers .torrent peuvent être déposés sur la fenêtre.
+- Nouveauté : des couleurs pour les barres de progression et la ligne sélectionnée, ainsi qu’un contour ou une ombre pour le texte d’une ligne sélectionnée, afin que les couleurs d’état restent lisibles.
+- Mise à jour : le moteur de téléchargement et d’autres composants.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

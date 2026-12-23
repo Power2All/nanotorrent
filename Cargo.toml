@@ -1,6 +1,6 @@
 [package]
 name = "nanotorrent"
-version = "0.4.9"
+version = "0.4.10"
 edition = "2024"
 default-run = "nanotorrent-gui"
 description = "NanoTorrent - a tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
@@ -31,7 +31,7 @@ default = ["ui-slint"]
 # The UI: the same window on Windows, Linux and macOS. Turning it off
 # (--no-default-features) gives a headless daemon reachable over the web
 # interface, which is the only other supported configuration.
-ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
+ui-slint = ["dep:slint", "dep:slint-build", "dep:rfd", "dep:raw-window-handle", "dep:copypasta", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:wayland-client", "dep:wayland-backend", "dep:wayland-protocols"]
 
 [dependencies]
 # Actix rather than axum for the web API, chosen for its connection layer, not
@@ -72,6 +72,8 @@ actix-server = "2"
 actix-service = "2"
 actix-tls = { version = "3", default-features = false, features = ["accept", "rustls-0_23"] }
 anyhow = "1.0.104"
+# bytes::Bytes, the type of librqbit's TorrentBytesHook. Already in the tree via librqbit.
+bytes = "1"
 # Password hashing for the web API. A slow KDF, not sha2 (already present):
 # people reuse passwords, and the settings DB is a plain file.
 # Default features: they include `getrandom`, which is what supplies
@@ -180,10 +182,10 @@ serde_json = "1.0.151"
 # XML for plugins: parse_xml, so a feed reader plugin does not have to write a
 # parser in Rhai.
 #
-# 0.42, not the 0.41 librqbit-upnp pins, so two versions are compiled. Tried
+# 0.43, not the 0.41 librqbit-upnp pins, so two versions are compiled. Tried
 # pinning down to match and 0.41 has a different BytesText API - rewriting a
 # working parser to save one crate from the build is the wrong trade.
-quick-xml = "0.42"
+quick-xml = "0.43"
 # Clipboard. Slint has no public clipboard API - only TextInput's internal
 # copy/paste - but its winit backend already builds copypasta for exactly that,
 # so naming it directly costs no new crate.
@@ -225,9 +227,17 @@ slint-build = { version = "1", optional = true }
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1.31"
 
+# The window icon on Wayland, through xdg-toplevel-icon-v1 (src/ui_slint/
+# wayland_icon.rs). All three are already in the tree under Slint's winit, at
+# these versions and with these features, so naming them adds no crate.
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = { version = "0.31", optional = true }
+wayland-backend = { version = "0.3", optional = true, features = ["client_system"] }
+wayland-protocols = { version = "0.32", optional = true, features = ["client", "staging"] }
+
+[target.'cfg(unix)'.dependencies]
 # statvfs, for the free-space check that pauses torrents before the disk
 # fills. Windows uses GetDiskFreeSpaceExW from winapi below instead.
-[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 # Desktop notifications on Linux (D-Bus) and macOS. Windows has its own path
 # through tauri-winrt-notification below, which is why this is not a plain
@@ -260,8 +270,8 @@ winapi = { version = "0.3.9", features = ["winuser", "windef", "winreg", "fileap
 # The icon must land as `org.nanotorrent.NanoTorrent.png` under hicolor/256x256
 # because the .desktop entry says `Icon=org.nanotorrent.NanoTorrent`, and its
 # StartupWMClass must match slint::set_xdg_app_id - that chain is what gives
-# the window its icon on Wayland, which has no protocol for a client to set one
-# itself.
+# the window its icon on Wayland wherever the compositor lacks
+# xdg-toplevel-icon-v1 (src/ui_slint/wayland_icon.rs sends it where it has it).
 #
 # It is `res/app-256.png`, NOT the 2048px `res/app.png`: a file in the 256x256
 # directory has to BE 256x256. linuxdeploy refuses anything that is not one of

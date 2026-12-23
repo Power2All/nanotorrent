@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Tiếng Việt (Việt Nam) - Partner Center: Vietnamese (Vietnam) (vi-VN)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Phiên bản 0.4.9
+Phiên bản 0.4.10
 
-- Mới: torrent được tô màu theo trạng thái – xanh lá khi đang tải xuống, xanh dương khi đang seed, xám khi đã dừng, tím khi đã hoàn tất – kèm biểu tượng tương ứng trước tên. Có thể đổi màu trong “Cài đặt” và tắt tô màu chữ.
-- Mới: tùy chọn thêm .!nT vào tên các tệp đang tải xuống, cho đến khi tải xong.
-- Mới: có thể đặt mức độ ưu tiên của từng tệp trong hộp thoại “Thêm file torrent”, trước khi thêm torrent.
-- Mới: cột “Đã tải” và “Đã tải lên” trong danh sách torrent, và có thể di chuyển cột bằng cách kéo tiêu đề cột hoặc từ menu chuột phải của tiêu đề.
-- Sửa lỗi: tốc độ trên thanh tiêu đề giờ khớp với tốc độ của chính các torrent, và tên torrent đang chọn không còn đổi màu. Các hộp thoại giờ mở trọn vẹn trên màn hình, kể cả ở tỷ lệ hiển thị lớn, thay vì một phần nằm dưới thanh tác vụ hoặc tràn ra ngoài mép màn hình.
-- Cải tiến: hoạt động tốt hơn với các ứng dụng BitTorrent khác – liên kết magnet chỉ dành cho v2 giờ đã tải xuống được, và các ứng dụng dựa trên libtorrent có thể tải xong torrent v2 từ NanoTorrent.
-- Cập nhật: công cụ tải xuống và mọi thành phần khác.
+Bản sửa lỗi khẩn cấp và cập nhật công cụ tải xuống.
+
+- Sửa lỗi: torrent chỉ dùng BitTorrent v2 có thể trở lại thành một torrent khác ở mức 0% sau khi khởi động lại, kiểm tra lại hoặc di chuyển. Những torrent đã gặp lỗi này cần được thêm lại. Torrent lai giờ cũng ở lại trong nhóm chia sẻ v2 của mình.
+- Sửa lỗi: các ứng dụng dựa trên libtorrent giờ có thể lấy mã băm các mảnh của torrent v2 từ NanoTorrent, và liên kết magnet chỉ dành cho v2 giờ có thể được phân giải từ các ứng dụng dựa trên libtorrent. Torrent được thêm bằng liên kết magnet v2 giữ lại mã băm của nó, nên vẫn seed sau khi khởi động lại.
+- Mới: có thể kéo thả tệp .torrent vào cửa sổ.
+- Mới: màu cho thanh tiến trình và hàng được chọn, cùng viền hoặc bóng cho chữ trên hàng được chọn, để màu trạng thái luôn dễ đọc.
+- Cập nhật: công cụ tải xuống và các thành phần khác.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

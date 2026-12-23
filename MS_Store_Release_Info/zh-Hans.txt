@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: 简体中文 (中国) - app locale zh-CN - Partner Center: Chinese (Simplified) (zh-Hans)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.4.9
+版本 0.4.10
 
-- 新功能：种子按状态着色——下载中为绿色，做种中为蓝色，已停止为灰色，已完成为紫色——名称前还有对应的符号。颜色可在“设置”中更改，也可关闭文字着色。
-- 新功能：可在仍在下载的文件名后添加 .!nT，直到下载完成。
-- 新功能：添加种子前，即可在“添加种子”对话框中设置每个文件的优先级。
-- 新功能：种子列表新增“已下载”和“已上传”列；可拖动列标题或通过其右键菜单移动列。
-- 修复：标题栏中的速度现在与种子自身的速度一致，选中种子的名称也不再变色。对话框现在即使在较大的显示缩放比例下也会完整显示在屏幕内，不再部分被任务栏遮挡或超出屏幕边缘。
-- 改进：与其他 BitTorrent 客户端配合更好——仅 v2 的磁力链接可以下载，基于 libtorrent 的客户端也能从 NanoTorrent 下载完 v2 种子。
-- 更新：下载引擎及所有其他组件。
+紧急修复及下载引擎更新。
+
+- 修复：仅 BitTorrent v2 的种子在重启、重新校验或移动后，可能会变成另一个种子并回到 0%。已出现此问题的种子需要重新添加。混合种子现在也会留在其 v2 节点群中。
+- 修复：基于 libtorrent 的客户端现在可以从 NanoTorrent 获取 v2 种子的分块哈希，仅 v2 的磁力链接现在也可从基于 libtorrent 的客户端解析。通过 v2 磁力链接添加的种子会保留其哈希，因此重启后仍可做种。
+- 新功能：可将 .torrent 文件拖放到窗口上。
+- 新功能：可设置进度条和选中行的颜色，并可为选中行的文字添加描边或阴影，使状态颜色保持清晰可读。
+- 更新：下载引擎及其他组件。
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

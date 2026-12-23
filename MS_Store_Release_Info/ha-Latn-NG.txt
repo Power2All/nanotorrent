@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Hausa (Najeriya) - Partner Center: Hausa (Nigeria) (ha-Latn-NG)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent shi ne sigar Rust na PicoTorrent na Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sigar 0.4.9
+Sigar 0.4.10
 
-- Sabo: ana yi wa torrent launi bisa yanayinsu – kore yayin saukewa, shuɗi yayin rabawa, toka idan an tsayar, shunayya idan an gama – tare da alamar da ta dace a gaban sunan. Ana iya canza launukan a “Zaɓuɓɓuka”, kuma ana iya kashe launin rubutu.
-- Sabo: zaɓi don ƙara .!nT a sunayen fayilolin da ake kan saukewa, har sai sun kammala.
-- Sabo: ana iya saita fifikon kowane fayil a akwatin “Ƙara torrent”, kafin a ƙara torrent ɗin.
-- Sabo: ginshiƙan “An sauke” da “An aika” a jerin torrent, kuma ana iya matsar da ginshiƙai ta jan kanunsu ko daga menu na danna-dama.
-- Gyare-gyare: gudun da ke sandar take yanzu ya yi daidai da na torrent ɗin kansu, kuma sunan torrent da aka zaɓa ba ya sake canza launi. Akwatunan tattaunawa yanzu suna buɗewa gaba ɗaya a kan allo, har a manyan sikelin nuni, maimakon wani sashe ya kasance ƙarƙashin taskbar ko wajen gefen allo.
-- An inganta: yana aiki da kyau tare da sauran manhajojin BitTorrent – hanyoyin magnet na v2 kawai suna sauka, kuma manhajojin da suka dogara da libtorrent za su iya kammala saukar da torrent na v2 daga NanoTorrent.
-- An sabunta: injin saukewa da duk sauran sassa.
+Gyaran gaggawa da sabunta injin saukewa.
+
+- An gyara: torrent na BitTorrent v2 kawai zai iya dawowa a matsayin wani torrent daban, a 0%, bayan sake farawa, sake dubawa ko matsarwa. Torrent ɗin da wannan ya riga ya same su na buƙatar a sake ƙara su. Torrent masu haɗaka yanzu ma suna zama a cikin rukunin v2 ɗinsu.
+- An gyara: manhajojin da suka dogara da libtorrent yanzu za su iya samun hash na guntayen torrent na v2 daga NanoTorrent, kuma hanyoyin magnet na v2 kawai suna warwarewa daga waɗannan manhajojin. Torrent da aka ƙara ta hanyar magnet na v2 yana riƙe hash ɗinsa, don haka yana ci gaba da rabawa bayan sake farawa.
+- Sabo: ana iya jan fayilolin .torrent a jefa su a kan taga.
+- Sabo: launuka don sandunan ci gaba da layin da aka zaɓa, da layin kewaye ko inuwa ga rubutun layin da aka zaɓa, domin launukan yanayi su kasance masu sauƙin karantawa.
+- An sabunta: injin saukewa da sauran sassa.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

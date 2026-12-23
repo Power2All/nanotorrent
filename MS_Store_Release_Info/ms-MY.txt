@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.9
+Versi 0.4.10
 
-- Baharu: torrent diwarnakan mengikut keadaannya - hijau semasa memuat turun, biru semasa menyemai, kelabu apabila dihentikan, ungu apabila selesai - dengan simbol sepadan di hadapan namanya. Warna boleh ditukar dalam Keutamaan, dan pewarnaan teks boleh dimatikan.
-- Baharu: pilihan untuk menambah .!nT pada nama fail yang masih dimuat turun, sehingga ia lengkap.
-- Baharu: keutamaan setiap fail boleh ditetapkan dalam dialog Tambah torrent, sebelum torrent ditambah.
-- Baharu: lajur Dimuat turun dan Dimuat naik dalam senarai torrent, dan lajur boleh dialihkan dengan menyeret pengepala atau dari menu klik kanannya.
-- Pembaikan: kelajuan dalam bar tajuk kini sepadan dengan kelajuan torrent itu sendiri, dan nama torrent yang dipilih tidak lagi bertukar warna. Dialog kini dibuka sepenuhnya pada skrin, termasuk pada skala paparan yang besar, dan bukan lagi sebahagiannya di bawah bar tugas atau melepasi tepi skrin.
-- Dipertingkat: berfungsi lebih baik dengan klien BitTorrent lain - pautan magnet khusus v2 kini boleh dimuat turun, dan klien berasaskan libtorrent boleh menyelesaikan muat turun torrent v2 daripada NanoTorrent.
-- Dikemas kini: enjin muat turun dan semua komponen lain.
+Pembaikan segera dan kemas kini enjin muat turun.
+
+- Pembaikan: torrent BitTorrent v2 sahaja boleh kembali selepas dimulakan semula, disemak semula atau dialihkan sebagai torrent lain, pada 0%. Torrent yang sudah mengalami masalah ini perlu ditambah semula. Torrent hibrid kini juga kekal dalam kawanan v2 mereka.
+- Pembaikan: klien berasaskan libtorrent kini boleh mendapatkan cincangan cebisan torrent v2 daripada NanoTorrent, dan pautan magnet khusus v2 kini boleh dibuka daripada klien berasaskan libtorrent. Torrent yang ditambah melalui pautan magnet v2 menyimpan cincangannya, jadi ia terus menyemai selepas dimulakan semula.
+- Baharu: fail .torrent boleh diseret dan dilepaskan ke dalam tetingkap.
+- Baharu: warna untuk bar kemajuan dan baris yang dipilih, serta garis luar atau bayang untuk teks pada baris yang dipilih, supaya warna keadaan kekal mudah dibaca.
+- Dikemas kini: enjin muat turun dan komponen lain.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

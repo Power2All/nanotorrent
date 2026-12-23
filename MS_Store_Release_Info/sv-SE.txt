@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.9
+Version 0.4.10
 
-- Nytt: torrenter färgas efter status – grönt vid nedladdning, blått vid seedning, grått när de är stoppade, lila när de är klara – med en matchande symbol framför namnet. Färgerna kan ändras i ”Inställningar” och textfärgningen kan stängas av.
-- Nytt: ett alternativ för att lägga till .!nT i namnen på filer som fortfarande laddas ned, tills de är klara.
-- Nytt: varje fils prioritet kan ställas in i dialogrutan ”Lägg till torrent(er)” innan torrenten läggs till.
-- Nytt: kolumnerna ”Nedladdade” och ”Uppladdade” i torrentlistan, och kolumner kan flyttas genom att dra i en rubrik eller via dess högerklicksmeny.
-- Korrigeringar: hastigheterna i namnlisten stämmer nu med torrenternas egna, och namnet på en markerad torrent byter inte längre färg. Dialogrutor öppnas nu helt på skärmen, även vid stor skalning, i stället för delvis under aktivitetsfältet eller utanför skärmkanten.
-- Förbättrat: fungerar bättre med andra BitTorrent-klienter – magnetlänkar för enbart v2 laddas ned, och libtorrent-baserade klienter kan slutföra nedladdningen av v2-torrenter från NanoTorrent.
-- Uppdaterat: nedladdningsmotorn och alla andra komponenter.
+En snabbkorrigering och en uppdatering av nedladdningsmotorn.
+
+- Korrigerat: en torrent för enbart BitTorrent v2 kunde efter en omstart, en omkontroll eller en flytt komma tillbaka som en annan torrent, på 0%. Torrenter som detta redan har hänt måste läggas till igen. Hybridtorrenter stannar nu också kvar i sin v2-svärm.
+- Korrigerat: libtorrent-baserade klienter kan nu hämta hashvärdena för en v2-torrents delar från NanoTorrent, och magnetlänkar för enbart v2 kan nu lösas upp från libtorrent-baserade klienter. En torrent som lagts till via en v2-magnetlänk behåller sina hashvärden och seedar därför efter en omstart.
+- Nytt: .torrent-filer kan släppas på fönstret.
+- Nytt: färger för förloppsindikatorerna och den markerade raden, samt en kontur eller skugga för texten på en markerad rad, så att statusfärgerna förblir läsbara.
+- Uppdaterat: nedladdningsmotorn och andra komponenter.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

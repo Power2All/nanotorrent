@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Suomi (Suomi) - Partner Center: Finnish (Finland) (fi-FI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent on Rust-käännös Viktor Elofssonin PicoTorrentista.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versio 0.4.9
+Versio 0.4.10
 
-- Uutta: torrentit väritetään tilan mukaan – vihreä latauksen aikana, sininen jakamisen aikana, harmaa pysäytettynä, violetti valmiina – ja nimen edessä on vastaava symboli. Värejä voi muuttaa kohdassa ”Lisäasetukset”, ja tekstin värityksen voi kytkeä pois.
-- Uutta: asetus, joka lisää .!nT vielä latautuvien tiedostojen nimiin, kunnes ne ovat valmiita.
-- Uutta: kunkin tiedoston prioriteetin voi asettaa ”Lisää torrentti” -ikkunassa ennen torrentin lisäämistä.
-- Uutta: ”Ladattu”- ja ”Lähetetty”-sarakkeet torrenttiluettelossa, ja sarakkeita voi siirtää vetämällä otsikkoa tai sen hiiren oikean painikkeen valikosta.
-- Korjaukset: otsikkorivin nopeudet vastaavat nyt torrenttien omia, eikä valitun torrentin nimi enää vaihda väriä. Valintaikkunat avautuvat nyt kokonaan näytölle myös suurella näytön skaalauksella, eivätkä osittain tehtäväpalkin alle tai näytön reunan yli.
-- Parannettu: toimii paremmin muiden BitTorrent-asiakasohjelmien kanssa – pelkät v2-magnet-linkit latautuvat, ja libtorrent-pohjaiset ohjelmat voivat ladata v2-torrentit NanoTorrentista loppuun.
-- Päivitetty: latausmoottori ja kaikki muut osat.
+Pikakorjaus ja latausmoottorin päivitys.
+
+- Korjattu: pelkkä BitTorrent v2 -torrentti saattoi palata uudelleenkäynnistyksen, uudelleentarkistuksen tai siirron jälkeen eri torrenttina, 0%:ssa. Torrentit, joille näin on jo käynyt, on lisättävä uudelleen. Hybriditorrentit pysyvät nyt myös omassa v2-parvessaan.
+- Korjattu: libtorrent-pohjaiset ohjelmat voivat nyt saada v2-torrentin palojen tiivisteet NanoTorrentilta, ja pelkät v2-magnet-linkit voidaan nyt selvittää tällaisten ohjelmien kautta. v2-magnet-linkillä lisätty torrentti säilyttää tiivisteensä, joten se jakaa myös uudelleenkäynnistyksen jälkeen.
+- Uutta: .torrent-tiedostoja voi vetää ja pudottaa ikkunaan.
+- Uutta: värit edistymispalkeille ja valitulle riville sekä ääriviiva tai varjo valitun rivin tekstille, jotta tilavärit pysyvät luettavina.
+- Päivitetty: latausmoottori ja muut osat.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

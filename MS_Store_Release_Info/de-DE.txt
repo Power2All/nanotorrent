@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Deutsch (Deutschland) - Partner Center: German (Germany) (de-DE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent ist eine Rust-Portierung von PicoTorrent von Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.9
+Version 0.4.10
 
-- Neu: Torrents werden nach ihrem Zustand eingefärbt – grün beim Herunterladen, blau beim Seeden, grau, wenn angehalten, lila, wenn fertig – mit einem passenden Symbol vor dem Namen. Die Farben lassen sich in den „Einstellungen“ ändern, und die Textfärbung kann abgeschaltet werden.
-- Neu: Eine Option hängt .!nT an die Namen von Dateien an, die noch heruntergeladen werden, bis sie vollständig sind.
-- Neu: Die Priorität jeder Datei lässt sich im Dialog „Torrent(s) hinzufügen“ festlegen, bevor der Torrent hinzugefügt wird.
-- Neu: Spalten „Heruntergeladen“ und „Hochgeladen“ in der Torrent-Liste, und Spalten lassen sich durch Ziehen einer Überschrift oder über deren Kontextmenü verschieben.
-- Fehlerbehebungen: Die Geschwindigkeiten in der Titelleiste stimmen jetzt mit denen der Torrents selbst überein, und der Name eines ausgewählten Torrents wechselt nicht mehr die Farbe. Dialoge öffnen sich jetzt vollständig auf dem Bildschirm, auch bei großer Anzeigeskalierung, statt teilweise unter der Taskleiste oder über den Bildschirmrand hinaus.
-- Verbessert: Bessere Zusammenarbeit mit anderen BitTorrent-Clients – reine v2-Magnetlinks lassen sich jetzt herunterladen, und libtorrent-basierte Clients können v2-Torrents von NanoTorrent fertig herunterladen.
-- Aktualisiert: die Download-Engine und alle anderen Komponenten.
+Eine dringende Fehlerbehebung und eine Aktualisierung der Download-Engine.
+
+- Behoben: Ein reiner BitTorrent-v2-Torrent konnte nach einem Neustart, einer erneuten Prüfung oder einem Verschieben als anderer Torrent zurückkommen, bei 0%. Torrents, bei denen das bereits passiert ist, müssen erneut hinzugefügt werden. Hybride Torrents bleiben jetzt auch in ihrem v2-Schwarm.
+- Behoben: libtorrent-basierte Clients können jetzt die Hashwerte der Teile eines v2-Torrents von NanoTorrent abrufen, und reine v2-Magnetlinks lassen sich jetzt über solche Clients auflösen. Ein über einen v2-Magnetlink hinzugefügter Torrent behält seine Hashwerte und seedet daher auch nach einem Neustart.
+- Neu: .torrent-Dateien lassen sich per Drag & Drop auf das Fenster ziehen.
+- Neu: Farben für die Fortschrittsbalken und die ausgewählte Zeile sowie eine Kontur oder ein Schatten für den Text einer ausgewählten Zeile, damit die Zustandsfarben lesbar bleiben.
+- Aktualisiert: die Download-Engine und weitere Komponenten.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

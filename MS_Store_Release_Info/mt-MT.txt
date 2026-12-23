@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Malti (Malta) - Partner Center: Maltese (Malta) (mt-MT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verżjoni 0.4.9
+Verżjoni 0.4.10
 
-- Ġdid: it-torrents jieħdu kulur skont l-istat tagħhom - aħdar waqt li jkunu qed jitniżżlu, blu waqt is-seeding, griż meta jkunu mwaqqfa, vjola meta jitlestew - b’simbolu li jaqbel quddiem l-isem. Il-kuluri jistgħu jinbidlu fil-Preferenzi, u t-tlewwin tat-test jista’ jintefa.
-- Ġdid: għażla biex jiżdied .!nT mal-ismijiet tal-fajls li għadhom qed jitniżżlu, sakemm jitlestew.
-- Ġdid: il-prijorità ta’ kull fajl tista’ tiġi ssettjata fid-djalogu Żid torrents, qabel ma jiżdied it-torrent.
-- Ġdid: kolonni Imniżżel u Mtella’ fil-lista tat-torrents, u l-kolonni jistgħu jiċċaqilqu billi tkaxkar l-intestatura jew mill-menu tal-klikk lemini tagħha.
-- Tiswijiet: il-veloċitajiet fil-bar tat-titlu issa jaqblu ma’ dawk tat-torrents infushom, u l-isem ta’ torrent magħżul ma jibqax jibdel il-kulur. Id-djalogi issa jinfetħu kollha fuq l-iskrin, anki b’skala kbira tal-wiri, minflok parzjalment taħt it-taskbar jew lil hinn mit-tarf tal-iskrin.
-- Imtejjeb: jaħdem aħjar ma’ klijenti BitTorrent oħra - il-links magnet li huma v2 biss issa jitniżżlu, u klijenti bbażati fuq libtorrent jistgħu jlestu t-tniżżil ta’ torrents v2 minn NanoTorrent.
-- Aġġornat: il-magna tad-download u l-komponenti l-oħra kollha.
+Tiswija urġenti u aġġornament tal-magna tad-download.
+
+- Tiswijiet: torrent li huwa BitTorrent v2 biss seta’ jerġa’ lura wara bidu mill-ġdid, verifika mill-ġdid jew ċaqliq bħala torrent differenti, f’0%. It-torrents li diġà ġralhom dan iridu jerġgħu jiżdiedu. It-torrents ibridi issa jibqgħu wkoll fil-ġemgħa v2 tagħhom.
+- Tiswijiet: klijenti bbażati fuq libtorrent issa jistgħu jġibu l-kodiċijiet tal-verifika tal-biċċiet ta’ torrent v2 minn NanoTorrent, u l-links magnet li huma v2 biss issa jistgħu jinfetħu minn klijenti bbażati fuq libtorrent. Torrent miżjud b’link magnet v2 iżomm il-kodiċijiet tiegħu, għalhekk jibqa’ jaqsam wara bidu mill-ġdid.
+- Ġdid: fajls .torrent jistgħu jitkaxkru u jitwaqqgħu fuq it-tieqa.
+- Ġdid: kuluri għall-vireg tal-progress u għar-ringiela magħżula, u kontorn jew dell għat-test fuq ringiela magħżula, biex il-kuluri tal-istat jibqgħu jinqraw.
+- Aġġornat: il-magna tad-download u komponenti oħra.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

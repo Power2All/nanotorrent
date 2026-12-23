@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.9 - Microsoft Store listing
+NanoTorrent 0.4.10 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,15 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.4.9
+Različica 0.4.10
 
-- Novo: torrenti so obarvani glede na stanje – zeleno med prejemanjem, modro med sejanjem, sivo, ko so ustavljeni, vijolično, ko so končani – pred imenom pa je ustrezen simbol. Barve lahko spremenite v oknu »Nastavitve«, barvanje besedila pa izklopite.
-- Novo: možnost, da se imenom datotek, ki se še prenašajo, doda .!nT, dokler niso dokončane.
-- Novo: prednost vsake datoteke lahko nastavite v oknu »Dodaj torrente«, še preden je torrent dodan.
-- Novo: stolpca »Preneseno« in »Poslano« na seznamu torrentov, stolpce pa lahko premikate tako, da povlečete glavo stolpca ali prek njenega priročnega menija.
-- Popravki: hitrosti v naslovni vrstici se zdaj ujemajo s hitrostmi samih torrentov, ime izbranega torrenta pa ne spreminja več barve. Pogovorna okna se zdaj odprejo v celoti na zaslonu, tudi pri veliki povečavi prikaza, namesto delno pod opravilno vrstico ali čez rob zaslona.
-- Izboljšano: boljše sodelovanje z drugimi odjemalci BitTorrent – magnetne povezave samo za v2 se prenesejo, odjemalci, ki temeljijo na libtorrent, pa lahko dokončajo prenos torrentov v2 iz NanoTorrent.
-- Posodobljeno: pogon za prenos in vse druge komponente.
+Hitri popravek in posodobitev pogona za prenos.
+
+- Popravljeno: torrent samo za BitTorrent v2 se je lahko po ponovnem zagonu, ponovnem preverjanju ali premiku vrnil kot drug torrent pri 0%. Torrente, pri katerih se je to že zgodilo, je treba dodati znova. Hibridni torrenti zdaj prav tako ostanejo v svojem roju v2.
+- Popravljeno: odjemalci, ki temeljijo na libtorrent, lahko zdaj od NanoTorrent pridobijo zgoščene vrednosti kosov torrenta v2, magnetne povezave samo za v2 pa je zdaj mogoče razrešiti prek odjemalcev, ki temeljijo na libtorrent. Torrent, dodan prek magnetne povezave v2, ohrani svoje zgoščene vrednosti, zato po ponovnem zagonu še naprej seje.
+- Novo: datoteke .torrent lahko povlečete in spustite na okno.
+- Novo: barve za vrstice napredka in izbrano vrstico ter obroba ali senca za besedilo v izbrani vrstici, da barve stanj ostanejo berljive.
+- Posodobljeno: pogon za prenos in druge komponente.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

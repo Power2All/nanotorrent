@@ -451,14 +451,6 @@ pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
     let total: u64 = files.iter().map(|f| f.length).sum();
     let piece_length =
         validate_piece_length(input.piece_length.unwrap_or_else(|| auto_piece_length(total)))?;
-    // Whether the SOURCE was one file, not whether one file was found. A
-    // directory containing a single entry used to satisfy the old
-    // `files.len() == 1 && components.len() == 1` test and produced a hybrid
-    // torrent that contradicted itself: v1 declared a single file named after
-    // the DIRECTORY while the v2 file tree held the real filename inside it.
-    // librqbit then tried to open the directory as a file and refused with
-    // "Access is denied".
-    let single = source_is_file;
     let hybrid = input.version == TorrentVersion::Hybrid;
     // Which halves this torrent carries. A hybrid carries both; the other two
     // carry exactly one. Getting this wrong is not a cosmetic problem: an info
@@ -506,7 +498,9 @@ pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
     // in one would just be dead weight older clients have to skip.
     if want_v1 {
         let mut hasher = BlockHasher::new(piece_length as usize, sha1);
-        if single {
+        // Whether the SOURCE was one file, not whether one file was found:
+        // see `collect_files`.
+        if source_is_file {
             stream_file(&files[0].abs, |chunk| hasher.push(chunk))?;
             info.push((b"length".to_vec(), Ben::Int(files[0].length as i64)));
         } else {
