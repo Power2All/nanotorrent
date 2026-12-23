@@ -72,6 +72,8 @@ actix-server = "2"
 actix-service = "2"
 actix-tls = { version = "3", default-features = false, features = ["accept", "rustls-0_23"] }
 anyhow = "1.0.104"
+# bytes::Bytes, the type of librqbit's TorrentBytesHook. Already in the tree via librqbit.
+bytes = "1"
 # Password hashing for the web API. A slow KDF, not sha2 (already present):
 # people reuse passwords, and the settings DB is a plain file.
 # Default features: they include `getrandom`, which is what supplies

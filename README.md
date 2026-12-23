@@ -906,19 +906,20 @@ require-encryption toggles for each.
   with iteration order as the tiebreak. So priorities still decide which file
   gets attention, and the first/last-piece behaviour survives wherever rarity
   does not discriminate — which is most of the time in a healthy swarm.
-- **v2 seeding works for the session a torrent was added in.** A torrent added
-  from a `.torrent` serves its piece layers, so someone else can bootstrap a v2
-  magnet from us, and the v2 handshake bit goes on for exactly those torrents.
+- **v2 seeding.** A torrent added from a `.torrent` serves its piece layers,
+  so someone else can bootstrap a v2 magnet from us, and the v2 handshake bit
+  goes on for exactly those torrents. A v2-only magnet serves the layers it
+  fetched as soon as they verify, and keeps them in its stored `.torrent`.
+  All of it survives a restart, applying Preferences, recheck, move and
+  tracker edits: every `.torrent` add, persistence's own included, goes
+  through `v2::apply` (engine patch 0031). Before that, a v2-only torrent came
+  back from any of those as a different torrent that could not verify a piece.
 
-  What remains is one root cause and two symptoms. The engine's v2 seams —
-  the identity override, the piece verifier and now the hash provider — are all
-  add-time options that session persistence does not carry, so after a restart
-  a restored torrent has none of them and serves nothing until it is re-added
-  from its `.torrent`. Separately, leaf-layer (16 KiB) hash requests are
-  rejected rather than computed from the data, and a v2-only magnet's layers
-  are held by the resolver rather than installed as a provider, so a magnet
-  cannot be served even before a restart. `vendor/librqbit/PATCHES.md` (patches
-  0008, 0009 and 0019) has the detail.
+  Still missing: leaf-layer (16 KiB) hash requests are rejected rather than
+  computed from the data, a hybrid without `piece layers` (every hybrid
+  magnet) serves no hashes, and a hybrid's v1 and v2 halves are not checked
+  against each other. `vendor/librqbit/PATCHES.md` (0008, 0009, 0019, 0031)
+  has the detail.
 
   Seeding has been checked against libtorrent 2.0.11, over loopback: it
   downloads a v2-only torrent of four files from NanoTorrent and verifies every
@@ -997,6 +998,25 @@ one. Collected so nobody has to file them twice.
   Each window now sends its icon itself (`xdg-toplevel-icon-v1`; see
   *Platform notes*). The four crates it needs were already in the tree under
   Slint.
+- BitTorrent v2, from comparing with [spill](https://github.com/spillrs/spill),
+  a new Rust engine with BEP 52 built in and tested against libtorrent:
+  - A v2-only torrent came back from a restart - or from applying
+    Preferences, a recheck, a move or a tracker edit - as a different torrent,
+    under the hash of its synthetic v1 model, at 0 % and unable to verify a
+    piece. Hybrids came back in their v1 swarm only. Every `.torrent` add now
+    goes through `v2::apply`, persistence's included (patch 0031), and a
+    v2-only torrent keeps its real `.torrent` (`v2_torrents_are_still_v2_after_a_restart`,
+    `a_v2_only_torrent_rechecks_complete`). Ones already restarted under
+    0.4.9 or earlier need adding again.
+  - The hash exchange counted proof hashes differently from libtorrent, which
+    drops any answer with another count. A libtorrent peer asking us for a
+    file's piece layer got a reject for any file of three or more pieces, and
+    a v2-only magnet with a file over 512 pieces could not resolve from
+    libtorrent. Now as libtorrent counts, single-hash requests included
+    (`libtorrents_own_requests_are_answered`).
+  - A v2-only magnet serves the piece layers it fetched, and stores them, so
+    it seeds after a restart without fetching them again.
+  - A hybrid `.torrent` without `piece layers` is accepted instead of refused.
 - Updated: 20 crates within their versions, and quick-xml 0.42 to 0.43, which
   needed no code changes.
 

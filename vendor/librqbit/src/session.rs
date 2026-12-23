@@ -167,6 +167,8 @@ pub struct Session {
     // into an unordered list. Empty for magnets. Read by the UI to group the
     // Trackers tab into "Tier #N".
     tracker_tiers: std::sync::Mutex<std::collections::HashMap<Id20, Vec<Vec<url::Url>>>>,
+    // NanoTorrent seam: see SessionOptions::torrent_bytes_hook.
+    torrent_bytes_hook: Option<TorrentBytesHook>,
 }
 
 /// A 40 character hex string is a v1 info hash. Checking the length alone
@@ -328,6 +330,13 @@ pub struct AddTorrentOptions {
     /// hash, so serving anything else would be rejected.
     #[serde(skip)]
     pub override_info_bytes: Option<Bytes>,
+
+    /// NanoTorrent seam: the .torrent kept for this torrent - persisted, and
+    /// handed back on every re-add - when that is not the one handed in. A
+    /// v2-only torrent is driven from synthesised v1 bytes; keeping those
+    /// would bring it back after a restart as a different torrent.
+    #[serde(skip)]
+    pub override_torrent_bytes: Option<Bytes>,
 
     /// NanoTorrent seam: a hybrid torrent's second info hash. It is announced
     /// alongside the primary one and accepted on incoming handshakes, so the
@@ -600,7 +609,22 @@ pub struct SessionOptions {
     /// NanoTorrent seam: transform applied to every incoming (accepted) peer
     /// stream before the handshake. See [`IncomingStreamTransform`].
     pub incoming_transform: Option<Arc<dyn IncomingStreamTransform>>,
+
+    /// NanoTorrent seam: sees the bytes of every `.torrent` added - by the
+    /// embedder, and by session persistence on startup - and may return
+    /// others to parse and set options for this add. See
+    /// [`TorrentBytesHook`].
+    pub torrent_bytes_hook: Option<TorrentBytesHook>,
 }
+
+/// Turns a `.torrent` the engine cannot drive as it is into one it can, with
+/// the options that go with it. BitTorrent v2 needs this on every add, not
+/// just the first: persistence restores a torrent from its stored bytes and
+/// nothing else, so options set only by the embedder's own add were gone
+/// after a restart.
+pub type TorrentBytesHook = Arc<
+    dyn Fn(Bytes, &mut AddTorrentOptions) -> anyhow::Result<Bytes> + Send + Sync,
+>;
 
 impl Default for SessionOptions {
     fn default() -> Self {
@@ -635,6 +659,7 @@ impl Default for SessionOptions {
             proxy_hostnames: false,
             stream_transform: None,
             incoming_transform: None,
+            torrent_bytes_hook: None,
         }
     }
 }
@@ -951,6 +976,7 @@ impl Session {
                 disable_trackers: opts.disable_trackers,
                 peer_limit: opts.peer_limit,
                 client_name_and_version,
+                torrent_bytes_hook: opts.torrent_bytes_hook,
 
                 #[cfg(feature = "disable-upload")]
                 _disable_upload: opts.disable_upload,
@@ -1332,6 +1358,10 @@ impl Session {
                             )
                         }
                         AddTorrent::TorrentFileBytes(bytes) => {
+                            let bytes = match &self.torrent_bytes_hook {
+                                Some(hook) => hook(bytes, &mut opts)?,
+                                None => bytes,
+                            };
                             torrent_from_bytes(bytes).context("error decoding torrent")?
                         }
                     };
@@ -1473,6 +1503,11 @@ impl Session {
                 && let Some(metadata) = add_res.metadata.as_mut()
             {
                 metadata.info_bytes = info_bytes;
+            }
+            if let Some(torrent_bytes) = opts.override_torrent_bytes.clone()
+                && let Some(metadata) = add_res.metadata.as_mut()
+            {
+                metadata.torrent_bytes = torrent_bytes;
             }
 
             self.add_torrent_internal(add_res, opts).await
@@ -2104,7 +2139,7 @@ impl Session {
             Some(self.merge_peer_opts(peer_opts)),
             self.connector.clone(),
             self.client_name_and_version.clone(),
-            interceptor,
+            interceptor.clone(),
         )
         .await
         {
@@ -2116,12 +2151,15 @@ impl Session {
             } => {
                 trace!(?info, "received result from DHT");
                 let info = info.validate()?;
+                let torrent_bytes = torrent_file_from_info_bytes(info_bytes.as_ref(), trackers)?;
+                // NanoTorrent seam: a v2 magnet's piece layers came over the
+                // hash exchange, and belong in what is persisted.
+                let torrent_bytes = match &interceptor {
+                    Some(i) => i.torrent_bytes(torrent_bytes)?,
+                    None => torrent_bytes,
+                };
                 Ok(ResolveMagnetResult {
-                    metadata: TorrentMetadata::new(
-                        info,
-                        torrent_file_from_info_bytes(info_bytes.as_ref(), trackers)?,
-                        info_bytes.0,
-                    )?,
+                    metadata: TorrentMetadata::new(info, torrent_bytes, info_bytes.0)?,
                     peer_rx: rx,
                     seen_peers: {
                         let seen = seen.into_iter().collect_vec();

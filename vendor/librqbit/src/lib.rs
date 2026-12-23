@@ -94,7 +94,7 @@ pub use listen::{ListenerMode, ListenerOptions};
 pub use peer_connection::PeerConnectionOptions;
 pub use session::{
     AddTorrent, AddTorrentOptions, AddTorrentResponse, DhtSessionConfig, ListOnlyResponse,
-    SUPPORTED_SCHEMES, Session, SessionOptions, SessionPersistenceConfig,
+    SUPPORTED_SCHEMES, Session, SessionOptions, SessionPersistenceConfig, TorrentBytesHook,
 };
 pub use librqbit_core::hash_id::Id20;
 pub use piece_verify::{HashProvider, MetadataInterceptor, PieceHasher, PieceVerifier};

@@ -390,6 +390,13 @@ fn verify_librqbit_patches() {
             "pub override_info_hash",
             "patches/0008-bittorrent-v2.patch (without it a v2-only              torrent announces the hash of its synthetic model, which no peer              or tracker has ever heard of)",
         ),
+        (
+            "vendor/librqbit/src/session.rs",
+            "pub torrent_bytes_hook",
+            "patches/0031-v2-on-every-add.patch (without it a v2-only \
+             torrent comes back from a restart, a recheck or a move as a \
+             different torrent that can never verify a piece)",
+        ),
     ];
 
     for (file, marker, patch) in checks {

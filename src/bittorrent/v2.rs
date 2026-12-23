@@ -186,7 +186,12 @@ pub fn plan_piece_layer_requests(
             base_layer,
             index: index as u32,
             length: per_request as u32,
-            proof_layers: root_level - base_layer - per_request.ilog2(),
+            // Enough uncles to reach the root from the run's own root, in
+            // the counting described at `V2Hashes::hashes_for`: the run's
+            // subtree layers count too, and are not sent. A run spanning the
+            // whole tree gets `log2(run) - 1`, and no uncles - exactly what
+            // libtorrent asks for itself.
+            proof_layers: root_level - base_layer - 1,
         })
         .collect()
 }
@@ -313,7 +318,9 @@ impl librqbit::HashProvider for V2Hashes {
         }
         let length = request.length as usize;
         let index = request.index as usize;
-        if length < 2 || !length.is_power_of_two() || !index.is_multiple_of(length) {
+        // One hash is allowed: BEP 52 asks for at least two, but libtorrent
+        // 2.1 sends single-hash requests and spill answers them too.
+        if !length.is_power_of_two() || !index.is_multiple_of(length) {
             return None;
         }
 
@@ -332,10 +339,17 @@ impl librqbit::HashProvider for V2Hashes {
         let base = level.get(index..index.checked_add(length)?)?;
         let mut out = base.to_vec();
 
-        // The proof: at each step up, the sibling of the node we are standing on.
+        // The proof: at each step up, the sibling of the node we are standing
+        // on, starting from the run's own root. `proof_layers` counts from the
+        // base layer, and the layers inside the run's subtree are left out
+        // because the run itself implies them - libtorrent's rule
+        // (`merkle_tree::get_hashes`, and `hash_picker::add_hashes` refuses an
+        // answer with any other count), and spill's. A single hash implies
+        // nothing, so it gets `proof_layers + 1`, its own sibling first.
+        let uncles = (request.proof_layers + 1).saturating_sub(length.ilog2());
         let mut above: Vec<[u8; 32]> = level.chunks(length).map(merkle_root).collect();
         let mut pos = index / length;
-        for _ in 0..request.proof_layers {
+        for _ in 0..uncles {
             if above.len() < 2 {
                 // Asked for more ancestors than this tree has. Rejecting beats
                 // padding the answer out with hashes that mean nothing.
@@ -700,6 +714,10 @@ struct MagnetInner {
     wanted: HashMap<[u8; 32], usize>,
     /// Complete, once every layer has arrived and verified.
     meta: Option<V2Meta>,
+    /// The verified piece layers, by `pieces root`, for the stored `.torrent`.
+    layers: HashMap<[u8; 32], Vec<[u8; 32]>>,
+    /// What we serve once complete. Until then every request is rejected.
+    hashes: Option<V2Hashes>,
 }
 
 impl V2Magnet {
@@ -730,7 +748,10 @@ impl MagnetInner {
             }
             layers.insert(*root, all);
         }
-        self.meta = Some(info.into_meta(&layers)?);
+        let meta = info.into_meta(&layers)?;
+        self.hashes = Some(V2Hashes::new(&meta));
+        self.meta = Some(meta);
+        self.layers = layers;
         Ok(())
     }
 }
@@ -824,6 +845,49 @@ impl librqbit::MetadataInterceptor for V2Magnet {
         // The info dict, NOT a whole torrent - see synthetic_v1.
         Ok(synthetic_v1_info_ben(meta).to_bytes())
     }
+
+    /// The fetched layers go into the stored `.torrent`, as `piece layers`,
+    /// so after a restart [`apply`] finds a complete v2 torrent instead of an
+    /// info dict it cannot verify a piece with.
+    fn torrent_bytes(&self, plain: bytes::Bytes) -> anyhow::Result<bytes::Bytes> {
+        let inner = self.lock()?;
+        Ok(with_piece_layers(&plain, &inner.layers).into())
+    }
+}
+
+/// A magnet's layers are served the moment they are verified: anyone else
+/// resolving the same magnet can get them from us. Rejected until then.
+impl librqbit::HashProvider for V2Magnet {
+    fn hashes_for(
+        &self,
+        request: &librqbit_peer_protocol::HashRequest,
+    ) -> Option<Vec<[u8; 32]>> {
+        self.inner.lock().ok()?.hashes.as_ref()?.hashes_for(request)
+    }
+}
+
+/// `torrent` (a bencoded dict whose keys all sort before `piece layers`, as
+/// the engine's `announce`/`announce-list`/`info` do) with a `piece layers`
+/// entry added. Unchanged when there are no layers: a torrent whose files all
+/// fit in one piece has none.
+fn with_piece_layers(torrent: &[u8], layers: &HashMap<[u8; 32], Vec<[u8; 32]>>) -> Vec<u8> {
+    let Some((b'e', body)) = torrent.split_last() else {
+        return torrent.to_vec();
+    };
+    if layers.is_empty() {
+        return torrent.to_vec();
+    }
+    let mut out = body.to_vec();
+    out.extend_from_slice(b"12:piece layersd");
+    let sorted: std::collections::BTreeMap<_, _> = layers.iter().collect();
+    for (root, hashes) in sorted {
+        out.extend_from_slice(b"32:");
+        out.extend_from_slice(root);
+        out.extend_from_slice(format!("{}:", hashes.len() * 32).as_bytes());
+        out.extend_from_slice(hashes.as_flattened());
+    }
+    out.extend_from_slice(b"ee");
+    out
 }
 
 impl librqbit::PieceVerifier for V2Magnet {
@@ -945,8 +1009,23 @@ pub enum V2Prep {
 
 /// Work out how a `.torrent` has to be added.
 pub fn prepare(torrent_bytes: &[u8]) -> Result<V2Prep, String> {
-    let Some(meta) = parse(torrent_bytes)? else {
-        return Ok(V2Prep::V1Only);
+    let meta = match parse(torrent_bytes) {
+        Ok(Some(meta)) => meta,
+        Ok(None) => return Ok(V2Prep::V1Only),
+        // A hybrid may leave out `piece layers` - a hybrid magnet's metadata
+        // never has them - and its v1 half is complete without. Still in both
+        // swarms; just nothing to serve. spill and libtorrent take these too.
+        Err(err) => {
+            let info = bencode::dict_get(torrent_bytes, b"info")
+                .and_then(|info| parse_info_dict(info).ok().flatten())
+                .filter(|info| info.has_v1)
+                .ok_or(err.clone())?;
+            tracing::info!("hybrid torrent without usable piece layers: {err}");
+            return Ok(V2Prep::Hybrid {
+                secondary: librqbit::Id20::new(info.truncated_info_hash()),
+                hashes: None,
+            });
+        }
     };
     let truncated = librqbit::Id20::new(meta.info.truncated_info_hash());
     let hashes = Some(V2Hashes::new(&meta))
@@ -968,6 +1047,50 @@ pub fn prepare(torrent_bytes: &[u8]) -> Result<V2Prep, String> {
         verifier: std::sync::Arc::new(meta.layout),
         hashes,
     })))
+}
+
+/// Make a `.torrent` ready for the engine: what [`prepare`] found, applied to
+/// the add options. Installed as `SessionOptions::torrent_bytes_hook` (engine
+/// patch 0031), so it runs on EVERY add of a `.torrent` - the user's, every
+/// forget-and-re-add (recheck, move, tracker edits) and session persistence
+/// restoring the torrent at startup or after Preferences are applied. Each of
+/// those used to bring a v2-only torrent back from its synthetic bytes, as a
+/// different torrent that could never verify a piece.
+///
+/// A v2-only torrent keeps its real `.torrent` as the stored bytes, so the
+/// next re-add starts from the original again.
+pub fn apply(
+    bytes: bytes::Bytes,
+    opts: &mut librqbit::AddTorrentOptions,
+) -> Result<bytes::Bytes, String> {
+    match prepare(&bytes)? {
+        V2Prep::V1Only => Ok(bytes),
+        V2Prep::Hybrid { secondary, hashes } => {
+            // Driven as v1, but announced under both hashes so the v2 half of
+            // the swarm can find us too.
+            tracing::debug!("hybrid torrent, also announcing as {}", secondary.as_string());
+            opts.secondary_info_hash = Some(secondary);
+            opts.hash_provider = hashes;
+            Ok(bytes)
+        }
+        V2Prep::V2Only(prepared) => {
+            tracing::debug!(
+                "v2-only torrent ({} files, {} pieces) as {}",
+                prepared.files,
+                prepared.pieces,
+                prepared.wire_hash.as_string()
+            );
+            opts.override_info_hash = Some(prepared.wire_hash);
+            opts.override_info_bytes = Some(prepared.info_bytes.into());
+            opts.override_torrent_bytes = Some(bytes);
+            opts.piece_verifier = Some(prepared.verifier);
+            // Serving hashes is what lets someone else bootstrap this torrent
+            // from a v2 magnet, and installing this is also what turns on the
+            // v2 handshake bit.
+            opts.hash_provider = prepared.hashes;
+            Ok(prepared.synthetic.into())
+        }
+    }
 }
 
 // ---------------------------------------------------------------- magnet ---
@@ -1277,6 +1400,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A hybrid without `piece layers` - the shape a hybrid magnet's metadata
+    /// always has - is still a hybrid: both swarms, nothing to serve. It was
+    /// refused outright, which after a restart meant losing the torrent.
+    #[test]
+    fn a_hybrid_without_piece_layers_is_still_a_hybrid() {
+        let payload: Vec<u8> = (0..(5 * BLOCK)).map(|i| i as u8).collect();
+        let hybrid = round_trip("bare-hybrid", &payload, 4 * BLOCK as u32, TorrentVersion::Hybrid);
+        let bare = [b"d4:info".as_slice(), &hybrid.info.info_bytes, b"e"].concat();
+        assert!(parse(&bare).is_err(), "the control: its layers really are missing");
+        match prepare(&bare).unwrap() {
+            V2Prep::Hybrid { secondary, hashes } => {
+                assert_eq!(secondary.0, hybrid.info.truncated_info_hash());
+                assert!(hashes.is_none(), "offered layers it does not have");
+            }
+            _ => panic!("a hybrid without layers was not taken as a hybrid"),
+        }
+        // A v2-only torrent has no v1 half to fall back on: still refused.
+        let v2 = round_trip("bare-v2", &payload, 4 * BLOCK as u32, TorrentVersion::V2);
+        let bare = [b"d4:info".as_slice(), &v2.info.info_bytes, b"e"].concat();
+        assert!(prepare(&bare).is_err(), "a v2-only torrent without layers was accepted");
+    }
+
     /// The truncated hash is what reaches trackers and the DHT, so it must be
     /// the first 20 bytes of the SHA-256 and nothing cleverer.
     #[test]
@@ -1508,7 +1653,9 @@ mod tests {
         // The run's own root sits this far up; its siblings are the uncles.
         let first = plan.base_layer as usize + (plan.length as usize).ilog2() as usize;
         let mut pos = start / plan.length as usize;
-        for level in (first..).take(plan.proof_layers as usize) {
+        // libtorrent's count: the run's own subtree layers are implied.
+        let uncles = (plan.proof_layers + 1).saturating_sub(plan.length.ilog2());
+        for level in (first..).take(uncles as usize) {
             let sibling = if pos.is_multiple_of(2) { pos + 1 } else { pos - 1 };
             proof.push(tree[level][sibling]);
             pos /= 2;
@@ -1549,7 +1696,7 @@ mod tests {
             let (base, proof) = hashes.split_at(plan.length as usize);
             assert_eq!(
                 proof.len(),
-                plan.proof_layers as usize,
+                (plan.proof_layers + 1 - plan.length.ilog2()) as usize,
                 "wrong number of proof hashes"
             );
             assert!(
@@ -1631,8 +1778,9 @@ mod tests {
         let below = librqbit_peer_protocol::HashRequest { base_layer: 1, ..good };
         assert!(provider.hashes_for(&below).is_none(), "below the piece layer");
 
-        // Lengths the BEP rules out.
-        for length in [0u32, 1, 3, 6] {
+        // Lengths that are not a power of two. One is allowed - see
+        // `libtorrents_own_requests_are_answered`.
+        for length in [0u32, 3, 6] {
             let bad = librqbit_peer_protocol::HashRequest { length, ..good };
             assert!(
                 provider.hashes_for(&bad).is_none(),
@@ -1651,6 +1799,72 @@ mod tests {
         // More proof layers than the tree has.
         let deep = librqbit_peer_protocol::HashRequest { proof_layers: 9, ..good };
         assert!(provider.hashes_for(&deep).is_none(), "impossible proof depth");
+    }
+
+    /// The requests libtorrent actually sends, answered with exactly the
+    /// number of hashes it accepts. Not a round trip through our own planner:
+    /// the shapes and counts are libtorrent's, from `hash_picker::pick_hashes`
+    /// and `hash_picker::add_hashes` (v2.0.11 and RC_2_1), where
+    /// `count + max(0, proof_layers - log2(count) + 1)` hashes is the only
+    /// answer that is not thrown away.
+    #[test]
+    fn libtorrents_own_requests_are_answered() {
+        use librqbit::HashProvider;
+        let lt_count = |r: &librqbit_peer_protocol::HashRequest| {
+            r.length as usize + (r.proof_layers + 1).saturating_sub(r.length.ilog2()) as usize
+        };
+
+        // A whole piece layer in one go: 16 nodes, proof_layers = log2(16) - 1.
+        // This was rejected before, for any file of three or more pieces.
+        let pl = 4 * BLOCK as u32;
+        let payload: Vec<u8> = (0..(33 * BLOCK)).map(|i| (i * 19) as u8).collect();
+        let meta = round_trip("lt-whole", &payload, pl, TorrentVersion::V2);
+        let root = meta.info.files[0].pieces_root.unwrap();
+        let whole = librqbit_peer_protocol::HashRequest {
+            pieces_root: root,
+            base_layer: 2,
+            index: 0,
+            length: 16,
+            proof_layers: 3,
+        };
+        let got = V2Hashes::new(&meta).hashes_for(&whole).expect("libtorrent's request");
+        assert_eq!(got.len(), lt_count(&whole), "libtorrent drops any other count");
+        assert!(verify_hashes(&got, &[], 0, &root));
+
+        // The second 512-run of a 1024-node layer: one uncle, the first run's root.
+        let pl = BLOCK as u32;
+        let payload: Vec<u8> = (0..(600 * BLOCK)).map(|i| (i * 7) as u8).collect();
+        let meta = round_trip("lt-runs", &payload, pl, TorrentVersion::V2);
+        let root = meta.info.files[0].pieces_root.unwrap();
+        let provider = V2Hashes::new(&meta);
+        let run = librqbit_peer_protocol::HashRequest {
+            pieces_root: root,
+            base_layer: 0,
+            index: 512,
+            length: 512,
+            proof_layers: 9,
+        };
+        let got = provider.hashes_for(&run).expect("libtorrent's run request");
+        assert_eq!(got.len(), lt_count(&run));
+        let (base, proof) = got.split_at(512);
+        assert!(verify_hashes(base, proof, 512, &root), "the run did not verify");
+
+        // A single hash, as libtorrent 2.1 sends: its own sibling comes first.
+        let tree = full_tree(&payload);
+        let single = librqbit_peer_protocol::HashRequest { index: 37, length: 1, ..run };
+        let got = provider.hashes_for(&single).expect("a single-hash request");
+        assert_eq!(got.len(), lt_count(&single), "1 + proof_layers + 1");
+        assert_eq!(got[0], tree[0][37]);
+        assert_eq!(got[1], tree[0][36], "the first uncle is the hash's own sibling");
+        assert!(verify_hashes(&got[..1], &got[1..], 37, &root));
+
+        // And what we ask for ourselves gets the same count from libtorrent.
+        for plan in plan_piece_layer_requests(root, payload.len() as u64, pl) {
+            let got = provider.hashes_for(&plan).unwrap();
+            assert_eq!(got.len(), lt_count(&plan), "our request, libtorrent's count");
+            let (base, proof) = got.split_at(plan.length as usize);
+            assert!(verify_hashes(base, proof, plan.index, &root));
+        }
     }
 
     /// A torrent with nothing to serve must not claim it can.
@@ -1688,7 +1902,7 @@ mod tests {
         let plan = plans[0];
         assert_eq!(plan.base_layer, 2, "piece layer is 2 above the leaves");
         assert_eq!(plan.length, 16, "64 padded leaves / 4 per piece");
-        assert_eq!(plan.proof_layers, 0, "the run already spans the whole tree");
+        assert_eq!(plan.proof_layers, 3, "log2(16) - 1: the run spans the whole tree");
 
         let (base, proof) = answer(&tree, &plan);
         assert!(
@@ -1807,6 +2021,13 @@ mod tests {
             "a layer was requested for a file that does not need one"
         );
 
+        // Nothing to serve yet: until the layers verify, every request is
+        // rejected rather than answered from a half-built tree.
+        assert!(
+            librqbit::HashProvider::hashes_for(&magnet, &requests[0]).is_none(),
+            "served hashes before having them"
+        );
+
         // Answer them the way a seeding peer would.
         let tree = full_tree(&big);
         let mut done = false;
@@ -1847,6 +2068,27 @@ mod tests {
             h.update(real);
             h.update(&vec![0u8; pl as usize - real.len()]);
             assert!(h.verify(), "piece {idx} failed against the fetched layers");
+        }
+
+        // Served from now on, exactly as a seeder of the .torrent would.
+        let served = librqbit::HashProvider::hashes_for(&magnet, &requests[0]).unwrap();
+        let (base, proof) = answer(&tree, &requests[0]);
+        assert_eq!(served, [base, proof].concat(), "served hashes disagree with the tree");
+
+        // Stored: the engine's plain .torrent with the fetched layers added,
+        // which a restart then reads as a complete v2-only torrent - the same
+        // identity, the same pieces, and layers to serve.
+        let plain = [b"d4:info".as_slice(), &info_bytes, b"e"].concat();
+        let stored = magnet.torrent_bytes(plain.into()).unwrap();
+        let again = parse(&stored).unwrap().expect("the stored bytes are a v2 torrent");
+        let hashes = |m: &V2Meta| m.layout.pieces.iter().map(|p| p.hash).collect::<Vec<_>>();
+        assert_eq!(hashes(&again), hashes(&full), "the stored layers differ");
+        match prepare(&stored).unwrap() {
+            V2Prep::V2Only(p) => {
+                assert_eq!(p.wire_hash, info_hash, "restored under another hash");
+                assert!(p.hashes.is_some(), "restored with nothing to serve");
+            }
+            _ => panic!("the stored bytes are not a v2-only torrent"),
         }
 
         let _ = std::fs::remove_dir_all(&dir);

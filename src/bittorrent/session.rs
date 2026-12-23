@@ -503,7 +503,10 @@ fn magnet_add_options(
         tracing::info!("resolving a v2-only magnet");
         let magnet = Arc::new(crate::bittorrent::v2::V2Magnet::default());
         opts.metadata_interceptor = Some(magnet.clone());
-        opts.piece_verifier = Some(magnet);
+        opts.piece_verifier = Some(magnet.clone());
+        // And it serves them, once verified - to the next peer resolving the
+        // same magnet. After a restart the stored .torrent carries them.
+        opts.hash_provider = Some(magnet);
     }
     opts
 }
@@ -1146,6 +1149,11 @@ fn build_session_options(
         persistence: Some(SessionPersistenceConfig::Json {
             folder: Some(env.get_session_state_path()),
         }),
+        // Every .torrent add goes through `v2::apply` - including the ones
+        // persistence makes at startup, which never pass through our own add.
+        torrent_bytes_hook: Some(Arc::new(|bytes, opts| {
+            crate::bittorrent::v2::apply(bytes, opts).map_err(anyhow::Error::msg)
+        })),
         peer_id: Some(peer_id),
         // How peers see this client in the BEP 10 extended handshake's `v`
         // string. librqbit 9 takes it as an option (it needed a patch in 8);
@@ -2109,11 +2117,10 @@ impl Session {
     /// dead magnets), so this must never block the UI thread - and a magnet is
     /// listed as "Downloading metadata" meanwhile, see [`Session::add_magnet`].
     ///
-    /// Returns false only when it was refused HERE, before the engine saw it -
-    /// a v2-only file that could not be reshaped, a source that would not
-    /// parse. A failure inside the engine's own task happens after this has
-    /// returned and is reported as an error event instead, so a `true` means
-    /// "accepted for adding", not "added".
+    /// Returns true. A failure inside the engine's own task, including a
+    /// v2-only file that could not be reshaped ([`crate::bittorrent::v2::apply`]),
+    /// happens after this has returned and is reported as an error event
+    /// instead, so a `true` means "accepted for adding", not "added".
     pub fn add_torrent(&self, source: AddTorrentSource, params: AddParams) -> bool {
         if let AddTorrentSource::MagnetUri(uri) = &source
             && self.add_magnet(uri, &params)
@@ -2125,55 +2132,12 @@ impl Session {
         // `self`, so the client has to travel with it rather than be reached
         // for later.
         let http = self.http.clone();
-        let mut opts = fresh_add_options(&self.db, &params);
+        let opts = fresh_add_options(&self.db, &params);
 
         let add = match &source {
-            AddTorrentSource::TorrentFileBytes(bytes) => {
-                // A v2-ONLY torrent has nothing the engine can drive: no
-                // `pieces`, and piece hashes that are merkle roots rather than
-                // SHA-1. It is handed over in a v1-shaped form instead, with
-                // its real identity and its real metadata restored through the
-                // engine seams. A hybrid needs none of this - its v1 half is
-                // what every client uses and what we have always used.
-                use crate::bittorrent::v2::V2Prep;
-                match crate::bittorrent::v2::prepare(bytes) {
-                    Err(err) => {
-                        report_error(
-                            &self.events,
-                            SessionError::new("error_add_torrent_failed", [err.to_string()]),
-                        );
-                        return false;
-                    }
-                    Ok(V2Prep::V2Only(prepared)) => {
-                        tracing::info!(
-                            "adding a v2-only torrent ({} files, {} pieces) as {}",
-                            prepared.files,
-                            prepared.pieces,
-                            prepared.wire_hash.as_string()
-                        );
-                        opts.override_info_hash = Some(prepared.wire_hash);
-                        opts.override_info_bytes = Some(prepared.info_bytes.into());
-                        opts.piece_verifier = Some(prepared.verifier);
-                        // Serving hashes is what lets someone else bootstrap
-                        // this torrent from a v2 magnet, and installing this
-                        // is also what turns on the v2 handshake bit.
-                        opts.hash_provider = prepared.hashes;
-                        AddTorrent::from_bytes(prepared.synthetic)
-                    }
-                    Ok(V2Prep::Hybrid { secondary, hashes }) => {
-                        // Driven as v1, but announced under both hashes so the
-                        // v2 half of the swarm can find us too.
-                        tracing::info!(
-                            "adding a hybrid torrent, also announcing as {}",
-                            secondary.as_string()
-                        );
-                        opts.secondary_info_hash = Some(secondary);
-                        opts.hash_provider = hashes;
-                        AddTorrent::from_bytes(bytes.clone())
-                    }
-                    Ok(V2Prep::V1Only) => AddTorrent::from_bytes(bytes.clone()),
-                }
-            }
+            // A v2 or hybrid torrent is made ready by the engine's own hook,
+            // `v2::apply`, on this add and every re-add after it.
+            AddTorrentSource::TorrentFileBytes(bytes) => AddTorrent::from_bytes(bytes.clone()),
             // Only a link naming no hash this can read gets here - the rest go
             // through `add_magnet`. Handed to the engine as it is, which
             // parses more spellings of a magnet than this does; with no v1 or

@@ -43,6 +43,13 @@ pub trait MetadataInterceptor: Send + Sync + std::fmt::Debug {
     /// are still what gets served to peers and persisted - only the model the
     /// engine drives is substituted.
     fn substitute_info(&self, info_bytes: &[u8]) -> anyhow::Result<Vec<u8>>;
+
+    /// The .torrent to keep once metadata is resolved, given the one the
+    /// engine built from the info dict alone. A v2 magnet adds the `piece
+    /// layers` it fetched, so a restart does not have to fetch them again.
+    fn torrent_bytes(&self, plain: bytes::Bytes) -> anyhow::Result<bytes::Bytes> {
+        Ok(plain)
+    }
 }
 
 /// Answers BEP 52 `hash request` messages for one torrent.
