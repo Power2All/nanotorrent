@@ -60,13 +60,35 @@ pub fn proxy_url(cfg: &Configuration) -> Option<String> {
 /// unusable. Falling back to a direct connection is the one thing this must
 /// never do: it would turn a broken proxy into a silent deanonymisation.
 pub fn client(cfg: &Configuration) -> reqwest::Result<reqwest::Client> {
+    builder(cfg)?.build()
+}
+
+/// `err` with what caused it. reqwest's own text stops at "error sending
+/// request for url (...)", which reads the same for a refused connection, a
+/// dead proxy and a certificate nobody trusts - the part worth showing is the
+/// cause underneath.
+pub fn describe(err: &reqwest::Error) -> String {
+    let mut text = err.to_string();
+    let mut cause = std::error::Error::source(err);
+    while let Some(next) = cause {
+        let more = next.to_string();
+        if !text.contains(&more) {
+            text = format!("{text}: {more}");
+        }
+        cause = next.source();
+    }
+    text
+}
+
+/// The same, before it is built, for a caller with one more rule to add.
+pub fn builder(cfg: &Configuration) -> reqwest::Result<reqwest::ClientBuilder> {
     let mut builder = reqwest::Client::builder().user_agent(crate::buildinfo::user_agent());
 
     if let Some(url) = proxy_url(cfg) {
         builder = builder.proxy(reqwest::Proxy::all(&url)?);
     }
 
-    builder.build()
+    Ok(builder)
 }
 
 

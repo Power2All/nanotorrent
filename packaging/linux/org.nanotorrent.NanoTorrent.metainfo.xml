@@ -99,6 +99,18 @@
   </screenshots>
 
   <releases>
+    <release version="0.5.0" date="2026-12-25">
+      <description>
+        <p>Plugins can now be written in Lua as well as Rhai, with the same functions, permissions and approval, in a sandbox with no access to files or the system.</p>
+        <p>Plugins can read labels, free disk space, the piece map and the speed limits, rename a torrent or its folder, create and delete labels, look up a magnet link without adding it, and choose how often they run. A new speed permission lets a plugin change the speed limits and nothing else, and plugins can react when a torrent's state changes or when a torrent already in the list is added again.</p>
+        <p>An example plugin pauses downloads when the disk is nearly full. Plugin regular expressions containing \w now match.</p>
+        <p>Plugins can be search engines in a new Search window, add items to the torrent menu, a column to the torrent list, a line to the status bar and a tab to the details panel, and check each torrent before it is added. An example search plugin for Jackett and Prowlarr is included. Plugins can share code, and can be installed and updated from Preferences or the web interface.</p>
+        <p>No torrent can be saved where programs and settings live, such as the plugins folder, hidden folders in your home folder or startup folders, whoever chose the folder.</p>
+        <p>A plugin that stops responding for a minute is switched off, and the other plugins carry on. A plugin installed from the web interface waits for approval on the desktop.</p>
+        <p>Fixed: a label or file priorities chosen when adding a torrent could be lost until a restart.</p>
+        <p>A new command, nanotorrent --benchmark, measures how fast this computer can verify and save downloads.</p>
+      </description>
+    </release>
     <release version="0.4.10" date="2026-12-23">
       <description>
         <p>A hotfix and download engine update.</p>

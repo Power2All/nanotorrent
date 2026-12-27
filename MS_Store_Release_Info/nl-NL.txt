@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Nederlands (Nederland) - Partner Center: Dutch (Netherlands) (nl-NL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versie 0.4.10
+Versie 0.5.0
 
-Een snelle reparatie en een update van de downloadengine.
+Plug-ins kunnen nu naast Rhai ook in Lua worden geschreven, en kunnen veel meer.
 
-- Opgelost: een torrent die alleen BitTorrent v2 is, kon na een herstart, een hercontrole of een verplaatsing terugkomen als een andere torrent, op 0%. Torrents waarbij dit al is gebeurd, moeten opnieuw worden toegevoegd. Hybride torrents blijven nu ook in hun v2-zwerm.
-- Opgelost: clients op basis van libtorrent kunnen nu de stukhashes van een v2-torrent van NanoTorrent krijgen, en magnetlinks voor alleen v2 kunnen nu worden opgehaald bij clients op basis van libtorrent. Een torrent die via een v2-magnetlink is toegevoegd, behoudt zijn hashes en blijft dus na een herstart seeden.
-- Nieuw: .torrent-bestanden kunnen op het venster worden neergezet.
-- Nieuw: kleuren voor de voortgangsbalken en de geselecteerde rij, en een omlijning of schaduw voor de tekst op een geselecteerde rij, zodat de statuskleuren leesbaar blijven.
-- Bijgewerkt: de downloadengine en andere onderdelen.
+- Nieuw: Lua-plug-ins, met dezelfde functies, machtigingen en goedkeuring als Rhai-plug-ins, in een sandbox zonder toegang tot bestanden of het systeem.
+- Nieuw: plug-ins kunnen zoekmachines toevoegen in een nieuw Zoeken-venster, en menu-items, een kolom, een regel in de statusbalk en een detailtabblad; torrents controleren voordat ze worden toegevoegd; torrents hernoemen, labels beheren en de snelheidslimieten wijzigen.
+- Nieuw: plug-ins installeren en bijwerken via Voorkeuren.
+- Nieuw: nanotorrent --benchmark meet hoe snel deze computer downloads kan controleren en opslaan.
+- Nieuw: als opstarten met de GPU-renderer crasht, gebruikt de volgende start de CPU-renderer.
+- Veiliger: een torrent kan geen bestanden meer opslaan in AppData of in de eigen mappen van NanoTorrent.
+- Opgelost: een label dat bij het toevoegen van een torrent was gekozen, kon tot een herstart verdwijnen.
+- Opgelost: opnieuw controleren of verplaatsen kon een onterechte melding "Toegevoegd" tonen.
+- Opgelost: hybride en v2-torrents vinden vanaf het begin peers; webseeds komen terug na een pauze.
+- Opgelost: reguliere expressies in plug-ins met \w kwamen nooit ergens mee overeen.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

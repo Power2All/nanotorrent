@@ -60,6 +60,9 @@ pub fn to_human_speed(bytes_per_second: i64) -> String {
 /// Returns whether the handler could be started - not whether it did anything.
 /// Nothing here can see what happens after the shell takes over.
 pub fn open_target(target: &str) -> bool {
+    if recorded(target) {
+        return true;
+    }
     match open::that_detached(target) {
         Ok(()) => true,
         Err(err) => {
@@ -69,12 +72,35 @@ pub fn open_target(target: &str) -> bool {
     }
 }
 
+/// What tests asked to open, in order - recorded in place of opening it.
+#[cfg(test)]
+pub static OPENED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// True under test, having recorded `target` in [`OPENED`]: a test run must not
+/// start programs on the developer's desktop, and a test can still check that
+/// something would have been opened.
+fn recorded(target: &str) -> bool {
+    #[cfg(test)]
+    {
+        OPENED.lock().unwrap().push(target.to_owned());
+        true
+    }
+    #[cfg(not(test))]
+    {
+        let _ = target;
+        false
+    }
+}
+
 /// Show a downloaded torrent's folder in the desktop's file manager.
 ///
 /// Port of Utils::openAndSelect. Windows selects the folder inside its parent,
 /// which is what explorer's /select does; everywhere else the folder is simply
 /// opened, there being no portable equivalent of "reveal this item".
 pub fn open_and_select(path: &Path) {
+    if recorded(&path.to_string_lossy()) {
+        return;
+    }
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -335,6 +361,21 @@ mod tests {
         // the guard must never read a failure as a full disk.
         let missing = std::path::Path::new("nanotorrent-no-such-dir-9f3a2b");
         assert!(super::disk_space(missing).is_none());
+    }
+
+    /// One folder spelled two ways is one folder - the portable copy must not
+    /// offer to copy a profile onto itself - and two folders are two, whether
+    /// or not they exist yet.
+    #[test]
+    fn same_folder_compares_places_not_spellings() {
+        let tmp = std::env::temp_dir();
+        let dotted = tmp.join(".");
+        assert!(super::same_folder(&tmp, &dotted), "{tmp:?} and {dotted:?}");
+        assert!(!super::same_folder(&tmp, tmp.join("..")));
+
+        let ghost = tmp.join("nanotorrent-no-such-dir-9f3a2b");
+        assert!(super::same_folder(&ghost, &ghost), "a folder that does not exist yet");
+        assert!(!super::same_folder(&ghost, &tmp));
     }
 
     /// Every byte value, against the rule the hand-written encoder this

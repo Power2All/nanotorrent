@@ -27,6 +27,9 @@
 #   round is a leak, and fails the job; report.txt has the numbers.
 # * desktop/gpu.png - the GPU renderer started once, evidence like the rest
 #   of desktop/.
+# * clipboard/ (macOS) - a magnet link put on the pasteboard, then Add magnet
+#   opened in the release build: its log must say it found the link. Fails
+#   the job; add-magnet.png is evidence.
 #
 # Manual, plus once on any push that changes this file. That push also gets
 # it registered: GitHub only offers "Run workflow" for a workflow_dispatch
@@ -138,6 +141,29 @@ jobs:
           sleep 2
           ls -la desktop
 
+      # Linux and Windows run this as a test with a second program copying
+      # (docs/BUILDING.md); winit wants the main thread on macOS, which a test
+      # does not get, so here it is the release program itself.
+      - name: Clipboard into Add magnet
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          d="$RUNNER_TEMP/clipboard"
+          mkdir -p "$d" clipboard
+          cp ./target/release/nanotorrent-gui "$d/"
+          : > "$d/portable.txt"
+          "$d/nanotorrent-gui" --set check-updates false
+          printf '%s\n' 'magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a&dn=clipboard%20test' | pbcopy
+          NANOTORRENT_OPEN_DIALOG=add-magnet "$d/nanotorrent-gui" > clipboard/app.out 2>&1 &
+          pid=$!
+          sleep 12
+          screencapture -x clipboard/add-magnet.png || echo "capture failed"
+          kill "$pid" || true
+          sleep 2
+          cat "$d"/logs/* > clipboard/app.log
+          grep "add magnet:\|clipboard" clipboard/app.log || true
+          grep -q "add magnet: 1 link(s) on the clipboard" clipboard/app.log
+
       - name: In the browser
         shell: bash
         env:
@@ -209,6 +235,7 @@ jobs:
             web/
             copies/
             memory/
+            clipboard/
           retention-days: ${{ inputs.keep_days || 7 }}
           if-no-files-found: warn
 

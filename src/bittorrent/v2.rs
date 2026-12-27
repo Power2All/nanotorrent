@@ -1011,7 +1011,18 @@ pub fn apply(
         meta.layout.pieces.len(),
         truncated.as_string()
     );
-    let synthetic = synthetic_v1(&meta);
+    // The engine takes the announce list from the bytes it is handed, and
+    // `synthetic_v1` is an info dict and nothing else: without the file's own
+    // trackers carried over, a v2-only torrent never announced to any of them.
+    let mut synthetic = b"d".to_vec();
+    for key in [&b"announce"[..], b"announce-list"] {
+        if let Some(value) = bencode::dict_get(&bytes, key) {
+            synthetic.extend_from_slice(format!("{}:", key.len()).as_bytes());
+            synthetic.extend_from_slice(key);
+            synthetic.extend_from_slice(value);
+        }
+    }
+    synthetic.extend_from_slice(&synthetic_v1(&meta)[1..]);
     opts.override_info_hash = Some(truncated);
     opts.override_info_bytes = Some(meta.info.info_bytes.into());
     opts.override_torrent_bytes = Some(bytes);
@@ -2079,6 +2090,35 @@ mod tests {
 
         // Too few hashes must also be refused rather than read past the end.
         assert!(magnet.on_hashes(r, &[]).is_err());
+    }
+
+    /// The bytes handed to the engine for a v2-only torrent carry the file's
+    /// announce list, tiers and all. The engine reads trackers from those
+    /// bytes, and the synthetic info dict alone left a v2-only torrent with
+    /// none - it never announced, so nobody could ever find it or be found.
+    #[test]
+    fn a_v2_only_torrent_keeps_its_trackers() {
+        let dir = scratch_dir("v2-trackers");
+        let file = dir.join("payload.bin");
+        std::fs::write(&file, vec![7u8; 3 * BLOCK]).unwrap();
+        let built = build(&CreateInput {
+            source: file.to_path_buf(),
+            trackers: vec!["http://a.example/announce".into(), "http://b.example/announce".into()],
+            comment: String::new(),
+            created_by: "test".into(),
+            private: false,
+            piece_length: Some(BLOCK as u32),
+            version: TorrentVersion::V2,
+        })
+        .unwrap();
+
+        let synthetic = apply(built.clone().into(), &mut Default::default()).unwrap();
+        for key in [&b"announce"[..], b"announce-list"] {
+            assert!(bencode::dict_get(&built, key).is_some(), "the control: the file has {key:?}");
+            assert_eq!(bencode::dict_get(&synthetic, key), bencode::dict_get(&built, key));
+        }
+        // Still the synthetic info dict, not the real one.
+        assert!(bencode::dict_get(bencode::dict_get(&synthetic, b"info").unwrap(), b"pieces").is_some());        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// A v2-only torrent, through the REAL engine, with the data already on

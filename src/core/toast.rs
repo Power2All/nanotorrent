@@ -267,12 +267,38 @@ pub const ENABLED_KEY: &str = "notifications.download_complete";
 #[cfg(unix)]
 const IDENTITY: &str = "org.nanotorrent.NanoTorrent";
 
+/// The notifications tests raised, `(title, text)` - recorded in place of shown.
+#[cfg(test)]
+pub static SHOWN: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// True under test, having recorded the notification in [`SHOWN`]: a test run
+/// must not put notifications on the developer's desktop, and a test can still
+/// check that one would have been shown.
+fn recorded(title: &str, name: &str) -> bool {
+    #[cfg(test)]
+    {
+        if super::REAL_DESKTOP.load(std::sync::atomic::Ordering::SeqCst) {
+            return false;
+        }
+        SHOWN.lock().unwrap().push((title.to_owned(), name.to_owned()));
+        true
+    }
+    #[cfg(not(test))]
+    {
+        let _ = (title, name);
+        false
+    }
+}
+
 /// Show a "download complete" toast for the given torrent.
 ///
 /// The caller checks [`ENABLED_KEY`] first; this stays unconditional so the
 /// setting is read in one place rather than plumbing a Configuration in here.
 #[cfg(windows)]
 pub fn download_complete(title: &str, name: &str) {
+    if recorded(title, name) {
+        return;
+    }
     use tauri_winrt_notification::{IconCrop, Toast};
     let mut toast = Toast::new(AUMID).title(title).text1(name);
     if let Some(icon) = icon_path().filter(|p| p.exists()) {
@@ -314,6 +340,9 @@ fn notification_icon() -> String {
 /// posts the notification.
 #[cfg(unix)]
 pub fn download_complete(title: &str, name: &str) {
+    if recorded(title, name) {
+        return;
+    }
     if let Err(e) = notify_rust::Notification::new()
         .appname("NanoTorrent")
         .icon(&notification_icon())

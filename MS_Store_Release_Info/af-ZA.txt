@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Afrikaans (Suid-Afrika) - Partner Center: Afrikaans (South Africa) (af-ZA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent is 'n Rust-oordrag van PicoTorrent deur Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Weergawe 0.4.10
+Weergawe 0.5.0
 
-'n Dringende regstelling en 'n bywerking van die aflaai-enjin.
+Inproppe kan nou in Lua sowel as Rhai geskryf word, en kan baie meer doen.
 
-- Reggestel: 'n torrent wat net BitTorrent v2 is, kon ná 'n herbegin, 'n hertoets of 'n skuif as 'n ander torrent terugkom, op 0%. Torrents waarmee dit reeds gebeur het, moet weer bygevoeg word. Hibriede torrents bly nou ook in hul v2-swerm.
-- Reggestel: kliënte gebaseer op libtorrent kan nou 'n v2-torrent se stukkontrolewaardes van NanoTorrent kry, en magneetskakels wat net v2 is, kan nou ook vanaf sulke kliënte opgelos word. 'n Torrent wat via 'n v2-magneetskakel bygevoeg is, behou sy kontrolewaardes en saai dus ná 'n herbegin.
-- Nuut: .torrent-lêers kan na die venster gesleep en daar gelos word.
-- Nuut: kleure vir die vorderingsbalke en die gekose ry, en 'n omlyning of skaduwee vir die teks op 'n gekose ry, sodat die toestandkleure leesbaar bly.
-- Bygewerk: die aflaai-enjin en ander komponente.
+- Nuut: Lua-inproppe, met dieselfde funksies, toestemmings en goedkeuring as Rhai-inproppe, in 'n afgeslote omgewing sonder toegang tot lêers of die stelsel.
+- Nuut: inproppe kan soekenjins in 'n nuwe Soek-venster byvoeg, asook kieslysitems, 'n kolom, 'n statusbalkreël en 'n besonderhede-oortjie; torrents nagaan voordat hulle bygevoeg word; torrents hernoem, etikette bestuur en die spoedbeperkings verander.
+- Nuut: installeer en werk inproppe by in Voorkeure.
+- Nuut: nanotorrent --benchmark meet hoe vinnig hierdie rekenaar aflaaie kan kontroleer en stoor.
+- Nuut: as die program met die GPU-weergawer ineenstort wanneer dit begin, gebruik die volgende begin die CPU-weergawer.
+- Veiliger: 'n torrent kan nie meer lêers in AppData of in NanoTorrent se eie vouers stoor nie.
+- Reggestel: 'n etiket wat gekies is toe 'n torrent bygevoeg is, kon tot 'n herbegin verdwyn.
+- Reggestel: 'n herkontrole of skuif kon 'n onverwagte "Bygevoeg"-kennisgewing wys.
+- Reggestel: hibriede en v2-torrents vind eweknieë van die begin af; websaaiers kom terug ná 'n pouse.
+- Reggestel: gereelde uitdrukkings in inproppe wat \w bevat, het nooit met iets ooreengestem nie.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

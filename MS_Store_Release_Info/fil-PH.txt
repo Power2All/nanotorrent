@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Filipino (Pilipinas) - Partner Center: Filipino (Philippines) (fil-PH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Bersyon 0.4.10
+Bersyon 0.5.0
 
-Isang hotfix at update ng download engine.
+Maaari na ring isulat ang mga plugin sa Lua, bukod sa Rhai, at mas marami na silang magagawa.
 
-- Naayos: ang torrent na BitTorrent v2 lamang ay maaaring bumalik bilang ibang torrent, sa 0%, pagkatapos ng restart, recheck o paglipat. Kailangang idagdag muli ang mga torrent na naapektuhan na nito. Nananatili na rin sa kanilang v2 swarm ang mga hybrid na torrent.
-- Naayos: makukuha na ng mga client na batay sa libtorrent ang mga piece hash ng isang v2 torrent mula sa NanoTorrent, at nare-resolve na mula sa mga client na iyon ang mga magnet link na v2 lamang. Pinananatili ng torrent na idinagdag gamit ang v2 magnet link ang mga hash nito, kaya nagse-seed ito pagkatapos ng restart.
-- Bago: maaari nang i-drop ang mga .torrent file sa window.
-- Bago: mga kulay para sa mga progress bar at sa napiling row, at outline o anino para sa teksto ng napiling row, para manatiling nababasa ang mga kulay ng estado.
-- Na-update: ang download engine at iba pang bahagi.
+- Bago: mga Lua plugin, na may parehong mga function, pahintulot at pag-apruba gaya ng sa Rhai, sa loob ng sandbox na walang access sa mga file o sa system.
+- Bago: makakapagdagdag ang mga plugin ng mga search engine sa bagong window na Paghahanap, menu item, column, linya sa status bar at tab sa mga detalye; masusuri ang mga torrent bago idagdag; mapapalitan ang pangalan ng mga torrent, mapamamahalaan ang mga label at mababago ang mga limitasyon sa bilis.
+- Bago: mag-install at mag-update ng mga plugin sa Mga kagustuhan.
+- Bago: sinusukat ng nanotorrent --benchmark kung gaano kabilis makakapag-verify at makakapag-save ng mga download ang computer na ito.
+- Bago: kung nag-crash ang pagsisimula gamit ang GPU renderer, gagamitin ng susunod na pagsisimula ang CPU renderer.
+- Mas ligtas: hindi na makakapag-save ang isang torrent ng mga file sa AppData o sa sariling mga folder ng NanoTorrent.
+- Naayos: maaaring mawala hanggang sa mag-restart ang label na pinili habang nagdaragdag ng torrent.
+- Naayos: maaaring magpakita ng ligaw na abisong "Idinagdag" ang recheck o paglipat.
+- Naayos: nakakahanap na ng mga peer ang mga hybrid at v2 torrent mula sa simula; bumabalik ang mga web seed pagkatapos ng pause.
+- Naayos: hindi kailanman tumugma sa anuman ang mga regular expression ng plugin na may \w.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

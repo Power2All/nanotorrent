@@ -390,6 +390,20 @@ fn verify_librqbit_patches() {
              torrent comes back from a restart, a recheck or a move as a \
              different torrent that can never verify a piece)",
         ),
+        (
+            "vendor/librqbit/src/storage/filesystem/fs.rs",
+            "pub fn set_write_guard",
+            "patches/0032-write-guard.patch (without it a torrent's files \
+             can be written into the plugins folder, a startup folder or a \
+             shell profile, by anyone who picks where it is saved)",
+        ),
+        (
+            "vendor/librqbit/src/session.rs",
+            "NanoTorrent patch 0033",
+            "patches/0033-hybrid-both-swarms-on-add.patch (without it a \
+             hybrid torrent added running looks for peers in its v1 swarm \
+             only, until it is paused and resumed)",
+        ),
     ];
 
     for (file, marker, patch) in checks {

@@ -24,8 +24,7 @@ use crate::core::bencode::dict_get;
 /// key is the only way to get this right - SHA-256 of a v1 dict is a number,
 /// but it is not an info hash anyone can use.
 pub fn info_hashes(info_bytes: &[u8]) -> (Option<String>, Option<String>) {
-    use sha1::{Digest, Sha1};
-    use sha2::Sha256;
+    use super::torrent_create::{sha1, sha256};
 
     let has_v1 = dict_get(info_bytes, b"pieces").is_some();
     // The value, not just the key: BEP 52 defines exactly version 2, and a
@@ -39,8 +38,8 @@ pub fn info_hashes(info_bytes: &[u8]) -> (Option<String>, Option<String>) {
     });
 
     (
-        has_v1.then(|| hex(&Sha1::digest(info_bytes))),
-        has_v2.then(|| hex(&Sha256::digest(info_bytes))),
+        has_v1.then(|| hex(&sha1(info_bytes))),
+        has_v2.then(|| hex(&sha256(info_bytes))),
     )
 }
 
@@ -49,9 +48,9 @@ pub fn info_hashes(info_bytes: &[u8]) -> (Option<String>, Option<String>) {
 mod tests {
     #[test]
     fn a_v1_hash_is_the_sha1_of_the_info_dict_and_v2_only_has_none() {
-        use sha1::{Digest, Sha1};
         let info = b"d6:lengthi1e4:name1:a12:piece lengthi1e6:pieces0:e";
-        let want: String = Sha1::digest(info).iter().map(|b| format!("{b:02x}")).collect();
+        // `sha1sum`'s answer for those bytes.
+        let want = String::from("cfeccd0345067a0b89dc46ea72186a2cae439ae5");
         assert_eq!(super::info_hashes(info).0, Some(want));
         assert_eq!(super::info_hashes(b"d4:name1:a12:meta versioni2ee").0, None, "no pieces: v2-only");
     }

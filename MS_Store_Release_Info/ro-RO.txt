@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.4.10
+Versiunea 0.5.0
 
-O remediere urgentă și o actualizare a motorului de descărcare.
+Pluginurile pot fi scrise acum în Lua, nu doar în Rhai, și pot face mult mai multe.
 
-- Remedieri: un torrent doar BitTorrent v2 putea reveni după o repornire, o reverificare sau o mutare ca un alt torrent, la 0%. Torrentele cărora li s-a întâmplat deja acest lucru trebuie adăugate din nou. Torrentele hibride rămân acum și ele în roiul lor v2.
-- Remedieri: clienții bazați pe libtorrent pot obține acum de la NanoTorrent hash-urile fragmentelor unui torrent v2, iar linkurile magnet doar v2 pot fi acum rezolvate de la clienți bazați pe libtorrent. Un torrent adăugat printr-un link magnet v2 își păstrează hash-urile, deci continuă partajarea după o repornire.
-- Nou: fișierele .torrent pot fi trase și plasate pe fereastră.
-- Nou: culori pentru barele de progres și pentru rândul selectat, plus un contur sau o umbră pentru textul de pe un rând selectat, astfel încât culorile stărilor să rămână lizibile.
-- Actualizat: motorul de descărcare și alte componente.
+- Nou: pluginuri Lua, cu aceleași funcții, permisiuni și aprobare ca pluginurile Rhai, într-un mediu izolat (sandbox), fără acces la fișiere sau la sistem.
+- Nou: pluginurile pot adăuga motoare de căutare într-o fereastră nouă Căutare, precum și elemente de meniu, o coloană, un rând în bara de stare și o filă de detalii; pot verifica torrentele înainte de adăugare; pot redenumi torrente, gestiona etichete și schimba limitele de viteză.
+- Nou: instalați și actualizați pluginuri din Preferințe.
+- Nou: nanotorrent --benchmark măsoară cât de repede poate acest computer să verifice și să salveze descărcările.
+- Nou: dacă pornirea cu motorul de randare GPU se prăbușește, următoarea pornire folosește motorul de randare CPU.
+- Mai sigur: un torrent nu mai poate salva fișiere în AppData sau în folderele proprii ale NanoTorrent.
+- Remedieri: o etichetă aleasă la adăugarea unui torrent putea lipsi până la o repornire.
+- Remedieri: o reverificare sau o mutare putea afișa o notificare „Adăugat” nepotrivită.
+- Remedieri: torrentele hibride și v2 găsesc parteneri de la început; sursele web revin după o pauză.
+- Remedieri: expresiile regulate din pluginuri care conțineau \w nu potriveau niciodată nimic.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.10
+Versi 0.5.0
 
-Pembaikan segera dan kemas kini enjin muat turun.
+Pemalam kini boleh ditulis dalam Lua serta Rhai, dan boleh melakukan lebih banyak perkara.
 
-- Pembaikan: torrent BitTorrent v2 sahaja boleh kembali selepas dimulakan semula, disemak semula atau dialihkan sebagai torrent lain, pada 0%. Torrent yang sudah mengalami masalah ini perlu ditambah semula. Torrent hibrid kini juga kekal dalam kawanan v2 mereka.
-- Pembaikan: klien berasaskan libtorrent kini boleh mendapatkan cincangan cebisan torrent v2 daripada NanoTorrent, dan pautan magnet khusus v2 kini boleh dibuka daripada klien berasaskan libtorrent. Torrent yang ditambah melalui pautan magnet v2 menyimpan cincangannya, jadi ia terus menyemai selepas dimulakan semula.
-- Baharu: fail .torrent boleh diseret dan dilepaskan ke dalam tetingkap.
-- Baharu: warna untuk bar kemajuan dan baris yang dipilih, serta garis luar atau bayang untuk teks pada baris yang dipilih, supaya warna keadaan kekal mudah dibaca.
-- Dikemas kini: enjin muat turun dan komponen lain.
+- Baharu: pemalam Lua, dengan fungsi, kebenaran dan kelulusan yang sama seperti pemalam Rhai, dalam kotak pasir tanpa akses kepada fail atau sistem.
+- Baharu: pemalam boleh menambah enjin carian dalam tetingkap Carian baharu, item menu, lajur, baris bar status dan tab butiran; menyemak torrent sebelum ditambah; menamakan semula torrent, mengurus label dan menukar had kelajuan.
+- Baharu: pasang dan kemas kini pemalam dalam Keutamaan.
+- Baharu: nanotorrent --benchmark mengukur sepantas mana komputer ini boleh mengesahkan dan menyimpan muat turun.
+- Baharu: jika permulaan dengan pemapar GPU ranap, permulaan seterusnya menggunakan pemapar CPU.
+- Lebih selamat: torrent tidak lagi boleh menyimpan fail dalam AppData atau dalam folder NanoTorrent sendiri.
+- Pembaikan: label yang dipilih semasa menambah torrent boleh hilang sehingga dimulakan semula.
+- Pembaikan: semakan semula atau pemindahan boleh memaparkan notis "Ditambah" yang tidak sepatutnya.
+- Pembaikan: torrent hibrid dan v2 menemui rakan (peer) dari awal; benih web kembali selepas jeda.
+- Pembaikan: ungkapan nalar pemalam yang mengandungi \w tidak pernah sepadan dengan apa-apa.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

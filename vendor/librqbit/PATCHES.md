@@ -1326,3 +1326,38 @@ Three seams, all `None` by default:
 Torrents added before this patch and restarted since are already stored as
 their synthetic model; nothing in that file says which v2 torrent it was, so
 those need adding again from their `.torrent` or magnet.
+
+## 0032 - a write guard the program sets
+
+`safe_join` (patch 0015) keeps a torrent's file names under the output
+folder, but nothing kept the output folder itself anywhere in particular.
+Whoever adds or moves a torrent picks it: the person at the desktop, but also
+the web interface's password and a plugin holding `add` or `storage`. With a
+torrent built for it, that is a file of the attacker's choosing at a path of
+their choosing - `~/.config/autostart`, a shell profile, the Startup folder,
+or NanoTorrent's own `plugins/lib`, whose code every plugin that imports it
+runs with that plugin's approved permissions.
+
+`storage::filesystem::set_write_guard(fn(&Path) -> Result<(), String>)`
+installs a check `safe_join` asks about every path it joins - every file the
+engine opens, creates or deletes for a torrent - and refuses with the reason
+it gives. None installed, nothing changes. The list of places lives in
+NanoTorrent (`core::writeguard`), which also checks the moves it does with
+`std::fs` itself.
+
+## 0033 - a hybrid in both swarms from its first start
+
+A hybrid torrent has two info hashes and a swarm for each. Resuming one built
+its peer stream with `make_peer_rx_managed_torrent`, which looks in both
+(patch 0008), but `add_torrent_internal` built the first one with
+`make_peer_rx` and the primary hash alone. A hybrid added running - every add
+from the desktop, the web interface and a plugin, and every torrent at start-up
+- announced to its trackers and the DHT under its v1 hash only, so a v2-only
+client could not find it until it was paused and resumed, reannounced, or the
+program restarted.
+
+The add now merges in a lookup for `opts.secondary_info_hash` the same way,
+without the initial peers (handing them to both would only duplicate them).
+Only for an add that has its metadata: a magnet's metadata lookup handshakes
+with the primary hash, which a peer that knows the torrent only by its v2 hash
+turns away.

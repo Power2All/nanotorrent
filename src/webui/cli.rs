@@ -192,6 +192,34 @@ fn read_password(tr: &Translator) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
+    /// `--webui` and `--plugins` take the usual spellings of on and off, and
+    /// nothing else - a typo is a usage error, not "off".
+    #[test]
+    fn on_and_off_take_the_usual_spellings_only() {
+        let arg = |s: &str| Some(String::from(s));
+        for on in ["on", "true", "1"] {
+            assert_eq!(super::on_off(arg(on).as_ref()), Some(true), "{on}");
+        }
+        for off in ["off", "false", "0"] {
+            assert_eq!(super::on_off(arg(off).as_ref()), Some(false), "{off}");
+        }
+        for neither in ["ON", "yes", "", "of"] {
+            assert_eq!(super::on_off(arg(neither).as_ref()), None, "{neither}");
+        }
+        assert_eq!(super::on_off(None), None);
+    }
+
+    /// Anything that is not one of these flags passes through untouched - and
+    /// without opening a database, since the next handler may be the one
+    /// that rewrites it.
+    #[test]
+    fn handle_ignores_what_is_not_its_flag() {
+        for args in [&[][..], &["file.torrent"], &["--set", "dht", "off"], &["--webui-statu"]] {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            assert!(!super::handle(&args).unwrap(), "{args:?} was taken");
+        }
+    }
+
     /// The flag list here and the one `handle` matches on must not drift, or a
     /// documented flag silently falls through to being treated as a torrent
     /// path by the normal startup route.

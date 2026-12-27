@@ -329,6 +329,33 @@ mod tests {
     #[test]
     fn a_plain_build_reports_no_package() {
         assert_eq!(package_family_name(), None);
+        // And so it is the one that has to set up its own Windows identity.
+        assert!(needs_own_windows_identity());
+    }
+
+    /// Every path in a profile hangs off the one folder it was created with,
+    /// so a test profile - and a portable one - keeps all of it together.
+    #[test]
+    fn every_profile_path_is_inside_the_profile() {
+        let root = std::env::temp_dir().join("nt-env-paths");
+        let env = Environment::at(root.clone());
+        assert!(env.is_portable());
+        assert_eq!(env.get_application_data_path(), root);
+        assert_eq!(env.get_database_file_path(), root.join("NanoTorrent.sqlite"));
+        assert_eq!(env.get_session_state_path(), root.join("session"));
+        let log = env.get_log_file_path();
+        assert_eq!(log.parent(), Some(root.join("logs").as_path()));
+        let name = log.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.starts_with("NanoTorrent.") && name.ends_with(".log"), "{name}");
+    }
+
+    /// A debug build with no `lang/` beside it reads the source tree's, so a
+    /// translation edited there shows up without a rebuild.
+    #[test]
+    #[cfg(debug_assertions)]
+    fn a_debug_build_finds_the_source_translations() {
+        let env = Environment::at(std::env::temp_dir());
+        assert!(env.get_lang_path().join("en-US.json").is_file(), "{:?}", env.get_lang_path());
     }
 
     /// Guards the per-platform branching in `user_data_dir`. Only the host's

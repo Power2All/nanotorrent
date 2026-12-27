@@ -126,6 +126,12 @@ struct TorrentMeta {
     info_hashes: Option<(Option<String>, Option<String>)>,
     /// What the user renamed it to, shown instead of the metadata's name.
     display_name: Option<String>,
+    /// Made by the stats poll for a torrent the engine had before
+    /// `on_torrent_added` recorded it - an add still in flight, where the
+    /// engine answers before the spawned task does. That entry knows nothing
+    /// of the add's label or queue place, so the add's own record replaces it
+    /// instead of deferring to it.
+    placeholder: bool,
 }
 
 impl TorrentMeta {
@@ -141,6 +147,7 @@ impl TorrentMeta {
             flushed_uploaded: 0,
             info_hashes: None,
             display_name: None,
+            placeholder: false,
         }
     }
 }
@@ -268,6 +275,26 @@ fn priority_order(count: usize, stored: &HashMap<usize, i64>) -> Vec<usize> {
     // file order they came in with.
     order.sort_by_key(|i| std::cmp::Reverse(level(i)));
     order
+}
+
+/// A torrent the engine forgets only to add it straight back - a recheck, a
+/// move, a tracker edit, a folder rename - marked so for as long as this
+/// lives. The scan does not call it removed meanwhile, and so not added either
+/// once it is back: that toasted "Added" and told every plugin the torrent had
+/// gone and come back, whenever a tick fell in between.
+struct Readding(Arc<Mutex<std::collections::HashSet<String>>>, String);
+
+impl Readding {
+    fn new(set: &Arc<Mutex<std::collections::HashSet<String>>>, hash: String) -> Self {
+        set.lock().unwrap().insert(hash.clone());
+        Readding(set.clone(), hash)
+    }
+}
+
+impl Drop for Readding {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().remove(&self.1);
+    }
 }
 
 /// Which torrents have just gone live, so the file ordering can follow them.
@@ -995,6 +1022,9 @@ pub struct Session {
     binding_lost: Arc<std::sync::atomic::AtomicBool>,
     /// Torrents paused by the queue scheduler (as opposed to by the user).
     queue_paused: Arc<Mutex<std::collections::HashSet<String>>>,
+    /// Torrents forgotten by the engine for a moment, to be added straight
+    /// back; see [`Readding`].
+    readding: Arc<Mutex<std::collections::HashSet<String>>>,
     /// librqbit's JSON session folder (holds the per-torrent `.bitv`
     /// fastresume files), for force-recheck.
     session_path: std::path::PathBuf,
@@ -1005,7 +1035,36 @@ pub struct Session {
     http: reqwest::Client,
     /// Magnets accepted but not in the engine yet. See [`PendingMagnet`].
     magnets: MagnetFetch,
+    /// Asked about every torrent before it is added - see
+    /// [`Session::set_adding_hook`]. With the session it belongs to, weakly,
+    /// so the add can be finished from the thread that waited for the answer.
+    adding: Mutex<Option<(AddingHook, std::sync::Weak<Session>)>>,
 }
+
+/// What the plugins decided about a torrent about to be added. Every field
+/// left `None` means "as it was going to be".
+#[derive(Default, Debug, Clone, PartialEq)]
+pub struct AddingDecision {
+    /// Not added at all, and why - shown to whoever added it.
+    pub reject: Option<String>,
+    pub save_path: Option<String>,
+    /// A label's name. One that does not exist is ignored.
+    pub label: Option<String>,
+    pub paused: Option<bool>,
+}
+
+/// Hands the decision back, once, from any thread. Dropped unanswered, the
+/// add goes ahead as it was.
+pub type AddingReply = std::sync::mpsc::Sender<AddingDecision>;
+
+/// Told about a torrent (as JSON - the plugins' shape for it) and given the
+/// reply to answer with. Must not block: the answer comes later.
+pub type AddingHook = Arc<dyn Fn(serde_json::Value, AddingReply) + Send + Sync>;
+
+/// How long an add waits for the plugins before going ahead as it was.
+/// Long enough for a script that looks something up, short enough that a
+/// stuck one does not swallow torrents.
+const ADDING_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// Translate the settings database into librqbit's `SessionOptions`.
 ///
@@ -1315,6 +1374,14 @@ fn reset_dht_port(path: &std::path::Path) {
     let _ = std::fs::write(path, json.to_string());
 }
 
+/// Why a torrent's files may not be put in `folder`, if they may not - the
+/// write guard's answer for the first that is refused.
+fn refused(folder: &str, files: &[PathBuf]) -> Option<String> {
+    files
+        .iter()
+        .find_map(|rel| crate::core::writeguard::check(&std::path::Path::new(folder).join(rel)).err())
+}
+
 /// Move every file of a torrent from one folder to another, keeping the
 /// relative structure. Uses rename, falling back to copy+delete for
 /// cross-drive moves.
@@ -1329,6 +1396,7 @@ fn move_files(old_folder: &str, new_folder: &str, files: &[PathBuf]) -> std::io:
         // is renamed when it finishes, wherever it is by then.
         let to = std::path::Path::new(new_folder).join(rel);
         let to = if from == named { to } else { librqbit::storage::filesystem::incomplete_path(&to) };
+        crate::core::writeguard::check(&to).map_err(std::io::Error::other)?;
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -1503,9 +1571,11 @@ impl Session {
             events,
             binding_lost: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             queue_paused: Arc::new(Mutex::new(std::collections::HashSet::new())),
+            readding: Arc::default(),
             session_path: env.get_session_state_path(),
             http,
             magnets,
+            adding: Mutex::new(None),
         };
 
         session.spawn_low_disk_guard(cfg);
@@ -1794,6 +1864,13 @@ impl Session {
         if files.is_empty() {
             return;
         }
+        // Every destination before any file moves: a refusal halfway would
+        // leave the data split between two folders and the re-add pointing
+        // at one the engine then refuses too - the torrent gone from the list.
+        if let Some(why) = refused(new_folder, &files) {
+            report_error(&self.events, SessionError::new("error_move_data_failed", [why]));
+            return;
+        }
 
         let events = self.events.clone();
         let new_folder = new_folder.to_string();
@@ -1865,6 +1942,17 @@ impl Session {
                 }
                 None => first_missing = true,
             }
+        }
+
+        // Refused before the torrent is forgotten, which a re-add the engine
+        // then refused would make permanent.
+        let files: Vec<PathBuf> = meta
+            .as_ref()
+            .map(|m| m.file_infos.iter().map(|fi| fi.relative_filename.clone()).collect())
+            .unwrap_or_default();
+        if let Some(why) = refused(&new_folder, &files) {
+            report_error(&self.events, SessionError::new("error_set_location_failed", [why]));
+            return;
         }
 
         if first_missing {
@@ -1972,10 +2060,14 @@ impl Session {
         if new.exists() {
             return Err(format!("{} already exists", new.display()));
         }
+        // A folder renamed to `.ssh` beside a home-folder download is a
+        // folder of the torrent's files where ssh looks for keys.
+        crate::core::writeguard::check(&new)?;
         let (handle, bytes, _, paused) =
             self.torrent_readd_info(hash).ok_or_else(|| String::from("the torrent is gone"))?;
         let rq = self.rq();
         let id = librqbit::api::TorrentIdOrHash::Id(handle.id());
+        let _mark = Readding::new(&self.readding, handle.info_hash().as_string());
         drop(handle);
 
         self.rt.block_on(async move {
@@ -2075,8 +2167,10 @@ impl Session {
         let rq = self.rq();
         let events = self.events.clone();
         let id = librqbit::api::TorrentIdOrHash::Id(handle.id());
+        let mark = Readding::new(&self.readding, handle.info_hash().as_string());
 
         self.rt.spawn(async move {
+            let _mark = mark;
             if let Err(err) = rq.delete(id, false).await {
                 report_error(&events, SessionError::new(error_key, [format!("{err:#}")]));
                 return;
@@ -2121,17 +2215,136 @@ impl Session {
     /// v2-only file that could not be reshaped ([`crate::bittorrent::v2::apply`]),
     /// happens after this has returned and is reported as an error event
     /// instead, so a `true` means "accepted for adding", not "added".
+    ///
+    /// With an adding hook set (a plugin that wants a say), the add waits for
+    /// its answer on a thread of its own and goes ahead from there - so it
+    /// still returns at once, and a rejection arrives as an error event.
     pub fn add_torrent(&self, source: AddTorrentSource, params: AddParams) -> bool {
+        let hook = self.adding.lock().unwrap().clone();
+        let Some((hook, me)) = hook else {
+            self.add_torrent_now(source, params);
+            return true;
+        };
+        let info = self.adding_info(&source, &params);
+        let name = info["name"].as_str().unwrap_or_default().to_owned();
+        let (tx, rx) = std::sync::mpsc::channel();
+        hook(info, tx);
+        let events = self.events.clone();
+        // ponytail: a thread per add while a hook is set - adds come one at a
+        // time from people and feeds; a pool if a watch folder ever needs one.
+        let spawned = std::thread::Builder::new().name("plugin-adding".into()).spawn(move || {
+            let decision = rx.recv_timeout(ADDING_WAIT).unwrap_or_else(|_| {
+                tracing::warn!("no answer from the plugins about {name} in time, adding it as it was");
+                AddingDecision::default()
+            });
+            if let Some(reason) = decision.reject {
+                tracing::info!("a plugin refused {name}: {reason}");
+                report_error(&events, SessionError::new("error_add_refused", [name, reason]));
+                return;
+            }
+            // Gone means the application is closing; there is nothing left
+            // to add to.
+            if let Some(session) = me.upgrade() {
+                let params = session.decided(params, decision);
+                session.add_torrent_now(source, params);
+            }
+        });
+        spawned.is_ok()
+    }
+
+    /// Have `hook` asked about every torrent before it is added, or stop
+    /// asking with `None`. The plugin host sets it while a plugin has an
+    /// `on_torrent_adding` handler.
+    pub fn set_adding_hook(self: &Arc<Self>, hook: Option<AddingHook>) {
+        *self.adding.lock().unwrap() = hook.map(|h| (h, Arc::downgrade(self)));
+    }
+
+    /// What a plugin is told about a torrent about to be added.
+    fn adding_info(&self, source: &AddTorrentSource, params: &AddParams) -> serde_json::Value {
+        // Enough files to decide by type, not every one of a 50,000-file pack.
+        const FILES_MAX: usize = 1000;
+        let cfg = Configuration::new(self.db.clone());
+        let save_path = params
+            .save_path
+            .clone()
+            .unwrap_or_else(|| default_save_path(&cfg).to_string_lossy().into_owned());
+        let label = params
+            .label_id
+            .and_then(|id| self.label_names().remove(&id))
+            .unwrap_or_default();
+        let (name, hash, size, files, magnet) = match source {
+            AddTorrentSource::TorrentFileBytes(bytes) => {
+                let parsed = crate::ui::torrentfile::parse(bytes).ok();
+                let hash = crate::core::bencode::dict_get(bytes, b"info")
+                    .and_then(|info| crate::bittorrent::metainfo::info_hashes(info).0);
+                let files: Vec<serde_json::Value> = parsed
+                    .as_ref()
+                    .map(|p| {
+                        p.files
+                            .iter()
+                            .filter(|f| !f.padding)
+                            .take(FILES_MAX)
+                            .map(|f| serde_json::json!({ "path": f.path, "size": f.size }))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let (name, size) = parsed.map(|p| (p.name, p.total_size)).unwrap_or_default();
+                (name, hash, size, files, None)
+            }
+            AddTorrentSource::MagnetUri(uri) => {
+                let hash = magnet_wire_hash(uri);
+                let name = magnet_display_name(uri).or_else(|| hash.clone()).unwrap_or_default();
+                (name, hash, 0, Vec::new(), Some(uri.clone()))
+            }
+        };
+        serde_json::json!({
+            "name": name,
+            "hash": hash,
+            "size": size,
+            "files": files,
+            "magnet": magnet,
+            "save_path": save_path,
+            "label": label,
+            "paused": !params.start_torrent,
+        })
+    }
+
+    /// `params` with what the plugins decided applied.
+    fn decided(&self, mut params: AddParams, decision: AddingDecision) -> AddParams {
+        if let Some(path) = decision.save_path.filter(|p| !p.trim().is_empty()) {
+            params.save_path = Some(path);
+        }
+        if let Some(label) = decision.label {
+            match label.trim() {
+                "" => params.label_id = None,
+                name => match self.label_id(name) {
+                    Some(id) => params.label_id = Some(id),
+                    None => tracing::warn!("a plugin asked for label {name:?}, which does not exist"),
+                },
+            }
+        }
+        if let Some(paused) = decision.paused {
+            params.start_torrent = !paused;
+        }
+        params
+    }
+
+    /// [`Session::add_torrent`] with nobody left to ask.
+    ///
+    /// The engine's add, still running, for whoever has to wait for it - a
+    /// cancelled migration cannot remove what has not landed yet. `None` for a
+    /// magnet, which is in the list (waiting for metadata) on return.
+    fn add_torrent_now(
+        &self,
+        source: AddTorrentSource,
+        params: AddParams,
+    ) -> Option<tokio::task::JoinHandle<()>> {
         if let AddTorrentSource::MagnetUri(uri) = &source
             && self.add_magnet(uri, &params)
         {
-            return true;
+            return None;
         }
 
-        // Cloned before the spawn below: the task outlives this borrow of
-        // `self`, so the client has to travel with it rather than be reached
-        // for later.
-        let http = self.http.clone();
         let opts = fresh_add_options(&self.db, &params);
 
         let add = match &source {
@@ -2150,22 +2363,11 @@ impl Session {
         let meta = self.meta.clone();
         let events = self.events.clone();
 
-        self.rt.spawn(async move {
+        let task = self.rt.spawn(async move {
             match inner.add_torrent(add, Some(opts)).await {
                 Ok(AddTorrentResponse::Added(_, handle)) => {
+                    // Its web seeds are attached by the scan task, as it goes live.
                     Self::on_torrent_added(&db, &meta, &handle.info_hash().as_string(), &source, &params);
-                    // BEP 19. Only a real .torrent can carry `url-list`, and
-                    // only after the torrent exists can a peer be attached to
-                    // it - which is why this is here and not at build time.
-                    if let AddTorrentSource::TorrentFileBytes(bytes) = &source {
-                        crate::bittorrent::webseed::spawn_all(
-                            inner.clone(),
-                            &tokio::runtime::Handle::current(),
-                            &handle,
-                            bytes,
-                            http.clone(),
-                        );
-                    }
                 }
                 // Already present. Still recorded - on_torrent_added only
                 // inserts what is missing, and a re-added magnet refreshes its
@@ -2191,7 +2393,7 @@ impl Session {
 
         // Handed over. Whether the engine then accepts it is its own
         // business, and arrives as an event rather than a return value.
-        true
+        Some(task)
     }
 
     /// Accept a magnet straight into the list, then fetch its metadata behind
@@ -2420,6 +2622,7 @@ impl Session {
         let mut added: Vec<String> = Vec::new();
         let mut created_labels: Vec<i32> = Vec::new();
         let mut changed_settings: Vec<(String, Option<String>)> = Vec::new();
+        let mut in_flight = Vec::new();
 
         for (i, entry) in scan.entries.into_iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
@@ -2443,7 +2646,11 @@ impl Session {
                 Some(name) => Self::ensure_label(&cfg, name, &mut created_labels),
                 None => entry.label_id,
             };
-            match self.add_torrent(
+            // Straight to the engine, past the plugins' adding hook: these
+            // are torrents moving house with their data, not new ones - a
+            // plugin changing the folder would re-download them, and the
+            // deferred add would land after a cancel had already reverted.
+            let adding = self.add_torrent_now(
                 entry.source,
                 AddParams {
                     save_path: entry.save_path,
@@ -2452,15 +2659,10 @@ impl Session {
                     label_id,
                     ..Default::default()
                 },
-            ) {
-                true => {
-                    report.imported += 1;
-                    added.push(entry.info_hash);
-                }
-                // Refused before the engine saw it, so it is a failure this
-                // side can actually see and count.
-                false => report.failed += 1,
-            }
+            );
+            report.imported += 1;
+            added.push(entry.info_hash);
+            in_flight.extend(adding);
         }
 
         if options.settings && !report.cancelled {
@@ -2490,6 +2692,11 @@ impl Session {
         }
 
         if report.cancelled {
+            // Landed first: an add still on its way into the engine when its
+            // removal runs is not found, and arrives afterwards to stay.
+            for task in in_flight {
+                let _ = self.rt.block_on(task);
+            }
             remove_chunked(&added, Phase::Reverting, &mut on_progress);
             report.reverted = added.len();
             report.imported = 0;
@@ -2567,16 +2774,31 @@ fn on_torrent_added(
         // its metadata is in, and by then it may have been moved by hand.
         let (to_top, fresh) = {
             let mut meta = meta.lock().unwrap();
-            let fresh = !meta.contains_key(&hash);
+            let placeholder = meta.get(&hash).map(|m| m.placeholder);
+            let fresh = placeholder != Some(false);
             let to_top = fresh && params.top_of_queue;
             if to_top {
-                for m in meta.values_mut() {
-                    m.queue_position += 1;
+                for (h, m) in meta.iter_mut() {
+                    if *h != hash {
+                        m.queue_position += 1;
+                    }
                 }
             }
-            let queue_position = if to_top { 0 } else { meta.len() as i64 };
-            meta.entry(hash.clone())
+            let queue_position = match (to_top, placeholder) {
+                (true, _) => 0,
+                (false, Some(true)) => meta[&hash].queue_position,
+                (false, _) => meta.len() as i64,
+            };
+            let m = meta
+                .entry(hash.clone())
                 .or_insert(TorrentMeta::new(now, params.label_id, queue_position));
+            // The poll got there first: keep what it counted, take the rest
+            // from the add.
+            if m.placeholder {
+                m.label_id = params.label_id;
+                m.queue_position = queue_position;
+                m.placeholder = false;
+            }
             (to_top, fresh)
         };
 
@@ -3040,7 +3262,14 @@ fn on_torrent_added(
         let wanted: std::collections::HashSet<usize> = (0..count)
             .filter(|i| stored.get(i).copied().unwrap_or(PRIORITY_NORMAL) != PRIORITY_SKIP)
             .collect();
-        if wanted.len() != count
+        // Compared with what the engine has, not with "every file": a file
+        // set back from Skip to Normal makes the set whole again, and that
+        // change has to reach the engine as much as the skip did.
+        let current: std::collections::HashSet<usize> = match handle.only_files() {
+            Some(files) => files.into_iter().collect(),
+            None => (0..count).collect(),
+        };
+        if wanted != current
             && let Err(err) = self
                 .rt
                 .block_on(self.rq().update_only_files(&handle, &wanted))
@@ -3114,6 +3343,14 @@ fn on_torrent_added(
     /// success. Cheaper than scanning `torrents()` just to find out.
     pub fn exists(&self, hash: &str) -> bool {
         self.find(hash).is_some() || self.magnets.pending.lock().unwrap().contains_key(hash)
+    }
+
+    /// The engine's own id for a torrent right now. Every forget-and-re-add
+    /// hands out a new one, which is how a test knows one has finished rather
+    /// than not yet started.
+    #[cfg(test)]
+    pub(crate) fn engine_id(&self, hash: &str) -> Option<usize> {
+        self.find(hash).map(|t| t.id())
     }
 
     /// Look up a live torrent by info hash. `None` for an unparseable hash as
@@ -3194,9 +3431,10 @@ fn on_torrent_added(
                 // and no upload history to lose. Move that load later and this
                 // becomes a way to overwrite both - the flush below would write
                 // a session-only total over a real one.
-                let meta = meta_map
-                    .entry(hash.clone())
-                    .or_insert_with(|| TorrentMeta::new(Local::now(), None, queue_position));
+                let meta = meta_map.entry(hash.clone()).or_insert_with(|| TorrentMeta {
+                    placeholder: true,
+                    ..TorrentMeta::new(Local::now(), None, queue_position)
+                });
 
                 // Accumulate rather than read. The engine's counter only ever
                 // covers the current session, so a rebuild or a re-add sends it
@@ -3453,6 +3691,12 @@ fn on_torrent_added(
         self.events.subscribe()
     }
 
+    /// Report a failure from outside the session, where every other one
+    /// goes: the log, the window and the web interface.
+    pub fn report(&self, err: SessionError) {
+        report_error(&self.events, err);
+    }
+
     /// Pause everything before the disk fills, if the setting asks for it.
     ///
     /// This exists because running out of space is not a recoverable error
@@ -3676,10 +3920,12 @@ fn on_torrent_added(
     /// a desktop client holds; if someone runs thousands headless, have
     /// librqbit push state changes instead of walking the set.
     fn spawn_scan_task(&self) {
+        let http = self.http.clone();
         let inner = self.inner.clone();
         let events = self.events.clone();
         let meta = self.meta.clone();
         let db = self.db.clone();
+        let readding = self.readding.clone();
 
         // What the engine restored, taken now rather than on the first tick.
         // The restore has already happened - it is synchronous inside
@@ -3765,6 +4011,20 @@ fn on_torrent_added(
                                 &stored,
                             ));
                         }
+                        // BEP 19/17, on every start rather than only on the
+                        // add: a restart, a re-add (recheck, move, tracker
+                        // edit) and a rebuilt engine all bring a torrent back
+                        // without passing through the add, and its web seeds
+                        // went with the live state it had.
+                        if !is_finished && let Some(metadata) = handle.metadata.load_full() {
+                            crate::bittorrent::webseed::spawn_all(
+                                rq.clone(),
+                                &tokio::runtime::Handle::current(),
+                                &handle,
+                                &metadata.torrent_bytes,
+                                http.clone(),
+                            );
+                        }
                     }
 
                     if !live.contains_key(&hash) {
@@ -3804,7 +4064,9 @@ fn on_torrent_added(
                 }
 
                 for (hash, name) in &live {
-                    if !seen.contains_key(hash) {
+                    if !seen.contains_key(hash) && readding.lock().unwrap().contains(hash) {
+                        seen.insert(hash.clone(), name.clone());
+                    } else if !seen.contains_key(hash) {
                         events.emit(SessionEvent::TorrentRemoved {
                             hash: hash.clone(),
                             name: name.clone(),
@@ -4244,8 +4506,19 @@ fn on_torrent_added(
 
     /// Magnet URI for a torrent (used by the copy-magnet context menu item).
     pub fn magnet_uri(&self, hash: &str, name: &str) -> String {
+        // A v2-only torrent is driven by its truncated v2 hash, and as a
+        // `btih` that names a v1 torrent that does not exist: whoever opens
+        // the link checks the metadata against SHA-1 and never accepts it.
+        // BEP 52 spells a v2 link with the whole SHA-256 hash.
+        let hashes = self
+            .find(hash)
+            .and_then(|h| h.with_metadata(|m| metainfo::info_hashes(&m.info_bytes)).ok());
+        let xt = match hashes {
+            Some((None, Some(v2))) => format!("btmh:1220{v2}"),
+            _ => format!("btih:{hash}"),
+        };
         format!(
-            "magnet:?xt=urn:btih:{hash}&dn={}",
+            "magnet:?xt=urn:{xt}&dn={}",
             crate::core::utils::percent_encode(name.as_bytes(), false)
         )
     }
@@ -4474,6 +4747,48 @@ mod tests {
         }
         // A drive, where there are drives; elsewhere just a name.
         assert_eq!(is_plain_name("C:"), cfg!(not(windows)));
+    }
+
+    /// The stats poll can see a torrent before its add is recorded - the
+    /// engine answers first - and makes an entry for it. The add's record
+    /// still wins: its label, its place at the top, its file priorities.
+    /// Seen on a slow Windows VM as a plugin's label going missing.
+    #[test]
+    fn an_add_recorded_after_the_poll_keeps_its_label() {
+        use super::{AddParams, AddTorrentSource, Database, Session, TorrentMeta};
+        use std::collections::HashMap;
+        use std::sync::{Arc, Mutex};
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        db.migrate().unwrap();
+        db.with(|c| c.execute("insert into label (id, name, color, color_enabled, save_path, save_path_enabled, apply_filter, apply_filter_enabled) values (3, 'Feeds', '', 0, '', 0, '', 0)", [])).unwrap();
+        let now = chrono::Local::now();
+        let meta = Arc::new(Mutex::new(HashMap::from([
+            (String::from("old"), TorrentMeta::new(now, None, 0)),
+            (String::from("new"), TorrentMeta { placeholder: true, uploaded_total: 5, ..TorrentMeta::new(now, None, 1) }),
+        ])));
+        let src = AddTorrentSource::TorrentFileBytes(Vec::new());
+        let params = AddParams {
+            label_id: Some(3),
+            top_of_queue: true,
+            file_priorities: HashMap::from([(0, 0)]),
+            ..Default::default()
+        };
+        Session::on_torrent_added(&db, &meta, "new", &src, &params);
+        {
+            let m = meta.lock().unwrap();
+            assert_eq!((m["new"].label_id, m["new"].queue_position, m["new"].placeholder), (Some(3), 0, false));
+            assert_eq!(m["new"].uploaded_total, 5, "what the poll counted is kept");
+            assert_eq!(m["old"].queue_position, 1);
+        }
+        let skipped: i64 = db
+            .with(|c| c.query_row("select count(*) from torrent_file_priority where info_hash = 'new'", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(skipped, 1, "the add's file priorities were dropped");
+
+        // Recorded again - a magnet's metadata landing - it is no longer new.
+        let again = AddParams { label_id: Some(9), ..Default::default() };
+        Session::on_torrent_added(&db, &meta, "new", &src, &again);
+        assert_eq!(meta.lock().unwrap()["new"].label_id, Some(3));
     }
 
     /// "Add to top of queue" puts a new torrent at 0 and moves everyone else
@@ -5008,9 +5323,7 @@ mod tests {
     /// A two-file torrent whose pieces are the real SHA-1 of the payloads, so
     /// librqbit's initial check agrees about which file is complete.
     fn two_file_torrent_bytes(a: &[u8], b: &[u8]) -> Vec<u8> {
-        use sha1::{Digest, Sha1};
-
-        let piece = |data: &[u8]| -> [u8; 20] { Sha1::digest(data).into() };
+        let piece = crate::bittorrent::torrent_create::sha1;
         let mut pieces = Vec::new();
         pieces.extend_from_slice(&piece(a));
         pieces.extend_from_slice(&piece(b));
@@ -5069,10 +5382,9 @@ mod tests {
     /// whether librqbit took it.
     fn add_one_file_torrent(path: &[&str]) -> Result<(), String> {
         use librqbit::{AddTorrent, AddTorrentOptions};
-        use sha1::{Digest, Sha1};
 
         let payload = vec![b'x'; 64];
-        let pieces: [u8; 20] = Sha1::digest(&payload).into();
+        let pieces = crate::bittorrent::torrent_create::sha1(&payload);
 
         // Bencode by hand: the helper above hardcodes its two file names, and
         // the whole point here is what the names are.

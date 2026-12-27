@@ -124,6 +124,81 @@ Slint: Failed to create system tray icon: 0
 There is no StatusNotifierItem host, so there is nowhere to put a tray icon.
 The app logs it and carries on without one, which is the intended fallback.
 
+## Test coverage
+
+With [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov)
+(`rustup component add llvm-tools-preview`, `cargo install cargo-llvm-cov`):
+
+```
+cargo llvm-cov clean --workspace
+cargo llvm-cov --no-report --no-fail-fast
+cargo llvm-cov --no-report --bin nanotorrent-gui -- --ignored window_screenshots
+cargo llvm-cov report --summary-only --ignore-filename-regex '(vendor/|\.cargo/registry)'
+```
+
+The second run adds what the screenshot script reaches, which is most of the
+window code no unit test does. `report --html` writes a browsable copy to
+`target/llvm-cov/html`.
+
+## Tests that need more than `cargo test`
+
+`cargo test` alone already drives the desktop window
+(`src/ui_slint/behaviour.rs`, offscreen, native file pickers answered by the
+test), the web and qBittorrent APIs over a real session
+(`src/webui/endpoint_tests.rs`), the plugin host, and the program itself
+as a process (`tests/cli.rs`, a portable copy in a temp folder). Three more
+are ignored because they need something outside the tree:
+
+```
+# the web page in a real browser: headless Firefox, fresh profile
+cargo test the_web_page_works_in_a_real_browser -- --ignored
+
+# a magnet copied in another program fills Add magnet, under Wayland and
+# under X11 - inside a nested `kwin_wayland --virtual`, so neither the
+# screen nor your clipboard is touched
+tools/desktop-clipboard-test.sh
+```
+
+and `window_screenshots`, below. On Windows the clipboard pair runs as is
+(`NT_CLIPBOARD_DESKTOP=1 cargo test a_magnet_copied_in_another_program -- --ignored`)
+from an interactive session; it does use the real clipboard there.
+
+### In a VM
+
+`src/core/vm_tests.rs` does for real what the other tests only record:
+shows a finished-download notification, registers `.torrent` and `magnet:`
+with Windows, and installs and updates a plugin and runs the update check over
+https against a server whose CA the system trusts. They change the machine
+they run on, so they are for a throwaway VM, run from its signed-in desktop
+session, and need `NT_REAL_DESKTOP=1` besides `--ignored`.
+
+1. Make a CA and a `localhost` certificate it signs (`server.pem`,
+   `server.key`), plus `untrusted.pem`/`untrusted.key` from a second CA that
+   is NOT installed. Put the four in a folder and point `NT_TLS_DIR` at it.
+2. Trust the first CA: `/usr/local/share/ca-certificates/` and
+   `update-ca-certificates` on Debian/Ubuntu, `certutil -addstore Root ca.pem`
+   on Windows.
+3. `NT_REAL_DESKTOP=1 NT_TLS_DIR=... cargo test vm_tests -- --ignored --nocapture`.
+   On Linux, `dbus-monitor --session "member='Notify'"` alongside shows the
+   notification arriving; on Windows the test finds it in the notification
+   database itself.
+4. On Windows, `AssocQueryString` for `.torrent` and `magnet` should now name
+   the test binary. Delete `HKCU\Software\Classes\{.torrent,magnet,NanoTorrent.Torrent,NanoTorrent.Magnet}`,
+   `HKCU\Software\NanoTorrent` and the `NanoTorrent` value under
+   `HKCU\Software\RegisteredApplications` afterwards (export them first if the
+   VM had its own).
+
+Run the clipboard pair in a GNOME VM too, from its signed-in session
+(`NT_CLIPBOARD_DESKTOP=1 cargo test a_magnet_copied_in_another_program -- --ignored`,
+with `WAYLAND_DISPLAY` set, then `DISPLAY` for Xwayland, then in an "on Xorg"
+session). The nested KWin is not enough: KWin tells a program what is on the
+clipboard whenever it starts listening, GNOME only as focus arrives, and a
+first Add magnet that came up empty on GNOME passed there.
+
+Start-at-login is checked with the real program rather than a test: a portable
+copy, `--set start-with-system true`, started once, then a reboot - it should
+be running with `--autostart` after the automatic sign-in.
+
 ## Screenshotting a dialog
 
 ### Every window, offscreen
@@ -134,7 +209,10 @@ cargo test window_screenshots -- --ignored
 
 writes `images/tests/*.png`: the main window in light and dark, each details
 tab, each menu, the context menu, and every dialog the menus open, the
-Preferences tabs one by one (`src/ui_slint/shots.rs`). It runs the real
+Preferences tabs one by one, the Search window, the import dialogs, and
+everything a plugin can add - a real Lua plugin loaded by the real host,
+with its column, menus, status-bar text, details section and own window
+(`src/ui_slint/shots.rs`). It runs the real
 program against a scratch session with three torrents in it, on a Slint
 platform of its own that draws each window into memory with the software
 renderer - no OS window is created, so it neither takes the screen nor moves

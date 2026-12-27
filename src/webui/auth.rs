@@ -239,21 +239,21 @@ impl Credentials {
     /// account's, can never match what was remembered for this one. The salt
     /// is random per run and never stored.
     fn fingerprint(&self, username: &str, password: &str) -> [u8; 32] {
-        use sha2::Digest;
+        use librqbit_sha1_wrapper::ISha256;
         static SALT: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
         let salt = SALT.get_or_init(|| {
             let mut salt = [0u8; 32];
             rand::fill(&mut salt[..]);
             salt
         });
-        let mut h = sha2::Sha256::new();
+        let mut h = librqbit_sha1_wrapper::Sha256::new();
         h.update(salt);
         // Length-prefixed, so no two different sets of parts hash the same.
         for part in [&self.username, &self.password_hash, username, password] {
-            h.update((part.len() as u64).to_le_bytes());
+            h.update(&(part.len() as u64).to_le_bytes());
             h.update(part.as_bytes());
         }
-        h.finalize().into()
+        h.finish()
     }
 }
 

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.10 bertsioa
+0.5.0 bertsioa
 
-Premiazko zuzenketa bat eta deskarga-motorraren eguneratze bat.
+Pluginak Lua-n ere idatz daitezke orain, Rhai-z gain, eta askoz gehiago egin dezakete.
 
-- Zuzenduta: BitTorrent v2 soilik zen torrent bat, berrabiarazi, berriro egiaztatu edo lekuz aldatu ondoren, beste torrent bat bezala itzul zitekeen, 0%-an. Dagoeneko hori gertatu zaien torrentak berriro gehitu behar dira. Torrent hibridoak ere beren v2 erlauntzan geratzen dira orain.
-- Zuzenduta: libtorrent-en oinarritutako bezeroek orain v2 torrent baten zatien laburpenak lor ditzakete NanoTorrent-etik, eta v2 soilik diren magnet estekak bezero horien bidez ebatz daitezke orain. v2 magnet esteka baten bidez gehitutako torrent batek bere laburpenak gordetzen ditu, eta, beraz, berrabiarazi ondoren ere partekatzen jarraitzen du.
-- Berria: .torrent fitxategiak leihora arrastatu eta jaregin daitezke.
-- Berria: koloreak aurrerapen-barrentzat eta hautatutako errenkadarentzat, eta ingerada edo itzala hautatutako errenkadako testuarentzat, egoera-koloreak irakurgarri egon daitezen.
-- Eguneratuta: deskarga-motorra eta beste osagai batzuk.
+- Berria: Lua pluginak, Rhai pluginen funtzio, baimen eta onarpen berberekin, fitxategietara edo sistemara sarbiderik ez duen ingurune isolatu batean.
+- Berria: pluginek bilatzaileak gehi ditzakete Bilatu leiho berrian, baita menu-elementuak, zutabe bat, egoera-barrako lerro bat eta xehetasunen fitxa bat ere; torrentak gehitu aurretik egiaztatu; torrentei izena aldatu, etiketak kudeatu eta abiadura-mugak aldatu.
+- Berria: instalatu eta eguneratu pluginak Hobespenak atalean.
+- Berria: nanotorrent --benchmark aukerak neurtzen du zein azkar egiaztatu eta gorde ditzakeen ordenagailu honek deskargak.
+- Berria: GPU errendatzailearekin abiaraztean programa kraskatzen bada, hurrengo abioan CPU errendatzailea erabiltzen da.
+- Seguruagoa: torrent batek ezin ditu jada fitxategiak gorde AppData karpetan edo NanoTorrent-en beraren karpetetan.
+- Zuzenduta: torrent bat gehitzean aukeratutako etiketa desager zitekeen berrabiarazi arte.
+- Zuzenduta: berriro egiaztatzean edo lekuz aldatzean «Gehituta» jakinarazpen okerra ager zitekeen.
+- Zuzenduta: torrent hibridoek eta v2 torrentek hasieratik aurkitzen dituzte pareak; web-haziak pausa baten ondoren itzultzen dira.
+- Zuzenduta: \w zuten pluginen adierazpen erregularrek ez zuten inoiz ezerekin bat egiten.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

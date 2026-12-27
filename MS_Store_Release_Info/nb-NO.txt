@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Norsk bokmål (Norge) - Partner Center: Norwegian (Bokmal) (nb-NO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent er en Rust-portering av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versjon 0.4.10
+Versjon 0.5.0
 
-En hurtigrettelse og en oppdatering av nedlastingsmotoren.
+Programtillegg kan nå skrives i Lua i tillegg til Rhai, og kan gjøre mye mer.
 
-- Rettelser: en torrent som bare er BitTorrent v2, kunne etter en omstart, en ny kontroll eller en flytting komme tilbake som en annen torrent, på 0%. Torrenter dette allerede har skjedd med, må legges til på nytt. Hybride torrenter blir nå også værende i v2-svermen sin.
-- Rettelser: libtorrent-baserte klienter kan nå hente delhashene til en v2-torrent fra NanoTorrent, og magnetlenker som bare er v2, kan nå løses opp fra libtorrent-baserte klienter. En torrent lagt til med en v2-magnetlenke beholder hashene sine, så den deles videre etter en omstart.
-- Nytt: .torrent-filer kan slippes på vinduet.
-- Nytt: farger for fremdriftsindikatorene og den valgte raden, og en kontur eller skygge for teksten på en valgt rad, slik at tilstandsfargene forblir lesbare.
-- Oppdatert: nedlastingsmotoren og andre komponenter.
+- Nytt: Lua-programtillegg med samme funksjoner, tillatelser og godkjenning som Rhai-programtillegg, i en sandkasse uten tilgang til filer eller systemet.
+- Nytt: programtillegg kan legge til søkemotorer i et nytt søkevindu, menyelementer, en kolonne, en linje i statuslinjen og en detaljfane; sjekke torrenter før de legges til; gi nytt navn til torrenter, administrere etiketter og endre fartsgrensene.
+- Nytt: installer og oppdater programtillegg under Innstillinger.
+- Nytt: nanotorrent --benchmark måler hvor raskt denne datamaskinen kan kontrollere og lagre nedlastinger.
+- Nytt: hvis oppstart med GPU-gjengivelse krasjer, bruker neste oppstart CPU-gjengivelse.
+- Tryggere: en torrent kan ikke lenger lagre filer i AppData eller i mappene til NanoTorrent selv.
+- Rettelser: en etikett som ble valgt da en torrent ble lagt til, kunne forsvinne frem til en omstart.
+- Rettelser: en ny kontroll eller en flytting kunne vise et overflødig «Lagt til»-varsel.
+- Rettelser: hybride og v2-torrenter finner likemenn fra starten av; web-seeds kommer tilbake etter en pause.
+- Rettelser: regulære uttrykk i programtillegg som inneholdt \w, traff aldri noe.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Bosanski (Bosna i Hercegovina) - Partner Center: Bosnian (Bosnia and Herzegovina) (bs-Latn-BA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent je Rust port PicoTorrenta autora Viktora Elofssona.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzija 0.4.10
+Verzija 0.5.0
 
-Hitna ispravka i ažuriranje pogona za preuzimanje.
+Dodaci se sada mogu pisati u Lua, kao i u Rhai, i mogu mnogo više.
 
-- Ispravljeno: torrent samo za BitTorrent v2 mogao se nakon ponovnog pokretanja, ponovne provjere ili premještanja vratiti kao drugi torrent, na 0%. Torrente kojima se to već dogodilo treba ponovo dodati. Hibridni torrenti sada također ostaju u svom v2 roju.
-- Ispravljeno: klijenti zasnovani na biblioteci libtorrent sada mogu od NanoTorrenta dobiti heš vrijednosti dijelova v2 torrenta, a magnet linkovi samo za v2 sada se mogu razriješiti preko takvih klijenata. Torrent dodan putem v2 magnet linka zadržava svoje heš vrijednosti, pa nastavlja dijeliti i nakon ponovnog pokretanja.
-- Novo: .torrent datoteke mogu se prevući i ispustiti na prozor.
-- Novo: boje za trake napretka i odabrani red te obrub ili sjena za tekst u odabranom redu, kako bi boje stanja ostale čitljive.
-- Ažurirano: pogon za preuzimanje i ostale komponente.
+- Novo: Lua dodaci, s istim funkcijama, dozvolama i odobrenjem kao Rhai dodaci, u izolovanom okruženju bez pristupa datotekama ili sistemu.
+- Novo: dodaci mogu dodati pretraživače u novom prozoru Pretraga, stavke menija, kolonu, red u statusnoj traci i karticu s detaljima; provjeriti torrente prije dodavanja; preimenovati torrente, upravljati naljepnicama i mijenjati ograničenja brzine.
+- Novo: instalirajte i ažurirajte dodatke u Postavkama.
+- Novo: nanotorrent --benchmark mjeri koliko brzo ovaj računar može provjeravati i spremati preuzimanja.
+- Novo: ako se pokretanje s GPU iscrtavačem sruši, sljedeće pokretanje koristi CPU iscrtavač.
+- Sigurnije: torrent više ne može spremati datoteke u AppData niti u vlastite foldere NanoTorrenta.
+- Ispravljeno: naljepnica odabrana pri dodavanju torrenta mogla je nestati do ponovnog pokretanja.
+- Ispravljeno: ponovna provjera ili premještanje moglo je prikazati suvišno obavještenje „Dodano“.
+- Ispravljeno: hibridni i v2 torrenti pronalaze peerove od početka; web seedovi se vraćaju nakon pauze.
+- Ispravljeno: regularni izrazi u dodacima koji sadrže \w nikada ništa nisu pronalazili.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

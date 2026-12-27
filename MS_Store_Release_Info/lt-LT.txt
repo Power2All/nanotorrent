@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Lietuvių (Lietuva) - Partner Center: Lithuanian (Lithuania) (lt-LT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.4.10
+Versija 0.5.0
 
-Skubus pataisymas ir atsiuntimo variklio atnaujinimas.
+Papildinius dabar galima rašyti ne tik Rhai, bet ir Lua kalba, ir jie gali daug daugiau.
 
-- Pataisymai: tik BitTorrent v2 torrentas po paleidimo iš naujo, pakartotinio patikrinimo ar perkėlimo galėjo grįžti kaip kitas torrentas, ties 0%. Torrentus, kuriems tai jau nutiko, reikia pridėti iš naujo. Hibridiniai torrentai dabar taip pat lieka savo v2 spiečiuje.
-- Pataisymai: libtorrent pagrįstos programos dabar gali gauti v2 torrento dalių maišos reikšmes iš NanoTorrent, o tik v2 magnet nuorodas dabar galima išspręsti iš libtorrent pagrįstų programų. Per v2 magnet nuorodą pridėtas torrentas išsaugo savo maišos reikšmes, todėl po paleidimo iš naujo jis toliau skleidžiamas.
-- Nauja: .torrent failus galima nutempti į langą.
-- Nauja: eigos juostų ir pažymėtos eilutės spalvos, taip pat pažymėtos eilutės teksto kontūras arba šešėlis, kad būsenų spalvos išliktų įskaitomos.
-- Atnaujinta: atsiuntimo variklis ir kiti komponentai.
+- Nauja: Lua papildiniai su tomis pačiomis funkcijomis, leidimais ir patvirtinimu kaip Rhai papildiniai, izoliuotoje aplinkoje (smėliadėžėje) be prieigos prie failų ar sistemos.
+- Nauja: papildiniai gali pridėti paieškos variklių naujame lange „Paieška“, taip pat meniu punktų, stulpelį, būsenos juostos eilutę ir išsamios informacijos kortelę; patikrinti torrentus prieš juos pridedant; pervadinti torrentus, tvarkyti etiketes ir keisti greičio ribas.
+- Nauja: papildinių diegimas ir naujinimas Parametruose.
+- Nauja: nanotorrent --benchmark išmatuoja, kaip greitai šis kompiuteris gali tikrinti ir įrašyti atsiuntimus.
+- Nauja: jei paleidimas su GPU atvaizdavimo varikliu nulūžta, kitas paleidimas naudoja CPU atvaizdavimo variklį.
+- Saugiau: torrentas nebegali įrašyti failų į AppData ar į paties NanoTorrent aplankus.
+- Pataisymai: etiketė, pasirinkta pridedant torrentą, galėjo dingti iki paleidimo iš naujo.
+- Pataisymai: pakartotinis tikrinimas ar perkėlimas galėjo parodyti nereikalingą pranešimą „Pridėta“.
+- Pataisymai: hibridiniai ir v2 torrentai randa partnerių nuo pat pradžių; žiniatinklio šaltiniai (web seeds) grįžta po pristabdymo.
+- Pataisymai: papildinių reguliarieji reiškiniai su \w niekada nieko nerasdavo.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

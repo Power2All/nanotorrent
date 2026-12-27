@@ -332,6 +332,65 @@ mod tests {
         );
     }
 
+    /// The stored key is the one handed back, it lives beside the database,
+    /// and forgetting it twice is fine - switching encryption off must not
+    /// fail because a previous attempt already removed the file.
+    #[test]
+    fn a_created_key_loads_back_and_can_be_forgotten() {
+        let dir = crate::bittorrent::scratch_dir("dbkey-store");
+        let env = Environment::at(dir.clone());
+        assert_eq!(key_path(&env), dir.join(KEY_FILE));
+        assert!(load(&env).unwrap().is_none(), "a key before one was made");
+
+        let key = create(&env).unwrap();
+        assert_eq!(load(&env).unwrap(), Some(key));
+        assert_eq!(load_from(&dir).unwrap(), Some(key));
+        let again = create(&env).unwrap();
+        assert_ne!(again, key, "create must replace, not reuse");
+        assert_eq!(load(&env).unwrap(), Some(again));
+
+        forget(&env).unwrap();
+        assert!(!key_path(&env).exists());
+        forget(&env).expect("forgetting a key that is already gone");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Off Windows the key file is the key, so its mode is the protection:
+    /// readable by the owner and nobody else.
+    #[cfg(unix)]
+    #[test]
+    fn the_key_file_is_private_to_its_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = crate::bittorrent::scratch_dir("dbkey-mode");
+        let env = Environment::at(dir.clone());
+        create(&env).unwrap();
+        let mode = std::fs::metadata(key_path(&env)).unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0, "the key file is readable by others: {mode:o}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A key file that is not a key - truncated, or edited - is an error that
+    /// names the file, not a key of zeroes or a panic.
+    #[test]
+    fn a_damaged_key_file_is_refused_by_name() {
+        let dir = crate::bittorrent::scratch_dir("dbkey-bad");
+        std::fs::write(dir.join(KEY_FILE), [1u8; 31]).unwrap();
+        let err = format!("{:#}", load_from(&dir).unwrap_err());
+        assert!(err.contains(KEY_FILE), "{err}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Only a file that starts with the magic and is long enough to hold a
+    /// nonce is even tried as a sealed database.
+    #[test]
+    fn something_that_was_never_sealed_is_refused() {
+        let key = fresh_key();
+        for file in [&b"SQLite format 3\0"[..], b"NTSQLDB1", b"NTSQLDB1 too short"] {
+            let err = unseal(&key, file).unwrap_err().to_string();
+            assert!(err.contains("not a sealed NanoTorrent database"), "{err}");
+        }
+    }
+
     #[test]
     fn a_sealed_database_comes_back_byte_for_byte() {
         let key = fresh_key();

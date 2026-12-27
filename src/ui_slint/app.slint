@@ -12,7 +12,7 @@
 // The layout this was matched against is captured in docs/ui-baseline/.
 
 import { Clip, L, TipBox, Dialog, Screen, States, ColorText, Repaint, AppTheme, RowText } from "globals.slint";
-import { DetailTab, TabStrip, PathIcon, GearIcon, WebTabIcon, ConnectionIcon } from "tabs.slint";
+import { DetailTab, TabStrip, PathIcon, GearIcon, WebTabIcon, ConnectionIcon, PluginsIcon } from "tabs.slint";
 export { Clip, L, Screen, States, ColorText, Repaint, AppTheme }
 
 import { PreferencesDialog } from "preferences.slint";
@@ -25,11 +25,13 @@ import { PicoImportDialog } from "picoimport.slint";
 import { MigrateProgressDialog } from "migrateprogress.slint";
 import { RemoveDialog } from "remove.slint";
 import { PluginWindow, PluginRowItem, PluginButton } from "plugin.slint";
+import { SearchWindow, SearchHitRow } from "search.slint";
 export { PreferencesDialog, AboutDialog, CliHelpDialog, UpdateDialog, CreateTorrentDialog, RemoveDialog }
 export { PicoImportDialog }
 export { MigrateProgressDialog }
 export { ConfirmDialog }
 export { PluginWindow, PluginRowItem, PluginButton }
+export { SearchWindow, SearchHitRow }
 
 import { ScrollView, ListView, Button, ComboBox, HorizontalBox, VerticalBox, TabWidget, TextEdit, LineEdit, CheckBox, Palette, Spinner } from "std-widgets.slint";
 
@@ -37,6 +39,14 @@ import { ScrollView, ListView, Button, ComboBox, HorizontalBox, VerticalBox, Tab
 // window: SystemTrayIcon cannot live inside a Window, but it can share a module.
 import { Tray } from "tray.slint";
 export { Tray }
+
+/// One line on the details panel's Plugins tab: a plugin's heading, or one
+/// of its label and value pairs.
+export struct PluginDetailLine {
+    heading: bool,
+    label: string,
+    value: string,
+}
 
 /// One plugin's item on a file's context menu.
 export struct PluginFileMenuItem {
@@ -126,6 +136,8 @@ export struct Row {
     label: string,
     downloaded: string,
     uploaded: string,
+    /// What plugins put in their column - see `Cols` id 18.
+    plugin: string,
     selected: bool,
     /// `State` as a number - see `state-ink` and `StateIcon`.
     state: int,
@@ -991,7 +1003,7 @@ component TorrentCell inherits Rectangle {
         outline: root.data.selected && States.outline;
         shadow: root.data.selected && States.shadow;
         // Status, Added on, Completed on and Label read left to right.
-        align: root.column == 4 || (root.column >= 13 && root.column <= 15) ? left : right;
+        align: root.column == 4 || (root.column >= 13 && root.column <= 15) || root.column == 18 ? left : right;
         text: root.column == 1 ? root.data.queue
             : root.column == 2 ? root.data.size
             : root.column == 3 ? root.data.remaining
@@ -1007,7 +1019,8 @@ component TorrentCell inherits Rectangle {
             : root.column == 14 ? root.data.completed
             : root.column == 15 ? root.data.label
             : root.column == 16 ? root.data.downloaded
-            : root.data.uploaded;
+            : root.column == 17 ? root.data.uploaded
+            : root.data.plugin;
     }
 }
 
@@ -1496,6 +1509,18 @@ export component MainWindow inherits Window {
     callback file-open(int);
     /// plugin, id, file index, file name.
     callback file-menu-activated(string, string, int, string);
+    /// Some plugin offers a search engine, so View has a Search entry.
+    in property <bool> search-available;
+    callback open-search();
+    /// Items plugins have added to the torrent list's context menu.
+    in property <[PluginFileMenuItem]> torrent-menu-items;
+    /// plugin, id - the torrents are the selection, which Rust has.
+    callback torrent-menu-activated(string, string);
+    /// What plugins put in the status bar, joined. Empty shows nothing.
+    in property <string> plugin-status;
+    /// The Plugins tab exists while some plugin has a section on it.
+    in property <bool> plugin-details-shown;
+    in property <[PluginDetailLine]> plugin-details;
     in property <[PeerEntryRow]> detail-peers;
     in property <[TrackerEntryRow]> detail-trackers;
     // in-out and bound from inside the TabWidget, not `tabs.current-index`:
@@ -1854,6 +1879,16 @@ export component MainWindow inherits Window {
             MenuRow { label: L.s(L.revision, "copy_info_hash"); activated => { root.action("copy-hash"); ctx-popup.close(); } }
             MenuRow { label: L.s(L.revision, "magnet_link_s"); activated => { root.action("copy-magnet"); ctx-popup.close(); } }
             MenuRow { label: L.s(L.revision, "open_in_explorer"); activated => { root.action("open-folder"); ctx-popup.close(); } }
+            if root.torrent-menu-items.length > 0: MenuSep { }
+            for item[i] in root.torrent-menu-items: MenuRow {
+                // The plugin's name in the label, as on the file menu: an item
+                // has to be visibly somebody's.
+                label: item.title + ": " + item.label;
+                activated => {
+                    root.torrent-menu-activated(item.plugin, item.id);
+                    ctx-popup.close();
+                }
+            }
         }
     }
 
@@ -2630,6 +2665,12 @@ export component MainWindow inherits Window {
                         picked => { root.current-tab = 3; root.tab-changed(); }
                         TrackersIcon { ink: parent.ink; }
                     }
+                    if root.plugin-details-shown: DetailTab {
+                        label: L.s(L.revision, "plugins");
+                        selected: root.current-tab == 4;
+                        picked => { root.current-tab = 4; root.tab-changed(); }
+                        PluginsIcon { ink: parent.ink; }
+                    }
                 }
             }
 
@@ -3015,6 +3056,41 @@ export component MainWindow inherits Window {
                 }
             }
 
+            // What plugins say about this torrent: a heading per plugin and
+            // its lines under it. Text only - a plugin says what, the client
+            // says how it looks.
+            if root.current-tab == 4: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+                    alignment: start;
+                    for line in root.plugin-details: HorizontalLayout {
+                        spacing: 12px;
+                        if line.heading: Text {
+                            text: line.label;
+                            font-weight: 700;
+                            font-size: 13px;
+                            color: Palette.foreground;
+                        }
+                        if !line.heading: Text {
+                            width: 200px;
+                            text: line.label;
+                            font-size: 12px;
+                            overflow: elide;
+                            color: Palette.foreground.mix(Palette.background, 0.7);
+                        }
+                        if !line.heading: Text {
+                            horizontal-stretch: 1;
+                            text: line.value;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                            color: Palette.foreground;
+                        }
+                    }
+                }
+            }
+
             if root.current-tab == 3: VerticalLayout {
                 vertical-stretch: 1;
 
@@ -3266,6 +3342,12 @@ export component MainWindow inherits Window {
                     tip: root.web-clients-tip;
                     WebIcon { ink: #2ea043; }
                 }
+                // Whatever plugins put here, after the client's own readings.
+                if root.plugin-status != "": StatusItem {
+                    value: root.plugin-status;
+                    tip: L.s(L.revision, "plugins");
+                    PluginsIcon { ink: Palette.foreground.transparentize(0.25); }
+                }
                 if root.bound-active: StatusItem {
                     value: "";
                     tip: root.bound-tip;
@@ -3440,6 +3522,11 @@ export component MainWindow inherits Window {
             }
         }
         MenuSep { }
+        if root.search-available: MenuRow {
+            label: L.s(L.revision, "amp_search");
+            activated => { root.open-search(); root.open-menu = 0; }
+        }
+        if root.search-available: MenuSep { }
         MenuRow {
             label: L.s(L.revision, "theme") + "  " + (root.theme-open ? "-" : "+");
             activated => { root.theme-open = !root.theme-open; }

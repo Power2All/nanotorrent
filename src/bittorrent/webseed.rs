@@ -1124,4 +1124,351 @@ mod tests {
         drop(theirs);
         let _ = task.await;
     }
+
+    // ---- Against a real HTTP server on loopback ----------------------------
+
+    use crate::bittorrent::test_net::{HttpServer, Request as HttpRequest, reply, serve_range, tree};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn http_source(base: String, name: &str, multi_file: bool) -> HttpSource {
+        HttpSource {
+            client: reqwest::Client::new(),
+            base,
+            torrent_name: name.into(),
+            multi_file,
+        }
+    }
+
+    fn content(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i as u8).wrapping_mul(13).wrapping_add(5)).collect()
+    }
+
+    /// A BEP 19 fetch asks for exactly the span it needs, at the file's URL
+    /// under the torrent's (percent-encoded) name, and returns those bytes.
+    #[tokio::test]
+    async fn a_range_request_returns_exactly_the_bytes_asked_for() {
+        let data = content(1000);
+        let served = data.clone();
+        let server = HttpServer::start(move |req| match req.path() {
+            "/d/My%20Torrent/sub/b.bin" => serve_range(req, &served),
+            _ => reply(404, b""),
+        });
+        let source = http_source(server.url("/d"), "My Torrent", true);
+        let file = SeedFile { path: "sub/b.bin".into(), offset: 0, len: 1000, padding: false };
+
+        let got = source.fetch(&file, 100, 250).await.unwrap();
+        assert_eq!(got, data[100..350]);
+        assert_eq!(server.requests()[0].range(), Some((100, 349)));
+    }
+
+    /// Every way a server can answer something other than the asked-for range
+    /// is an error, never data: a 200 with the whole file (it ignored Range),
+    /// a short body, a long body, a missing file, and a connection that closes
+    /// part-way through. Any of them taken as data would be hashed, fail and
+    /// cost a whole piece - or, worse, a 200 would download the whole file per
+    /// 16 KiB chunk.
+    #[tokio::test]
+    async fn anything_but_the_exact_range_is_refused() {
+        let data = content(1000);
+        let served = data.clone();
+        let server = HttpServer::start(move |req| match req.path() {
+            "/ignores-range.bin" => reply(200, &served),
+            "/short.bin" => reply(206, &served[..10]),
+            "/long.bin" => reply(206, &served[..500]),
+            "/cut.bin" => {
+                // Promises 100 bytes, sends 10 and hangs up.
+                let mut out = b"HTTP/1.1 206 X\r\nContent-Length: 100\r\n\r\n".to_vec();
+                out.extend_from_slice(&served[..10]);
+                out
+            }
+            _ => reply(404, b""),
+        });
+        let file = SeedFile { path: String::new(), offset: 0, len: 1000, padding: false };
+        for (path, why) in [
+            ("/ignores-range.bin", "expected 206"),
+            ("/short.bin", "returned 10 bytes, expected 100"),
+            ("/long.bin", "more than the 100 bytes"),
+            ("/cut.bin", ""),
+            ("/missing.bin", "404"),
+        ] {
+            let source = http_source(server.url(path), "x", false);
+            let err = source.fetch(&file, 0, 100).await.expect_err(path);
+            assert!(format!("{err:#}").contains(why), "{path}: {err:#}");
+        }
+    }
+
+    /// BEP 17 asks for a whole piece by number with a plain GET, and takes the
+    /// body as the piece; a failure status is an error.
+    #[tokio::test]
+    async fn a_bep17_seed_is_asked_for_whole_pieces() {
+        let server = HttpServer::start(|req| match req.query("piece") {
+            Some("2") => reply(200, &[7u8; 64]),
+            _ => reply(503, b""),
+        });
+        let source = HttpSeedSource {
+            client: reqwest::Client::new(),
+            base: server.url("/seed"),
+            info_hash: librqbit::Id20::new([0xAB; 20]),
+        };
+        assert_eq!(source.fetch_piece(2, 64).await.unwrap(), vec![7u8; 64]);
+        let asked = &server.requests()[0];
+        assert_eq!(asked.path(), "/seed");
+        assert_eq!(asked.query("info_hash"), Some("%AB".repeat(20).as_str()));
+        assert!(asked.range().is_none(), "BEP 17 is not a range request");
+
+        let err = source.fetch_piece(3, 64).await.unwrap_err();
+        assert!(format!("{err:#}").contains("503"), "{err:#}");
+        // And the default for a piece source asked by span: refused, not guessed.
+        assert!(source.fetch(&files()[0], 0, 1).await.is_err());
+    }
+
+    /// One failed request does not lose the piece: it is asked again, and a
+    /// seed that keeps failing is given up on after a bounded number of tries
+    /// rather than hammered forever.
+    #[tokio::test]
+    async fn a_failed_fetch_is_retried_a_bounded_number_of_times() {
+        let data = content(256);
+        let served = data.clone();
+        let flaky = Arc::new(AtomicUsize::new(0));
+        let calls = flaky.clone();
+        let server = HttpServer::start(move |req| match req.path() {
+            "/flaky.bin" if calls.fetch_add(1, Ordering::SeqCst) == 0 => reply(503, b""),
+            "/flaky.bin" => serve_range(req, &served),
+            _ => reply(500, b""),
+        });
+        let torrent = SeedTorrent {
+            info_hash: librqbit::Id20::new([1; 20]),
+            peer_id: librqbit::Id20::new([2; 20]),
+            piece_length: 128,
+            total_pieces: 2,
+            files: vec![SeedFile { path: String::new(), offset: 0, len: 256, padding: false }],
+        };
+
+        let flaky_source: Arc<dyn ByteSource> = Arc::new(http_source(server.url("/flaky.bin"), "x", false));
+        let mut cache = PieceCache::default();
+        let piece = piece_bytes(&torrent, &flaky_source, 1, &mut cache).await.unwrap();
+        assert_eq!(piece, &data[128..]);
+        assert_eq!(server.requests().len(), 2, "one failure, one retry");
+
+        let dead: Arc<dyn ByteSource> = Arc::new(http_source(server.url("/dead.bin"), "x", false));
+        let before = server.requests().len();
+        let mut cache = PieceCache::default();
+        assert!(piece_bytes(&torrent, &dead, 0, &mut cache).await.is_err());
+        assert_eq!(server.requests().len() - before, FETCH_ATTEMPTS as usize);
+    }
+
+    /// The responder ends with an error, rather than inventing data, when the
+    /// engine asks for something the torrent does not have: a piece past the
+    /// end, a chunk past the end of a piece, or bytes it cannot parse.
+    #[tokio::test]
+    async fn the_responder_refuses_requests_outside_the_torrent() {
+        #[derive(Debug)]
+        struct Zeros;
+        impl ByteSource for Zeros {
+            fn fetch(&self, _: &SeedFile, _: u64, len: u64) -> futures::future::BoxFuture<'_, Result<Vec<u8>>> {
+                Box::pin(async move { Ok(vec![0; len as usize]) })
+            }
+        }
+        let torrent = SeedTorrent {
+            info_hash: librqbit::Id20::new([9u8; 20]),
+            peer_id: librqbit::Id20::new([8u8; 20]),
+            piece_length: 256,
+            total_pieces: 2,
+            files: files(),
+        };
+        let bad_request = |r: Request| {
+            let mut buf = vec![0u8; 64];
+            let n = Message::Request(r).serialize(&mut buf, &Default::default).unwrap();
+            buf.truncate(n);
+            buf
+        };
+        for (sent, why) in [
+            (bad_request(Request { index: 5, begin: 0, length: 16 }), "past the end of the torrent"),
+            // Piece 1 is the 72-byte tail.
+            (bad_request(Request { index: 1, begin: 64, length: 16 }), "which is 72 bytes"),
+            // A length prefix, then a message id nobody defines.
+            (vec![0, 0, 0, 1, 99], "unreadable"),
+        ] {
+            let (ours, mut theirs) = tokio::io::duplex(1 << 16);
+            let t = torrent.clone();
+            let task = tokio::spawn(async move { run(ours, t, Arc::new(Zeros)).await });
+            let mut buf = vec![0u8; 128];
+            let n = Handshake::new(torrent.info_hash, librqbit::Id20::new([1u8; 20]))
+                .serialize_unchecked_len(&mut buf);
+            theirs.write_all(&buf[..n]).await.unwrap();
+            // Interested first: anything that is not a request is ignored.
+            let n = Message::Interested.serialize(&mut buf, &Default::default).unwrap();
+            theirs.write_all(&buf[..n]).await.unwrap();
+            theirs.write_all(&sent).await.unwrap();
+            let err = task.await.unwrap().expect_err(why);
+            assert!(format!("{err:#}").contains(why), "{why}: {err:#}");
+        }
+    }
+
+    /// A raw engine that can get data from nowhere but the web seeds:
+    /// no DHT, no trackers, no listener, no local discovery.
+    async fn engine_with_only_web_seeds(out: &std::path::Path) -> Arc<librqbit::Session> {
+        librqbit::Session::new_with_opts(
+            out.to_path_buf(),
+            librqbit::SessionOptions {
+                dht: None,
+                listen: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                persistence: None,
+                torrent_bytes_hook: Some(Arc::new(|bytes, opts| {
+                    crate::bittorrent::v2::apply(bytes, opts).map_err(anyhow::Error::msg)
+                })),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+    }
+
+    /// `key` with a bencoded `value`, put into a `.torrent`'s top-level dict in
+    /// sorted place (before `info` for `httpseeds`, at the end for `url-list`).
+    fn with_key(mut torrent: Vec<u8>, key: &str, value: &str) -> Vec<u8> {
+        let entry = format!("{}:{key}{value}", key.len());
+        if key < "info" {
+            let at = torrent.windows(7).position(|w| w == b"4:infod").unwrap();
+            torrent.splice(at..at, entry.bytes());
+        } else {
+            torrent.pop();
+            torrent.extend_from_slice(entry.as_bytes());
+            torrent.push(b'e');
+        }
+        torrent
+    }
+
+    fn bstr(s: &str) -> String {
+        format!("{}:{s}", s.len())
+    }
+
+    /// Add `torrent` to a fresh engine, attach its web seeds and wait for it to
+    /// complete; what landed on disk under `out`.
+    async fn download(torrent: Vec<u8>, out: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+        let session = engine_with_only_web_seeds(out).await;
+        let handle = session
+            .add_torrent(librqbit::AddTorrent::from_bytes(torrent.clone()), None)
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
+        spawn_all(session.clone(), &tokio::runtime::Handle::current(), &handle, &torrent, reqwest::Client::new());
+        let done = tokio::time::timeout(std::time::Duration::from_secs(30), handle.wait_until_completed()).await;
+        let stats = handle.stats();
+        assert!(
+            matches!(done, Ok(Ok(()))),
+            "stuck at {} of {} bytes",
+            stats.progress_bytes,
+            stats.total_bytes
+        );
+        session.stop().await;
+        tree(out)
+    }
+
+    /// A folder served by a plain file server downloads through `url-list`
+    /// byte for byte - v1, where pieces straddle files, and hybrid, where
+    /// padding files fill the gaps and must never be asked of the server.
+    /// The engine hash-checks every piece on the way in, so finishing at all
+    /// means the ranges were right; the comparison checks the files too.
+    #[tokio::test]
+    async fn a_web_seed_alone_completes_a_multi_file_torrent() {
+        use crate::bittorrent::session::live_tests::{folder, make};
+        use crate::bittorrent::torrent_create::TorrentVersion;
+
+        let dir = crate::bittorrent::scratch_dir("ws-multi");
+        let source = folder(&dir.join("src").join("web seed"));
+        let want = tree(&source);
+        let files: std::collections::HashMap<String, Vec<u8>> = want
+            .iter()
+            .map(|(rel, data)| (format!("/files/web%20seed/{rel}"), data.clone()))
+            .collect();
+        let server = HttpServer::start(move |req: &HttpRequest| match files.get(req.path()) {
+            Some(data) => serve_range(req, data),
+            None => reply(404, b""),
+        });
+
+        for version in [TorrentVersion::V1, TorrentVersion::Hybrid] {
+            let torrent = with_key(make(&source, version), "url-list", &bstr(&server.url("/files/")));
+            let out = dir.join(format!("{version:?}"));
+            let got = download(torrent, &out).await;
+            let got: std::collections::BTreeMap<_, _> = got
+                .into_iter()
+                .filter_map(|(k, v)| Some((k.strip_prefix("web seed/")?.to_string(), v)))
+                .collect();
+            assert_eq!(got, want, "{version:?} downloaded different files");
+        }
+        assert!(
+            server.requests().iter().all(|r| !r.path().contains(".pad")),
+            "a padding file was asked of the server"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A torrent carrying only BEP 17 `httpseeds` downloads from it, one GET
+    /// per piece naming the info hash.
+    #[tokio::test]
+    async fn an_httpseeds_only_torrent_completes() {
+        use crate::bittorrent::session::live_tests::make;
+        use crate::bittorrent::torrent_create::TorrentVersion;
+
+        let dir = crate::bittorrent::scratch_dir("ws-bep17");
+        let file = dir.join("src").join("lone.bin");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let data = content(50_000);
+        std::fs::write(&file, &data).unwrap();
+        let torrent = make(&file, TorrentVersion::V1);
+
+        let served = data.clone();
+        let server = HttpServer::start(move |req: &HttpRequest| {
+            let piece: usize = req.query("piece").and_then(|p| p.parse().ok()).unwrap_or(usize::MAX);
+            let from = piece.saturating_mul(16_384).min(served.len());
+            let to = (from + 16_384).min(served.len());
+            if from == to { reply(404, b"") } else { reply(200, &served[from..to]) }
+        });
+        let torrent = with_key(torrent, "httpseeds", &format!("l{}e", bstr(&server.url("/seed"))));
+        assert!(parse_url_key(&torrent, b"url-list").is_empty());
+
+        let got = download(torrent, &dir.join("out")).await;
+        assert_eq!(got.get("lone.bin"), Some(&data));
+        // 50 000 bytes in 16 KiB pieces is four pieces, and four requests.
+        assert_eq!(server.requests().len(), 4);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A web seed that once serves a wrong piece - a file being replaced on
+    /// the server, a proxy's stale cache - is not lost for good. The engine
+    /// throws the piece away and hangs up on the "peer" that sent it, and with
+    /// a single seed there is nobody else: unless the seed comes back, the
+    /// torrent sits short of complete forever.
+    #[tokio::test]
+    async fn a_web_seed_that_served_a_bad_piece_comes_back() {
+        use crate::bittorrent::session::live_tests::make;
+        use crate::bittorrent::torrent_create::TorrentVersion;
+
+        let dir = crate::bittorrent::scratch_dir("ws-bad");
+        let file = dir.join("src").join("stale.bin");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let data = content(50_000);
+        std::fs::write(&file, &data).unwrap();
+        let served = data.clone();
+        let lied = Arc::new(AtomicUsize::new(0));
+        let once = lied.clone();
+        let server = HttpServer::start(move |req: &HttpRequest| {
+            // The first time piece 1 is asked for, it comes back damaged.
+            if req.range().is_some_and(|(a, _)| a == 16_384) && once.fetch_add(1, Ordering::SeqCst) == 0 {
+                let (a, b) = req.range().unwrap();
+                return reply(206, &vec![0xEE; (b - a + 1) as usize]);
+            }
+            serve_range(req, &served)
+        });
+        let torrent = with_key(make(&file, TorrentVersion::V1), "url-list", &bstr(&server.url("/stale.bin")));
+
+        let got = download(torrent, &dir.join("out")).await;
+        assert_eq!(got.get("stale.bin"), Some(&data));
+        assert!(lied.load(Ordering::SeqCst) >= 2, "the damaged piece was never asked for again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

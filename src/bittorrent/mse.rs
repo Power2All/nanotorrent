@@ -21,7 +21,7 @@ use std::task::{Context, Poll};
 use anyhow::{bail, Context as _, Result};
 use librqbit::{BoxAsyncRead, BoxAsyncWrite, Id20, IncomingStreamTransform, StreamTransform};
 use num_bigint::BigUint;
-use sha1::{Digest, Sha1};
+use librqbit_sha1_wrapper::{ISha1, Sha1};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 
 /// The 768-bit MSE Diffie-Hellman prime (`P`), generator `G = 2`. This is the
@@ -67,7 +67,7 @@ fn sha1(parts: &[&[u8]]) -> [u8; 20] {
     for p in parts {
         h.update(p);
     }
-    h.finalize().into()
+    h.finish()
 }
 
 /// RC4 stream cipher. Encryption and decryption are the same XOR operation.

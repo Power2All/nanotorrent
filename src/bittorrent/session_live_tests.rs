@@ -9,9 +9,10 @@
 //!
 //! Each test gets its own profile and data folder under the temp directory and
 //! never touches the network: DHT and local discovery are off, and strict mode
-//! with a proxy on the discard port turns off UPnP and uTP as well. No torrent
-//! here has a tracker, so nothing would be announced anyway. The listen port
-//! is 0, so tests running side by side never fight over one.
+//! with a proxy on the discard port turns off UPnP and uTP as well. The only
+//! trackers, web seeds and proxies any torrent here is given are the test's
+//! own, on 127.0.0.1 (`test_net`). The listen port is 0, so tests running side
+//! by side never fight over one.
 //!
 //! The torrents are made with `torrent_create::build`, so every one of these is
 //! also a check that what the create dialog produces is accepted and verified
@@ -35,7 +36,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// One isolated session and the folders it owns.
 pub(crate) struct Live {
     /// `None` only between the two halves of [`Live::restart`].
-    pub(crate) session: Option<Session>,
+    pub(crate) session: Option<Arc<Session>>,
     pub(crate) db: Arc<Database>,
     cfg: Configuration,
     env: Environment,
@@ -59,7 +60,7 @@ impl Live {
         isolate(&cfg, &root.join("data"));
 
         let env = Environment::at(root.join("profile"));
-        let session = Session::new(&env, db.clone(), &cfg).expect("the session did not start");
+        let session = Arc::new(Session::new(&env, db.clone(), &cfg).expect("the session did not start"));
         Live {
             session: Some(session),
             db,
@@ -70,7 +71,7 @@ impl Live {
     }
 
     pub(crate) fn s(&self) -> &Session {
-        self.session.as_ref().unwrap()
+        self.session.as_deref().unwrap()
     }
 
     /// Where test data lives - also the default save path.
@@ -85,7 +86,7 @@ impl Live {
         old.stop();
         drop(old);
         self.session =
-            Some(Session::new(&self.env, self.db.clone(), &self.cfg).expect("no restart"));
+            Some(Arc::new(Session::new(&self.env, self.db.clone(), &self.cfg).expect("no restart")));
     }
 
     /// The torrent's status, or a panic naming what is in the session instead.
@@ -98,7 +99,7 @@ impl Live {
 
     /// Poll until `done` holds, or fail saying what was being waited for and
     /// what the torrent looked like when time ran out.
-    fn wait(&self, hash: &str, what: &str, done: impl Fn(&TorrentStatus) -> bool) -> TorrentStatus {
+    pub(crate) fn wait(&self, hash: &str, what: &str, done: impl Fn(&TorrentStatus) -> bool) -> TorrentStatus {
         let start = Instant::now();
         loop {
             if let Some(t) = self.s().torrent(hash)
@@ -191,6 +192,11 @@ fn isolate(cfg: &Configuration, data: &Path) {
     let save_path = serde_json::to_string(&data.to_string_lossy()).unwrap();
     for (key, value) in [
         ("libtorrent.enable_dht", "false"),
+        // Not the session's own, but a test that starts the program around it
+        // (the window tests) would otherwise ask GitHub for a new release and
+        // fetch the GeoIP database.
+        ("update_checks.enabled", "false"),
+        ("geoip.enabled", "false"),
         ("libtorrent.enable_lsd", "false"),
         ("libtorrent.enable_utp", "false"),
         // Strict mode with a proxy and no interface switches off everything a
@@ -220,7 +226,7 @@ fn put(path: &Path, len: usize, seed: u8) {
 }
 
 /// Copy a folder and everything in it.
-fn copy_tree(from: &Path, to: &Path) {
+pub(crate) fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
         let target = to.join(entry.file_name());
@@ -441,6 +447,38 @@ fn recheck_reads_the_disk() {
     });
 }
 
+/// A torrent forgotten and added back - recheck, move, tracker edit - was
+/// never removed, so the scan says neither "removed" nor "added" (a toast, and
+/// every plugin's hooks), however long the engine is without it in between.
+/// The gap is held open here: in a real re-add it is short, and the scan
+/// falls in it only now and then.
+#[test]
+fn a_readd_is_neither_a_removal_nor_an_add() {
+    let live = Live::start("readd-events");
+    let single = live.data().join("readded.bin");
+    put(&single, 30_000, 6);
+    let hash = live.seed(&single, TorrentVersion::V1);
+    let s = live.s();
+    let events = s.subscribe();
+
+    let handle = s.find(&hash).unwrap();
+    let bytes = handle.metadata.load_full().unwrap().torrent_bytes.to_vec();
+    let folder = handle.output_folder().to_string_lossy().into_owned();
+    let mark = super::Readding::new(&s.readding, hash.clone());
+    s.rt.block_on(s.rq().delete(librqbit::api::TorrentIdOrHash::Id(handle.id()), false)).unwrap();
+    std::thread::sleep(Duration::from_secs(3)); // three scan ticks
+    let back = librqbit::AddTorrent::from_bytes(bytes);
+    s.rt.block_on(s.rq().add_torrent(back, Some(super::readd_options(false, folder)))).unwrap();
+    drop(mark);
+    std::thread::sleep(Duration::from_secs(3));
+
+    let raised: Vec<_> = events.try_iter().collect();
+    assert!(
+        raised.iter().all(|e| !matches!(e, SessionEvent::TorrentAdded { .. } | SessionEvent::TorrentRemoved { .. })),
+        "a re-add was announced: {raised:?}"
+    );
+}
+
 /// Move storage moves the files and the torrent with them, and it keeps
 /// seeding from the new place without downloading anything again.
 ///
@@ -608,6 +646,7 @@ fn incomplete_files_carry_the_extension_until_complete() {
     // Deleting with the data removes it under either name.
     assert!(live.cfg.write_value("downloads.incomplete_extension", Some("true")));
     live.restart();
+    let before = live.s().engine_id(&lone_hash);
     live.s().recheck(&lone_hash);
     let start = Instant::now();
     while !lone_part.exists() {
@@ -615,7 +654,13 @@ fn incomplete_files_carry_the_extension_until_complete() {
         std::thread::sleep(Duration::from_millis(50));
     }
     // Not while the recheck's forget-and-re-add is still under way: a remove
-    // in the middle of it is lost.
+    // in the middle of it is lost. The old torrent is not checking either, so
+    // its state alone cannot say the re-add is done - a new engine id can.
+    let start = Instant::now();
+    while live.s().engine_id(&lone_hash).is_none_or(|now| Some(now) == before) {
+        assert!(start.elapsed() < PATIENCE, "the recheck never re-added the torrent");
+        std::thread::sleep(Duration::from_millis(50));
+    }
     live.wait(&lone_hash, "the recheck to end", |t| t.state != State::CheckingFiles);
     live.remove(&lone_hash, true);
     assert!(!lone_part.exists() && !lone_full.exists(), "the incomplete file was left behind");
@@ -659,4 +704,1126 @@ fn a_v2_only_torrent_rechecks_complete() {
     live.wait(&hash, "the recheck to find every piece", |t| {
         t.progress >= 1.0 && t.state != State::CheckingFiles
     });
+}
+
+/// With an adding hook set, an add waits for its answer: a refusal is an
+/// error event and no torrent, anything else is applied before the engine
+/// sees the torrent. What the hook is told is checked too - it is what a
+/// plugin's `on_torrent_adding` receives.
+#[test]
+fn an_adding_hook_decides_before_the_engine_sees_it() {
+    use super::AddingDecision;
+    use std::sync::Mutex;
+
+    let live = Live::start("adding-hook");
+    live.cfg.upsert_label(&Label { id: -1, name: "Films".into(), ..Default::default() });
+    let told: Arc<Mutex<Vec<serde_json::Value>>> = Arc::default();
+    let log = told.clone();
+    let decided = live.data().join("decided");
+    let target = decided.to_string_lossy().into_owned();
+    live.session.as_ref().unwrap().set_adding_hook(Some(Arc::new(move |info, reply| {
+        log.lock().unwrap().push(info.clone());
+        let decision = if info["name"] == "refused" {
+            AddingDecision { reject: Some(String::from("not this one")), ..Default::default() }
+        } else {
+            AddingDecision {
+                save_path: Some(target.clone()),
+                label: Some(String::from("films")),
+                paused: Some(true),
+                ..Default::default()
+            }
+        };
+        // Answered from another thread, as the plugin host does.
+        std::thread::spawn(move || reply.send(decision));
+    })));
+
+    let source = folder(&live.data().join("film"));
+    let hash = live.add(make(&source, TorrentVersion::V1), source.parent().unwrap(), true);
+    live.wait(&hash, "the hook's folder, label and pause", |t| {
+        t.paused && t.label_name == "Films" && Path::new(&t.save_path) == decided.join("film")
+    });
+    {
+        let told = told.lock().unwrap();
+        let info = &told[0];
+        assert_eq!(info["name"], "film");
+        assert_eq!(info["hash"], hash.as_str());
+        assert_eq!(info["size"], 110_006);
+        assert_eq!(info["files"].as_array().unwrap().len(), 3);
+        assert_eq!(info["paused"], false);
+        assert_eq!(info["magnet"], serde_json::Value::Null);
+        assert_eq!(info["save_path"], live.data().to_string_lossy().as_ref());
+    }
+
+    let events = live.s().subscribe();
+    let refused = folder(&live.data().join("refused"));
+    live.s().add_torrent(
+        AddTorrentSource::TorrentFileBytes(make(&refused, TorrentVersion::V1)),
+        AddParams { start_torrent: true, ..Default::default() },
+    );
+    loop {
+        match events.recv_timeout(PATIENCE).expect("no answer to the refused add") {
+            SessionEvent::Error(err) => {
+                assert_eq!(err.key, Some("error_add_refused"));
+                assert_eq!(err.args, vec![String::from("refused"), String::from("not this one")]);
+                break;
+            }
+            SessionEvent::TorrentAdded { name, .. } => panic!("{name} was added after it was refused"),
+            _ => {}
+        }
+    }
+    assert_eq!(live.s().torrents(&live.s().label_names()).len(), 1);
+    live.session.as_ref().unwrap().set_adding_hook(None);
+}
+
+// ---- Two sessions, one swarm ------------------------------------------------
+//
+// Everything above runs one session against its own files. These run two - a
+// seeder and a leecher - introduced by a tracker the test runs on loopback, so
+// the bytes the leecher ends up with crossed the real peer protocol: the
+// handshake, the bitfield, requests, hash checks and the writes to disk. Peer
+// connections do not use the dead proxy `isolate` sets (`proxy_peers` is off
+// by default), and the tracker is reached directly for the same reason
+// (`proxy_trackers`), so nothing here goes further than 127.0.0.1.
+
+use crate::bittorrent::test_net::{HttpServer, Socks5, Tracker, serve_range, tree};
+
+/// Like [`make`], announcing to `tracker`.
+pub(crate) fn make_tracked(source: &Path, version: TorrentVersion, tracker: &str) -> Vec<u8> {
+    build(&CreateInput {
+        source: source.to_path_buf(),
+        version,
+        piece_length: Some(16_384),
+        trackers: vec![tracker.to_string()],
+        comment: String::new(),
+        private: false,
+        created_by: crate::buildinfo::user_agent(),
+    })
+    .unwrap()
+}
+
+impl Live {
+    /// Write settings, then restart so the engine is built with them.
+    fn with(mut self, settings: &[(&str, &str)]) -> Live {
+        for (key, value) in settings {
+            assert!(self.cfg.write_value(key, Some(value)), "no setting named {key}");
+        }
+        self.restart();
+        self
+    }
+
+    /// Wait for a `TorrentCompleted` for `hash` on `events`.
+    fn completed(events: &std::sync::mpsc::Receiver<SessionEvent>, hash: &str) {
+        loop {
+            match events.recv_timeout(PATIENCE).expect("no completed event arrived") {
+                SessionEvent::TorrentCompleted { hash: done, .. } if done == hash => return,
+                _ => {}
+            }
+        }
+    }
+
+    /// Add a magnet as the Add dialog does and return the hash it was
+    /// announced under.
+    fn add_magnet(&self, uri: &str) -> String {
+        let events = self.s().subscribe();
+        assert!(self.s().add_torrent(
+            AddTorrentSource::MagnetUri(uri.to_string()),
+            AddParams { start_torrent: true, ..Default::default() },
+        ));
+        loop {
+            match events.recv_timeout(PATIENCE).expect("no add event arrived") {
+                SessionEvent::TorrentAdded { hash, .. } => return hash,
+                SessionEvent::Error(err) => panic!("the magnet failed: {err:?}"),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// A torrent made and seeded by one session downloads into another over a
+/// real peer connection, every file byte for byte - in all three versions,
+/// since each speaks the wire protocol under a different hash and verifies
+/// pieces differently (SHA-1 pieces, or v2 merkle trees) - and finishing is
+/// announced as a completion, which is what notifications and plugins hang
+/// off.
+#[test]
+fn a_torrent_downloads_from_another_session_byte_for_byte() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("swarm-seed");
+    let leecher = Live::start("swarm-leech");
+    for version in [TorrentVersion::V1, TorrentVersion::V2, TorrentVersion::Hybrid] {
+        let name = format!("payload-{version:?}");
+        let source = folder(&seeder.data().join(&name));
+        let bytes = make_tracked(&source, version, &tracker.url());
+        let seeding = seeder.add(bytes.clone(), &seeder.data(), true);
+        seeder.wait(&seeding, "the seeder to verify", |t| t.progress >= 1.0);
+
+        let events = leecher.s().subscribe();
+        let hash = leecher.add(bytes, &leecher.data(), true);
+        assert_eq!(hash, seeding, "{version:?}: the two sessions disagree on the hash");
+        Live::completed(&events, &hash);
+        let t = leecher.wait(&hash, "the download to finish", |t| t.progress >= 1.0);
+        assert_eq!(t.state, State::Uploading, "{version:?}: finished but not seeding");
+        assert_eq!(
+            tree(&leecher.data().join(&name)),
+            tree(&source),
+            "{version:?}: the downloaded files differ from the seeder's"
+        );
+    }
+}
+
+/// The magnet link "Copy magnet link" gives is all another session needs:
+/// the file list comes from the peer (BEP 9), then the data - for a v1
+/// torrent and for a v2-only one, whose link must name its SHA-256 hash
+/// (`btmh`) for the metadata to be checked at all. The Add dialog's preview
+/// resolves the same link to the same torrent without adding it.
+#[test]
+fn a_magnet_gets_its_metadata_and_data_from_a_peer() {
+    use crate::core::utils::percent_encode;
+
+    let tracker = Tracker::start();
+    let seeder = Live::start("magnet-seed");
+    let leecher = Live::start("magnet-leech");
+    for version in [TorrentVersion::V1, TorrentVersion::V2] {
+        let name = format!("linked-{version:?}");
+        let source = folder(&seeder.data().join(&name));
+        let bytes = make_tracked(&source, version, &tracker.url());
+        let hash = seeder.add(bytes, &seeder.data(), true);
+        let t = seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+
+        // What "Copy magnet link" gives, with the tracker a link would carry.
+        let uri = format!(
+            "{}&tr={}",
+            seeder.s().magnet_uri(&hash, &t.name),
+            percent_encode(tracker.url().as_bytes(), false)
+        );
+
+        // The preview first: it must not add anything.
+        let slot = Arc::new(std::sync::Mutex::new(Vec::new()));
+        leecher.s().resolve_magnet(uri.clone(), slot.clone());
+        let start = Instant::now();
+        let resolved = loop {
+            if let Some(outcome) = slot.lock().unwrap().pop() {
+                break outcome;
+            }
+            assert!(start.elapsed() < PATIENCE, "{version:?}: the preview never resolved");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        let super::MagnetOutcome::Resolved { bytes, .. } = resolved else {
+            panic!("{version:?}: the preview failed")
+        };
+        let info = crate::core::bencode::dict_get(&bytes, b"info").expect("the preview has no info dict");
+        let shown = crate::core::bencode::dict_get(info, b"name").and_then(crate::core::bencode::string);
+        assert_eq!(shown, Some(name.as_bytes()), "{version:?}: the preview names another torrent");
+        assert!(leecher.s().torrents(&Default::default()).iter().all(|t| t.name != name));
+
+        let added = leecher.add_magnet(&uri);
+        assert_eq!(added, hash, "{version:?}: listed under another hash");
+        leecher.wait(&hash, "the magnet to download", |t| t.progress >= 1.0);
+        assert_eq!(tree(&leecher.data().join(&name)), tree(&source), "{version:?}: wrong bytes");
+    }
+}
+
+/// With encryption required on both ends - outgoing on the leecher, incoming
+/// on the seeder - the transfer still happens, over MSE/PE.
+#[test]
+fn peers_that_require_encryption_still_transfer() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("mse-seed").with(&[("libtorrent.require_incoming_encryption", "true")]);
+    let leecher = Live::start("mse-leech").with(&[("libtorrent.require_outgoing_encryption", "true")]);
+    let source = folder(&seeder.data().join("secret"));
+    let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+
+    leecher.add(bytes, &leecher.data(), true);
+    leecher.wait(&hash, "the encrypted download", |t| t.progress >= 1.0);
+    assert_eq!(tree(&leecher.data().join("secret")), tree(&source));
+}
+
+/// A web seed (BEP 19) added through the session downloads the torrent with
+/// nobody else to get it from - and, with a proxy configured, fetches through
+/// that proxy and never goes direct: a web seed is torrent payload, exactly
+/// what a proxy is turned on to cover.
+#[test]
+fn a_web_seed_downloads_through_the_proxy() {
+    let proxy = Socks5::start();
+    let live = Live::start("webseed").with(&[("libtorrent.proxy_port", &proxy.port.to_string())]);
+
+    let source = folder(&live.data().join("src").join("seeded"));
+    let files: std::collections::HashMap<String, Vec<u8>> = tree(&source)
+        .into_iter()
+        .map(|(rel, data)| (format!("/ws/seeded/{rel}"), data))
+        .collect();
+    let server = HttpServer::start(move |req| match files.get(req.path()) {
+        Some(data) => serve_range(req, data),
+        None => crate::bittorrent::test_net::reply(404, b""),
+    });
+
+    let mut bytes = make(&source, TorrentVersion::V1);
+    let url = server.url("/ws/");
+    bytes.pop();
+    bytes.extend_from_slice(format!("8:url-list{}:{url}e", url.len()).as_bytes());
+
+    let hash = live.add(bytes, &live.data().join("dl"), true);
+    live.wait(&hash, "the web seed to deliver", |t| t.progress >= 1.0);
+    assert_eq!(tree(&live.data().join("dl").join("seeded")), tree(&source));
+    assert_eq!(
+        proxy.connections(),
+        server.requests().len(),
+        "a web seed request went around the proxy"
+    );
+}
+
+impl Live {
+    /// Wait until a re-add (recheck, move, tracker edit) has swapped the
+    /// engine's torrent for a new one. Acting on the torrent in between is
+    /// acting on the one about to be forgotten.
+    fn readded(&self, hash: &str, before: Option<usize>) {
+        let start = Instant::now();
+        while self.s().engine_id(hash).is_none_or(|now| Some(now) == before) {
+            assert!(start.elapsed() < PATIENCE, "the torrent was never re-added");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+/// Wait until `count` passes `from`.
+fn rises(what: &str, from: usize, count: impl Fn() -> usize) {
+    let start = Instant::now();
+    while count() <= from {
+        assert!(start.elapsed() < PATIENCE, "{what} never happened");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A web seed served by `HttpServer` from `source`'s files, at `/ws/`, each
+/// request held back by `delay` so a test can act while it is still going.
+fn web_seeded(source: &Path, delay: Duration) -> (HttpServer, Vec<u8>) {
+    let name = source.file_name().unwrap().to_string_lossy().into_owned();
+    let files: std::collections::HashMap<String, Vec<u8>> = tree(source)
+        .into_iter()
+        .map(|(rel, data)| (format!("/ws/{name}/{rel}"), data))
+        .collect();
+    let server = HttpServer::start(move |req| {
+        std::thread::sleep(delay);
+        match files.get(req.path()) {
+            Some(data) => serve_range(req, data),
+            None => crate::bittorrent::test_net::reply(404, b""),
+        }
+    });
+    let mut bytes = make(source, TorrentVersion::V1);
+    let url = server.url("/ws/");
+    bytes.pop();
+    bytes.extend_from_slice(format!("8:url-list{}:{url}e", url.len()).as_bytes());
+    (server, bytes)
+}
+
+/// The trackers a torrent announces to are the ones the Trackers tab shows
+/// after an edit: one added by hand is asked for peers, an edited URL takes
+/// the old one's place, one removed - even the .torrent's own - is not asked
+/// again, and an invalid URL or an unknown one is refused without a re-add.
+/// Reannounce asks again at once, unless the torrent is paused.
+#[test]
+fn tracker_edits_change_where_the_torrent_announces() {
+    let (first, second) = (Tracker::every(1800), Tracker::every(1800));
+    let live = Live::start("trackers");
+    let source = folder(&live.data().join("announced"));
+    let hash = live.add(make_tracked(&source, TorrentVersion::V1, &first.url()), &live.data(), true);
+    live.wait(&hash, "the torrent to verify", |t| t.progress >= 1.0);
+    rises("the first announce", 0, || first.announces());
+
+    let before = live.s().engine_id(&hash);
+    assert!(!live.s().add_tracker(&hash, "not a tracker", 0), "an invalid URL was accepted");
+    assert!(!live.s().edit_tracker(&hash, "http://127.0.0.1:1/unknown", &second.url()));
+    assert_eq!(live.s().engine_id(&hash), before, "a refused edit re-added the torrent");
+
+    assert!(live.s().add_tracker(&hash, &second.url(), 1));
+    live.readded(&hash, before);
+    rises("an announce to the added tracker", 0, || second.announces());
+    assert_eq!(live.s().tracker_tiers(&hash), vec![vec![first.url()], vec![second.url()]]);
+
+    let (before, kept) = (live.s().engine_id(&hash), second.announces());
+    live.s().remove_tracker(&hash, &first.url());
+    live.readded(&hash, before);
+    rises("an announce after the removal", kept, || second.announces());
+    let (gone, asked) = (first.announces(), second.announces());
+    live.s().reannounce(&hash);
+    rises("the reannounce", asked, || second.announces());
+    assert_eq!(first.announces(), gone, "a removed tracker was announced to");
+    assert!(live.s().tracker_tiers(&hash).concat() == vec![second.url()]);
+
+    // Edited back to the first: the first is asked again, in the second's place.
+    let before = live.s().engine_id(&hash);
+    assert!(live.s().edit_tracker(&hash, &second.url(), &first.url()));
+    live.readded(&hash, before);
+    rises("an announce to the edited URL", gone, || first.announces());
+    assert!(live.s().tracker_tiers(&hash).concat() == vec![first.url()]);
+
+    // Paused: a reannounce does nothing at all.
+    live.s().pause(&hash);
+    live.wait(&hash, "the pause", |t| t.paused);
+    std::thread::sleep(Duration::from_millis(500));
+    let quiet = first.announces();
+    live.s().reannounce(&hash);
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(first.announces(), quiet, "a paused torrent announced");
+    assert!(live.wait(&hash, "still paused", |_| true).paused);
+}
+
+/// The share limit stops a seeder once it has given back what it was asked
+/// to: with a global ratio limit on and "pause" as the action, a torrent
+/// following the global setting is paused once its ratio passes it, and one
+/// that says "no limit" for itself keeps seeding.
+#[test]
+fn a_seeder_stops_at_its_share_limit() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("ratio-seed");
+    let leecher = Live::start("ratio-leech");
+    for (key, value) in [
+        ("queue.share_limit_enabled", "true"),
+        ("libtorrent.share_ratio_limit", "50"),
+        ("queue.share_limit_action", "\"pause\""),
+    ] {
+        assert!(seeder.cfg.write_value(key, Some(value)), "no setting named {key}");
+    }
+
+    let mut hashes = Vec::new();
+    for name in ["limited", "unlimited"] {
+        let source = folder(&seeder.data().join(name));
+        let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+        let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+        seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+        hashes.push((hash, bytes));
+    }
+    let (limited, unlimited) = (hashes[0].0.clone(), hashes[1].0.clone());
+    seeder.s().set_ratio_limit(&unlimited, Some(0.0));
+    assert_eq!(seeder.s().share_overrides(&unlimited), (Some(0.0), None));
+    assert_eq!(seeder.s().share_overrides(&limited), (None, None));
+
+    for (hash, bytes) in hashes {
+        leecher.add(bytes, &leecher.data(), true);
+        leecher.wait(&hash, "the download", |t| t.progress >= 1.0);
+    }
+
+    // The guard looks every ten seconds.
+    let t = seeder.wait(&limited, "the limited seeder to pause", |t| t.paused);
+    assert!(t.ratio >= 0.5, "paused below its limit: {}", t.ratio);
+    let other = seeder.wait(&unlimited, "the other to have uploaded", |t| t.ratio >= 0.5);
+    assert!(!other.paused, "a torrent with no limit of its own was paused");
+}
+
+/// A web seed keeps serving a torrent that was paused part-way and resumed:
+/// the pause hangs up on every peer, the web seed's stand-in included, and a
+/// seed that took that as "finished" would leave the torrent stuck.
+#[test]
+fn a_web_seed_comes_back_after_a_pause() {
+    let proxy = Socks5::start();
+    let live = Live::start("ws-pause").with(&[("libtorrent.proxy_port", &proxy.port.to_string())]);
+    let source = folder(&live.data().join("src").join("paused"));
+    let (_server, bytes) = web_seeded(&source, Duration::from_millis(200));
+
+    let hash = live.add(bytes, &live.data().join("dl"), true);
+    live.wait(&hash, "the first piece", |t| t.progress > 0.0);
+    live.s().pause(&hash);
+    let t = live.wait(&hash, "the pause", |t| t.paused);
+    assert!(t.progress < 1.0, "too quick to pause part-way; the test proves nothing");
+    live.s().resume(&hash);
+    live.wait(&hash, "the rest from the web seed", |t| t.progress >= 1.0);
+    assert_eq!(tree(&live.data().join("dl").join("paused")), tree(&source));
+}
+
+/// A web seed still serves a torrent after the program is restarted. The
+/// restart restores torrents from the engine's own records, not through the
+/// add that attached the seed the first time.
+#[test]
+fn a_web_seed_comes_back_after_a_restart() {
+    let proxy = Socks5::start();
+    let mut live = Live::start("ws-restart").with(&[("libtorrent.proxy_port", &proxy.port.to_string())]);
+    let source = folder(&live.data().join("src").join("restarted"));
+    let (_server, bytes) = web_seeded(&source, Duration::from_millis(200));
+
+    let hash = live.add(bytes, &live.data().join("dl"), true);
+    live.wait(&hash, "the first piece", |t| t.progress > 0.0);
+    live.restart();
+    let t = live.wait(&hash, "the restored torrent", |t| t.state != State::CheckingFiles);
+    assert!(t.progress < 1.0, "too quick to restart part-way; the test proves nothing");
+    live.wait(&hash, "the rest from the web seed", |t| t.progress >= 1.0);
+    assert_eq!(tree(&live.data().join("dl").join("restarted")), tree(&source));
+}
+
+/// The index of the file called `name` (`/`-separated) in the Files tab.
+fn file_index(live: &Live, hash: &str, name: &str) -> usize {
+    live.s()
+        .files(hash)
+        .iter()
+        .find(|f| f.name.replace('\\', "/") == name)
+        .unwrap_or_else(|| panic!("no file {name}"))
+        .index
+}
+
+/// A file set to "do not download" is not downloaded, the Files tab says
+/// so, and setting it back to Normal brings it in after all - the same
+/// switch in both directions.
+#[test]
+fn a_skipped_file_is_not_downloaded_until_it_is_wanted_again() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("skip-seed");
+    let leecher = Live::start("skip-leech");
+    let source = folder(&seeder.data().join("picky"));
+    let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+
+    leecher.add(bytes, &leecher.data(), false);
+    let b = file_index(&leecher, &hash, "sub/b.bin");
+    leecher.s().set_file_priority(&hash, b, 0);
+    assert_eq!(leecher.s().file_priorities(&hash).get(&b), Some(&0));
+    leecher.s().resume(&hash);
+    let a = file_index(&leecher, &hash, "a.bin");
+    let start = Instant::now();
+    while leecher.s().files(&hash).iter().any(|f| f.included && f.progress < 1.0) {
+        assert!(start.elapsed() < PATIENCE, "the wanted files never arrived");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(leecher.s().files(&hash)[a].included);
+    let got = leecher.data().join("picky");
+    assert_eq!(std::fs::read(got.join("a.bin")).unwrap(), std::fs::read(source.join("a.bin")).unwrap());
+    let skipped = leecher.s().files(&hash).into_iter().find(|f| f.index == b).unwrap();
+    assert!(!skipped.included, "the Files tab shows a skipped file as wanted");
+    assert!(skipped.progress < 1.0, "the skipped file was downloaded anyway");
+
+    leecher.s().set_file_priority(&hash, b, 1);
+    assert!(leecher.s().file_priorities(&hash).is_empty(), "Normal is stored as no row");
+    assert!(
+        leecher.s().files(&hash).into_iter().find(|f| f.index == b).unwrap().included,
+        "set back to Normal, the file is still left out"
+    );
+    leecher.wait(&hash, "the file wanted again", |t| t.progress >= 1.0);
+    assert_eq!(tree(&got), tree(&source));
+}
+
+/// The queue limits running torrents in queue order: with room for one
+/// seed, the first keeps seeding and the rest are paused; with room for all,
+/// the queue starts them again. A torrent paused by hand is not the queue's
+/// to start.
+#[test]
+fn the_queue_runs_only_as_many_as_allowed_in_order() {
+    let live = Live::start("queue");
+    let mut hashes = Vec::new();
+    for name in ["q0", "q1", "q2", "q3"] {
+        hashes.push(live.seed(&folder(&live.data().join(name)), TorrentVersion::V1));
+    }
+    // q3 is the user's: paused by hand, before the queue ever looked.
+    live.s().pause(&hashes[3]);
+    live.wait(&hashes[3], "the pause", |t| t.paused);
+    // q2 goes to the top: the order is the queue's, not the order of adding.
+    live.s().move_in_queue(&hashes[2], super::QueueMove::Top);
+    assert_eq!(live.status(&hashes[2]).queue_position, 0);
+
+    let rows = || live.s().torrents(&Default::default());
+    live.s().enforce_queue(&rows(), 10, 10, 1);
+    live.wait(&hashes[0], "the queue to pause the second", |t| t.paused);
+    live.wait(&hashes[1], "the queue to pause the third", |t| t.paused);
+    assert!(!live.status(&hashes[2]).paused, "the first in the queue was paused");
+
+    live.s().enforce_queue(&rows(), 10, 10, 10);
+    for h in &hashes[..2] {
+        live.wait(h, "the queue to start it again", |t| !t.paused);
+    }
+    assert!(live.status(&hashes[3]).paused, "the queue started a torrent paused by hand");
+}
+
+/// The kill switch, while running: an interface the session is bound to
+/// that disappears pauses everything once - one error, not one a tick - and
+/// applying Preferences that name a missing interface keeps the running
+/// session instead of rebuilding into one that would go around it.
+#[test]
+fn a_lost_interface_pauses_everything_once() {
+    let live = Live::start("binding");
+    assert!(live.s().watch_binding(&live.cfg), "nothing bound is never lost");
+    let hash = live.seed(&folder(&live.data().join("bound")), TorrentVersion::V1);
+
+    assert!(live.cfg.write_value("network.bind_interface", Some("\"nt-no-such-interface\"")));
+    let events = live.s().subscribe();
+    assert!(!live.s().watch_binding(&live.cfg));
+    live.wait(&hash, "everything to pause", |t| t.paused);
+    assert!(!live.s().watch_binding(&live.cfg));
+    let errors: Vec<_> = events
+        .try_iter()
+        .filter_map(|e| match e {
+            SessionEvent::Error(err) => Some(err.key),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(errors, vec![Some("error_interface_gone")], "warned other than once");
+
+    // Applying Preferences now refuses, and the torrent is still here.
+    let events = live.s().subscribe();
+    live.s().apply_settings(&live.env, &live.cfg);
+    match events.recv_timeout(PATIENCE).expect("no refusal arrived") {
+        SessionEvent::Error(err) => assert!(err.args.concat().contains("nt-no-such-interface"), "{err:?}"),
+        other => panic!("expected an error, got {other:?}"),
+    }
+    assert!(live.s().exists(&hash));
+}
+
+/// Applying Preferences rebuilds the engine, and every torrent comes through
+/// it as it was: complete, the running one running, the paused one paused.
+#[test]
+fn applying_preferences_keeps_every_torrent_as_it_was() {
+    let live = Live::start("apply");
+    let running = live.seed(&folder(&live.data().join("running")), TorrentVersion::V1);
+    let paused = live.seed(&folder(&live.data().join("paused")), TorrentVersion::V2);
+    live.s().pause(&paused);
+    live.wait(&paused, "the pause", |t| t.paused);
+    let port = live.s().listen_port();
+
+    let engine = live.s().rq();
+    live.s().apply_settings(&live.env, &live.cfg);
+    let start = Instant::now();
+    while Arc::ptr_eq(&engine, &live.s().rq()) {
+        assert!(start.elapsed() < PATIENCE, "the engine was never rebuilt");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    live.wait(&running, "the running torrent to be running again", |t| {
+        !t.paused && t.progress >= 1.0 && t.state == State::Uploading
+    });
+    let p = live.wait(&paused, "the paused torrent to come back", |t| t.progress >= 1.0);
+    assert!(p.paused, "applying Preferences started a paused torrent");
+    assert!(live.s().listen_port().is_some() && port.is_some());
+}
+
+/// A Transmission install, as the migration reads it: `torrents/<stem>.torrent`
+/// and `resume/<stem>.resume`, the resume naming the data's folder and a label.
+fn transmission_install(at: &Path, torrents: &[(&Path, &[u8])]) {
+    use crate::core::bencode::build;
+    std::fs::create_dir_all(at.join("torrents")).unwrap();
+    std::fs::create_dir_all(at.join("resume")).unwrap();
+    for (source, bytes) in torrents {
+        let stem = source.file_name().unwrap().to_string_lossy().into_owned();
+        std::fs::write(at.join("torrents").join(format!("{stem}.torrent")), bytes).unwrap();
+        let destination = source.parent().unwrap().to_string_lossy().into_owned();
+        std::fs::write(
+            at.join("resume").join(format!("{stem}.resume")),
+            build::dict(&[
+                ("destination", build::str(&destination)),
+                ("labels", build::list(&[build::str("Films")])),
+            ]),
+        )
+        .unwrap();
+    }
+}
+
+/// Migrating from another client brings its torrents across pointed at the
+/// data it already has - every one complete without downloading a byte -
+/// with its label (created here, once, for both), and leaves alone a torrent
+/// that is already in this session.
+#[test]
+fn a_migration_brings_torrents_with_their_data_and_labels() {
+    use crate::core::migrate::{Phase, Source};
+    use std::sync::atomic::AtomicBool;
+
+    let live = Live::start("migrate");
+    let old = live.data().join("transmission-downloads");
+    let (one, two, here) = (folder(&old.join("one")), folder(&old.join("two")), folder(&old.join("here")));
+    let (b1, b2, b3) = (
+        make(&one, TorrentVersion::V1),
+        make(&two, TorrentVersion::Hybrid),
+        make(&here, TorrentVersion::V1),
+    );
+    let already = live.add(b3.clone(), &old, true);
+    let install = live.root.join("transmission");
+    transmission_install(&install, &[(&one, &b1), (&two, &b2), (&here, &b3)]);
+
+    let mut phases = Vec::new();
+    let report = live
+        .s()
+        .migrate_from(Source::Transmission, &install, Default::default(), &AtomicBool::new(false), |p| {
+            phases.push(p.phase)
+        })
+        .expect("the migration failed");
+    assert_eq!((report.imported, report.skipped, report.failed, report.cancelled), (2, 1, 0, false));
+    assert_eq!(phases.first(), Some(&Phase::Scanning));
+    assert_eq!(phases.last(), Some(&Phase::Done));
+
+    let films = live.s().label_id("Films").expect("the label was not created");
+    for bytes in [&b1, &b2, &b3] {
+        let info = crate::core::bencode::dict_get(bytes, b"info").unwrap();
+        let hash = crate::bittorrent::metainfo::info_hashes(info).0.unwrap();
+        // The adds land on the session's runtime, after the call returns.
+        let start = Instant::now();
+        while !live.s().exists(&hash) {
+            assert!(start.elapsed() < PATIENCE, "a migrated torrent never arrived");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let t = live.wait(&hash, "the migrated data to verify", |t| {
+            t.progress >= 1.0 && t.state == State::Uploading
+        });
+        assert_eq!(Path::new(&t.save_path), old.join(&t.name), "{} is not where its data is", t.name);
+        if t.info_hash != already {
+            assert_eq!(t.label_id, Some(films), "{} lost its label", t.name);
+        }
+    }
+    assert_eq!(live.s().torrents(&Default::default()).len(), 3);
+}
+
+/// Cancelling a migration undoes it: what it added is removed again - its
+/// data left on disk, since it was the other client's - and a label it made
+/// up is deleted, while what was here before is untouched.
+#[test]
+fn a_cancelled_migration_is_rolled_back() {
+    use crate::core::migrate::{Phase, Source};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let live = Live::start("migrate-cancel");
+    let old = live.data().join("old");
+    let sources: Vec<PathBuf> = ["a", "b", "c"].iter().map(|n| folder(&old.join(n))).collect();
+    let bytes: Vec<Vec<u8>> = sources.iter().map(|s| make(s, TorrentVersion::V1)).collect();
+    let mine = live.seed(&folder(&live.data().join("mine")), TorrentVersion::V1);
+    let install = live.root.join("transmission");
+    let pairs: Vec<(&Path, &[u8])> = sources.iter().map(|p| p.as_path()).zip(bytes.iter().map(|b| b.as_slice())).collect();
+    transmission_install(&install, &pairs);
+
+    let cancel = AtomicBool::new(false);
+    let mut reverting = false;
+    let report = live
+        .s()
+        .migrate_from(Source::Transmission, &install, Default::default(), &cancel, |p| {
+            // Two in, then the Cancel button.
+            if p.phase == Phase::Adding && p.done == 1 {
+                cancel.store(true, Ordering::Relaxed);
+            }
+            reverting |= p.phase == Phase::Reverting;
+        })
+        .unwrap();
+    assert!(report.cancelled && reverting);
+    assert_eq!((report.imported, report.reverted), (0, 2));
+
+    let left: Vec<String> = live.s().torrents(&Default::default()).into_iter().map(|t| t.info_hash).collect();
+    assert_eq!(left, vec![mine], "the rollback left torrents behind or took one it had not added");
+    assert!(live.s().label_id("Films").is_none(), "the label it made up is still there");
+    for s in &sources {
+        assert!(s.join("a.bin").exists(), "the rollback deleted the other client's data");
+    }
+}
+
+/// From PicoTorrent, the settings this build shares come across too, and
+/// "remove what is here first" empties the list before adding - the files
+/// of what it removed left where they are.
+#[test]
+fn a_picotorrent_migration_purges_first_and_brings_settings() {
+    use crate::core::migrate::Source;
+    use std::sync::atomic::AtomicBool;
+
+    let live = Live::start("migrate-pico");
+    let old = folder(&live.data().join("pico-data").join("film"));
+    let torrent = make(&old, TorrentVersion::V1);
+    let info = crate::core::bencode::dict_get(&torrent, b"info").unwrap();
+    let (hash, _) = crate::bittorrent::metainfo::info_hashes(info);
+    let hash = hash.unwrap();
+    let mut resume = b"d4:info".to_vec();
+    resume.extend_from_slice(info);
+    resume.extend_from_slice(&crate::core::bencode::build::str("save_path"));
+    resume.extend_from_slice(&crate::core::bencode::build::str(&old.parent().unwrap().to_string_lossy()));
+    resume.push(b'e');
+
+    let db = live.root.join("PicoTorrent.sqlite");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE torrent (info_hash TEXT PRIMARY KEY, queue_position INTEGER, label_id INTEGER);
+         CREATE TABLE torrent_magnet_uri (info_hash TEXT, magnet_uri TEXT, save_path TEXT);
+         CREATE TABLE torrent_resume_data (info_hash TEXT, resume_data BLOB);
+         CREATE TABLE setting (id INTEGER PRIMARY KEY, key TEXT UNIQUE, value TEXT);
+         INSERT INTO setting (key, value) VALUES ('libtorrent.enable_pex', 'false');
+         INSERT INTO setting (key, value) VALUES ('no.such.setting', 'true');",
+    )
+    .unwrap();
+    conn.execute("INSERT INTO torrent VALUES (?1, 0, NULL)", [&hash]).unwrap();
+    conn.execute("INSERT INTO torrent_resume_data VALUES (?1, ?2)", rusqlite::params![hash, resume]).unwrap();
+    drop(conn);
+
+    let before = folder(&live.data().join("before"));
+    let gone = live.seed(&before, TorrentVersion::V1);
+    assert!(live.cfg.get_bool("libtorrent.enable_pex"), "the control: PeX starts on");
+
+    let report = live
+        .s()
+        .migrate_from(
+            Source::PicoTorrent,
+            &db,
+            super::ImportOptions { purge: true, settings: true },
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+    assert_eq!((report.imported, report.settings), (1, 1), "{report:?}");
+    assert!(!live.s().exists(&gone), "the purge left a torrent behind");
+    assert!(before.join("a.bin").exists(), "the purge deleted data");
+    assert!(!live.cfg.get_bool("libtorrent.enable_pex"), "the setting did not come across");
+    live.wait(&hash, "the migrated torrent to find its data", |t| t.progress >= 1.0);
+}
+
+/// A magnet nobody is seeding yet stays in the list, "Downloading metadata",
+/// through a restart - and resolves and downloads once a seeder turns up. One
+/// added stopped stays stopped through the restart and costs nothing until
+/// started; Pause and Resume stop and restart the asking; adding the same link
+/// twice is a duplicate, not a second row; and removing one that never
+/// resolved leaves nothing behind.
+#[test]
+fn a_waiting_magnet_survives_a_restart_and_resolves_later() {
+    use crate::core::utils::percent_encode;
+
+    let tracker = Tracker::start();
+    let seeder = Live::start("late-seed");
+    let mut leecher = Live::start("late-leech");
+    let tr = percent_encode(tracker.url().as_bytes(), false);
+    let link = |source: &Path, version| {
+        let bytes = make_tracked(source, version, &tracker.url());
+        let info = crate::core::bencode::dict_get(&bytes, b"info").unwrap();
+        let (v1, _) = crate::bittorrent::metainfo::info_hashes(info);
+        let hash = v1.unwrap();
+        (bytes, hash.clone(), format!("magnet:?xt=urn:btih:{hash}&dn=late&tr={tr}"))
+    };
+    let (bytes, hash, uri) = link(&folder(&seeder.data().join("late")), TorrentVersion::V1);
+    let (_, stopped, stopped_uri) = link(&folder(&seeder.data().join("never")), TorrentVersion::V1);
+
+    assert!(leecher.s().add_torrent(
+        AddTorrentSource::MagnetUri(uri.clone()),
+        AddParams { start_torrent: true, ..Default::default() },
+    ));
+    let t = leecher.status(&hash);
+    assert_eq!((t.state, t.paused, t.name.as_str()), (State::DownloadingMetadata, false, "late"));
+
+    // The same link again: announced as a duplicate, still one row.
+    let events = leecher.s().subscribe();
+    assert!(leecher.s().add_torrent(AddTorrentSource::MagnetUri(uri.clone()), AddParams::default()));
+    assert!(matches!(
+        events.recv_timeout(PATIENCE),
+        Ok(SessionEvent::TorrentDuplicate { hash: h, .. }) if h == hash
+    ));
+
+    assert!(leecher.s().add_torrent(
+        AddTorrentSource::MagnetUri(stopped_uri.clone()),
+        AddParams { start_torrent: false, ..Default::default() },
+    ));
+    assert_eq!(leecher.status(&stopped).state, State::DownloadingPaused);
+
+    // Pause and resume the one that is asking.
+    leecher.s().pause(&hash);
+    assert!(leecher.status(&hash).paused);
+    leecher.s().resume(&hash);
+    assert_eq!(leecher.status(&hash).state, State::DownloadingMetadata);
+
+    leecher.restart();
+    assert_eq!(leecher.status(&hash).state, State::DownloadingMetadata, "the restart lost the fetch");
+    assert_eq!(leecher.status(&stopped).state, State::DownloadingPaused, "the restart started a stopped magnet");
+
+    // Never in the engine, so gone at once - no scan tick to wait for.
+    leecher.s().remove(&stopped, true);
+    assert!(!leecher.s().exists(&stopped));
+
+    // Now someone seeds it.
+    seeder.add(bytes, &seeder.data(), true);
+    leecher.wait(&hash, "the late magnet to download", |t| t.progress >= 1.0);
+    assert_eq!(tree(&leecher.data().join("late")), tree(&seeder.data().join("late")));
+    assert!(!leecher.data().join("never").exists(), "a removed magnet left files");
+}
+
+/// The share limit's other action: a torrent that reaches its own seeding
+/// limit is removed from the list - announced as removed, its data kept.
+#[test]
+fn a_seeder_past_its_limit_can_be_removed_instead() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("ratio-remove-seed");
+    let leecher = Live::start("ratio-remove-leech");
+    // The action is the global setting's, so the switch is on - with the
+    // global ratio (2.0 by default) out of reach.
+    assert!(seeder.cfg.write_value("queue.share_limit_enabled", Some("true")));
+    assert!(seeder.cfg.write_value("queue.share_limit_action", Some("\"remove\"")));
+
+    let source = folder(&seeder.data().join("given"));
+    let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+    // Its own limit, under the global one.
+    seeder.s().set_ratio_limit(&hash, Some(0.5));
+    seeder.s().set_seed_time_limit(&hash, Some(10_000));
+    assert_eq!(seeder.s().share_overrides(&hash), (Some(0.5), Some(10_000)));
+
+    let events = seeder.s().subscribe();
+    leecher.add(bytes, &leecher.data(), true);
+    leecher.wait(&hash, "the download", |t| t.progress >= 1.0);
+    loop {
+        match events.recv_timeout(PATIENCE).expect("the seeder was never removed") {
+            SessionEvent::TorrentRemoved { hash: gone, .. } if gone == hash => break,
+            _ => {}
+        }
+    }
+    assert!(!seeder.s().exists(&hash));
+    assert!(source.join("a.bin").exists(), "\"remove\" deleted the data");
+}
+
+/// What the details panel reads while a transfer is going on: the peer is
+/// listed with what it sent, the trackers tab has the tracker and its tier,
+/// and the piece map fills in. Read on the leecher, mid-download - which is
+/// slowed by a download limit so there is a "mid", and takes as long as that
+/// limit says it must.
+#[test]
+fn the_details_tabs_describe_a_live_transfer() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("details-seed");
+    let leecher = Live::start("details-leech").with(&[
+        ("libtorrent.enable_download_rate_limit", "true"),
+        ("libtorrent.download_rate_limit", "16"),
+    ]);
+    let source = folder(&seeder.data().join("watched"));
+    // Hybrid: in both swarms, so the Trackers tab has a row for each.
+    let bytes = make_tracked(&source, TorrentVersion::Hybrid, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+    leecher.add(bytes, &leecher.data(), true);
+    let began = Instant::now();
+
+    let start = Instant::now();
+    let peers = loop {
+        let peers = leecher.s().peers(&hash);
+        if peers.iter().any(|p| p.fetched_bytes > 0) {
+            break peers;
+        }
+        assert!(start.elapsed() < PATIENCE, "the seeder never showed up as a peer: {:?}", peers.len());
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert!(peers.iter().all(|p| p.addr.starts_with("127.0.0.1:")), "{:?}", peers.iter().map(|p| &p.addr).collect::<Vec<_>>());
+
+    let tr = crate::ui::translator::Translator::load(Path::new("no-such-lang-dir"), "en-US");
+    // No reannounce, pause or restart: a hybrid added running announces in
+    // its v2 swarm too (vendor patch 0033 - the engine's add used to ask under
+    // the v1 hash alone until the torrent was next started).
+    let start = Instant::now();
+    let rows = loop {
+        let rows = leecher.s().tracker_rows(&hash, &tr);
+        if rows.iter().any(|r| r.label == "BitTorrent v2") {
+            break rows;
+        }
+        assert!(start.elapsed() < PATIENCE, "the v2 swarm's announce never showed");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let tracked: Vec<_> = rows
+        .iter()
+        .filter(|r| r.kind == super::TrackerRowKind::Tracker && r.label.trim() == tracker.url())
+        .collect();
+    assert_eq!(tracked.len(), 2, "one row per swarm");
+    assert!(tracked.iter().all(|r| r.status == "Working" && r.fails == 0));
+
+    let map = leecher.s().piece_map(&hash, 4);
+    assert_eq!(map.have.len(), 4);
+    leecher.wait(&hash, "the download", |t| t.progress >= 1.0);
+    // 107 KiB at 16 KiB/s is over six seconds; well under half of that is
+    // generous for whatever burst the limiter allows.
+    assert!(began.elapsed() > Duration::from_secs(2), "the download limit was not applied");
+    let map = leecher.s().piece_map(&hash, 4);
+    assert!(map.have.iter().all(|c| *c == u8::MAX), "complete, but the map is not full: {:?}", map.have);
+
+    // Paused, the trackers say so rather than showing stale counts.
+    leecher.s().pause(&hash);
+    leecher.wait(&hash, "the pause", |t| t.paused);
+    let rows = leecher.s().tracker_rows(&hash, &tr);
+    assert!(rows
+        .iter()
+        .filter(|r| r.kind == super::TrackerRowKind::Tracker)
+        .all(|r| r.status == tr.i18n("tracker_paused") && r.seeders.is_none()));
+}
+
+/// The housekeeping thread, end to end: a `.torrent` dropped in the watched
+/// folder is added - once, with the watched folder's label - and set aside
+/// rather than deleted; it downloads into the incomplete folder, and on
+/// finishing moves to the save folder with its own directory intact.
+#[test]
+fn a_watched_torrent_downloads_into_the_incomplete_folder_then_moves() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("watch-seed");
+    let leecher = Live::start("watch-leech");
+    let source = folder(&seeder.data().join("dropped"));
+    let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+
+    leecher.cfg.upsert_label(&Label { id: -1, name: "Watched".into(), ..Default::default() });
+    let label = leecher.s().label_id("Watched").unwrap();
+    let (watch, incomplete) = (leecher.root.join("watch"), leecher.root.join("incomplete"));
+    std::fs::create_dir_all(&watch).unwrap();
+    for (key, value) in [
+        ("watch.enabled", "true".to_string()),
+        ("watch.start", "true".to_string()),
+        ("watch.path", serde_json::to_string(&watch.to_string_lossy()).unwrap()),
+        ("watch.label_id", label.to_string()),
+        ("downloads.incomplete_enabled", "true".to_string()),
+        ("downloads.incomplete_path", serde_json::to_string(&incomplete.to_string_lossy()).unwrap()),
+    ] {
+        assert!(leecher.cfg.write_value(key, Some(&value)), "no setting named {key}");
+    }
+    let session = leecher.session.as_ref().unwrap();
+    crate::bittorrent::manager::spawn(session, Arc::new(Configuration::new(leecher.db.clone())));
+
+    std::fs::write(watch.join("dropped.torrent"), &bytes).unwrap();
+    std::fs::write(watch.join("notes.txt"), b"not a torrent").unwrap();
+    let start = Instant::now();
+    while !leecher.s().exists(&hash) {
+        assert!(start.elapsed() < PATIENCE, "the watched folder was never read");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(watch.join("dropped.torrent.added").exists(), "the handled file was not set aside");
+    assert!(watch.join("notes.txt").exists(), "a file that is not a torrent was touched");
+    // Not at once: the engine can list the torrent before the add has
+    // recorded what it came with.
+    leecher.wait(&hash, "the watched folder's label", |t| t.label_id == Some(label));
+
+    let done = leecher.data().join("dropped");
+    let t = leecher.wait(&hash, "the download to move to the save folder", |t| {
+        t.progress >= 1.0 && Path::new(&t.save_path) == done
+    });
+    assert!(!t.paused);
+    assert_eq!(tree(&done), tree(&source));
+    assert!(tree(&incomplete).is_empty(), "the incomplete folder kept files");
+    assert_eq!(leecher.s().torrents(&Default::default()).len(), 1, "added more than once");
+}
+
+/// "Move completed downloads": a finished torrent goes to the named folder,
+/// wherever it was added.
+#[test]
+fn a_finished_download_moves_to_the_completed_folder() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("done-seed");
+    let leecher = Live::start("done-leech");
+    let source = folder(&seeder.data().join("finished"));
+    let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+
+    let completed = leecher.root.join("completed");
+    assert!(leecher.cfg.write_value("move_completed_downloads", Some("true")));
+    let path = serde_json::to_string(&completed.to_string_lossy()).unwrap();
+    assert!(leecher.cfg.write_value("move_completed_downloads_path", Some(&path)));
+    let session = leecher.session.as_ref().unwrap();
+    crate::bittorrent::manager::spawn(session, Arc::new(Configuration::new(leecher.db.clone())));
+
+    leecher.add(bytes, &leecher.data().join("downloads"), true);
+    let moved = completed.join("finished");
+    leecher.wait(&hash, "the move to the completed folder", |t| {
+        t.progress >= 1.0 && Path::new(&t.save_path) == moved
+    });
+    assert_eq!(tree(&moved), tree(&source));
+    assert!(tree(&leecher.data().join("downloads")).is_empty(), "files were left behind");
+}
+
+/// Streaming a file that is still downloading (what the web player does)
+/// waits for the pieces it reads and returns the real bytes, not the zeros of
+/// a file not yet written - and a range is exactly that range.
+#[test]
+fn a_file_streams_while_it_is_still_downloading() {
+    let tracker = Tracker::start();
+    let seeder = Live::start("stream-seed");
+    let leecher = Live::start("stream-leech").with(&[
+        ("libtorrent.enable_download_rate_limit", "true"),
+        ("libtorrent.download_rate_limit", "32"),
+    ]);
+    let source = folder(&seeder.data().join("film"));
+    let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+
+    leecher.add(bytes, &leecher.data(), true);
+    let b = file_index(&leecher, &hash, "sub/b.bin");
+    let mut open = leecher.s().stream_file(&hash, b, Some((1_000, 60_000))).expect("nothing to stream");
+    assert_eq!((open.start, open.end, open.file_len, open.name.as_str()), (1_000, 60_000, 70_001, "b.bin"));
+    assert!(leecher.status(&hash).progress < 1.0, "finished before the stream began; the test proves nothing");
+
+    let mut got = Vec::new();
+    while let Some(chunk) = open.chunks.blocking_recv() {
+        got.extend(chunk.expect("the stream failed"));
+    }
+    let want = std::fs::read(source.join("sub/b.bin")).unwrap();
+    assert!(got == want[1_000..=60_000], "the streamed bytes are not the file's");
+
+    // Out of range, or no such file: nothing to stream.
+    assert!(leecher.s().stream_file(&hash, b, Some((80_000, 90_000))).is_some_and(|o| o.start == 70_000));
+    assert!(leecher.s().stream_file(&hash, 99, None).is_none());
+    assert!(leecher.s().stream_file("0000000000000000000000000000000000000000", 0, None).is_none());
+}
+
+/// The IP filter is enforced, not just loaded: a seeder whose filter covers
+/// the leecher's address refuses it, so nothing is downloaded - and with the
+/// filter switched off, the same two sessions transfer.
+#[test]
+fn an_ip_filter_refuses_the_addresses_it_lists() {
+    let tracker = Tracker::start();
+    let mut seeder = Live::start("ipfilter-seed");
+    let list = seeder.root.join("ipfilter.p2p");
+    std::fs::write(&list, "# loopback\nlocal:127.0.0.0-127.255.255.255\n").unwrap();
+    let list = serde_json::to_string(&list.to_string_lossy()).unwrap();
+    seeder = seeder.with(&[("ipfilter.enabled", "true"), ("ipfilter.file_path", &list)]);
+    let leecher = Live::start("ipfilter-leech");
+
+    let source = folder(&seeder.data().join("filtered"));
+    let bytes = make_tracked(&source, TorrentVersion::V1, &tracker.url());
+    let hash = seeder.add(bytes.clone(), &seeder.data(), true);
+    seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+    leecher.add(bytes, &leecher.data(), true);
+    // Several announce rounds: every one introduces them again.
+    std::thread::sleep(Duration::from_secs(3));
+    let t = leecher.status(&hash);
+    assert_eq!(t.progress, 0.0, "a filtered address was served");
+    assert!(seeder.s().peers(&hash).is_empty(), "a filtered address was let in");
+
+    seeder = seeder.with(&[("ipfilter.enabled", "false")]);
+    leecher.wait(&hash, "the download once unfiltered", |t| t.progress >= 1.0);
+    drop(seeder);
+}
+
+/// Create Torrent's "save and add": the file is hashed in the background,
+/// written where asked, and the same bytes handed back - which then seed
+/// from where they were made.
+#[test]
+fn a_torrent_created_in_the_background_is_written_and_seeds() {
+    let live = Live::start("create");
+    let source = folder(&live.data().join("made"));
+    let output = live.root.join("made.torrent");
+    let (tx, rx) = std::sync::mpsc::channel();
+    live.s().create_torrent(
+        CreateInput {
+            source: source.clone(),
+            version: TorrentVersion::Hybrid,
+            piece_length: None,
+            trackers: vec![],
+            comment: String::from("made here"),
+            private: false,
+            created_by: crate::buildinfo::user_agent(),
+        },
+        output.clone(),
+        move |result| tx.send(result).unwrap(),
+    );
+    let bytes = rx.recv_timeout(PATIENCE).unwrap().expect("creating failed");
+    assert_eq!(std::fs::read(&output).unwrap(), bytes, "the file is not what was handed back");
+    let hash = live.add(bytes, &live.data(), true);
+    live.wait(&hash, "it to seed from where it was made", |t| t.progress >= 1.0 && t.state == State::Uploading);
+
+    // A source that is not there: an error, and no file.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let missing = live.root.join("missing.torrent");
+    live.s().create_torrent(
+        CreateInput {
+            source: live.root.join("no-such-folder"),
+            version: TorrentVersion::V1,
+            piece_length: None,
+            trackers: vec![],
+            comment: String::new(),
+            private: false,
+            created_by: String::new(),
+        },
+        missing.clone(),
+        move |result| tx.send(result).unwrap(),
+    );
+    assert!(rx.recv_timeout(PATIENCE).unwrap().is_err());
+    assert!(!missing.exists());
 }

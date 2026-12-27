@@ -1,6 +1,6 @@
 [package]
 name = "nanotorrent"
-version = "0.4.10"
+version = "0.5.0"
 edition = "2024"
 default-run = "nanotorrent-gui"
 description = "NanoTorrent - a tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
@@ -91,8 +91,10 @@ chrono = "0.4.45"
 flate2 = "1.1.9"
 futures = "0.3.33"
 num-bigint = "0.5"
-sha1 = "0.11"
-sha2 = "0.11"
+# The engine's own SHA-1, named directly so `--benchmark` measures the hasher
+# pieces are actually verified with. Already in the tree through librqbit with
+# this exact feature, so it compiles nothing new.
+librqbit-sha1-wrapper = { version = "9.1.0", default-features = false, features = ["sha1-ring"] }
 rand = "0.10"
 # Validating tracker addresses. Already in the tree - librqbit parses announce
 # URLs with it - so naming it here compiles nothing new, and a hand-rolled
@@ -152,6 +154,14 @@ rcgen = "0.14"
 # is the whole argument for it over embedding Lua. no_std off, no_module off:
 # plugins import each other from the plugin folder.
 rhai = { version = "1", features = ["serde"] }
+# The second plugin language, beside Rhai, for people who already write Lua.
+# Lua 5.4 built from source (`vendored`): about thirty C files, a C build of the
+# kind rusqlite and aws-lc-sys already make on all three platforms. The sandbox
+# is ours rather than the engine's - which libraries are loaded, which base
+# functions are taken away, a memory ceiling and an instruction budget - and
+# lives in src/plugins/lua_host.rs with a test per wall. `serde` converts the
+# plugin API's values, so one API serves both languages.
+mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
 # Native file/folder pickers for the Slint UI - Slint has none of its own.
 # xdg-portal rather than the gtk3 backend: a torrent client should not drag GTK
 # into a Linux build to show one Open dialog, and the portal is what Wayland

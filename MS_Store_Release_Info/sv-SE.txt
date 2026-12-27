@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.10
+Version 0.5.0
 
-En snabbkorrigering och en uppdatering av nedladdningsmotorn.
+Tillägg kan nu skrivas i Lua, utöver Rhai, och kan göra mycket mer.
 
-- Korrigerat: en torrent för enbart BitTorrent v2 kunde efter en omstart, en omkontroll eller en flytt komma tillbaka som en annan torrent, på 0%. Torrenter som detta redan har hänt måste läggas till igen. Hybridtorrenter stannar nu också kvar i sin v2-svärm.
-- Korrigerat: libtorrent-baserade klienter kan nu hämta hashvärdena för en v2-torrents delar från NanoTorrent, och magnetlänkar för enbart v2 kan nu lösas upp från libtorrent-baserade klienter. En torrent som lagts till via en v2-magnetlänk behåller sina hashvärden och seedar därför efter en omstart.
-- Nytt: .torrent-filer kan släppas på fönstret.
-- Nytt: färger för förloppsindikatorerna och den markerade raden, samt en kontur eller skugga för texten på en markerad rad, så att statusfärgerna förblir läsbara.
-- Uppdaterat: nedladdningsmotorn och andra komponenter.
+- Nytt: Lua-tillägg med samma funktioner, behörigheter och godkännande som Rhai-tillägg, i en sandlåda utan åtkomst till filer eller systemet.
+- Nytt: tillägg kan lägga till sökmotorer i ett nytt Sök-fönster, menyalternativ, en kolumn, en rad i statusfältet och en detaljflik; granska torrents innan de läggs till; byta namn på torrents, hantera etiketter och ändra hastighetsgränserna.
+- Nytt: installera och uppdatera tillägg under Inställningar.
+- Nytt: nanotorrent --benchmark mäter hur snabbt den här datorn kan kontrollera och spara nedladdningar.
+- Nytt: om start med GPU-renderaren kraschar används CPU-renderaren vid nästa start.
+- Säkrare: en torrent kan inte längre spara filer i AppData eller i NanoTorrents egna mappar.
+- Korrigerat: en etikett som valdes när en torrent lades till kunde försvinna fram till en omstart.
+- Korrigerat: en omkontroll eller flytt kunde visa ett felaktigt "Tillagd"-meddelande.
+- Korrigerat: hybrid- och v2-torrents hittar peers från början; webbseeds kommer tillbaka efter en paus.
+- Korrigerat: reguljära uttryck i tillägg som innehöll \w matchade aldrig något.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

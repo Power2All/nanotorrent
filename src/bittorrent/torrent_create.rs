@@ -20,8 +20,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use sha1::Sha1;
-use sha2::{Digest, Sha256};
+use librqbit_sha1_wrapper::{ISha1, ISha256, Sha1, Sha256};
 
 pub(crate) const BLOCK: usize = 16 * 1024; // 16 KiB v2 block size
 
@@ -129,18 +128,25 @@ impl Ben {
 // Hashing helpers
 
 /// SHA-1 of one buffer - v1 piece hashes and the v1 info hash.
-fn sha1(data: &[u8]) -> [u8; 20] {
-    Sha1::digest(data).into()
+pub(crate) fn sha1(data: &[u8]) -> [u8; 20] {
+    let mut h = Sha1::new();
+    h.update(data);
+    h.finish()
 }
 
 /// SHA-256 of one buffer - v2 block hashes and the v2 info hash (BEP 52).
 pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {
-    Sha256::digest(data).into()
+    let mut h = Sha256::new();
+    h.update(data);
+    h.finish()
 }
 
 /// One interior node of a v2 merkle tree: SHA-256 over two child hashes.
 pub(crate) fn hash_pair(a: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
-    Sha256::new().chain_update(a).chain_update(b).finalize().into()
+    let mut h = Sha256::new();
+    h.update(a);
+    h.update(b);
+    h.finish()
 }
 
 /// Merkle root over `leaves` (already padded to a power-of-two count).
@@ -678,8 +684,11 @@ mod tests {
         assert_eq!(merkle_root(&[h(1), h(2), h(3), h(4)]), expect);
     }
 
+    // One folder for every run, not one per process: these files are
+    // rewritten by each test that asks, and a per-run name left one behind
+    // every `cargo test`.
     fn write_temp(name: &str, bytes: &[u8]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("nt-tc-{}", std::process::id()));
+        let dir = std::env::temp_dir().join("nt-tc");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join(name);
         File::create(&p).unwrap().write_all(bytes).unwrap();

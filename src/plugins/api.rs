@@ -1,37 +1,45 @@
-// The host functions a plugin can call.
+// The host functions a plugin can call - one list, for every plugin language.
 //
 // Deliberately the same verbs the web API already exposes, and nothing more.
 // Every one of these is a method on Session that the UI and the HTTP layer
 // already call, so a plugin cannot reach anything a web client could not - the
 // plugin surface is not a second, wider way into the session.
 //
-// Not exposed, on purpose: process execution and filesystem writes. Those are
-// the difference between "a script that manages torrents" and "a script that
-// owns the machine", and they belong behind an explicit per-plugin permission
-// rather than in the default surface. See the note at the end of this file.
+// Written once, in terms of JSON values, and handed to each language by a thin
+// adapter (`rhai_host`, `lua_host`). That is what keeps Rhai and Lua plugins
+// equal: a function added here exists in both, takes the same arguments and
+// answers the same way, and the permission that gates it gates it in both.
+//
+// Not exposed, on purpose: filesystem reads and writes. See the note at the
+// end of `host_functions`.
 
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::RangeInclusive;
+use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
-use rhai::{Array, Dynamic, Engine, Map};
+use serde_json::{Value, json};
 
+use super::Permission;
 use crate::bittorrent::session::{AddTorrentSource, Session};
 use crate::core::configuration::Configuration;
-use super::Permission;
-use std::collections::BTreeSet;
 
 /// Ceiling on one HTTP response, in bytes. Without a cap a hostile URL is an
 /// out-of-memory kill for the whole client rather than one bad script.
 ///
-/// `super::apply_limits` sizes the engine's string ceiling from this, because
-/// `http_get` hands the body back AS a string: a smaller string limit means a
-/// fetch the engine then refuses to hold, which is not a limit anyone can act
-/// on - it just makes every feed over the smaller number fail.
+/// `rhai_host::apply_limits` sizes the engine's string ceiling from this,
+/// because `http_get` hands the body back AS a string: a smaller string limit
+/// means a fetch the engine then refuses to hold, which is not a limit anyone
+/// can act on - it just makes every feed over the smaller number fail.
 pub(super) const HTTP_LIMIT: usize = 4 * 1024 * 1024;
 
 /// How long a plugin's HTTP call may take. The plugin thread is shared with
 /// event dispatch, so a server that accepts and then stalls would otherwise
-/// hold up every other plugin.
-const HTTP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+/// hold up every other plugin. `resolve_magnet` waits no longer, for the same
+/// reason.
+const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Ceiling on one plugin's key/value store, in bytes of stored JSON. The store
 /// lives in the settings database, which is not a place to put a cache of
@@ -42,16 +50,44 @@ const DATA_LIMIT: usize = 64 * 1024;
 /// this is the whole of the menu bar it can occupy.
 const MENU_ITEMS_MAX: usize = 20;
 
+/// The longest status-bar text or column cell a plugin may set, in
+/// characters. A status bar is one line shared with the client's own
+/// figures; anything longer belongs in the plugin's window.
+const SHORT_TEXT_MAX: usize = 120;
+
+/// Longest link a search result may carry.
+const LINK_MAX: usize = 8192;
+/// Lines in a plugin's details section.
+const DETAILS_ROWS_MAX: usize = 50;
+
+/// One plugin's column values: one per torrent, and nobody has this many.
+const COLUMN_VALUES_MAX: usize = 50_000;
+
 /// How deep `parse_xml` will recurse before giving up. Depth is the one thing
 /// the byte cap does not bound - a few hundred bytes of nested tags is enough
 /// to blow the stack.
 const XML_DEPTH: usize = 64;
 
+/// The range `tick_every` accepts. Five seconds is often enough for anything a
+/// torrent client does and rare enough that a plugin cannot turn its timer into
+/// a busy loop; a day is the longest interval that still reads as "a timer".
+pub(super) const TICK_MIN: Duration = Duration::from_secs(5);
+const TICK_MAX: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// The largest rate `set_speed_limits` takes, in KB/s - the same bound the
+/// command line and Preferences use, so a plugin cannot store a value no other
+/// way of setting it would accept.
+const RATE_MAX: i64 = 10_000_000;
+
+/// Most columns `piece_map` will draw. The desktop's bar is a few hundred; a
+/// plugin asking for a million is asking for a million-element array.
+const PIECE_COLUMNS_MAX: i64 = 4096;
+
 /// Standard base64 into bytes, for `add_torrent_file`.
 ///
 /// The `base64` crate is already a dependency, but it is reached for through
 /// this one seam so a malformed string from a plugin is `None` rather than an
-/// error type crossing into Rhai.
+/// error type crossing into a script.
 pub(crate) fn decode_base64(s: &str) -> Option<Vec<u8>> {
     use base64::Engine as _;
     let s = s.trim();
@@ -65,373 +101,560 @@ pub(crate) fn decode_base64(s: &str) -> Option<Vec<u8>> {
         .ok()
 }
 
+/// A host function's body: arguments in, an answer or an error out.
+pub type HostCall = Rc<dyn Fn(&[Value]) -> Result<Value, String>>;
 
-/// Bind the host API into an engine, limited to what this plugin was granted.
+/// One function a plugin can call, in no particular language.
 ///
-/// A function whose permission is missing is NOT registered, rather than
-/// registered and refusing at call time. A script that reaches past its grant
-/// therefore fails with "function not found" - loudly, at the call site, with
-/// no way to probe for what exists behind a permission it does not hold.
-pub fn register(
-    engine: &mut Engine,
-    session: Arc<Session>,
-    cfg: Arc<Configuration>,
-    name: &str,
-    perms: &BTreeSet<Permission>,
-    strings: super::strings::Strings,
-) {
-    // ---- the plugin's own strings --------------------------------------
-    // No permission, for the same reason `log` needs none: this reads the
-    // plugin's own file, sitting beside the plugin, saying what the plugin
-    // already says. A script with no `.json` gets its keys back, so `t()` is
-    // safe to write before anybody has translated anything.
+/// `arities` is every argument count it takes: `remove(hash)` and
+/// `remove(hash, delete_files)` are one function with arities `1..=2`, which
+/// Rhai registers as two overloads and Lua as one function that counts.
+pub struct HostFn {
+    pub name: &'static str,
+    pub arities: RangeInclusive<usize>,
+    /// The body. An `Err` becomes a script error at the call site, the way a
+    /// wrong argument should: loudly, where the mistake is.
+    pub call: HostCall,
+}
+
+impl HostFn {
+    pub fn new(
+        name: &'static str,
+        arities: RangeInclusive<usize>,
+        body: impl Fn(Args) -> Result<Value, String> + 'static,
+    ) -> Self {
+        HostFn {
+            name,
+            arities,
+            // Nothing more from a host the watchdog has replaced.
+            call: Rc::new(move |values| {
+                if super::abandoned() {
+                    return Err(String::from("the plugin host was restarted"));
+                }
+                body(Args { name, values })
+            }),
+        }
+    }
+}
+
+/// What one plugin was given: its name, its approved permissions, its strings,
+/// and the cell `tick_every` writes its timer into.
+pub struct Grant {
+    pub name: String,
+    pub perms: BTreeSet<Permission>,
+    pub strings: super::strings::Strings,
+    /// Set by `tick_every`, taken by the host loop - which owns the timer, so
+    /// this is a request rather than the interval itself.
+    pub tick: Rc<Cell<Option<Duration>>>,
+}
+
+/// A host function's arguments, read with the type each one should be.
+///
+/// Each reader names the function and the argument in its error, so a script
+/// passing a number where a hash goes is told so at the call site - the same
+/// strictness a typed Rhai signature used to give, in words a Lua author gets
+/// too.
+pub struct Args<'a> {
+    name: &'static str,
+    values: &'a [Value],
+}
+
+impl<'a> Args<'a> {
+    pub fn len(&self) -> usize {
+        self.values.len()
+    }
+
+    pub(super) fn wrong(&self, i: usize, what: &str) -> String {
+        format!("{}: argument {} must be {what}", self.name, i + 1)
+    }
+
+    /// The value as it came, or null past the end.
+    pub fn get(&self, i: usize) -> &'a Value {
+        self.values.get(i).unwrap_or(&Value::Null)
+    }
+
+    pub fn str(&self, i: usize) -> Result<&'a str, String> {
+        self.get(i).as_str().ok_or_else(|| self.wrong(i, "a string"))
+    }
+
+    /// A string, or a number or boolean written out as one - for what is shown
+    /// or stored as text (`log`, `t`'s arguments, `data_set`), where refusing
+    /// `log(3)` would be pedantry.
+    pub fn text(&self, i: usize) -> Result<String, String> {
+        match self.get(i) {
+            Value::String(s) => Ok(s.clone()),
+            Value::Number(n) => Ok(n.to_string()),
+            Value::Bool(b) => Ok(b.to_string()),
+            _ => Err(self.wrong(i, "text")),
+        }
+    }
+
+    /// A whole number. A float with no fraction counts: Lua's `/` always makes
+    /// one, and `files()[i].index * 1.0` is still that file.
+    pub fn int(&self, i: usize) -> Result<i64, String> {
+        number_to_int(self.get(i)).ok_or_else(|| self.wrong(i, "a whole number"))
+    }
+
+    pub fn bool(&self, i: usize) -> Result<bool, String> {
+        self.get(i).as_bool().ok_or_else(|| self.wrong(i, "true or false"))
+    }
+
+    /// A number, or nothing: `()` in Rhai, `nil` in Lua.
+    pub fn opt_num(&self, i: usize) -> Result<Option<f64>, String> {
+        match self.get(i) {
+            Value::Null => Ok(None),
+            Value::Number(n) => Ok(n.as_f64()),
+            _ => Err(self.wrong(i, "a number or nothing")),
+        }
+    }
+
+    /// A whole number, or nothing. A fraction is rounded rather than refused:
+    /// "seed for 90.5 minutes" means about ninety, not an error.
+    pub fn opt_int(&self, i: usize) -> Result<Option<i64>, String> {
+        match self.get(i) {
+            Value::Null => Ok(None),
+            Value::Number(n) => Ok(n.as_i64().or_else(|| n.as_f64().map(|f| f.round() as i64))),
+            _ => Err(self.wrong(i, "a whole number or nothing")),
+        }
+    }
+
+    /// A list. An empty map counts as an empty list: Lua cannot tell `{}`
+    /// apart from either, and an empty set of rows should clear the rows.
+    pub fn list(&self, i: usize) -> Result<&'a [Value], String> {
+        match self.get(i) {
+            Value::Array(items) => Ok(items),
+            Value::Object(map) if map.is_empty() => Ok(&[]),
+            _ => Err(self.wrong(i, "a list")),
+        }
+    }
+}
+
+fn number_to_int(v: &Value) -> Option<i64> {
+    let n = v.as_number()?;
+    n.as_i64().or_else(|| {
+        n.as_f64()
+            .filter(|f| f.fract() == 0.0 && f.abs() < 9.0e15)
+            .map(|f| f as i64)
+    })
+}
+
+/// Anything serialisable, as the value a script gets back. `()` becomes null,
+/// which each language turns into its own "nothing".
+fn ok<T: serde::Serialize>(v: T) -> Result<Value, String> {
+    serde_json::to_value(v).map_err(|e| e.to_string())
+}
+
+/// One text field out of a map a plugin built, or "" if it left it out.
+///
+/// Missing rather than wrong: a row without a subtitle is ordinary, and a
+/// throw here would abort a handler over a cosmetic omission. A number is
+/// written out, because `{ id = 3 }` is how a Lua table says an id.
+pub(super) fn text_field(map: &Value, key: &str) -> String {
+    map.get(key).map(as_text).unwrap_or_default()
+}
+
+/// A string, number or boolean as text; anything else as nothing.
+fn as_text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// Every function this plugin may call, and nothing it may not.
+///
+/// A function whose permission is missing is NOT in the list, rather than in
+/// it and refusing at call time. A script that reaches past its grant
+/// therefore fails with "function not found" (Rhai) or "attempt to call a nil
+/// value" (Lua) - loudly, at the call site, with no way to probe for what
+/// exists behind a permission it does not hold.
+pub fn host_functions(session: &Arc<Session>, cfg: &Arc<Configuration>, grant: &Grant) -> Vec<HostFn> {
+    let has = |p: Permission| grant.perms.contains(&p);
+    let name = grant.name.as_str();
+    let mut f: Vec<HostFn> = Vec::new();
+
+    // ---- needing no permission -------------------------------------------
     // Which platform this is running on, so a plugin can offer only what
     // exists here - a macOS-only player in a Linux dropdown is an option that
-    // can only disappoint.
-    //
-    // No permission: it says nothing a plugin could not infer from the shape of
-    // the paths it is already allowed to see, and gating it would only push
-    // plugins into guessing.
-    engine.register_fn("os", || -> String {
-        match std::env::consts::OS {
+    // can only disappoint. It says nothing a plugin could not infer from the
+    // shape of the paths it is already allowed to see.
+    f.push(HostFn::new("os", 0..=0, |_| {
+        ok(match std::env::consts::OS {
             "windows" => "windows",
             "macos" => "macos",
-            // Everything else is close enough to Linux for a plugin's purposes:
-            // the BSDs run the same players off the same PATH.
+            // Everything else is close enough to Linux for a plugin's
+            // purposes: the BSDs run the same players off the same PATH.
             _ => "linux",
-        }
-        .to_owned()
-    });
+        })
+    }));
 
-    let s = strings.clone();
-    engine.register_fn("t", move |key: &str| -> String { s.get(key) });
-    let s = strings.clone();
-    engine.register_fn("t", move |key: &str, arg: &str| -> String { s.get1(key, arg) });
-    let s = strings;
-    engine.register_fn("t", move |key: &str, a: &str, b: &str| -> String { s.get2(key, a, b) });
+    // The plugin's own strings. It reads the plugin's own file, sitting beside
+    // the plugin, saying what the plugin already says. A script with no
+    // `.json` gets its keys back, so `t()` is safe to write before anybody has
+    // translated anything.
+    let s = grant.strings.clone();
+    f.push(HostFn::new("t", 1..=3, move |a| {
+        let key = a.str(0)?;
+        ok(match a.len() {
+            1 => s.get(key),
+            2 => s.get1(key, &a.text(1)?),
+            _ => s.get2(key, &a.text(1)?, &a.text(2)?),
+        })
+    }));
 
-    // ---- logging -------------------------------------------------------
-    // Goes to the same file as everything else, tagged with the plugin's
-    // output so a misbehaving script is findable after the fact.
-    engine.register_fn("log", |message: &str| {
-        tracing::info!(target: "plugin", "{message}");
-    });
+    // The same log file as everything else, under the `plugin` target, so a
+    // misbehaving script is findable after the fact.
+    f.push(HostFn::new("log", 1..=1, |a| {
+        // Read first: inside the macro it is only read when INFO is being
+        // logged, so a wrong argument would fail or not by the log level.
+        let text = a.text(0)?;
+        tracing::info!(target: "plugin", "{text}");
+        ok(())
+    }));
 
-    // ---- reading the session -------------------------------------------
-    if perms.contains(&Permission::Read) {
-        let s = session.clone();
-        engine.register_fn("torrents", move || -> Array {
-            s.torrents(&s.label_names())
-                .into_iter()
-                .map(|t| Dynamic::from_map(torrent_map(&t)))
-                .collect()
-        });
+    // Seconds since the Unix epoch. A clock reveals nothing a script could not
+    // already infer from how often it is ticked, and without one "ignore this
+    // rule for a week" cannot be written at all.
+    f.push(HostFn::new("now", 0..=0, |_| {
+        ok(std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0))
+    }));
 
-        let s = session.clone();
-        engine.register_fn("torrent", move |hash: &str| -> Dynamic {
-            // A map or unit, rather than a Result: a plugin asking about a torrent
-            // that just vanished is ordinary, not an error worth aborting on.
-            match s.torrent(hash) {
-                Some(t) => Dynamic::from_map(torrent_map(&t)),
-                None => Dynamic::UNIT,
-            }
-        });
+    // How often `on_tick` runs for this plugin. One minute unless it says
+    // otherwise; bounded, so a timer cannot become a busy loop.
+    let tick = grant.tick.clone();
+    f.push(HostFn::new("tick_every", 1..=1, move |a| {
+        let secs = a.int(0)?.clamp(TICK_MIN.as_secs() as i64, TICK_MAX.as_secs() as i64);
+        tick.set(Some(Duration::from_secs(secs as u64)));
+        ok(secs)
+    }));
 
-        let s = session.clone();
-        engine.register_fn("exists", move |hash: &str| -> bool { s.exists(hash) });
+    // Arithmetic on a string the plugin already holds. Without these a feed
+    // reader means writing an XML parser in the script, which is the kind of
+    // thing that makes a subsystem technically possible and practically not
+    // worth it.
+    f.push(HostFn::new("parse_json", 1..=1, |a| {
+        Ok(serde_json::from_str(a.str(0)?).unwrap_or(Value::Null))
+    }));
+    f.push(HostFn::new("parse_xml", 1..=1, |a| Ok(xml_value(a.str(0)?).unwrap_or(Value::Null))));
+    f.extend(regex_functions());
 
-        // Per-torrent detail. The desktop and the web interface both show these;
-        // a plugin that could see a torrent but not its files was reading half a
-        // record.
-        let s = session.clone();
-        // The same rows the web API serves, so the two cannot drift apart.
-        engine.register_fn("files", move |hash: &str| {
-            rhai::serde::to_dynamic(crate::webui::file_rows(&s, hash))
-        });
+    // An icon for the plugin's window, menu and row in Preferences. No
+    // permission: it is a glyph drawn by the client, and refusing markup is
+    // done by `sanitise_icon`, not by who may call this.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_icon", 1..=1, move |a| {
+        let path = sanitise_icon(a.str(0)?);
+        super::ui::update(&plugin, move |ui| ui.icon = path.clone());
+        ok(())
+    }));
 
-        let s = session.clone();
-        engine.register_fn("peers", move |hash: &str| {
-            rhai::serde::to_dynamic(s.peers(hash))
-        });
-
-        let s = session.clone();
-        engine.register_fn("trackers", move |hash: &str| -> Array {
-            s.tracker_tiers(hash)
-                .into_iter()
-                .enumerate()
-                .flat_map(|(tier, urls)| {
-                    urls.into_iter().map(move |url| {
-                        let mut m = Map::new();
-                        m.insert("url".into(), Dynamic::from(url));
-                        m.insert("tier".into(), Dynamic::from(tier as i64));
-                        Dynamic::from_map(m)
-                    })
-                })
-                .collect()
-        });
-
-        let s = session.clone();
-        engine.register_fn("share_limits", move |hash: &str| -> Dynamic {
-            let (ratio, minutes) = s.share_overrides(hash);
-            let mut m = Map::new();
-            // Unit, not a sentinel: "no override" and "a limit of zero" are
-            // different answers and -1 would conflate them.
-            m.insert("ratio".into(), ratio.map_or(Dynamic::UNIT, Dynamic::from));
-            m.insert(
-                "seed_minutes".into(),
-                minutes.map_or(Dynamic::UNIT, Dynamic::from),
-            );
-            Dynamic::from_map(m)
-        });
-
-        let s = session.clone();
-        engine.register_fn("magnet_uri", move |hash: &str| -> String {
-            match s.torrent(hash) {
-                Some(t) => s.magnet_uri(hash, &t.name),
-                None => String::new(),
-            }
-        });
-
-        // A URL a media player can open, for one file, carrying a capability
-        // token rather than the web interface's password - which a plugin has
-        // no way to read and should not be given. Empty when the web interface
-        // is switched off: there is no server to stream from, and a plugin
-        // should say so rather than launch a player at nothing.
-        let c = cfg.clone();
-        engine.register_fn("stream_url", move |hash: &str, index: i64| -> String {
-            let Ok(index) = usize::try_from(index) else {
-                return String::new();
-            };
-            let wc = crate::webui::WebConfig::load(&c);
-            if !wc.enabled {
-                return String::new();
-            }
-            let Some(token) = crate::webui::streamtoken::issue_live(hash, index) else {
-                return String::new();
-            };
-            let port = wc.port;
-            // Loopback and the scheme the server is actually using. A plugin
-            // runs on the same machine as the server, so the LAN address is
-            // never the right answer here and would only break when it changed.
-            let scheme = match wc.tls {
-                crate::webui::TlsMode::Off => "http",
-                _ => "https",
-            };
-            format!(
-                "{scheme}://127.0.0.1:{port}/api/torrents/{hash}/files/{index}/stream?token={token}"
-            )
-        });
-
-        let s = session.clone();
-        engine.register_fn("dht_nodes", move || -> i64 { s.dht_nodes().unwrap_or(0) });
-
-        let s = session.clone();
-        engine.register_fn("listen_port", move || -> i64 {
-            s.listen_port().map(i64::from).unwrap_or(0)
-        });
-
-
-        let s = session.clone();
-        engine.register_fn("session_rates", move || -> Map {
-            let (down, up) = s.session_rates();
-            let mut map = Map::new();
-            map.insert("download".into(), Dynamic::from(down));
-            map.insert("upload".into(), Dynamic::from(up));
-            map
-        });
+    // ---- reading the session ----------------------------------------------
+    if has(Permission::Read) {
+        read_functions(&mut f, session, cfg);
     }
 
-        // ---- driving the session -------------------------------------------
-    if perms.contains(&Permission::Control) {
-    let s = session.clone();
-        engine.register_fn("pause", move |hash: &str| s.pause(hash));
-
+    // ---- driving the session ----------------------------------------------
+    if has(Permission::Control) {
         let s = session.clone();
-        engine.register_fn("resume", move |hash: &str| s.resume(hash));
-
+        f.push(HostFn::new("pause", 1..=1, move |a| {
+            s.pause(a.str(0)?);
+            ok(())
+        }));
         let s = session.clone();
-        engine.register_fn("recheck", move |hash: &str| s.recheck(hash));
-
+        f.push(HostFn::new("resume", 1..=1, move |a| {
+            s.resume(a.str(0)?);
+            ok(())
+        }));
         let s = session.clone();
-        engine.register_fn("reannounce", move |hash: &str| s.reannounce(hash));
-
+        f.push(HostFn::new("recheck", 1..=1, move |a| {
+            s.recheck(a.str(0)?);
+            ok(())
+        }));
         let s = session.clone();
-        engine.register_fn("queue_move", move |hash: &str, to: &str| -> bool {
-            // Named rather than numeric: "queue_move(h, 2)" says nothing at the
-            // call site, and an unknown name is a typo worth reporting as false.
-            let Ok(to) = serde_json::from_value(serde_json::Value::from(to)) else {
-                return false;
+        f.push(HostFn::new("reannounce", 1..=1, move |a| {
+            s.reannounce(a.str(0)?);
+            ok(())
+        }));
+
+        // Named rather than numeric: "queue_move(h, 2)" says nothing at the
+        // call site, and an unknown name is a typo worth reporting as false.
+        let s = session.clone();
+        f.push(HostFn::new("queue_move", 2..=2, move |a| {
+            let hash = a.str(0)?;
+            let Ok(to) = serde_json::from_value(Value::from(a.str(1)?)) else {
+                return ok(false);
             };
             s.move_in_queue(hash, to);
-            true
-        });
+            ok(true)
+        }));
 
         let s = session.clone();
-        engine.register_fn(
-            "set_file_priority",
-            move |hash: &str, index: i64, priority: i64| {
-                let Ok(index) = usize::try_from(index) else {
-                    return;
-                };
-                s.set_file_priority(hash, index, priority);
-            },
-        );
+        f.push(HostFn::new("set_file_priority", 3..=3, move |a| {
+            let hash = a.str(0)?;
+            let Ok(index) = usize::try_from(a.int(1)?) else {
+                return ok(());
+            };
+            s.set_file_priority(hash, index, a.int(2)?);
+            ok(())
+        }));
 
-        // Two calls behind one function: they are one decision in the UI and in
-        // the web API, and a plugin setting only half of a share limit is far
-        // more likely to be a bug than an intention.
+        // Two calls behind one function: they are one decision in the UI and
+        // in the web API, and a plugin setting only half of a share limit is
+        // far more likely to be a bug than an intention. Nothing clears an
+        // override; a number sets it.
         let s = session.clone();
-        engine.register_fn(
-            "set_share_limits",
-            move |hash: &str, ratio: Dynamic, seed_minutes: Dynamic| {
-                // () clears an override; a number sets it.
-                s.set_ratio_limit(hash, ratio.as_float().ok());
-                s.set_seed_time_limit(hash, seed_minutes.as_int().ok());
-            },
-        );
+        f.push(HostFn::new("set_share_limits", 3..=3, move |a| {
+            let hash = a.str(0)?;
+            s.set_ratio_limit(hash, a.opt_num(1)?);
+            s.set_seed_time_limit(hash, a.opt_int(2)?);
+            ok(())
+        }));
 
+        // The name shown in the list. Nothing on disk changes - that is
+        // `rename_folder`, under `storage`.
+        let s = session.clone();
+        f.push(HostFn::new("rename", 2..=2, move |a| {
+            s.rename(a.str(0)?, a.str(1)?);
+            ok(())
+        }));
     }
 
-        // Two arities rather than a default argument: Rhai has no optional
-    // parameters, and `remove(hash)` deleting files by accident is the kind of
-    // mistake a plugin author only makes once.
-    if perms.contains(&Permission::Remove) {
-    let s = session.clone();
-        engine.register_fn("remove", move |hash: &str| s.remove(hash, false));
-
+    // Two arities rather than a default argument: `remove(hash)` deleting
+    // files by accident is the kind of mistake a plugin author only makes once.
+    if has(Permission::Remove) {
         let s = session.clone();
-        engine.register_fn("remove", move |hash: &str, delete_files: bool| {
-            s.remove(hash, delete_files)
-        });
+        f.push(HostFn::new("remove", 1..=2, move |a| {
+            let delete_files = if a.len() == 2 { a.bool(1)? } else { false };
+            s.remove(a.str(0)?, delete_files);
+            ok(())
+        }));
     }
 
-    // ---- trackers ------------------------------------------------------
+    // ---- trackers -----------------------------------------------------------
     // Both permissions, deliberately. Editing a tracker is a control operation
     // whose effect is disclosure: the torrent announces to whatever the plugin
     // put there. A script holding only `control` can stop and start a torrent;
     // it cannot redirect where that torrent tells the world about itself.
-    if perms.contains(&Permission::Control) && perms.contains(&Permission::Network) {
+    if has(Permission::Control) && has(Permission::Network) {
         let s = session.clone();
-        engine.register_fn("add_tracker", move |hash: &str, url: &str, tier: i64| -> bool {
-            let Ok(tier) = usize::try_from(tier) else {
-                return false;
+        f.push(HostFn::new("add_tracker", 3..=3, move |a| {
+            let (hash, url) = (a.str(0)?, a.str(1)?);
+            let Ok(tier) = usize::try_from(a.int(2)?) else {
+                return ok(false);
             };
-            // The session validates the URL against the same rule the UI uses,
-            // so a plugin cannot smuggle in a scheme the app refuses by hand.
-            s.add_tracker(hash, url, tier)
-        });
-
+            // The session validates the URL against the same rule the UI
+            // uses, so a plugin cannot smuggle in a scheme the app refuses by
+            // hand.
+            ok(s.add_tracker(hash, url, tier))
+        }));
         let s = session.clone();
-        engine.register_fn("edit_tracker", move |hash: &str, from: &str, to: &str| -> bool {
-            s.edit_tracker(hash, from, to)
-        });
-
+        f.push(HostFn::new("edit_tracker", 3..=3, move |a| {
+            ok(s.edit_tracker(a.str(0)?, a.str(1)?, a.str(2)?))
+        }));
         let s = session.clone();
-        engine.register_fn("remove_tracker", move |hash: &str, url: &str| {
-            s.remove_tracker(hash, url)
-        });
+        f.push(HostFn::new("remove_tracker", 2..=2, move |a| {
+            s.remove_tracker(a.str(0)?, a.str(1)?);
+            ok(())
+        }));
     }
 
-        if perms.contains(&Permission::Storage) {
-    let s = session.clone();
-        engine.register_fn("move_storage", move |hash: &str, folder: &str| {
-            s.move_storage(hash, folder)
-        });
-
-        // Where it WILL live, without moving what is already there. The pair of
-        // them is why both are under `storage` rather than `control`.
+    if has(Permission::Storage) {
         let s = session.clone();
-        engine.register_fn("set_location", move |hash: &str, folder: &str| {
-            s.set_location(hash, folder)
-        });
+        f.push(HostFn::new("move_storage", 2..=2, move |a| {
+            s.move_storage(a.str(0)?, a.str(1)?);
+            ok(())
+        }));
+
+        // Where it WILL live, without moving what is already there. The pair
+        // of them is why both are under `storage` rather than `control`.
+        let s = session.clone();
+        f.push(HostFn::new("set_location", 2..=2, move |a| {
+            s.set_location(a.str(0)?, a.str(1)?);
+            ok(())
+        }));
+
+        // The torrent's own folder on disk, renamed - the same operation as
+        // the desktop's Rename with "rename the folder too". False with the
+        // reason in the log when it cannot be done: a single-file torrent has
+        // no folder of its own, and the new name may be taken.
+        let s = session.clone();
+        let plugin = name.to_owned();
+        f.push(HostFn::new("rename_folder", 2..=2, move |a| {
+            ok(match s.rename_folder(a.str(0)?, a.str(1)?) {
+                Ok(_) => true,
+                Err(err) => {
+                    tracing::warn!(target: "plugin", "{plugin}: rename_folder: {err}");
+                    false
+                }
+            })
+        }));
     }
 
-        if perms.contains(&Permission::Labels) {
-    let s = session.clone();
-        engine.register_fn("set_label", move |hash: &str, label_id: i64| {
-            // Rhai integers are i64; the label table is i32. Out-of-range means a
-            // label that cannot exist, so clear it rather than truncating into
-            // some unrelated label's id.
-            s.set_label(hash, i32::try_from(label_id).ok())
-        });
-
+    if has(Permission::Labels) {
+        // Ids are i32 in the label table. Out of range means a label that
+        // cannot exist, so it clears rather than truncating into some
+        // unrelated label's id.
         let s = session.clone();
-        engine.register_fn("clear_label", move |hash: &str| s.set_label(hash, None));
+        f.push(HostFn::new("set_label", 2..=2, move |a| {
+            s.set_label(a.str(0)?, i32::try_from(a.int(1)?).ok());
+            ok(())
+        }));
+        let s = session.clone();
+        f.push(HostFn::new("clear_label", 1..=1, move |a| {
+            s.set_label(a.str(0)?, None);
+            ok(())
+        }));
+
+        // Made on purpose, by name, and handing back the id. An existing
+        // label is returned rather than duplicated, so a plugin can call this
+        // every time it starts without filling the list.
+        let (s, c) = (session.clone(), cfg.clone());
+        f.push(HostFn::new("create_label", 1..=1, move |a| {
+            let wanted = a.str(0)?.trim();
+            if wanted.is_empty() {
+                return Err(String::from("create_label: a label needs a name"));
+            }
+            if let Some(id) = s.label_id(wanted) {
+                return ok(id);
+            }
+            let mut label: crate::core::configuration::Label =
+                serde_json::from_value(json!({ "name": wanted })).map_err(|e| e.to_string())?;
+            label.id = -1;
+            c.upsert_label(&label);
+            ok(s.label_id(wanted))
+        }));
+
+        // Clears the label from every torrent that carries it first - see
+        // `Configuration::delete_label`.
+        let c = cfg.clone();
+        f.push(HostFn::new("delete_label", 1..=1, move |a| {
+            if let Ok(id) = i32::try_from(a.int(0)?) {
+                c.delete_label(id);
+            }
+            ok(())
+        }));
     }
 
-        if perms.contains(&Permission::Add) {
-    let s = session.clone();
-        engine.register_fn("add_magnet", move |uri: &str| {
-            add_started(&s, AddTorrentSource::MagnetUri(uri.to_string()), None)
-        });
-
+    if has(Permission::Add) {
         let s = session.clone();
-        engine.register_fn("add_magnet", move |uri: &str, save_path: &str| {
-            add_started(&s, AddTorrentSource::MagnetUri(uri.to_string()), Some(save_path))
-        });
+        f.push(HostFn::new("add_magnet", 1..=2, move |a| {
+            let save_path = if a.len() == 2 { Some(a.str(1)?) } else { None };
+            ok(add_started(&s, AddTorrentSource::MagnetUri(a.str(0)?.to_owned()), save_path))
+        }));
 
-        // The other half of http_get: a plugin that fetched a .torrent itself -
-        // because it needed a header, a cookie or a POST that add_torrent_url
-        // cannot make - had nowhere to put the bytes.
+        // The other half of http_get: a plugin that fetched a .torrent itself
+        // - because it needed a header, a cookie or a POST that
+        // add_torrent_url cannot make - had nowhere to put the bytes.
         let s = session.clone();
-        engine.register_fn("add_torrent_file", move |b64: &str| -> bool {
-            let Some(bytes) = decode_base64(b64) else {
-                return false;
+        f.push(HostFn::new("add_torrent_file", 1..=2, move |a| {
+            let Some(bytes) = decode_base64(a.str(0)?) else {
+                return ok(false);
             };
-            add_started(&s, AddTorrentSource::TorrentFileBytes(bytes), None);
-            true
-        });
-
-        let s = session.clone();
-        engine.register_fn("add_torrent_file", move |b64: &str, save_path: &str| -> bool {
-            let Some(bytes) = decode_base64(b64) else {
-                return false;
-            };
-            add_started(&s, AddTorrentSource::TorrentFileBytes(bytes), Some(save_path));
-            true
-        });
+            let save_path = if a.len() == 2 { Some(a.str(1)?) } else { None };
+            add_started(&s, AddTorrentSource::TorrentFileBytes(bytes), save_path);
+            ok(true)
+        }));
     }
 
-        // ---- running a program ---------------------------------------------
+    // ---- a search engine -----------------------------------------------------
+    // Offered in the Search window. `on_search(query, category)` is called
+    // when someone searches; the rows go back through `search_results`, as
+    // many times as the site has pages, and its answer says whether to go on.
+    if has(Permission::Search) {
+        let plugin = name.to_owned();
+        f.push(HostFn::new("search_engine", 1..=2, move |a| {
+            let title = short_text(a.str(0)?);
+            let categories: Vec<String> = if a.len() == 2 {
+                a.list(1)?.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()
+            } else {
+                Vec::new()
+            };
+            super::search::register(&plugin, if title.is_empty() { plugin.clone() } else { title }, categories);
+            ok(())
+        }));
+        let plugin = name.to_owned();
+        f.push(HostFn::new("search_results", 1..=1, move |a| {
+            let hits = a.list(0)?.iter().filter(|r| r.is_object()).filter_map(search_hit).collect();
+            ok(super::search::add_results(&plugin, hits))
+        }));
+    }
+
+    // ---- the transfer rates -------------------------------------------------
+    // The one slice of the settings a plugin may write. Not the save path, the
+    // proxy or the network kill switch - those would be privilege escalation
+    // wearing a convenience hat - only the limits the turtle button and the
+    // speed tab already let anyone at the keyboard change. KB/s, as everywhere
+    // else the limits are set; 0 is unlimited. The session reads these every
+    // second, so a change applies without anything else being told.
+    if has(Permission::Speed) {
+        let c = cfg.clone();
+        f.push(HostFn::new("set_speed_limits", 2..=2, move |a| {
+            let (down, up) = (a.int(0)?.clamp(0, RATE_MAX), a.int(1)?.clamp(0, RATE_MAX));
+            c.set("libtorrent.download_rate_limit", &down);
+            c.set("libtorrent.enable_download_rate_limit", &(down > 0));
+            c.set("libtorrent.upload_rate_limit", &up);
+            c.set("libtorrent.enable_upload_rate_limit", &(up > 0));
+            ok(())
+        }));
+        let c = cfg.clone();
+        f.push(HostFn::new("set_alt_speed_limits", 2..=2, move |a| {
+            c.set("speed.alt_download_rate", &a.int(0)?.clamp(0, RATE_MAX));
+            c.set("speed.alt_upload_rate", &a.int(1)?.clamp(0, RATE_MAX));
+            ok(())
+        }));
+        // The manual switch only, as the turtle button: the schedule can turn
+        // the alternative limits on by itself, and this does not fight it.
+        let c = cfg.clone();
+        f.push(HostFn::new("set_alt_speed", 1..=1, move |a| {
+            c.set("speed.alt_enabled", &a.bool(0)?);
+            ok(())
+        }));
+    }
+
+    // ---- running a program --------------------------------------------------
     // Gated by `execute`, which is the permission that hands over the account
     // rather than bounding what a script does to the session. See the note on
     // Permission::Execute.
-    if perms.contains(&Permission::Execute) {
+    if has(Permission::Execute) {
         let plugin = name.to_owned();
-        engine.register_fn("run", move |program: &str, args: Array| -> bool {
-            let argv: Vec<String> = args
-                .into_iter()
-                .map(|a| a.into_string().unwrap_or_default())
-                .collect();
-            run_program(&plugin, program, &argv)
-        });
-
-        let plugin = name.to_owned();
-        engine.register_fn("run", move |program: &str| -> bool {
-            run_program(&plugin, program, &[])
-        });
+        f.push(HostFn::new("run", 1..=2, move |a| {
+            let program = a.str(0)?;
+            let argv: Vec<String> = if a.len() == 2 {
+                a.list(1)?.iter().map(as_text).collect()
+            } else {
+                Vec::new()
+            };
+            ok(run_program(&plugin, program, &argv))
+        }));
 
         // Hand something to whatever the desktop opens it with - a URL, a
         // playlist, a folder. Separate from `run` because it names no program:
-        // the association is the user's, already made, and this is how a plugin
-        // reaches "the player they chose" without being told which it is.
+        // the association is the user's, already made, and this is how a
+        // plugin reaches "the player they chose" without being told which.
         let plugin = name.to_owned();
-        engine.register_fn("open", move |target: &str| -> bool {
+        f.push(HostFn::new("open", 1..=1, move |a| {
+            let target = a.str(0)?;
             tracing::info!(target: "plugin", "{plugin} opens {target:?}");
-            crate::core::utils::open_target(target)
-        });
+            ok(crate::core::utils::open_target(target))
+        }));
     }
 
-    // ---- telling the user something ------------------------------------
+    // ---- telling the user something -------------------------------------------
     // A desktop notification, the same channel a finished download uses. No-op
     // where the platform has none.
-    if perms.contains(&Permission::Notify) {
-    engine.register_fn("notify", |title: &str, body: &str| {
-            crate::core::toast::download_complete(title, body);
-        });
+    if has(Permission::Notify) {
+        f.push(HostFn::new("notify", 2..=2, |a| {
+            crate::core::toast::download_complete(a.str(0)?, a.str(1)?);
+            ok(())
+        }));
     }
 
-    // ---- reaching the network ------------------------------------------
+    // ---- reaching the network ---------------------------------------------
     // The permission a feed reader needs, and the one that turns `read` into
     // exfiltration: a plugin holding both can post your torrent list anywhere.
     // That pairing is why the approval prompt lists every permission together
@@ -442,299 +665,41 @@ pub fn register(
     // network functions are simply not registered - the same fail-closed shape
     // permissions use, and better than handing out a client that silently goes
     // direct on a setup where that is the one thing not to do.
-    let http = match crate::core::http::client(&cfg) {
-        Ok(client) => Some(client),
-        Err(err) => {
-            tracing::error!("plugin {name}: no HTTP client ({err}); network is unavailable");
-            None
-        }
-    };
-
-    if let Some(http) = http.clone()
-        && perms.contains(&Permission::Network)
-    {
-        let handle = session.handle();
-        engine.register_fn("http_get", move |url: &str| -> Map {
-            http_get(&handle, &http, url)
-        });
+    if has(Permission::Network) {
+        network_functions(&mut f, session, cfg, name, has(Permission::Add));
     }
 
-    // Both permissions, because it is both actions: fetch bytes from a server
-    // and then add them to the session. Feeds that list `.torrent` files
-    // rather than magnet links are the ordinary case, and handing a script raw
-    // torrent bytes to pass straight back would buy nothing.
-    if let Some(http) = http
-        && perms.contains(&Permission::Network)
-        && perms.contains(&Permission::Add)
-    {
-        let (handle, s, c) = (session.handle(), session.clone(), http.clone());
-        engine.register_fn("add_torrent_url", move |url: &str| -> bool {
-            add_url(&handle, &c, &s, url, AddOptions::default())
-        });
-
-        let (handle, s, c) = (session.handle(), session.clone(), http.clone());
-        engine.register_fn("add_torrent_url", move |url: &str, save_path: &str| -> bool {
-            add_url(
-                &handle,
-                &c,
-                &s,
-                url,
-                AddOptions {
-                    save_path: Some(save_path.to_string()),
-                    ..Default::default()
-                },
-            )
-        });
-
-        // The third form takes a map, so a script can say `paused` and
-        // `label` without also having to say `save_path`.
-        let (handle, s, c) = (session.handle(), session.clone(), http);
-        engine.register_fn("add_torrent_url", move |url: &str, opts: Map| -> bool {
-            let text = |key: &str| match field(&opts, key) {
-                v if v.is_empty() => None,
-                v => Some(v),
-            };
-            add_url(
-                &handle,
-                &c,
-                &s,
-                url,
-                AddOptions {
-                    save_path: text("save_path"),
-                    // A checkbox arrives as "1" or "", so non-empty is the
-                    // rule - but "0" and "false" are read as off too, because
-                    // a script that sends either plainly means off and the
-                    // literal reading would be the opposite.
-                    paused: matches!(
-                        field(&opts, "paused").as_str(),
-                        v if !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false")
-                    ),
-                    label: text("label"),
-                },
-            )
-        });
-    }
-
-    // ---- remembering something between runs ----------------------------
+    // ---- remembering something between runs ---------------------------------
     // Namespaced by plugin name and never by a name the script supplies, so
     // one plugin cannot read or overwrite another's store.
-    if perms.contains(&Permission::Data) {
+    if has(Permission::Data) {
         let (c, key) = (cfg.clone(), store_key(name));
-        engine.register_fn("data_get", move |k: &str| -> Dynamic {
-            match read_store(&c, &key).remove(k) {
-                Some(v) => Dynamic::from(v),
-                None => Dynamic::UNIT,
-            }
-        });
-
+        f.push(HostFn::new("data_get", 1..=1, move |a| {
+            ok(read_store(&c, &key).remove(a.str(0)?))
+        }));
+        // False when the store is full rather than throwing: a plugin that
+        // has filled it should be able to notice and prune, and a throw here
+        // would abort whatever handler was midway through.
         let (c, key) = (cfg.clone(), store_key(name));
-        // Returns false when the store is full rather than throwing: a plugin
-        // that has filled it should be able to notice and prune, and a throw
-        // here would abort whatever handler was midway through.
-        engine.register_fn("data_set", move |k: &str, v: &str| -> bool {
-            store_set(&c, &key, k, v)
-        });
-
+        f.push(HostFn::new("data_set", 2..=2, move |a| {
+            ok(store_set(&c, &key, a.str(0)?, &a.text(1)?))
+        }));
         let (c, key) = (cfg.clone(), store_key(name));
-        engine.register_fn("data_remove", move |k: &str| {
+        f.push(HostFn::new("data_remove", 1..=1, move |a| {
             let mut store = read_store(&c, &key);
-            store.remove(k);
+            store.remove(a.str(0)?);
             c.set_persistent(&key, &serde_json::to_string(&store).unwrap_or_default());
-        });
-
+            ok(())
+        }));
         let (c, key) = (cfg.clone(), store_key(name));
-        engine.register_fn("data_keys", move || -> Array {
-            read_store(&c, &key).into_keys().map(Dynamic::from).collect()
-        });
+        f.push(HostFn::new("data_keys", 0..=0, move |_| {
+            ok(read_store(&c, &key).into_keys().collect::<Vec<_>>())
+        }));
     }
 
-    // ---- a window of its own -------------------------------------------
-    // Setters, not a layout: the plugin says what goes in the list and the
-    // client decides how it looks, so a plugin window cannot drift away from
-    // the rest of the application or be made to imitate part of it.
-    //
-    // Every one of these draws nothing in a headless run. A plugin written for
-    // the desktop should degrade to doing nothing visible on a server, not
-    // fail on its first line.
-    if perms.contains(&Permission::Ui) {
-        let plugin = name.to_owned();
-        engine.register_fn("ui_window", move |title: &str| {
-            let title = title.to_owned();
-            super::ui::update(&plugin, move |w| w.title = title);
-        });
-
-        let plugin = name.to_owned();
-        engine.register_fn("ui_status", move |text: &str| {
-            let text = text.to_owned();
-            super::ui::update(&plugin, move |w| w.status = text);
-        });
-
-        // Empty placeholder means no field, so a plugin that never calls this
-        // gets a window with no input rather than an unlabelled box.
-        let plugin = name.to_owned();
-        engine.register_fn("ui_input", move |placeholder: &str| {
-            let placeholder = placeholder.to_owned();
-            super::ui::update(&plugin, move |w| w.placeholder = placeholder);
-        });
-
-        let plugin = name.to_owned();
-        engine.register_fn("ui_buttons", move |buttons: Array| {
-            let buttons: Vec<(String, String)> = buttons
-                .into_iter()
-                .filter_map(|b| b.try_cast::<Map>())
-                .map(|b| (field(&b, "id"), field(&b, "label")))
-                .collect();
-            super::ui::update(&plugin, move |w| w.buttons = buttons);
-        });
-
-        let plugin = name.to_owned();
-        engine.register_fn("ui_rows", move |rows: Array| {
-            let rows = list(rows);
-            super::ui::update(&plugin, move |ui| ui.rows = rows);
-        });
-
-        // An optional upper list: the things the main list shows the contents
-        // OF - feeds, categories, accounts. Empty restores the single-list
-        // window, so a plugin that never calls this sees no change.
-        let plugin = name.to_owned();
-        engine.register_fn("ui_groups", move |rows: Array| {
-            let rows = list(rows);
-            super::ui::update(&plugin, move |ui| ui.groups = rows);
-        });
-
-        // Declaring a window is not showing it: a plugin prepares one at load
-        // and opens it when asked, so nothing appears on somebody's screen
-        // unbidden.
-        let plugin = name.to_owned();
-        engine.register_fn("ui_show", move || {
-            super::ui::show(&plugin);
-        });
-
-        // A dropdown of the plugin's own in the main window's menu bar.
-        // Calling this IS the declaration - a plugin that never calls it gets
-        // no menu, which is why the bar does not grow for the plugins that
-        // have nothing to put there.
-        //
-        // ONE menu per plugin, and that is structural rather than checked:
-        // this overwrites the plugin's single entry, so calling it twice
-        // replaces the menu instead of adding a second. There is no shape a
-        // script can pass that produces two titles in the bar.
-        // Items on the file context menu in a torrent's details panel - the
-        // one place a plugin reaches outside its own window. Items only: the
-        // plugin says what to call it and gets told which file it was used on.
-        let plugin = name.to_owned();
-        engine.register_fn("ui_file_menu", move |items: Array| {
-            let items = menu_items(&plugin, items);
-            super::ui::update(&plugin, move |ui| {
-                ui.file_menu = items;
-            });
-        });
-
-        let plugin = name.to_owned();
-        engine.register_fn("ui_menu", move |title: &str, items: Array| {
-            let title = title.to_owned();
-            let items = menu_items(&plugin, items);
-            super::ui::update(&plugin, move |ui| {
-                ui.menu_title = title;
-                ui.menu_items = items;
-            });
-        });
-
-        // A form, in place of the lists, for the settings a single text field
-        // cannot carry. Passing an empty array closes it - so a plugin needs
-        // one call to open one and one to put it away, and the window never
-        // has to guess which it meant.
-        let plugin = name.to_owned();
-        engine.register_fn(
-            "ui_form",
-            move |form_id: &str, title: &str, fields: Array| {
-                let form_id = form_id.to_owned();
-                let title = title.to_owned();
-                let fields: Vec<super::ui::Field> = fields
-                    .into_iter()
-                    .filter_map(|f| f.try_cast::<Map>())
-                    .map(|f| super::ui::Field {
-                        id: field(&f, "id"),
-                        label: field(&f, "label"),
-                        kind: match field(&f, "kind").as_str() {
-                            "" => String::from("text"),
-                            other => other.to_owned(),
-                        },
-                        value: field(&f, "value"),
-                        // Newline-separated rather than an array: `field`
-                        // already returns a string, and a choice list written
-                        // as one string is easier to build in a script than an
-                        // array of arrays.
-                        options: field(&f, "options")
-                            .lines()
-                            .map(str::to_owned)
-                            .filter(|o| !o.is_empty())
-                            .collect(),
-                        hint: field(&f, "hint"),
-                    })
-                    .collect();
-                super::ui::update(&plugin, move |ui| {
-                    // An empty field list is the close, whatever id came with
-                    // it: a form with no controls is not a form.
-                    let closing = fields.is_empty();
-                    ui.form_id = if closing { String::new() } else { form_id };
-                    ui.form_title = if closing { String::new() } else { title };
-                    ui.fields = fields;
-                });
-            },
-        );
-
-        let plugin = name.to_owned();
-        engine.register_fn("ui_form_close", move || {
-            super::ui::update(&plugin, move |ui| {
-                ui.form_id = String::new();
-                ui.form_title = String::new();
-                ui.fields = Vec::new();
-            });
-        });
-
-        // "This needs setting up before it will do anything useful", which is
-        // what puts a Configure button on the plugin's row in Preferences.
-        // Not inferred from having a window: plenty of useful windows are
-        // somewhere to work rather than somewhere to configure.
-        let plugin = name.to_owned();
-        engine.register_fn("ui_configurable", move |needed: bool| {
-            super::ui::update(&plugin, move |ui| ui.configurable = needed);
-        });
+    if has(Permission::Ui) {
+        ui_functions(&mut f, name);
     }
-
-    {
-        let plugin = name.to_owned();
-        engine.register_fn("ui_icon", move |path: &str| {
-            let path = sanitise_icon(path);
-            super::ui::update(&plugin, move |ui| ui.icon = path.clone());
-        });
-    }
-
-    // Seconds since the Unix epoch. No permission: a clock reveals nothing a
-    // script could not already infer from how often it is ticked, and without
-    // one "ignore this rule for a week" cannot be written at all.
-    engine.register_fn("now", || -> i64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0)
-    });
-
-    // ---- making sense of what came back --------------------------------
-    // No permission: this is arithmetic on a string the plugin already holds.
-    // Without it a feed reader means writing an XML parser in Rhai, which is
-    // the kind of thing that makes a subsystem technically possible and
-    // practically not worth it.
-    engine.register_fn("parse_json", |text: &str| -> Dynamic {
-        serde_json::from_str(text).unwrap_or(Dynamic::UNIT)
-    });
-
-    register_regex(engine);
-
-    engine.register_fn("parse_xml", |text: &str| -> Dynamic {
-        parse_xml(text).unwrap_or(Dynamic::UNIT)
-    });
 
     // ponytail: still no `read_file()` / `write_file()`. `run()` and `open()`
     // exist, but only behind the `execute` permission, which hands over the
@@ -742,6 +707,515 @@ pub fn register(
     // that merely reads the session. Nothing asked for so far has needed it -
     // a plugin that wants to keep something has `data_set`, and one that wants
     // a file has `add_torrent_url`.
+    f
+}
+
+/// Everything `read` grants: the torrents, their detail, and the session's
+/// own numbers.
+fn read_functions(f: &mut Vec<HostFn>, session: &Arc<Session>, cfg: &Arc<Configuration>) {
+    let s = session.clone();
+    f.push(HostFn::new("torrents", 0..=0, move |_| {
+        ok(s.torrents(&s.label_names()).iter().map(torrent_value).collect::<Vec<_>>())
+    }));
+
+    // A map or nothing, rather than an error: a plugin asking about a torrent
+    // that just vanished is ordinary, not something worth aborting over.
+    let s = session.clone();
+    f.push(HostFn::new("torrent", 1..=1, move |a| {
+        Ok(s.torrent(a.str(0)?).as_ref().map(torrent_value).unwrap_or(Value::Null))
+    }));
+
+    let s = session.clone();
+    f.push(HostFn::new("exists", 1..=1, move |a| ok(s.exists(a.str(0)?))));
+
+    // Per-torrent detail: the same rows the web API serves, so the two cannot
+    // drift apart. A plugin that could see a torrent but not its files was
+    // reading half a record.
+    let s = session.clone();
+    f.push(HostFn::new("files", 1..=1, move |a| ok(crate::webui::file_rows(&s, a.str(0)?))));
+    let s = session.clone();
+    f.push(HostFn::new("peers", 1..=1, move |a| ok(s.peers(a.str(0)?))));
+
+    let s = session.clone();
+    f.push(HostFn::new("trackers", 1..=1, move |a| {
+        let rows: Vec<Value> = s
+            .tracker_tiers(a.str(0)?)
+            .into_iter()
+            .enumerate()
+            .flat_map(|(tier, urls)| urls.into_iter().map(move |url| json!({ "url": url, "tier": tier })))
+            .collect();
+        ok(rows)
+    }));
+
+    // Nothing, not a sentinel, for "no override": that and "a limit of zero"
+    // are different answers and -1 would conflate them.
+    let s = session.clone();
+    f.push(HostFn::new("share_limits", 1..=1, move |a| {
+        let (ratio, minutes) = s.share_overrides(a.str(0)?);
+        ok(json!({ "ratio": ratio, "seed_minutes": minutes }))
+    }));
+
+    let s = session.clone();
+    f.push(HostFn::new("magnet_uri", 1..=1, move |a| {
+        let hash = a.str(0)?;
+        ok(match s.torrent(hash) {
+            Some(t) => s.magnet_uri(hash, &t.name),
+            None => String::new(),
+        })
+    }));
+
+    // A URL a media player can open, for one file, carrying a capability
+    // token rather than the web interface's password - which a plugin has no
+    // way to read and should not be given. Empty when the web interface is
+    // switched off: there is no server to stream from, and a plugin should say
+    // so rather than launch a player at nothing.
+    let c = cfg.clone();
+    f.push(HostFn::new("stream_url", 2..=2, move |a| {
+        let hash = a.str(0)?;
+        let Ok(index) = usize::try_from(a.int(1)?) else {
+            return ok("");
+        };
+        let wc = crate::webui::WebConfig::load(&c);
+        if !wc.enabled {
+            return ok("");
+        }
+        let Some(token) = crate::webui::streamtoken::issue_live(hash, index) else {
+            return ok("");
+        };
+        // Loopback and the scheme the server is actually using. A plugin runs
+        // on the same machine as the server, so the LAN address is never the
+        // right answer here and would only break when it changed.
+        let scheme = match wc.tls {
+            crate::webui::TlsMode::Off => "http",
+            _ => "https",
+        };
+        ok(format!(
+            "{scheme}://127.0.0.1:{}/api/torrents/{hash}/files/{index}/stream?token={token}",
+            wc.port
+        ))
+    }));
+
+    let s = session.clone();
+    f.push(HostFn::new("dht_nodes", 0..=0, move |_| ok(s.dht_nodes().unwrap_or(0))));
+    let s = session.clone();
+    f.push(HostFn::new("listen_port", 0..=0, move |_| ok(s.listen_port().unwrap_or(0))));
+    let s = session.clone();
+    f.push(HostFn::new("session_rates", 0..=0, move |_| {
+        let (down, up) = s.session_rates();
+        ok(json!({ "download": down, "upload": up }))
+    }));
+
+    // The labels there are, so a plugin can find an id - or learn that the
+    // name it wants is not there yet.
+    let c = cfg.clone();
+    f.push(HostFn::new("labels", 0..=0, move |_| {
+        ok(c.get_labels()
+            .into_iter()
+            .map(|l| json!({ "id": l.id, "name": l.name }))
+            .collect::<Vec<_>>())
+    }));
+
+    // Free bytes on the disk a torrent is saved to, or nothing when that
+    // cannot be told - which a plugin must treat as "do not know", not as
+    // "full": pausing everything because a stat failed would be worse than the
+    // disk filling.
+    let s = session.clone();
+    f.push(HostFn::new("free_space", 1..=1, move |a| {
+        let free = s
+            .torrent(a.str(0)?)
+            .and_then(|t| crate::core::utils::disk_space(std::path::Path::new(&t.save_path)))
+            .map(|(free, _total)| free);
+        ok(free)
+    }));
+
+    // How much of each slice of the torrent is here, as the details panel
+    // draws it: `columns` numbers from 0 to 255 for what is verified, and as
+    // many for what is being fetched right now.
+    let s = session.clone();
+    f.push(HostFn::new("piece_map", 2..=2, move |a| {
+        let columns = a.int(1)?.clamp(1, PIECE_COLUMNS_MAX) as usize;
+        let map = s.piece_map(a.str(0)?, columns);
+        ok(json!({ "have": map.have, "inflight": map.inflight }))
+    }));
+
+    // The limits as they stand, in KB/s, 0 for unlimited. Reading them needs
+    // only `read`: they are on the status bar for anyone to see. Changing them
+    // is `speed`.
+    let c = cfg.clone();
+    f.push(HostFn::new("speed_limits", 0..=0, move |_| {
+        let limit = |enabled: &str, key: &str| {
+            if c.get_bool(enabled) { c.get_int(key).unwrap_or(0).max(0) } else { 0 }
+        };
+        ok(json!({
+            "download": limit("libtorrent.enable_download_rate_limit", "libtorrent.download_rate_limit"),
+            "upload": limit("libtorrent.enable_upload_rate_limit", "libtorrent.upload_rate_limit"),
+            "alt_download": c.get_int("speed.alt_download_rate").unwrap_or(0).max(0),
+            "alt_upload": c.get_int("speed.alt_upload_rate").unwrap_or(0).max(0),
+            // The manual switch, and whether the alternative limits are in
+            // force right now - which the schedule can also make true.
+            "alt_speed": c.get_bool("speed.alt_enabled"),
+            "alt_active": crate::bittorrent::limits::alt_speed_active(&c, chrono::Local::now()),
+        }))
+    }));
+}
+
+/// `http_get`, `resolve_magnet`, and - with `add` as well - `add_torrent_url`.
+fn network_functions(
+    f: &mut Vec<HostFn>,
+    session: &Arc<Session>,
+    cfg: &Arc<Configuration>,
+    name: &str,
+    add: bool,
+) {
+    let http = match crate::core::http::client(cfg) {
+        Ok(client) => client,
+        Err(err) => {
+            tracing::error!("plugin {name}: no HTTP client ({err}); network is unavailable");
+            return;
+        }
+    };
+
+    let (handle, client) = (session.handle(), http.clone());
+    f.push(HostFn::new("http_get", 1..=1, move |a| ok(http_value(&handle, &client, a.str(0)?))));
+
+    // What a magnet link would add, without adding it: its name, size and
+    // files, or nothing if no peer sent the metadata in time. Under `network`
+    // because finding out means asking the swarm, which tells the swarm.
+    let s = session.clone();
+    f.push(HostFn::new("resolve_magnet", 1..=1, move |a| Ok(resolve_magnet(&s, a.str(0)?))));
+
+    // Both permissions, because it is both actions: fetch bytes from a server
+    // and then add them to the session. Feeds that list `.torrent` files
+    // rather than magnet links are the ordinary case, and handing a script raw
+    // torrent bytes to pass straight back would buy nothing.
+    if !add {
+        return;
+    }
+    let (handle, s, client) = (session.handle(), session.clone(), http);
+    f.push(HostFn::new("add_torrent_url", 1..=2, move |a| {
+        let url = a.str(0)?;
+        // A folder, or a map - so a script can say `paused` and `label`
+        // without also having to say `save_path`.
+        let opts = match a.get(1) {
+            Value::Null => AddOptions::default(),
+            Value::String(path) => AddOptions {
+                save_path: Some(path.clone()),
+                ..Default::default()
+            },
+            map @ Value::Object(_) => {
+                let text = |key: &str| Some(text_field(map, key)).filter(|v| !v.is_empty());
+                AddOptions {
+                    save_path: text("save_path"),
+                    // A checkbox arrives as "1" or "", so non-empty is the rule
+                    // - but "0" and "false" are read as off too, because a
+                    // script that sends either plainly means off and the
+                    // literal reading would be the opposite. A real boolean is
+                    // what it says.
+                    paused: match map.get("paused") {
+                        Some(Value::Bool(b)) => *b,
+                        _ => matches!(
+                            text_field(map, "paused").as_str(),
+                            v if !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false")
+                        ),
+                    },
+                    label: text("label"),
+                }
+            }
+            _ => return Err(a.wrong(1, "a folder or a map of options")),
+        };
+        ok(add_url(&handle, &client, &s, url, opts))
+    }));
+}
+
+/// A window of its own: setters, not a layout. The plugin says what goes in
+/// the list and the client decides how it looks, so a plugin window cannot
+/// drift away from the rest of the application or be made to imitate part of
+/// it.
+///
+/// Every one of these draws nothing in a headless run. A plugin written for
+/// the desktop should degrade to doing nothing visible on a server, not fail
+/// on its first line.
+fn ui_functions(f: &mut Vec<HostFn>, name: &str) {
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_window", 1..=1, move |a| {
+        let title = a.str(0)?.to_owned();
+        super::ui::update(&plugin, move |w| w.title = title);
+        ok(())
+    }));
+
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_status", 1..=1, move |a| {
+        let text = a.text(0)?;
+        super::ui::update(&plugin, move |w| w.status = text);
+        ok(())
+    }));
+
+    // Empty placeholder means no field, so a plugin that never calls this
+    // gets a window with no input rather than an unlabelled box.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_input", 1..=1, move |a| {
+        let placeholder = a.str(0)?.to_owned();
+        super::ui::update(&plugin, move |w| w.placeholder = placeholder);
+        ok(())
+    }));
+
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_buttons", 1..=1, move |a| {
+        let buttons: Vec<(String, String)> = a
+            .list(0)?
+            .iter()
+            .filter(|b| b.is_object())
+            .map(|b| (text_field(b, "id"), text_field(b, "label")))
+            .collect();
+        super::ui::update(&plugin, move |w| w.buttons = buttons);
+        ok(())
+    }));
+
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_rows", 1..=1, move |a| {
+        let rows = list(a.list(0)?);
+        super::ui::update(&plugin, move |ui| ui.rows = rows);
+        ok(())
+    }));
+
+    // An optional upper list: the things the main list shows the contents OF
+    // - feeds, categories, accounts. Empty restores the single-list window,
+    // so a plugin that never calls this sees no change.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_groups", 1..=1, move |a| {
+        let rows = list(a.list(0)?);
+        super::ui::update(&plugin, move |ui| ui.groups = rows);
+        ok(())
+    }));
+
+    // Declaring a window is not showing it: a plugin prepares one at load and
+    // opens it when asked, so nothing appears on somebody's screen unbidden.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_show", 0..=0, move |_| {
+        super::ui::show(&plugin);
+        ok(())
+    }));
+
+    // Items on the file context menu in a torrent's details panel - the one
+    // place a plugin reaches outside its own window. Items only: the plugin
+    // says what to call it and gets told which file it was used on.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_file_menu", 1..=1, move |a| {
+        let items = menu_values(&plugin, a.list(0)?);
+        super::ui::update(&plugin, move |ui| ui.file_menu = items);
+        ok(())
+    }));
+
+    // A dropdown of the plugin's own in the main window's menu bar. Calling
+    // this IS the declaration - a plugin that never calls it gets no menu.
+    //
+    // ONE menu per plugin, and that is structural rather than checked: this
+    // overwrites the plugin's single entry, so calling it twice replaces the
+    // menu instead of adding a second. There is no shape a script can pass
+    // that produces two titles in the bar.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_menu", 2..=2, move |a| {
+        let title = a.str(0)?.to_owned();
+        let items = menu_values(&plugin, a.list(1)?);
+        super::ui::update(&plugin, move |ui| {
+            ui.menu_title = title;
+            ui.menu_items = items;
+        });
+        ok(())
+    }));
+
+    // A form, in place of the lists, for the settings a single text field
+    // cannot carry. Passing an empty list closes it - so a plugin needs one
+    // call to open one and one to put it away, and the window never has to
+    // guess which it meant.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_form", 3..=3, move |a| {
+        let form_id = a.str(0)?.to_owned();
+        let title = a.str(1)?.to_owned();
+        let fields: Vec<super::ui::Field> = a
+            .list(2)?
+            .iter()
+            .filter(|v| v.is_object())
+            .map(|v| super::ui::Field {
+                id: text_field(v, "id"),
+                label: text_field(v, "label"),
+                kind: match text_field(v, "kind").as_str() {
+                    "" => String::from("text"),
+                    other => other.to_owned(),
+                },
+                value: text_field(v, "value"),
+                // Newline-separated, which is easy to build in Rhai - or a
+                // list of strings, which is how a Lua table says it.
+                options: match v.get("options") {
+                    Some(Value::Array(items)) => items
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .filter(|o| !o.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                    _ => text_field(v, "options")
+                        .lines()
+                        .filter(|o| !o.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                },
+                hint: text_field(v, "hint"),
+            })
+            .collect();
+        super::ui::update(&plugin, move |ui| {
+            // An empty field list is the close, whatever id came with it: a
+            // form with no controls is not a form.
+            let closing = fields.is_empty();
+            ui.form_id = if closing { String::new() } else { form_id };
+            ui.form_title = if closing { String::new() } else { title };
+            ui.fields = fields;
+        });
+        ok(())
+    }));
+
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_form_close", 0..=0, move |_| {
+        super::ui::update(&plugin, move |ui| {
+            ui.form_id = String::new();
+            ui.form_title = String::new();
+            ui.fields = Vec::new();
+        });
+        ok(())
+    }));
+
+    // Items on the torrent list's context menu. The click hands back every
+    // selected torrent, so "send these three to my NAS" is one action.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_torrent_menu", 1..=1, move |a| {
+        let items = menu_values(&plugin, a.list(0)?);
+        super::ui::update(&plugin, move |ui| ui.torrent_menu = items);
+        ok(())
+    }));
+
+    // A short line in the status bar. Plain text, cut to one short line:
+    // the bar belongs to the client and is shared.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_status_bar", 1..=1, move |a| {
+        let text = short_text(&a.text(0)?);
+        super::ui::update(&plugin, move |ui| ui.status_bar = text);
+        ok(())
+    }));
+
+    // A section on the details panel's Plugins tab. Declaring it is what
+    // makes `on_details(hash)` arrive whenever the panel shows a torrent;
+    // `ui_details` answers.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_details_tab", 1..=1, move |a| {
+        let title = short_text(a.str(0)?);
+        super::ui::update(&plugin, move |ui| {
+            if title.is_empty() {
+                ui.details_hash.clear();
+                ui.details_rows.clear();
+            }
+            ui.details_title = title;
+        });
+        ok(())
+    }));
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_details", 2..=2, move |a| {
+        let hash = a.str(0)?.to_owned();
+        let rows: Vec<(String, String)> = a
+            .list(1)?
+            .iter()
+            .filter(|r| r.is_object())
+            .take(DETAILS_ROWS_MAX)
+            .map(|r| (short_text(&text_field(r, "label")), text_field(r, "value")))
+            .collect();
+        super::ui::update(&plugin, move |ui| {
+            ui.details_hash = hash;
+            ui.details_rows = rows;
+        });
+        ok(())
+    }));
+
+    // A column in the torrent list: a caption, then a text per torrent. The
+    // values replace the plugin's previous ones whole, so a torrent left out
+    // is a blank cell rather than a stale one.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_column", 1..=1, move |a| {
+        let title = short_text(a.str(0)?);
+        super::ui::update(&plugin, move |ui| {
+            if title.is_empty() {
+                ui.column_values.clear();
+            }
+            ui.column_title = title;
+        });
+        ok(())
+    }));
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_column_values", 1..=1, move |a| {
+        let values: BTreeMap<String, String> = match a.get(0) {
+            Value::Object(map) => map
+                .iter()
+                .take(COLUMN_VALUES_MAX)
+                .map(|(hash, v)| (hash.clone(), short_text(&as_text(v))))
+                .collect(),
+            _ => return Err(a.wrong(0, "a map of info hash to text")),
+        };
+        super::ui::update(&plugin, move |ui| ui.column_values = values);
+        ok(())
+    }));
+
+    // "This needs setting up before it will do anything useful", which is
+    // what puts a Configure button on the plugin's row in Preferences. Not
+    // inferred from having a window: plenty of useful windows are somewhere to
+    // work rather than somewhere to configure.
+    let plugin = name.to_owned();
+    f.push(HostFn::new("ui_configurable", 1..=1, move |a| {
+        let needed = a.bool(0)?;
+        super::ui::update(&plugin, move |ui| ui.configurable = needed);
+        ok(())
+    }));
+}
+
+/// One search result from what a script handed over: `name` and `link` are
+/// required, the rest default. A size may be bytes or text such as "1.4 GB".
+fn search_hit(row: &Value) -> Option<super::search::Hit> {
+    let int = |key: &str| match row.get(key) {
+        Some(Value::Number(n)) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
+        Some(Value::String(s)) => s.trim().parse().ok(),
+        _ => None,
+    };
+    let name = short_text(&text_field(row, "name"));
+    let link = text_field(row, "link").trim().to_owned();
+    // Kept by the host, outside the plugin's own memory limit, for up to
+    // RESULTS_MAX rows: no row gets to be a megabyte. A magnet with every
+    // tracker a site knows is a few kilobytes.
+    if name.is_empty() || link.is_empty() || link.len() > LINK_MAX {
+        return None;
+    }
+    let size = match row.get("size") {
+        Some(Value::String(s)) => super::search::parse_size(s),
+        _ => int("size").unwrap_or(-1),
+    };
+    Some(super::search::Hit {
+        name,
+        link,
+        size,
+        seeds: int("seeds").unwrap_or(-1),
+        leechers: int("leechers").unwrap_or(-1),
+        desc_link: Some(text_field(row, "desc_link").trim().to_owned())
+            .filter(|l| l.len() <= LINK_MAX)
+            .unwrap_or_default(),
+        pub_date: int("pub_date").unwrap_or(0),
+        ..Default::default()
+    })
+}
+
+/// One short line of plugin text: line breaks flattened, and cut at
+/// `SHORT_TEXT_MAX` characters with an ellipsis.
+fn short_text(text: &str) -> String {
+    let flat: String = text.trim().chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    if flat.chars().count() <= SHORT_TEXT_MAX {
+        flat
+    } else {
+        flat.chars().take(SHORT_TEXT_MAX - 1).chain(std::iter::once('\u{2026}')).collect()
+    }
 }
 
 /// Keep an icon to SVG path data, or reject it entirely.
@@ -791,8 +1265,10 @@ fn compiled(pattern: &str) -> Option<std::sync::Arc<regex::Regex>> {
     /// grown. A plugin cycling through hundreds of one-off patterns gets
     /// correctness and a recompile, which is the right trade for the rare case.
     const CACHE_MAX: usize = 64;
-    /// 64 KiB of compiled program is far more than a feed rule needs.
-    const SIZE_LIMIT: usize = 64 * 1024;
+    /// Room for about ten `\w`s. Each is Unicode-aware and compiles to some
+    /// 49 KiB, so the 64 KiB this once was refused `(\w+)=(\w+)` - silently,
+    /// as "no match" - which is the first pattern anybody writes.
+    const SIZE_LIMIT: usize = 512 * 1024;
 
     static CACHE: Mutex<BTreeMap<String, Option<Arc<regex::Regex>>>> = Mutex::new(BTreeMap::new());
     let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
@@ -822,68 +1298,66 @@ fn compiled(pattern: &str) -> Option<std::sync::Arc<regex::Regex>> {
 
 /// The regular-expression functions, on their own.
 ///
-/// Separate from [`register`] because they need nothing it provides - no
-/// session, no permissions, no HTTP client - which is also what lets the
-/// tests put them on a bare engine.
-fn register_regex(engine: &mut Engine) {
-    // Regular expressions. No permission either, for the same reason: it is
-    // arithmetic on a string, with no way out to anything.
-    //
-    // Safe to hand a pattern nobody vetted because of which engine this is. The
-    // `regex` crate compiles to an automaton with no backtracking, so matching
-    // is linear in the length of the subject and a pattern like `(a+)+$` -
-    // which hangs a PCRE-style engine for the rest of the afternoon - simply
-    // runs. That plus a size limit on the compiled program is what makes this
-    // a reasonable thing to expose to a script.
-    //
-    // A pattern that will not compile logs once and reports "no match", rather
-    // than throwing: a plugin author gets the reason in the log, and a running
-    // feed rule does not take the plugin down with it.
-    engine.register_fn("regex_match", |pattern: &str, text: &str| -> bool {
-        compiled(pattern).is_some_and(|re| re.is_match(text))
-    });
-
-    // The matched text, or "" when there is none. Distinguishing "no match"
-    // from "matched empty" is not worth a second return value here; a pattern
-    // that can match empty is a pattern with nothing to extract.
-    engine.register_fn("regex_find", |pattern: &str, text: &str| -> String {
-        compiled(pattern)
-            .and_then(|re| re.find(text).map(|m| m.as_str().to_owned()))
-            .unwrap_or_default()
-    });
-
-    // Capture groups, in order, with group 0 (the whole match) first. An
-    // unmatched optional group comes back as "" so the positions still line up.
-    engine.register_fn("regex_captures", |pattern: &str, text: &str| -> Array {
-        let Some(re) = compiled(pattern) else {
-            return Array::new();
-        };
-        let Some(found) = re.captures(text) else {
-            return Array::new();
-        };
-        found
-            .iter()
-            .map(|group| Dynamic::from(group.map_or(String::new(), |m| m.as_str().to_owned())))
-            .collect()
-    });
+/// No permission: it is arithmetic on a string, with no way out to anything.
+/// Safe to hand a pattern nobody vetted because of which engine this is. The
+/// `regex` crate compiles to an automaton with no backtracking, so matching is
+/// linear in the length of the subject and a pattern like `(a+)+$` - which
+/// hangs a PCRE-style engine for the rest of the afternoon - simply runs. That
+/// plus a size limit on the compiled program is what makes this a reasonable
+/// thing to expose to a script. (Lua's own `string.find` patterns are NOT
+/// that engine; see the note in `lua_host`.)
+///
+/// A pattern that will not compile logs once and reports "no match", rather
+/// than throwing: a plugin author gets the reason in the log, and a running
+/// feed rule does not take the plugin down with it.
+pub(super) fn regex_functions() -> Vec<HostFn> {
+    vec![
+        HostFn::new("regex_match", 2..=2, |a| {
+            let (pattern, text) = (a.str(0)?, a.str(1)?);
+            ok(compiled(pattern).is_some_and(|re| re.is_match(text)))
+        }),
+        // The matched text, or "" when there is none. Distinguishing "no
+        // match" from "matched empty" is not worth a second return value; a
+        // pattern that can match empty is a pattern with nothing to extract.
+        HostFn::new("regex_find", 2..=2, |a| {
+            let (pattern, text) = (a.str(0)?, a.str(1)?);
+            ok(compiled(pattern)
+                .and_then(|re| re.find(text).map(|m| m.as_str().to_owned()))
+                .unwrap_or_default())
+        }),
+        // Capture groups, in order, with group 0 (the whole match) first. An
+        // unmatched optional group comes back as "" so the positions still
+        // line up.
+        HostFn::new("regex_captures", 2..=2, |a| {
+            let (pattern, text) = (a.str(0)?, a.str(1)?);
+            let groups: Vec<String> = compiled(pattern)
+                .and_then(|re| {
+                    re.captures(text).map(|found| {
+                        found
+                            .iter()
+                            .map(|g| g.map_or(String::new(), |m| m.as_str().to_owned()))
+                            .collect()
+                    })
+                })
+                .unwrap_or_default();
+            ok(groups)
+        }),
+    ]
 }
 
-/// One of a plugin's lists, from the array of maps it handed over.
+/// One of a plugin's lists, from the maps it handed over.
 ///
 /// A row that is not a map is dropped; a row missing a field gets an empty
 /// one. Neither is worth throwing over - a blank line is a mistake the plugin
 /// author can see, where an aborted handler is not.
-fn list(rows: Array) -> Vec<super::ui::Row> {
-    rows.into_iter()
-        .filter_map(|r| r.try_cast::<Map>())
+fn list(rows: &[Value]) -> Vec<super::ui::Row> {
+    rows.iter()
+        .filter(|r| r.is_object())
         .map(|r| super::ui::Row {
-            id: field(&r, "id"),
-            title: field(&r, "title"),
-            subtitle: field(&r, "subtitle"),
-            selected: r
-                .get("selected")
-                .and_then(|v| v.clone().as_bool().ok())
-                .unwrap_or(false),
+            id: text_field(r, "id"),
+            title: text_field(r, "title"),
+            subtitle: text_field(r, "subtitle"),
+            selected: r.get("selected").and_then(Value::as_bool).unwrap_or(false),
         })
         .collect()
 }
@@ -893,11 +1367,11 @@ fn list(rows: Array) -> Vec<super::ui::Row> {
 /// A dropdown taller than the screen is not a menu, it is a way to cover the
 /// window. Truncated rather than refused, so a plugin that miscounts still
 /// works, and logged so its author finds out why the tail vanished.
-fn menu_items(plugin: &str, items: Array) -> Vec<(String, String)> {
+fn menu_values(plugin: &str, items: &[Value]) -> Vec<(String, String)> {
     let mut items: Vec<(String, String)> = items
-        .into_iter()
-        .filter_map(|i| i.try_cast::<Map>())
-        .map(|i| (field(&i, "id"), field(&i, "label")))
+        .iter()
+        .filter(|i| i.is_object())
+        .map(|i| (text_field(i, "id"), text_field(i, "label")))
         .collect();
     if items.len() > MENU_ITEMS_MAX {
         tracing::warn!(
@@ -908,16 +1382,6 @@ fn menu_items(plugin: &str, items: Array) -> Vec<(String, String)> {
         items.truncate(MENU_ITEMS_MAX);
     }
     items
-}
-
-/// One string field out of a map a plugin built, or "" if it left it out.
-///
-/// Missing rather than wrong: a row without a subtitle is ordinary, and a
-/// throw here would abort a handler over a cosmetic omission.
-fn field(map: &Map, key: &str) -> String {
-    map.get(key)
-        .and_then(|v| v.clone().into_string().ok())
-        .unwrap_or_default()
 }
 
 /// This plugin's corner of the settings database.
@@ -948,12 +1412,12 @@ fn store_set(cfg: &Configuration, key: &str, k: &str, v: &str) -> bool {
     true
 }
 
-/// What a plugin sees from `http_get`.
+/// What a plugin sees from `http_get`: `{ ok, status, body, error }`.
 ///
 /// A function rather than a closure body so a test can drive the same code the
 /// engine does: it is the difference between checking that a feed is read and
 /// checking that a feed is read *the way plugins read one*.
-fn http_get(handle: &tokio::runtime::Handle, client: &reqwest::Client, url: &str) -> Map {
+fn http_value(handle: &tokio::runtime::Handle, client: &reqwest::Client, url: &str) -> Value {
     let text = fetch_bytes(handle, client, url).and_then(|(status, bytes)| {
         String::from_utf8(bytes)
             .map(|body| (status, body))
@@ -962,16 +1426,11 @@ fn http_get(handle: &tokio::runtime::Handle, client: &reqwest::Client, url: &str
     let (ok, status, body, error) = match text {
         Ok((status, body)) => ((200..300).contains(&status), i64::from(status), body, String::new()),
         // An unreachable server is ordinary for a plugin polling the internet
-        // on a timer, so it is a field to check rather than a Rhai error that
-        // kills the handler.
+        // on a timer, so it is a field to check rather than a script error
+        // that kills the handler.
         Err(err) => (false, 0, String::new(), err),
     };
-    let mut map = Map::new();
-    map.insert("ok".into(), Dynamic::from(ok));
-    map.insert("status".into(), Dynamic::from(status));
-    map.insert("body".into(), Dynamic::from(body));
-    map.insert("error".into(), Dynamic::from(error));
-    map
+    json!({ "ok": ok, "status": status, "body": body, "error": error })
 }
 
 /// Reject anything that is not http(s) BEFORE it reaches the client.
@@ -994,7 +1453,7 @@ fn checked_url(url: &str) -> Result<String, String> {
 /// Capped in both directions - a deadline and a byte ceiling - because the URL
 /// comes from a script and the script may have got it from a feed, which is to
 /// say from a stranger.
-fn fetch_bytes(
+pub(super) fn fetch_bytes(
     handle: &tokio::runtime::Handle,
     client: &reqwest::Client,
     url: &str,
@@ -1011,7 +1470,7 @@ fn fetch_bytes(
             .timeout(HTTP_TIMEOUT)
             .send()
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| crate::core::http::describe(&e))?;
         let status = response.status().as_u16();
 
         // Streamed rather than `.bytes()`, so an endless response is cut off
@@ -1025,6 +1484,49 @@ fn fetch_bytes(
         }
         Ok((status, body))
     })
+}
+
+/// A magnet link's metadata, fetched the way the Add dialog previews one, as
+/// `{ name, size, files: [{ index, path, size }] }` - or null when no peer
+/// sent it within `HTTP_TIMEOUT`.
+///
+/// ponytail: the plugin thread waits, polling the slot. A plugin resolving a
+/// dead magnet holds up every other plugin for the timeout - the same ceiling
+/// `http_get` already has, and the reason the timeout is that and no longer.
+fn resolve_magnet(session: &Session, uri: &str) -> Value {
+    use crate::bittorrent::session::MagnetOutcome;
+    if !uri.trim().to_ascii_lowercase().starts_with("magnet:") {
+        return Value::Null;
+    }
+    let slot = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let task = session.resolve_magnet(uri.trim().to_owned(), slot.clone());
+    let deadline = std::time::Instant::now() + HTTP_TIMEOUT;
+    let outcome = loop {
+        if let Some(outcome) = slot.lock().unwrap_or_else(|e| e.into_inner()).pop() {
+            break outcome;
+        }
+        if std::time::Instant::now() >= deadline {
+            task.abort();
+            return Value::Null;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let MagnetOutcome::Resolved { bytes, .. } = outcome else {
+        return Value::Null;
+    };
+    match crate::ui::torrentfile::parse(&bytes) {
+        Ok(t) => json!({
+            "name": t.name,
+            "size": t.total_size,
+            // Padding is an alignment artifact, not a file.
+            "files": t.files.into_iter().filter(|f| !f.padding).map(|f| json!({
+                "index": f.index,
+                "path": f.path,
+                "size": f.size,
+            })).collect::<Vec<_>>(),
+        }),
+        Err(_) => Value::Null,
+    }
 }
 
 /// What a script may say about a torrent it is adding.
@@ -1091,7 +1593,7 @@ fn add_started(session: &Session, source: AddTorrentSource, save_path: Option<&s
 
 /// Add whatever a feed pointed at: a magnet link as-is, anything else fetched
 /// first and added as torrent bytes.
-fn add_url(
+pub(super) fn add_url(
     handle: &tokio::runtime::Handle,
     client: &reqwest::Client,
     session: &Session,
@@ -1141,12 +1643,12 @@ fn add_url(
     }
 }
 
-/// XML as nested maps: `#{ tag, attrs, text, children }`.
+/// XML as nested maps: `{ tag, attrs, text, children }`.
 ///
 /// Deliberately not a full document model - no namespaces, no comments, no
 /// processing instructions. It is enough to walk an RSS or Atom feed, which is
 /// what a plugin asking for this is doing.
-fn parse_xml(text: &str) -> Option<Dynamic> {
+pub(super) fn xml_value(text: &str) -> Option<Value> {
     use quick_xml::events::Event;
 
     // Text is NOT trimmed as it is read. quick-xml reports `&amp;` as its own
@@ -1156,10 +1658,8 @@ fn parse_xml(text: &str) -> Option<Dynamic> {
     let mut reader = quick_xml::Reader::from_str(text);
 
     // A stack of part-built elements: the element's own fields, and the
-    // children collected for it so far. Children are kept beside the map
-    // rather than inside it because a Dynamic holding an Array cannot be
-    // appended to in place.
-    let mut stack: Vec<(Map, Array)> = Vec::new();
+    // children collected for it so far.
+    let mut stack: Vec<(serde_json::Map<String, Value>, Vec<Value>)> = Vec::new();
 
     loop {
         match reader.read_event() {
@@ -1167,10 +1667,10 @@ fn parse_xml(text: &str) -> Option<Dynamic> {
                 if stack.len() >= XML_DEPTH {
                     return None;
                 }
-                stack.push((new_element(&e), Array::new()));
+                stack.push((new_element(&e), Vec::new()));
             }
             Ok(Event::Empty(e)) => {
-                let element = finish(new_element(&e), Array::new());
+                let element = finish(new_element(&e), Vec::new());
                 match stack.last_mut() {
                     Some((_, children)) => children.push(element),
                     None => return Some(element),
@@ -1186,22 +1686,16 @@ fn parse_xml(text: &str) -> Option<Dynamic> {
                     None => return Some(done),
                 }
             }
-            Ok(Event::Text(e)) => {
-                // Literal: anything escaped arrived as a GeneralRef instead.
-                append_text(&mut stack, &e);
-            }
+            // Literal: anything escaped arrived as a GeneralRef instead.
+            Ok(Event::Text(e)) => append_text(&mut stack, &e),
             // `&amp;`, `&#38;`, `&#x26;`. An entity nobody defined is put back
             // as it was written rather than dropped - a title with a stray
             // ampersand should look wrong, not look shorter.
-            Ok(Event::GeneralRef(e)) => {
-                append_text(&mut stack, &resolve_entity(&e));
-            }
+            Ok(Event::GeneralRef(e)) => append_text(&mut stack, &resolve_entity(&e)),
             // CDATA is where feeds put the description, so dropping it would
             // make this useless for the exact job it exists for. Its content
             // is literal by definition, so it is decoded but not unescaped.
-            Ok(Event::CData(e)) => {
-                append_text(&mut stack, &e);
-            }
+            Ok(Event::CData(e)) => append_text(&mut stack, &e),
             // EOF with the stack non-empty means tags were left unclosed.
             Ok(Event::Eof) => return None,
             Ok(_) => {}
@@ -1210,13 +1704,11 @@ fn parse_xml(text: &str) -> Option<Dynamic> {
     }
 }
 
-fn append_text(stack: &mut [(Map, Array)], text: &str) {
+fn append_text(stack: &mut [(serde_json::Map<String, Value>, Vec<Value>)], text: &str) {
     let Some((current, _)) = stack.last_mut() else { return };
-    let existing = current
-        .get("text")
-        .and_then(|d| d.clone().into_string().ok())
-        .unwrap_or_default();
-    current.insert("text".into(), Dynamic::from(existing + text));
+    if let Some(Value::String(existing)) = current.get_mut("text") {
+        existing.push_str(text);
+    }
 }
 
 /// One entity reference, as its name appears between `&` and `;`.
@@ -1242,26 +1734,20 @@ fn resolve_entity(name: &str) -> String {
 /// Where the text is trimmed - once, on the whole accumulated string, so the
 /// indentation between child elements does not become an element's "text" and
 /// the spaces around an entity survive.
-fn finish(mut map: Map, children: Array) -> Dynamic {
-    let trimmed = map
-        .get("text")
-        .and_then(|d| d.clone().into_string().ok())
-        .unwrap_or_default()
-        .trim()
-        .to_owned();
-    map.insert("text".into(), Dynamic::from(trimmed));
-    map.insert("children".into(), Dynamic::from(children));
-    Dynamic::from_map(map)
+fn finish(mut map: serde_json::Map<String, Value>, children: Vec<Value>) -> Value {
+    let trimmed = map.get("text").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+    map.insert("text".into(), Value::String(trimmed));
+    map.insert("children".into(), Value::Array(children));
+    Value::Object(map)
 }
 
-fn new_element(e: &quick_xml::events::BytesStart) -> Map {
-    let mut map = Map::new();
+fn new_element(e: &quick_xml::events::BytesStart) -> serde_json::Map<String, Value> {
+    let mut map = serde_json::Map::new();
     map.insert(
         "tag".into(),
-        Dynamic::from(e.local_name().as_ref().to_owned()),
+        Value::String(e.local_name().as_ref().to_owned()),
     );
-
-    let mut attrs = Map::new();
+    let mut attrs = serde_json::Map::new();
     for attr in e.attributes().flatten() {
         let key = attr.key.local_name().as_ref().to_owned();
         // Implicit 1.0: feeds are 1.0 and the declaration is not read back
@@ -1270,43 +1756,86 @@ fn new_element(e: &quick_xml::events::BytesStart) -> Map {
             .normalized_value(quick_xml::XmlVersion::Implicit1_0)
             .map(|v| v.into_owned())
             .unwrap_or_default();
-        attrs.insert(key.as_str().into(), Dynamic::from(value));
+        attrs.insert(key, Value::String(value));
     }
-    map.insert("attrs".into(), Dynamic::from_map(attrs));
-    map.insert("text".into(), Dynamic::from(String::new()));
+    map.insert("attrs".into(), Value::Object(attrs));
+    map.insert("text".into(), Value::String(String::new()));
     map
 }
 
 /// A torrent as a plugin sees it.
 ///
 /// Field names match the web API's JSON, so a plugin and a web client describe
-/// the same torrent the same way.
-fn torrent_map(t: &crate::bittorrent::torrentstatus::TorrentStatus) -> Map {
-    let mut map = Map::new();
-    map.insert("hash".into(), Dynamic::from(t.info_hash.clone()));
-    map.insert("name".into(), Dynamic::from(t.name.clone()));
-    map.insert("save_path".into(), Dynamic::from(t.save_path.clone()));
-    map.insert("label".into(), Dynamic::from(t.label_name.clone()));
-    map.insert("progress".into(), Dynamic::from(t.progress as f64));
-    map.insert("ratio".into(), Dynamic::from(t.ratio as f64));
-    map.insert("paused".into(), Dynamic::from(t.paused));
-    map.insert("error".into(), Dynamic::from(t.error.clone()));
-    map.insert("size".into(), Dynamic::from(t.total_wanted));
-    map.insert("remaining".into(), Dynamic::from(t.total_wanted_remaining));
-    map.insert("downloaded".into(), Dynamic::from(t.all_time_download));
-    map.insert("uploaded".into(), Dynamic::from(t.all_time_upload));
-    map.insert("download_rate".into(), Dynamic::from(t.download_payload_rate));
-    map.insert("upload_rate".into(), Dynamic::from(t.upload_payload_rate));
-    map.insert("peers".into(), Dynamic::from(t.peers_current));
-    map.insert("seeds".into(), Dynamic::from(t.seeds_current));
-    map.insert("queue_position".into(), Dynamic::from(t.queue_position));
-    map.insert("state".into(), Dynamic::from(format!("{:?}", t.state)));
-    map
+/// the same torrent the same way. Every number is an ordinary integer or float
+/// in the script - a size compares with `>` against a literal.
+fn torrent_value(t: &crate::bittorrent::torrentstatus::TorrentStatus) -> Value {
+    json!({
+        "hash": t.info_hash,
+        "name": t.name,
+        "save_path": t.save_path,
+        "label": t.label_name,
+        "progress": t.progress as f64,
+        "ratio": t.ratio as f64,
+        "paused": t.paused,
+        "error": t.error,
+        "size": t.total_wanted,
+        "remaining": t.total_wanted_remaining,
+        "downloaded": t.all_time_download,
+        "uploaded": t.all_time_upload,
+        "download_rate": t.download_payload_rate,
+        "upload_rate": t.upload_payload_rate,
+        "peers": t.peers_current,
+        "seeds": t.seeds_current,
+        "queue_position": t.queue_position,
+        "state": format!("{:?}", t.state),
+    })
 }
 
+/// The Rhai-typed forms of the helpers above, which the tests below were
+/// written against: a feed read through `parse_xml` and walked as Rhai maps is
+/// exactly what a Rhai plugin does, so they keep asserting it that way.
+#[cfg(test)]
+mod rhai_shims {
+    use rhai::{Array, Dynamic, Engine, Map};
+    use serde_json::Value;
+
+    pub(super) fn parse_xml(text: &str) -> Option<Dynamic> {
+        super::xml_value(text).map(|v| rhai::serde::to_dynamic(&v).unwrap())
+    }
+
+    pub(super) fn http_get(handle: &tokio::runtime::Handle, client: &reqwest::Client, url: &str) -> Map {
+        rhai::serde::to_dynamic(super::http_value(handle, client, url))
+            .unwrap()
+            .cast::<Map>()
+    }
+
+    pub(super) fn menu_items(plugin: &str, items: Array) -> Vec<(String, String)> {
+        let values: Vec<Value> = items
+            .iter()
+            .map(|d| super::super::rhai_host::to_value(d).unwrap_or(Value::Null))
+            .collect();
+        super::menu_values(plugin, &values)
+    }
+
+    pub(super) fn field(map: &Map, key: &str) -> String {
+        map.get(key)
+            .and_then(|v| v.clone().into_string().ok())
+            .unwrap_or_default()
+    }
+
+    pub(super) fn register_regex(engine: &mut Engine) {
+        for f in super::regex_functions() {
+            super::super::rhai_host::register_fn(engine, &f);
+        }
+    }
+}
+#[cfg(test)]
+use rhai_shims::{field, http_get, menu_items, parse_xml, register_regex};
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
+
+    use rhai::{Array, Dynamic, Map};
 
     use super::*;
 
@@ -1397,11 +1926,7 @@ mod tests {
         engine.register_fn("ui_show", || {});
     }
 
-    fn test_cfg() -> Configuration {
-        let db = Arc::new(crate::core::database::Database::open_in_memory().unwrap());
-        db.migrate().unwrap();
-        Configuration::new(db)
-    }
+    use super::super::tests::test_cfg;
 
     /// Walk to the first element with this tag, depth first.
     fn find(node: &Map, tag: &str) -> Option<Map> {
@@ -1476,7 +2001,7 @@ mod tests {
     /// with a matched link is the thing it is testing.
     fn feed_engine(store: &Store) -> rhai::Engine {
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         engine.register_fn("log", |_: &str| {});
         engine.register_fn("notify", |_: &str, _: &str| {});
         engine.register_fn("ui_status", |_: &str| {});
@@ -1704,7 +2229,7 @@ mod tests {
     /// episode arithmetic - without a feed, a store or a window behind it.
     fn rss_engine() -> (rhai::Engine, rhai::AST) {
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         register_regex(&mut engine);
         stub_surfaces(&mut engine);
         engine.register_fn("log", |_: &str| {});
@@ -1917,7 +2442,7 @@ mod tests {
         let store: Store = Arc::default();
 
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         register_regex(&mut engine);
         stub_surfaces(&mut engine);
         engine.register_fn("log", |_: &str| {});
@@ -2036,7 +2561,7 @@ mod tests {
     /// Build an engine with just the regex functions on it.
     fn regex_engine() -> rhai::Engine {
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         register_regex(&mut engine);
         engine
     }
@@ -2269,7 +2794,7 @@ mod tests {
         // The host's limits, not Rhai's defaults: the point is to check the
         // plugin against the engine it will actually run in.
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         engine.register_fn("log", |_: &str| {});
         stub_surfaces(&mut engine);
 
@@ -2445,7 +2970,7 @@ mod tests {
         let added: Arc<Mutex<Vec<String>>> = Arc::default();
 
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         engine.register_fn("log", |message: &str| println!("plugin: {message}"));
         stub_surfaces(&mut engine);
 
@@ -2620,7 +3145,7 @@ mod tests {
         let added: Arc<Mutex<Vec<String>>> = Arc::default();
 
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         engine.register_fn("log", |m: &str| println!("plugin: {m}"));
         stub_surfaces(&mut engine);
         engine.register_fn("ui_status", |_: &str| {});
@@ -2737,7 +3262,7 @@ mod tests {
     #[test]
     fn the_string_ceiling_can_hold_a_whole_response() {
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         assert!(
             engine.max_string_size() >= HTTP_LIMIT,
             "a {HTTP_LIMIT} byte fetch cannot fit in a {} byte string",
@@ -2793,7 +3318,7 @@ mod tests {
         let status: Arc<Mutex<String>> = Arc::default();
 
         let mut engine = rhai::Engine::new();
-        crate::plugins::apply_limits(&mut engine);
+        crate::plugins::rhai_host::apply_limits(&mut engine);
         stub_surfaces(&mut engine);
         engine.register_fn("log", |m: &str| println!("plugin: {m}"));
         engine.register_fn("add_torrent_url", |_: &str| -> bool { true });
@@ -2875,5 +3400,235 @@ mod tests {
             "status was: {}",
             status.lock().unwrap()
         );
+    }
+
+    // ---- against a real session ----------------------------------------------
+
+    use crate::bittorrent::session::live_tests::{Live, folder, make};
+    use crate::bittorrent::torrent_create::TorrentVersion;
+
+    /// Every host function a grant of `perms` builds, by name.
+    fn granted(session: &Arc<Session>, cfg: &Arc<Configuration>, perms: &[Permission]) -> Vec<HostFn> {
+        let grant = Grant {
+            name: String::from("api-test"),
+            perms: perms.iter().copied().collect(),
+            strings: super::super::strings::Strings::load(std::path::Path::new("api-test.lua"), cfg.clone()),
+            tick: Rc::new(Cell::new(None)),
+        };
+        host_functions(session, cfg, &grant)
+    }
+
+    /// Call one of `fns` the way a script would.
+    fn call(fns: &[HostFn], name: &str, args: Value) -> Result<Value, String> {
+        let f = fns.iter().find(|f| f.name == name).unwrap_or_else(|| panic!("no host function {name}"));
+        (f.call)(args.as_array().unwrap())
+    }
+
+    /// The permission table in docs/PLUGINS.md is the contract a plugin
+    /// author and the person approving a plugin both read. Each permission on
+    /// its own unlocks exactly the functions its row lists, the two pairs
+    /// unlock exactly what the `network` row says they do, and what needs no
+    /// permission is what the docs say needs none.
+    ///
+    /// And a proxy setting that cannot be used leaves a plugin with no
+    /// network functions at all, rather than a client that goes direct - a
+    /// broken proxy must never become a silent way around it.
+    #[test]
+    fn each_permission_unlocks_exactly_what_the_docs_say() {
+        let live = Live::start("api-permission-table");
+        let session = live.session.clone().unwrap();
+        let cfg = Arc::new(Configuration::new(live.db.clone()));
+        let names = |perms: &[Permission]| -> BTreeSet<&'static str> {
+            granted(&session, &cfg, perms).into_iter().map(|f| f.name).collect()
+        };
+        let docs = include_str!("../../docs/PLUGINS.md");
+        let documented = |tag: &str| -> BTreeSet<&str> {
+            let row = docs
+                .lines()
+                .find(|l| l.starts_with(&format!("| `{tag}` |")))
+                .unwrap_or_else(|| panic!("docs/PLUGINS.md has no row for {tag}"));
+            // The functions, before any `;` or `—` that starts the prose.
+            let grants = row.splitn(3, '|').nth(2).unwrap().split([';', '\u{2014}']).next().unwrap();
+            grants.split('`').skip(1).step_by(2).collect()
+        };
+
+        let free = names(&[]);
+        for name in ["log", "t", "now", "os", "tick_every", "ui_icon", "parse_json", "parse_xml", "regex_match"] {
+            assert!(free.contains(name), "{name} should need no permission");
+        }
+        for p in Permission::ALL {
+            let unlocked: BTreeSet<&str> = names(&[p]).difference(&free).copied().collect();
+            assert_eq!(unlocked, documented(p.tag()), "what `{}` unlocks", p.tag());
+        }
+        let both = |a: Permission, b: Permission| -> BTreeSet<&str> {
+            let (one, other) = (names(&[a]), names(&[b]));
+            names(&[a, b]).into_iter().filter(|n| !one.contains(n) && !other.contains(n)).collect()
+        };
+        assert_eq!(both(Permission::Network, Permission::Add), BTreeSet::from(["add_torrent_url"]));
+        assert_eq!(
+            both(Permission::Control, Permission::Network),
+            BTreeSet::from(["add_tracker", "edit_tracker", "remove_tracker"])
+        );
+
+        cfg.set("libtorrent.proxy_type", &2_i64);
+        cfg.set("libtorrent.proxy_host", &"not a host name");
+        cfg.set("libtorrent.proxy_port", &9_i64);
+        let offline = names(&[Permission::Network, Permission::Add]);
+        for name in ["http_get", "resolve_magnet", "add_torrent_url"] {
+            assert!(!offline.contains(name), "{name} exists with an unusable proxy");
+        }
+        assert!(offline.contains("add_magnet"), "only the network goes");
+    }
+
+    /// The host functions read their arguments as a script writes them, and
+    /// refuse what they cannot use with the function and argument named:
+    /// nothing for a limit clears it, a fraction of a minute is rounded, a
+    /// whole number may arrive as a float, an impossible index or tier does
+    /// nothing, `log` refuses what is not text whatever the log level is, and
+    /// the desktop is reached through `open` and `notify`
+    /// (recorded, under test, rather than shown).
+    #[test]
+    fn host_functions_take_arguments_as_scripts_write_them() {
+        let live = Live::start("api-arguments");
+        let hash = live.seed(&folder(&live.data().join("set")), TorrentVersion::V1);
+        let session = live.session.clone().unwrap();
+        let cfg = Arc::new(Configuration::new(live.db.clone()));
+        let fns = granted(&session, &cfg, &Permission::ALL);
+        let call = |name: &str, args: Value| call(&fns, name, args);
+
+        call("set_share_limits", json!([hash, 2.5, 90.6])).unwrap();
+        assert_eq!(call("share_limits", json!([hash])), Ok(json!({ "ratio": 2.5, "seed_minutes": 91 })));
+        call("set_share_limits", json!([hash, null, null])).unwrap();
+        assert_eq!(call("share_limits", json!([hash])), Ok(json!({ "ratio": null, "seed_minutes": null })));
+        assert_eq!(
+            call("set_share_limits", json!([hash, "2", null])),
+            Err(String::from("set_share_limits: argument 2 must be a number or nothing"))
+        );
+        assert_eq!(
+            call("set_share_limits", json!([hash, null, "ten"])),
+            Err(String::from("set_share_limits: argument 3 must be a whole number or nothing"))
+        );
+
+        let priority = || call("files", json!([hash])).unwrap()[0]["priority"].clone();
+        call("set_file_priority", json!([hash, 0.0, 0])).unwrap();
+        assert_eq!(priority(), json!(0), "a whole float is a whole number");
+        call("set_file_priority", json!([hash, -1, 2])).unwrap();
+        assert_eq!(priority(), json!(0), "no file -1 to change");
+        assert_eq!(
+            call("set_file_priority", json!([hash, 0.5, 2])),
+            Err(String::from("set_file_priority: argument 2 must be a whole number"))
+        );
+        assert_eq!(call("add_tracker", json!([hash, "http://127.0.0.1:9/a", -1])), Ok(json!(false)));
+        assert!(call("create_label", json!(["  "])).unwrap_err().contains("needs a name"));
+        assert_eq!(
+            call("search_engine", json!(["Mine", "movies"])),
+            Err(String::from("search_engine: argument 2 must be a list"))
+        );
+        // Refused whatever the log level: no subscriber is listening here.
+        assert_eq!(call("log", json!([{ "a": 1 }])), Err(String::from("log: argument 1 must be text")));
+        call("data_set", json!(["flag", true])).unwrap();
+        assert_eq!(call("data_get", json!(["flag"])), Ok(json!("true")), "stored as the text it reads as");
+        assert_eq!(call("magnet_uri", json!(["0000000000000000000000000000000000000000"])), Ok(json!("")));
+        assert_eq!(call("stream_url", json!([hash, -1])), Ok(json!("")));
+
+        call("open", json!(["https://example.invalid/opened-by-a-plugin"])).unwrap();
+        assert!(crate::core::utils::OPENED.lock().unwrap().iter().any(|t| t == "https://example.invalid/opened-by-a-plugin"));
+        call("notify", json!(["From a plugin", "api-arguments"])).unwrap();
+        assert!(crate::core::toast::SHOWN.lock().unwrap().iter().any(|(t, b)| t == "From a plugin" && b == "api-arguments"));
+
+        // A magnet nobody can be asked about - no DHT, no tracker, no peer
+        // named - is answered at once, not after the timeout.
+        let started = std::time::Instant::now();
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(call("resolve_magnet", json!([magnet])), Ok(Value::Null));
+        assert_eq!(call("resolve_magnet", json!(["https://example.invalid/x.torrent"])), Ok(Value::Null));
+        assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    }
+
+    /// What a plugin fetches is bounded and its failures are answers, not
+    /// errors: a response past the limit is cut off and reported, a link
+    /// that is missing, unreachable or not http adds nothing, and an add's
+    /// options are read the way a form sends them - a label that does not
+    /// exist is skipped rather than created, and "0" means not paused.
+    #[test]
+    fn plugin_fetches_are_bounded_and_failures_add_nothing() {
+        let live = Live::start("api-fetches");
+        let session = live.session.clone().unwrap();
+        let cfg = Arc::new(Configuration::new(live.db.clone()));
+        // The isolated session's proxy is the discard port; these go to the
+        // loopback server instead.
+        cfg.set("libtorrent.proxy_type", &0_i64);
+        cfg.upsert_label(&crate::core::configuration::Label { id: -1, name: "Films".into(), ..Default::default() });
+        let one = make(&folder(&live.root.join("src-1").join("one")), TorrentVersion::V1);
+        let two = make(&folder(&live.root.join("src-2").join("two")), TorrentVersion::V1);
+        let base = super::super::every_function_tests::serve(vec![
+            ("/one.torrent", one),
+            ("/two.torrent", two),
+            ("/huge", vec![b'x'; HTTP_LIMIT + 1]),
+        ]);
+        let fns = granted(&session, &cfg, &[Permission::Network, Permission::Add]);
+        let call = |name: &str, args: Value| call(&fns, name, args);
+
+        let huge = call("http_get", json!([format!("{base}/huge")])).unwrap();
+        assert_eq!((&huge["ok"], &huge["status"], &huge["body"]), (&json!(false), &json!(0), &json!("")));
+        assert!(huge["error"].as_str().unwrap().contains("larger than"), "{huge}");
+
+        for dead in [format!("{base}/missing.torrent"), String::from("http://127.0.0.1:1/x.torrent"), String::from("file:///etc/passwd")] {
+            assert_eq!(call("add_torrent_url", json!([dead])), Ok(json!(false)), "{dead}");
+        }
+        assert_eq!(
+            call("add_torrent_url", json!([format!("{base}/one.torrent"), 5])),
+            Err(String::from("add_torrent_url: argument 2 must be a folder or a map of options"))
+        );
+        assert!(session.torrents(&Default::default()).is_empty(), "a failed fetch added something");
+
+        let options = json!({ "label": "No such label", "paused": "0" });
+        assert_eq!(call("add_torrent_url", json!([format!("{base}/one.torrent"), options])), Ok(json!(true)));
+        let options = json!({ "label": "Films", "paused": "yes" });
+        assert_eq!(call("add_torrent_url", json!([format!("{base}/two.torrent"), options])), Ok(json!(true)));
+        assert_eq!(call("add_torrent_url", json!(["magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=m"])), Ok(json!(true)));
+        let folder_only = live.data().join("elsewhere").to_string_lossy().into_owned();
+        let magnet = "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef&dn=n";
+        assert_eq!(call("add_torrent_url", json!([magnet, folder_only])), Ok(json!(true)), "a folder alone");
+        // Listed as soon as the engine has it; the options land just after.
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        let wanted = |name: &str, paused: bool, label: &str| {
+            session.torrents(&session.label_names()).iter().any(|t| t.name == name && t.paused == paused && t.label_name == label)
+        };
+        while !(wanted("two", true, "Films") && wanted("one", false, "") && session.torrents(&Default::default()).len() == 4) {
+            assert!(std::time::Instant::now() < deadline, "the adds did not arrive as asked: {:?}",
+                session.torrents(&session.label_names()).iter().map(|t| (t.name.clone(), t.paused, t.label_name.clone())).collect::<Vec<_>>());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// The text helpers a feed reader leans on: an entity that cannot be
+    /// resolved is kept as written rather than dropped, a document that is
+    /// one empty element is still a document, a line of plugin text is cut
+    /// with an ellipsis, a menu keeps its first `MENU_ITEMS_MAX` items, and a
+    /// plugin making up patterns forever does not grow the regex cache
+    /// without bound - nor break matching when it is emptied.
+    #[test]
+    fn text_helpers_keep_what_they_cannot_use() {
+        let doc = xml_value("<r>&#65;&#x42;&bogus;&#xD800;&amp;</r>").unwrap();
+        assert_eq!(doc["text"], "AB&bogus;&#xD800;&");
+        assert_eq!(xml_value("<only/>").unwrap()["tag"], "only");
+
+        let long = short_text(&"x".repeat(SHORT_TEXT_MAX + 10));
+        assert_eq!(long.chars().count(), SHORT_TEXT_MAX);
+        assert!(long.ends_with('\u{2026}'));
+        assert_eq!(short_text(" two\nlines "), "two lines");
+
+        let items: Vec<Value> = (0..MENU_ITEMS_MAX + 5).map(|i| json!({ "id": i.to_string(), "label": "x" })).collect();
+        let kept = menu_values("api-test", &items);
+        assert_eq!(kept.len(), MENU_ITEMS_MAX);
+        assert_eq!(kept.last().unwrap().0, (MENU_ITEMS_MAX - 1).to_string(), "the first ones are kept");
+
+        let fns = regex_functions();
+        let matches = |pattern: &str, text: &str| call(&fns, "regex_match", json!([pattern, text]));
+        for i in 0..100 {
+            assert_eq!(matches(&format!("^a{{{i}}}$"), &"a".repeat(i)), Ok(json!(true)), "pattern {i}");
+        }
+        assert_eq!(matches("^a{3}$", "aa"), Ok(json!(false)));
     }
 }

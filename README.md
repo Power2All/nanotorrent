@@ -138,7 +138,9 @@ does not suggest encrypting its database.
 
 A portable copy has its own single-instance channel, so it can run alongside the
 installed one. A torrent or magnet opened through a copy goes to that copy's
-window, not the other one's. Two copies running at once each need their own
+window, not the other one's. That channel is the `instance.lock` and
+`instance.port` files in the copy's folder; the lock is let go when the copy
+exits or crashes, so leftover files mean nothing. Two copies running at once each need their own
 listening port (Preferences ▸ Connection), since both default to 6881.
 
 ### Headless mode
@@ -220,6 +222,12 @@ when something changed, so the GPU sits idle between the once-a-second list
 updates. `SLINT_BACKEND` overrides all of it — `winit-skia`, `winit-femtovg`
 and `winit-software` are all still there.
 
+Some graphics drivers crash creating the GPU surface, before any window is up.
+A start on the GPU leaves a `renderer-gpu.trial` file in the profile, removed a
+few seconds after the main window is shown or at an ordinary exit; finding it
+at the next start
+means that start died, so the setting goes back to `cpu` and the log says why.
+
 ## Building
 
 Requires Rust 1.85+ (edition 2024), a C compiler and **cmake**. The last two
@@ -282,12 +290,19 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
 - **Plugins in the web interface** - a plugin's window is state held by the
   plugin host, not by the desktop window, so the browser renders the same
   surface from the same data: `GET /api/plugins`, `GET /api/plugins/{name}`,
-  and `POST /api/plugins/{name}/event` for a click. A `.rhai` plugin written
+  and `POST /api/plugins/{name}/event` for a click. A plugin written
   for the desktop appears in the browser unchanged and needs no extra
   permission — it is still `ui`, still the same fixed shape (an optional upper
   list, a main list, a text field, some buttons), so a plugin cannot draw
   arbitrary markup at a remote viewer. Verified end to end: the shipped
   `rss.rhai`, driven entirely over HTTP, adds a feed and lists its items.
+  What plugins add to the main view - torrent-menu items, a status line, a
+  column, whether there is a details tab or a search engine - arrives with
+  each `/api/events` snapshot; the rest is `GET /api/plugins/details/{hash}`,
+  `POST /api/plugins/install` and `/api/plugins/update`, and the search
+  routes `GET /api/search/engines`, `POST /api/search`,
+  `GET /api/search/{id}`, `POST /api/search/{id}/stop` and
+  `POST /api/search/download`.
 - **Web interface brute-force lockout** - configurable in Preferences ▸ Web
   interface, from the browser's own settings drawer, and via
   `--set web-auth-max-failures|web-auth-window|web-auth-block`. Counts failed
@@ -571,7 +586,11 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   web-specific `--webui`, `--set-web-password` and `--webui-status` remain,
   as does `--plugins on|off`; every other web setting is a `--set web-*` name
   (`web-bind`, `web-port`, `web-username`, `web-tls-mode`, `web-cert`,
-  `web-key`). **Help ▸
+  `web-key`). `--benchmark [--quick] [FOLDER]` measures what this machine
+  can keep up with: piece hashing with the engine's own SHA-1 on one core and
+  on all of them, SHA-256 for v2 torrents, and disk write (flushed to the
+  device) and read, ending with the download rate the slower of hashing and
+  writing allows. **Help ▸
   Command line** shows the same text in a window for when there is no terminal
   at hand.
 
@@ -597,26 +616,48 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   `nanotorrent-gui.exe`, so an ordinary launch never opens a console. On Linux
   and macOS none of this applies — the GUI binary is simply installed as
   `nanotorrent`.
-- **Plugins** — optional Rhai scripts in `<app data>/plugins/*.rhai`, loaded on
-  their own thread, that react to session events (`on_session_start`,
-  `on_torrent_added`, `on_torrent_completed`, `on_torrent_removed`, `on_error`,
-  `on_session_stop`), to a once-a-minute `on_tick`, and to clicks in a window
-  of their own, and drive the session back through the same verbs the web
-  API exposes. Rhai rather than Lua because it is pure Rust and takes its
-  sandbox limits as constructor arguments — an operation ceiling, call depth,
-  string and collection sizes — where Lua would mean a C build and a
-  hand-rolled sandbox. The engine and the compiled scripts never leave that
+- **Plugins** — optional **Rhai or Lua** scripts in `<app data>/plugins/`
+  (`*.rhai`, `*.lua`), loaded on their own thread, that react to session
+  events (`on_session_start`, `on_torrent_added`, `on_torrent_completed`,
+  `on_torrent_removed`, `on_torrent_duplicate`, `on_torrent_state`,
+  `on_error`, `on_session_stop`), to an `on_tick` whose interval each plugin
+  sets for itself, and to clicks in a window of their own, and drive the
+  session back through the same verbs the web API exposes. The host functions
+  are written once and handed to both languages, so a function, its arguments
+  and the permission that gates it are the same in either. Rhai is pure Rust
+  and takes its limits as constructor arguments; Lua 5.4 is vendored and runs
+  in a sandbox built for it — no `io`, `os`, `package`, `load` or `debug`, a
+  64 MB memory cap, and an instruction budget per call that `pcall` cannot
+  catch its way out of. The engines and the compiled scripts never leave that
   thread, so a plugin that blocks or spins cannot stall the session, the UI or
   a web request.
+
+  Beyond its own window, a plugin can add **text** to the main window and
+  nothing else: items on the torrent list's right-click menu (handed every
+  selected torrent) and on a file's, a line in the status bar, a section on
+  the details panel's *Plugins* tab, and a column in the torrent list. It can
+  have a say in **every add** before the engine sees it (`on_torrent_adding`:
+  refuse it, or change its folder, label or paused state), and it can be a
+  **search engine** in the Search window (*View ▸ Search…*, and the magnifier
+  in the web interface), returning rows the window shows and adds from.
+  Code shared between plugins goes in `plugins/lib/` and is reached by a bare
+  name — `import "util"` in Rhai, `require("util")` in Lua — and nowhere else
+  on the disk. Plugins install from a file or a URL in Preferences or the web
+  interface, and *Check for updates* replaces one with the newer copy its
+  `-- update:` header names when its `-- version:` is higher. None of that is
+  qBittorrent's Python plugin format, on purpose; it is the same set of
+  things a plugin can do, in the two languages NanoTorrent already runs.
 
   **Off by default**, and each script declares up front what it may reach:
 
   ```
-  //! permissions: read, control, notify
+  //! permissions: read, control, notify      (Rhai)
+  -- permissions: read, control, notify       (Lua)
   ```
 
-  Eleven permissions — `read`, `control`, `add`, `labels`, `storage`,
-  `remove`, `notify`, `network`, `data`, `ui`, `execute` — deliberately coarse,
+  Thirteen permissions — `read`, `control`, `add`, `labels`, `storage`,
+  `remove`, `notify`, `network`, `data`, `ui`, `speed`, `search`, `execute` —
+  deliberately coarse,
   because *"remove torrents and delete their files"* is a decision someone can
   actually make and a list of forty function names is not. `network` is the one
   that changes what the others mean: held together with `read` it turns "see
@@ -631,8 +672,8 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   request.
 
   Enforcement is by construction, not by checking: each plugin gets **its own
-  engine**, holding only the functions it was granted. Reaching past the grant
-  fails with "function not found", so there is no way to probe for what sits
+  engine or Lua state**, holding only the functions it was granted. Reaching
+  past the grant fails at the call site, so there is no way to probe for what sits
   behind a permission the script does not hold. Consent is stored as the *set*
   asked for rather than a yes/no flag, so a script later edited to want more
   no longer matches what was approved and waits again. A script that asks for
@@ -644,12 +685,16 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   restart like the rest of the dialog. A plugin that fails to
   compile stays **enabled** and shows the reason — that it is broken is a fact
   about the script, not a setting to be undone on your behalf. Also
-  `--plugins on|off` from the command line. Two worked examples are placed in
+  `--plugins on|off` from the command line. Worked examples are placed in
   the plugins folder — **switched off**, unapproved, and not recreated if you
   delete them — so there is something to read before there is something
-  running: one that only watches, and an **RSS reader** that uses every
+  running: one that only watches, an **RSS reader** that uses every
   subsystem there is, keeping your feeds in one list and the selected feed's
-  torrents in another, under an RSS menu it adds to the menu bar.
+  torrents in another, under an RSS menu it adds to the menu bar, a media
+  player launcher, **`diskguard.lua`**, the Lua one, which pauses
+  downloads when their disk is nearly full and resumes what it paused once
+  there is room, and **`torznab.lua`**, a search engine that asks a Jackett or
+  Prowlarr server.
 
   The reader's auto-downloader is a complete one: must contain and must not
   contain with `|` alternatives, an optional regular-expression mode, an
@@ -736,7 +781,7 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   integration surface, and the gaps against what the desktop can do are closed:
   `GET /api/torrents/{hash}/peers` for the swarm and
   `GET /api/torrents/{hash}/magnet` to export a torrent already added. Plugins
-  reach the same capabilities through Rhai, under the permissions in
+  reach the same capabilities through Rhai or Lua, under the permissions in
   [docs/PLUGINS.md](docs/PLUGINS.md) — the rule being that anything the web
   interface can do with its password, a plugin can do with a granted permission.
 
@@ -975,6 +1020,162 @@ one. Collected so nobody has to file them twice.
   which `packaging/linux/install-desktop-entry.sh` and the packages install.
 
 ## History
+
+**v0.5.0** adds Lua plugins beside Rhai, widens what a plugin can do, and adds
+a benchmark.
+
+- **Lua plugins.** A `.lua` file in the plugins folder is a plugin, with the
+  same handlers, functions, permissions and approval as a `.rhai` one. The
+  host API is now written once (`plugins/api.rs`, in JSON values) and handed
+  to each language by an adapter (`rhai_host.rs`, `lua_host.rs`), so the two
+  cannot drift apart. Lua 5.4 is vendored through mlua and sandboxed: only
+  `table`, `string`, `utf8`, `math` and `coroutine`; no loaders, no
+  `string.dump`, text chunks only; 64 MB per plugin; 10 million instructions
+  per call, with `pcall`, `xpcall` and `coroutine.resume` rethrowing the
+  stop so a script cannot catch its way past it. The header is
+  `-- permissions: ...`. A `.lua` and a `.rhai` with one name are one
+  plugin: the first loads and Preferences shows why the other does not.
+  `diskguard.lua` ships as the Lua example, translated into all 76 languages.
+- **More of the client reachable from a plugin.** `labels()`,
+  `free_space(hash)`, `piece_map(hash, columns)` and `speed_limits()` under
+  `read`; `rename` under `control`; `rename_folder` under `storage`;
+  `create_label` and `delete_label` under `labels`; `resolve_magnet` under
+  `network`; and `tick_every(seconds)`, so each plugin sets its own timer
+  (5 s to a day). A new `speed` permission writes the transfer limits and the
+  turtle switch (`set_speed_limits`, `set_alt_speed_limits`, `set_alt_speed`)
+  and nothing else in the settings. Two new events:
+  `on_torrent_duplicate` for a re-add, and `on_torrent_state(hash, name, old,
+  new)`, polled every five seconds only while a plugin defines it. A host
+  function given the wrong kind of argument now says which function and which
+  argument, in both languages. A test fails if a host function is missing
+  from docs/PLUGINS.md - which it found three already were.
+- **`--benchmark [--quick] [FOLDER]`** measures piece hashing (the engine's
+  own SHA-1 backend, one core and all; SHA-256 for v2) and disk write and
+  read in the download folder, and says which of the two limits the download
+  rate this machine can keep up with. Disk reads on Linux drop the test
+  file's cache first, so the number is the disk's; elsewhere the output says
+  the read may have come from memory. `cargo test --release full_benchmark --
+  --ignored --nocapture` runs the full benchmark as a test, and
+  `tests/benchmark.rs` runs the command itself from a portable copy of the
+  binary with a profile of its own.
+- **Every plugin function, tested from both languages.** A Rhai plugin and a
+  Lua plugin call each host function against a real session and check what
+  comes back; a function added to the API fails the test until it is called
+  there. It found an old bug: a plugin regular expression with `\w` in it
+  never matched, because one Unicode `\w` compiles to about 49 KiB and the
+  limit was 64 KiB; it is now 512 KiB. It also caught Rhai's built-in
+  `parse_json` winning over the shared one once every parameter became
+  `Dynamic`, which `rhai_host` now registers with its exact type.
+- **What qBittorrent plugins can do, in Rhai and Lua.** Not its Python format
+  - the same reach. Items on the torrent list's right-click menu
+  (`ui_torrent_menu`, `on_torrent_menu(id, hashes)`), a status-bar line
+  (`ui_status_bar`), a section on a new *Plugins* tab in the details panel
+  (`ui_details_tab`, `ui_details`, `on_details`), and a torrent-list column
+  (`ui_column`, `ui_column_values`), each in the web interface too.
+  `on_torrent_adding(info)` is asked about every add, from anywhere, before
+  the engine sees it, and can refuse it or change its folder, label or paused
+  state; `Session::add_torrent` waits up to ten seconds for the answer on a
+  thread of its own, and not at all while no plugin defines the handler. A
+  new `search` permission makes a plugin a search engine (`search_engine`,
+  `search_results`, `on_search`, `on_search_download`) in a new Search window,
+  desktop and web, with qBittorrent's categories and a sortable *Published*
+  column; `torznab.lua` ships as the
+  example, for Jackett and Prowlarr. Shared code lives in `plugins/lib/`
+  (`import` in Rhai, `require` in Lua, bare names only) - which also closed
+  Rhai's default module resolver, which would load a `.rhai` file from
+  anywhere a script named. Plugins install from a file or URL in Preferences
+  and the web interface, and update from the URL in their `-- update:`
+  header when its `-- version:` is higher; an install never replaces a
+  plugin that is there, so an approval cannot carry over to code nobody
+  approved, and the web interface still cannot approve anything.
+- **Places no torrent writes.** Whoever picks a save folder - the web
+  interface, a plugin with `add` or `storage` - and whoever made the torrent
+  could between them put a file anywhere this account can write, including
+  where it would run: `plugins/lib`, `~/.config/autostart`, a shell profile,
+  the Startup folder, a DLL beside a portable copy. Engine patch 0032 has
+  `safe_join` ask a check NanoTorrent installs (`core::writeguard`) about
+  every file a torrent opens, and the session asks it before its own moves
+  and folder renames. Refused: NanoTorrent's plugins, session and language
+  folders; files directly in the profile or beside the program; the home
+  folder's hidden entries and `~/bin`; `~/Library`; `%APPDATA%`,
+  `%LOCALAPPDATA%` and the PowerShell profile folders. On Windows a name is
+  compared as Windows will create it - without a trailing dot or space, and
+  without a `:stream` - so `plugins.` is `plugins`. The temporary and cache
+  folders stay allowed unless one is set to the home folder or above it. Paths are compared as the
+  system resolves them, symlinks and `..` included. A torrent already saved
+  in one of those places reports an error on start and needs moving.
+- **A label given at add time could go missing.** The one-second stats poll
+  makes an entry for any torrent the engine has, and an add still being
+  recorded is one: the engine answers before the task that records the add
+  runs. That entry had no label, and the add's record deferred to it, so the
+  label showed only after a restart and the Add dialog's file priorities
+  were not applied. The poll's entry is now marked as a placeholder that the
+  add replaces. Found by the plugin tests on a slower Windows machine.
+- **A security pass over all of the above.**
+  - A watchdog: a plugin whose handler runs for over a minute - a server that
+    never answers, a Lua pattern backtracking in C - is switched off and the
+    other plugins start again on a fresh thread, instead of all of them
+    waiting behind it.
+  - A plugin installed from the web interface waits for approval on the
+    desktop, even one that asks for no permissions.
+  - Lua's instruction budget cannot see inside one C call or a finalizer:
+    `__gc` metatables are refused, and so are `string.rep` past the memory
+    limit and `table.move` over ten million slots.
+  - A Rhai value nested ten thousand deep, handed to `log`, overflowed the
+    plugin thread's stack and aborted the client. Values handed to the host
+    may nest 128 deep, and the thread reserves 256 MB of stack.
+  - The web interface could fill in the settings form of an approved
+    `execute` plugin, which is where `player.rhai`'s custom program comes
+    from. A browser can no longer type into a plugin that starts programs,
+    and no one can submit a form that is not open.
+  - *Approve* grants the permissions the row showed, not whatever the file
+    asks for by the time it is clicked.
+  - Plugin downloads stay on https through redirects.
+  - The web page's inlined translation table escapes `<`. A lang file beside
+    the program could otherwise end the `<script>`; on Windows a torrent
+    named `lang.` could write one there, until the write guard learned that
+    Windows drops a trailing dot.
+  - A move into a guarded folder is refused before any file moves, rather
+    than halfway.
+  - The benchmark's scratch file is created new, never through a link
+    planted under its name.
+- **The GPU renderer cannot lock you out.** A driver that crashes creating
+  the GPU surface used to crash every start until the setting was changed
+  from the command line. A start that dies before its window is up is now
+  noticed by the next, which goes back to the CPU renderer (see *Rendering*
+  above).
+- **Hybrid and v2 torrents, engine side.** Engine patch 0033: a hybrid added
+  running announced under its v1 hash only, so a v2-only client could not
+  find it until a pause, a reannounce or a restart; it now joins both swarms
+  from the first start. A v2-only torrent never announced at all - the bytes
+  handed to the engine were the synthetic info dict without the file's
+  announce list - and now keeps its trackers; Copy magnet gives it a BEP 52
+  `btmh:1220...` link. Web seeds were started only by a fresh add, so a pause,
+  a restart or a recheck lost them; they now come back with the torrent.
+- **A recheck could look like a remove and an add.** A recheck, a move, a
+  tracker edit and a folder rename have the engine forget the torrent and add
+  it straight back; a once-a-second scan that fell in between toasted
+  "Added: <name>" and told every plugin the torrent had gone and come back.
+  Those torrents are now marked for the length of the re-add.
+- **The first Add magnet on GNOME came up empty.** Mutter tells a Wayland
+  client what is on the clipboard only as keyboard focus arrives from another
+  client, and the listener started just after. It now starts on the first
+  event of the first window up; KWin had hidden this by telling late
+  listeners too.
+- **A portable copy's single-instance channel** is an `instance.lock` and an
+  `instance.port` file in its folder, held with an OS file lock, instead of a
+  port derived from the folder - another program listening there was taken
+  for a running copy.
+- **https errors say why** - a plugin install or the update check reports
+  e.g. "invalid peer certificate: UnknownIssuer", not only "error sending
+  request".
+- **Tests.** Besides the plugin functions: the desktop window driven
+  off-screen, the web and qBittorrent APIs endpoint by endpoint, and the web
+  page in a real browser. Checked in VMs - Ubuntu 24.04 GNOME on Wayland,
+  Xwayland and Xorg, the AppImage included, and Windows: notifications, file
+  associations, start at login, https, the GPU fallback, and a magnet link
+  copied in another program filling Add magnet. macOS gets the clipboard
+  check in the visual workflow.
 
 **v0.4.10** takes two more GitHub requests.
 

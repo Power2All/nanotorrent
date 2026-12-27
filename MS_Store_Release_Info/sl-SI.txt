@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.4.10
+Različica 0.5.0
 
-Hitri popravek in posodobitev pogona za prenos.
+Vtičnike lahko zdaj poleg Rhai pišete tudi v Lua, zmorejo pa tudi veliko več.
 
-- Popravljeno: torrent samo za BitTorrent v2 se je lahko po ponovnem zagonu, ponovnem preverjanju ali premiku vrnil kot drug torrent pri 0%. Torrente, pri katerih se je to že zgodilo, je treba dodati znova. Hibridni torrenti zdaj prav tako ostanejo v svojem roju v2.
-- Popravljeno: odjemalci, ki temeljijo na libtorrent, lahko zdaj od NanoTorrent pridobijo zgoščene vrednosti kosov torrenta v2, magnetne povezave samo za v2 pa je zdaj mogoče razrešiti prek odjemalcev, ki temeljijo na libtorrent. Torrent, dodan prek magnetne povezave v2, ohrani svoje zgoščene vrednosti, zato po ponovnem zagonu še naprej seje.
-- Novo: datoteke .torrent lahko povlečete in spustite na okno.
-- Novo: barve za vrstice napredka in izbrano vrstico ter obroba ali senca za besedilo v izbrani vrstici, da barve stanj ostanejo berljive.
-- Posodobljeno: pogon za prenos in druge komponente.
+- Novo: vtičniki Lua z enakimi funkcijami, dovoljenji in odobritvijo kot vtičniki Rhai, v peskovniku brez dostopa do datotek ali sistema.
+- Novo: vtičniki lahko dodajo iskalnike v novem oknu Iskanje ter elemente menija, stolpec, podatek v vrstici stanja in zavihek s podrobnostmi; preverijo torrente pred dodajanjem; preimenujejo torrente, upravljajo nalepke in spreminjajo omejitve hitrosti.
+- Novo: nameščanje in posodabljanje vtičnikov v Nastavitvah.
+- Novo: nanotorrent --benchmark izmeri, kako hitro lahko ta računalnik preverja in shranjuje prenose.
+- Novo: če se zagon z upodabljalnikom GPU sesuje, naslednji zagon uporabi upodabljalnik CPU.
+- Varneje: torrent ne more več shranjevati datotek v AppData ali v lastne mape programa NanoTorrent.
+- Popravljeno: nalepka, izbrana pri dodajanju torrenta, je lahko izginila do ponovnega zagona.
+- Popravljeno: ponovno preverjanje ali premik je lahko prikazal odvečno obvestilo „Dodano“.
+- Popravljeno: hibridni in v2 torrenti najdejo soležnike že od začetka; spletni viri se po premoru vrnejo.
+- Popravljeno: regularni izrazi v vtičnikih, ki so vsebovali \w, se niso nikoli ujemali z ničemer.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

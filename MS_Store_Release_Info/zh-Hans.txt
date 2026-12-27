@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: 简体中文 (中国) - app locale zh-CN - Partner Center: Chinese (Simplified) (zh-Hans)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.4.10
+版本 0.5.0
 
-紧急修复及下载引擎更新。
+现在除了 Rhai，也可以用 Lua 编写插件，而且插件能做的事情多了很多。
 
-- 修复：仅 BitTorrent v2 的种子在重启、重新校验或移动后，可能会变成另一个种子并回到 0%。已出现此问题的种子需要重新添加。混合种子现在也会留在其 v2 节点群中。
-- 修复：基于 libtorrent 的客户端现在可以从 NanoTorrent 获取 v2 种子的分块哈希，仅 v2 的磁力链接现在也可从基于 libtorrent 的客户端解析。通过 v2 磁力链接添加的种子会保留其哈希，因此重启后仍可做种。
-- 新功能：可将 .torrent 文件拖放到窗口上。
-- 新功能：可设置进度条和选中行的颜色，并可为选中行的文字添加描边或阴影，使状态颜色保持清晰可读。
-- 更新：下载引擎及其他组件。
+- 新功能：Lua 插件，与 Rhai 插件拥有同样的函数、权限和批准流程，并在沙盒中运行，无法访问文件或系统。
+- 新功能：插件可以在新的搜索窗口中添加搜索引擎，并可添加菜单项、列、状态栏行和详细信息选项卡；在种子添加前进行检查；重命名种子、管理标签以及更改速度限制。
+- 新功能：可在设置中安装和更新插件。
+- 新功能：nanotorrent --benchmark 可测量这台电脑校验和保存下载内容的速度。
+- 新功能：如果使用 GPU 渲染器启动时崩溃，下次启动将改用 CPU 渲染器。
+- 更安全：种子不再能将文件保存到 AppData 或 NanoTorrent 自身的文件夹中。
+- 修复：添加种子时选择的标签可能会在重启前丢失。
+- 修复：重新校验或移动时可能会显示多余的“已添加”通知。
+- 修复：混合种子和 v2 种子从一开始就能找到对等节点；Web 种子在暂停后会恢复。
+- 修复：包含 \w 的插件正则表达式永远无法匹配任何内容。
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

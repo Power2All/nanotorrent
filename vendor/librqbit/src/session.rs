@@ -1591,7 +1591,24 @@ impl Session {
                 Some(metadata) => {
                     let mut peer_rx = None;
                     if !opts.paused && !opts.list_only {
-                        peer_rx = make_peer_rx();
+                        // NanoTorrent patch 0033: a hybrid lives in two swarms
+                        // from its first start, as make_peer_rx_managed_torrent
+                        // has it on every later one - added running, it used to
+                        // look in its v1 swarm only until paused and resumed.
+                        // Not for a magnet's metadata lookup below: that
+                        // handshake names the primary hash, which a peer that
+                        // knows only the v2 one refuses.
+                        let secondary = opts.secondary_info_hash.and_then(|ih| {
+                            self.make_peer_rx(
+                                ih,
+                                trackers.clone(),
+                                true,
+                                opts.force_tracker_interval,
+                                Vec::new(),
+                                private,
+                            )
+                        });
+                        peer_rx = merge_two_optional_streams(make_peer_rx(), secondary);
                     }
                     (metadata, peer_rx)
                 }

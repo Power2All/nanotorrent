@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Magyar (Magyarország) - Partner Center: Hungarian (Hungary) (hu-HU)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ A NanoTorrent Viktor Elofsson PicoTorrentjének Rust nyelvű átirata.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.10-es verzió
+0.5.0-es verzió
 
-Gyorsjavítás és a letöltőmotor frissítése.
+A bővítmények mostantól Rhai mellett Lua nyelven is írhatók, és sokkal többre képesek.
 
-- Javítva: egy csak BitTorrent v2-es torrent újraindítás, újraellenőrzés vagy áthelyezés után más torrentként, 0%-on térhetett vissza. Azokat a torrenteket, amelyekkel ez már megtörtént, újra hozzá kell adni. A hibrid torrentek mostantól a v2-es rajukban is megmaradnak.
-- Javítva: a libtorrent alapú kliensek mostantól lekérhetik a NanoTorrentből egy v2 torrent darabjainak hash-eit, a csak v2-es mágnes linkek pedig ezeken a klienseken keresztül feloldhatók. A v2-es mágnes linkkel hozzáadott torrent megtartja a hash-eit, így újraindítás után is seedel.
-- Újdonság: a .torrent fájlok ráhúzhatók az ablakra.
-- Újdonság: színek a folyamatjelző sávokhoz és a kijelölt sorhoz, valamint körvonal vagy árnyék a kijelölt sor szövegéhez, hogy az állapotszínek olvashatók maradjanak.
-- Frissítve: a letöltőmotor és más összetevők.
+- Újdonság: Lua bővítmények, ugyanazokkal a függvényekkel, engedélyekkel és jóváhagyással, mint a Rhai bővítmények, egy homokozóban, amely nem fér hozzá a fájlokhoz és a rendszerhez.
+- Újdonság: a bővítmények keresőmotorokat adhatnak hozzá egy új Keresés ablakban, valamint menüpontokat, oszlopot, állapotsori bejegyzést és részletek lapot; hozzáadás előtt ellenőrizhetik a torrenteket; átnevezhetnek torrenteket, kezelhetik a címkéket és módosíthatják a sebességkorlátokat.
+- Újdonság: bővítmények telepítése és frissítése a Beállításokban.
+- Újdonság: a nanotorrent --benchmark megméri, milyen gyorsan tudja ez a számítógép ellenőrizni és menteni a letöltéseket.
+- Újdonság: ha az indítás a GPU-s megjelenítővel összeomlik, a következő indítás a CPU-s megjelenítőt használja.
+- Biztonságosabb: egy torrent többé nem menthet fájlokat az AppData mappába vagy a NanoTorrent saját mappáiba.
+- Javítva: a torrent hozzáadásakor választott címke újraindításig eltűnhetett.
+- Javítva: egy újraellenőrzés vagy áthelyezés fölösleges „Hozzáadva” értesítést jeleníthetett meg.
+- Javítva: a hibrid és v2 torrentek már az elejétől találnak partnereket; a webes seedek szünet után visszatérnek.
+- Javítva: a \w-t tartalmazó reguláris kifejezések a bővítményekben soha semmire nem illeszkedtek.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

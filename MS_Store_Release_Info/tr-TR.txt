@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Türkçe (Türkiye) - Partner Center: Turkish (Turkey) (tr-TR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sürüm 0.4.10
+Sürüm 0.5.0
 
-Acil düzeltme ve indirme motoru güncellemesi.
+Eklentiler artık Rhai'nin yanı sıra Lua ile de yazılabiliyor ve çok daha fazlasını yapabiliyor.
 
-- Düzeltildi: yalnızca BitTorrent v2 olan bir torrent; yeniden başlatma, yeniden denetleme veya taşıma sonrasında 0% ilerlemeyle farklı bir torrent olarak geri gelebiliyordu. Bunun zaten yaşandığı torrentlerin yeniden eklenmesi gerekiyor. Hibrit torrentler de artık kendi v2 sürülerinde kalıyor.
-- Düzeltildi: libtorrent tabanlı istemciler artık bir v2 torrentin parça özet değerlerini NanoTorrent'ten alabiliyor ve yalnızca v2 olan magnet bağlantıları artık libtorrent tabanlı istemcilerden çözümlenebiliyor. v2 magnet bağlantısıyla eklenen bir torrent özet değerlerini koruduğundan yeniden başlatmanın ardından paylaşıma devam ediyor.
-- Yeni: .torrent dosyaları pencerenin üzerine bırakılabilir.
-- Yeni: ilerleme çubukları ve seçili satır için renkler, ayrıca seçili satırdaki metin için dış çizgi veya gölge; böylece durum renkleri okunaklı kalıyor.
-- Güncellendi: indirme motoru ve diğer bileşenler.
+- Yeni: Lua eklentileri; Rhai eklentileriyle aynı işlevler, izinler ve onay, dosyalara veya sisteme erişimi olmayan bir korumalı alanda (sandbox).
+- Yeni: eklentiler yeni Arama penceresine arama motorları, ayrıca menü öğeleri, bir sütun, durum çubuğu satırı ve ayrıntı sekmesi ekleyebilir; torrentleri eklenmeden önce denetleyebilir; torrentleri yeniden adlandırabilir, etiketleri yönetebilir ve hız sınırlarını değiştirebilir.
+- Yeni: eklentileri Tercihler'den yükleyin ve güncelleyin.
+- Yeni: nanotorrent --benchmark, bu bilgisayarın indirmeleri ne kadar hızlı doğrulayıp kaydedebildiğini ölçer.
+- Yeni: GPU işleyiciyle başlatma çökerse, sonraki başlatmada CPU işleyici kullanılır.
+- Daha güvenli: bir torrent artık AppData'ya veya NanoTorrent'in kendi klasörlerine dosya kaydedemez.
+- Düzeltildi: torrent eklenirken seçilen etiket, yeniden başlatılana kadar kaybolabiliyordu.
+- Düzeltildi: yeniden denetleme veya taşıma, yersiz bir "Eklendi" bildirimi gösterebiliyordu.
+- Düzeltildi: hibrit ve v2 torrentler eşleri baştan buluyor; web kaynakları duraklatmadan sonra geri geliyor.
+- Düzeltildi: \w içeren eklenti düzenli ifadeleri hiçbir zaman hiçbir şeyle eşleşmiyordu.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

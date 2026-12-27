@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Shqip (Shqipëri) - Partner Center: Albanian (Albania) (sq-AL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent është një port në Rust i PicoTorrent nga Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioni 0.4.10
+Versioni 0.5.0
 
-Një rregullim i shpejtë dhe përditësim i motorit të shkarkimit.
+Shtojcat tani mund të shkruhen edhe në Lua, përveç Rhai, dhe mund të bëjnë shumë më tepër.
 
-- Rregulluar: një torrent vetëm për BitTorrent v2 mund të rikthehej pas një rinisjeje, rikontrolli ose zhvendosjeje si një torrent tjetër, në 0%. Torrentet të cilave u ka ndodhur tashmë kjo duhet të shtohen sërish. Torrentet hibride tani qëndrojnë gjithashtu në tufën e tyre v2.
-- Rregulluar: klientët e bazuar në libtorrent tani mund të marrin nga NanoTorrent vlerat hash të pjesëve të një torrenti v2, dhe lidhjet magnet vetëm për v2 tani mund të zgjidhen nga klientët e bazuar në libtorrent. Një torrent i shtuar nga një lidhje magnet v2 i ruan vlerat e veta hash, prandaj vazhdon shpërndarjen pas një rinisjeje.
-- E re: skedarët .torrent mund të lëshohen mbi dritare.
-- E re: ngjyra për shiritat e progresit dhe rreshtin e përzgjedhur, si dhe një kontur ose hije për tekstin në rreshtin e përzgjedhur, që ngjyrat e gjendjes të mbeten të lexueshme.
-- Përditësuar: motori i shkarkimit dhe komponentë të tjerë.
+- E re: shtojca Lua, me të njëjtat funksione, leje dhe miratim si shtojcat Rhai, në një mjedis të izoluar (sandbox) pa qasje në skedarë apo në sistem.
+- E re: shtojcat mund të shtojnë motorë kërkimi në një dritare të re kërkimi, elemente menuje, një kolonë, një rresht në shiritin e gjendjes dhe një skedë detajesh; të kontrollojnë torrentet para se të shtohen; të riemërtojnë torrente, të menaxhojnë etiketat dhe të ndryshojnë kufijtë e shpejtësisë.
+- E re: instaloni dhe përditësoni shtojca te Parapëlqimet.
+- E re: nanotorrent --benchmark mat sa shpejt mund ta verifikojë dhe ruajë ky kompjuter shkarkimet.
+- E re: nëse nisja me renderuesin GPU rrëzohet, nisja e radhës përdor renderuesin CPU.
+- Më i sigurt: një torrent nuk mund të ruajë më skedarë në AppData ose në dosjet e vetë NanoTorrent.
+- Rregulluar: një etiketë e zgjedhur gjatë shtimit të një torrenti mund të zhdukej deri në rinisje.
+- Rregulluar: një rikontroll ose një zhvendosje mund të shfaqte një njoftim të panevojshëm "Shtuar".
+- Rregulluar: torrentet hibride dhe v2 gjejnë peer-ë që në fillim; burimet web (web seeds) rikthehen pas një pauze.
+- Rregulluar: shprehjet e rregullta të shtojcave që përmbanin \w nuk përputheshin kurrë me asgjë.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

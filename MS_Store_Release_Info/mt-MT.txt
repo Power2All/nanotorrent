@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Malti (Malta) - Partner Center: Maltese (Malta) (mt-MT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verżjoni 0.4.10
+Verżjoni 0.5.0
 
-Tiswija urġenti u aġġornament tal-magna tad-download.
+Il-plugins issa jistgħu jinkitbu f’Lua kif ukoll f’Rhai, u jistgħu jagħmlu ħafna aktar.
 
-- Tiswijiet: torrent li huwa BitTorrent v2 biss seta’ jerġa’ lura wara bidu mill-ġdid, verifika mill-ġdid jew ċaqliq bħala torrent differenti, f’0%. It-torrents li diġà ġralhom dan iridu jerġgħu jiżdiedu. It-torrents ibridi issa jibqgħu wkoll fil-ġemgħa v2 tagħhom.
-- Tiswijiet: klijenti bbażati fuq libtorrent issa jistgħu jġibu l-kodiċijiet tal-verifika tal-biċċiet ta’ torrent v2 minn NanoTorrent, u l-links magnet li huma v2 biss issa jistgħu jinfetħu minn klijenti bbażati fuq libtorrent. Torrent miżjud b’link magnet v2 iżomm il-kodiċijiet tiegħu, għalhekk jibqa’ jaqsam wara bidu mill-ġdid.
-- Ġdid: fajls .torrent jistgħu jitkaxkru u jitwaqqgħu fuq it-tieqa.
-- Ġdid: kuluri għall-vireg tal-progress u għar-ringiela magħżula, u kontorn jew dell għat-test fuq ringiela magħżula, biex il-kuluri tal-istat jibqgħu jinqraw.
-- Aġġornat: il-magna tad-download u komponenti oħra.
+- Ġdid: plugins tal-Lua, bl-istess funzjonijiet, permessi u approvazzjoni tal-plugins tar-Rhai, f’sandbox mingħajr aċċess għall-fajls jew għas-sistema.
+- Ġdid: il-plugins jistgħu jżidu magni tat-tfittxija f’tieqa ġdida tat-Tfittxija, oġġetti fil-menu, kolonna, linja fil-bar tal-istatus u tab tad-dettalji; jiċċekkjaw it-torrents qabel ma jiżdiedu; ibiddlu l-isem tat-torrents, jimmaniġġjaw it-tikketti u jbiddlu l-limiti tal-veloċità.
+- Ġdid: installa u aġġorna l-plugins mill-Preferenzi.
+- Ġdid: nanotorrent --benchmark ikejjel kemm dan il-kompjuter jista’ jivverifika u jsalva d-downloads malajr.
+- Ġdid: jekk il-bidu bir-renderer tal-GPU jiġġarraf, il-bidu ta’ wara juża r-renderer tas-CPU.
+- Aktar sigur: torrent ma jistax aktar isalva fajls f’AppData jew fil-folders ta’ NanoTorrent stess.
+- Tiswijiet: tikketta magħżula meta jiżdied torrent setgħet tintilef sakemm jerġa’ jinbeda l-programm.
+- Tiswijiet: verifika mill-ġdid jew ċaqliq setgħu juru avviż "Miżjud" bla bżonn.
+- Tiswijiet: it-torrents ibridi u v2 isibu peers mill-bidu; il-web seeds jerġgħu lura wara pawża.
+- Tiswijiet: l-espressjonijiet regolari tal-plugins li fihom \w qatt ma qablu ma’ xejn.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

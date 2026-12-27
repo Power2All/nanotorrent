@@ -9,6 +9,8 @@
 //! closing, the launcher's handler) needs a console to send them on.
 #![cfg(unix)]
 
+mod common;
+
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -42,19 +44,29 @@ impl Copy {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("data")).unwrap();
         let exe = dir.join("nanotorrent");
-        std::fs::copy(env!("CARGO_BIN_EXE_nanotorrent-gui"), &exe).unwrap();
+        common::install(Path::new(env!("CARGO_BIN_EXE_nanotorrent-gui")), &exe);
         std::fs::write(dir.join("portable.txt"), "").unwrap();
         let copy = Copy { dir, exe, _turn: turn };
 
-        // Nothing leaves the machine: no DHT, LSD or PeX, and a listening port
-        // of its own rather than the 6881 a running client already holds.
-        let port = std::net::TcpListener::bind("0.0.0.0:0").unwrap().local_addr().unwrap().port();
+        // Nothing leaves the machine: no DHT, LSD or PeX; strict mode through
+        // a proxy on a loopback port nothing listens on, which switches uTP
+        // and UPnP off and sends everything else nowhere; no update check and
+        // no GeoIP download; and a listening port of its own rather than the
+        // 6881 a running client already holds.
+        let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (port, proxy) = (free().to_string(), free().to_string());
         let data = copy.dir.join("data");
-        let settings: [(&str, &str); 5] = [
+        let settings: [(&str, &str); 11] = [
             ("dht", "off"),
             ("lsd", "off"),
             ("pex", "off"),
-            ("listen-port", &port.to_string()),
+            ("check-updates", "off"),
+            ("geoip", "off"),
+            ("strict-network", "on"),
+            ("proxy-type", "socks5"),
+            ("proxy-host", "127.0.0.1"),
+            ("proxy-port", &proxy),
+            ("listen-port", &port),
             ("save-path", data.to_str().unwrap()),
         ];
         for (name, value) in settings {
@@ -67,6 +79,11 @@ impl Copy {
     fn command(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(&self.exe);
         cmd.args(args)
+            // A home of its own: a portable copy still looks at the per-user
+            // profile to offer copying it across, and must not read the real
+            // one to do so.
+            .env("HOME", self.dir.join("home"))
+            .env("XDG_DATA_HOME", self.dir.join("home").join("share"))
             // And no display, so a window could not open if anything tried.
             .env_remove("DISPLAY")
             .env_remove("WAYLAND_DISPLAY")
@@ -110,10 +127,17 @@ impl Drop for Copy {
 
 /// A single-file v1 torrent of `data`, bencoded by hand.
 fn torrent_of(data: &Path) -> Vec<u8> {
-    use sha1::{Digest, Sha1};
+    use librqbit_sha1_wrapper::{ISha1, Sha1};
     let bytes = std::fs::read(data).unwrap();
     let piece = 16384;
-    let pieces: Vec<u8> = bytes.chunks(piece).flat_map(|c| Sha1::digest(c).to_vec()).collect();
+    let pieces: Vec<u8> = bytes
+        .chunks(piece)
+        .flat_map(|c| {
+            let mut h = Sha1::new();
+            h.update(c);
+            h.finish()
+        })
+        .collect();
     let name = data.file_name().unwrap().to_str().unwrap();
     let mut out = Vec::new();
     out.extend_from_slice(format!("d4:infod6:lengthi{}e4:name{}:{name}", bytes.len(), name.len()).as_bytes());

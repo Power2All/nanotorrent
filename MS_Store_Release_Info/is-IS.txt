@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Íslenska (Ísland) - Partner Center: Icelandic (Iceland) (is-IS)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Útgáfa 0.4.10
+Útgáfa 0.5.0
 
-Flýtilagfæring og uppfærsla á niðurhalsvélinni.
+Nú er hægt að skrifa viðbætur í Lua auk Rhai, og þær geta gert miklu meira.
 
-- Lagað: torrent sem er eingöngu BitTorrent v2 gat komið aftur sem annar torrent, með 0%, eftir endurræsingu, endurprófun eða flutning. Bæta þarf aftur við torrentum sem þetta hefur þegar gerst hjá. Blendingstorrentar haldast nú líka í v2-sveimnum sínum.
-- Lagað: biðlarar byggðir á libtorrent geta nú sótt tætigildi búta v2-torrents frá NanoTorrent, og magnet-tenglar sem eru eingöngu v2 leysast nú í gegnum þessa biðlara. Torrent sem bætt er við með v2-magnet-tengli heldur tætigildum sínum og deilir því áfram eftir endurræsingu.
-- Nýtt: hægt er að draga .torrent-skrár inn á gluggann.
-- Nýtt: litir fyrir framvindustikur og valda línu, og útlína eða skuggi fyrir textann í valinni línu, svo að stöðulitirnir haldist læsilegir.
-- Uppfært: niðurhalsvélin og aðrir íhlutir.
+- Nýtt: Lua-viðbætur, með sömu föllum, heimildum og samþykki og Rhai-viðbætur, í einangruðu umhverfi (sandkassa) án aðgangs að skrám eða kerfinu.
+- Nýtt: viðbætur geta bætt við leitarvélum í nýjum Leit-glugga, valmyndaratriðum, dálki, línu í stöðustiku og flipa í Nánar; skoðað torrent áður en þeim er bætt við; endurnefnt torrent, stjórnað merkingum og breytt hraðahámörkum.
+- Nýtt: settu upp og uppfærðu viðbætur í Kjörstillingum.
+- Nýtt: nanotorrent --benchmark mælir hversu hratt þessi tölva getur staðfest og vistað niðurhal.
+- Nýtt: ef ræsing með GPU-teiknaranum hrynur notar næsta ræsing CPU-teiknarann.
+- Öruggara: torrent getur ekki lengur vistað skrár í AppData eða í eigin möppum NanoTorrent.
+- Lagað: merking sem valin var þegar torrent var bætt við gat horfið þar til forritið var endurræst.
+- Lagað: endurathugun eða flutningur gat birt óþarfa "Bætt við"-tilkynningu.
+- Lagað: blendings- og v2-torrent finna jafningja frá byrjun; web seed-tengingar koma aftur eftir hlé.
+- Lagað: reglulegar segðir í viðbótum sem innihéldu \w pössuðu aldrei við neitt.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Suomi (Suomi) - Partner Center: Finnish (Finland) (fi-FI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent on Rust-käännös Viktor Elofssonin PicoTorrentista.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versio 0.4.10
+Versio 0.5.0
 
-Pikakorjaus ja latausmoottorin päivitys.
+Lisäosia voi nyt kirjoittaa Rhain lisäksi myös Lualla, ja ne voivat tehdä paljon enemmän.
 
-- Korjattu: pelkkä BitTorrent v2 -torrentti saattoi palata uudelleenkäynnistyksen, uudelleentarkistuksen tai siirron jälkeen eri torrenttina, 0%:ssa. Torrentit, joille näin on jo käynyt, on lisättävä uudelleen. Hybriditorrentit pysyvät nyt myös omassa v2-parvessaan.
-- Korjattu: libtorrent-pohjaiset ohjelmat voivat nyt saada v2-torrentin palojen tiivisteet NanoTorrentilta, ja pelkät v2-magnet-linkit voidaan nyt selvittää tällaisten ohjelmien kautta. v2-magnet-linkillä lisätty torrentti säilyttää tiivisteensä, joten se jakaa myös uudelleenkäynnistyksen jälkeen.
-- Uutta: .torrent-tiedostoja voi vetää ja pudottaa ikkunaan.
-- Uutta: värit edistymispalkeille ja valitulle riville sekä ääriviiva tai varjo valitun rivin tekstille, jotta tilavärit pysyvät luettavina.
-- Päivitetty: latausmoottori ja muut osat.
+- Uutta: Lua-lisäosat, joilla on samat funktiot, oikeudet ja hyväksyntä kuin Rhai-lisäosilla, hiekkalaatikossa ilman pääsyä tiedostoihin tai järjestelmään.
+- Uutta: lisäosat voivat lisätä hakukoneita uuteen Haku-ikkunaan, valikkokohtia, sarakkeen, kohdan tilariville ja Lisätiedot-välilehden; tarkistaa torrentit ennen niiden lisäämistä; nimetä torrentteja uudelleen, hallita tunnisteita ja muuttaa nopeusrajoituksia.
+- Uutta: asenna ja päivitä lisäosia Lisäasetuksista.
+- Uutta: nanotorrent --benchmark mittaa, kuinka nopeasti tämä tietokone pystyy tarkistamaan ja tallentamaan latauksia.
+- Uutta: jos käynnistys GPU-renderöijällä kaatuu, seuraava käynnistys käyttää CPU-renderöijää.
+- Turvallisempi: torrentti ei voi enää tallentaa tiedostoja AppData-kansioon tai NanoTorrentin omiin kansioihin.
+- Korjattu: torrenttia lisättäessä valittu tunniste saattoi kadota uudelleenkäynnistykseen asti.
+- Korjattu: uudelleentarkistus tai siirto saattoi näyttää aiheettoman ”Lisätty”-ilmoituksen.
+- Korjattu: hybridi- ja v2-torrentit löytävät vertaisia heti alusta; web-lähteet palaavat tauon jälkeen.
+- Korjattu: lisäosien säännölliset lausekkeet, joissa oli \w, eivät koskaan löytäneet mitään.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

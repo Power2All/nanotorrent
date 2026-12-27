@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Gaeilge (Éire) - Partner Center: Irish (Ireland) (ga-IE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ Is leagan Rust de PicoTorrent le Viktor Elofsson é NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Leagan 0.4.10
+Leagan 0.5.0
 
-Ceartúchán práinneach agus nuashonrú ar an inneall íoslódála.
+Is féidir breiseáin a scríobh in Lua anois, chomh maith le Rhai, agus is féidir leo i bhfad níos mó a dhéanamh.
 
-- Ceartaithe: d’fhéadfadh torrent atá BitTorrent v2 amháin teacht ar ais mar thorrent eile, ag 0%, tar éis atosú, athsheiceáil nó bogadh. Ní mór torrentanna ar tharla sé seo dóibh cheana a chur leis arís. Fanann torrentanna hibrideacha ina saithe v2 anois freisin.
-- Ceartaithe: is féidir le cliaint atá bunaithe ar libtorrent haiseanna píosaí torrent v2 a fháil ó NanoTorrent anois, agus réitítear naisc magnet atá v2 amháin ó na cliaint sin. Coinníonn torrent a cuireadh leis trí nasc magnet v2 a haiseanna, agus mar sin síolaíonn sé tar éis atosú.
-- Nua: is féidir comhaid .torrent a scaoileadh ar an bhfuinneog.
-- Nua: dathanna do na barraí dul chun cinn agus don ró roghnaithe, agus imlíne nó scáth don téacs ar ró roghnaithe, ionas go bhfanfaidh dathanna na staide inléite.
-- Nuashonraithe: an t-inneall íoslódála agus comhpháirteanna eile.
+- Nua: breiseáin Lua, leis na feidhmeanna, na ceadanna agus an faomhadh céanna le breiseáin Rhai, i mbosca gainimh gan rochtain ar chomhaid ná ar an gcóras.
+- Nua: is féidir le breiseáin innill chuardaigh a chur le fuinneog nua chuardaigh, chomh maith le míreanna roghchláir, colún, líne sa bharra stádais agus cluaisín sonraí; torrents a sheiceáil sula gcuirtear leis iad; torrents a athainmniú, lipéid a bhainistiú agus na teorainneacha luais a athrú.
+- Nua: suiteáil agus nuashonraigh breiseáin sna Sainroghanna.
+- Nua: tomhaiseann nanotorrent --benchmark cé chomh tapa is féidir leis an ríomhaire seo íoslódálacha a fhíorú agus a shábháil.
+- Nua: má thuairteann an tosú leis an rindreálaí GPU, úsáidtear an rindreálaí CPU an chéad uair eile.
+- Níos sábháilte: ní féidir le torrent comhaid a shábháil in AppData ná i bhfillteáin NanoTorrent féin a thuilleadh.
+- Ceartaithe: d'fhéadfadh lipéad a roghnaíodh agus torrent á chur leis dul ar iarraidh go dtí atosú.
+- Ceartaithe: d'fhéadfadh athsheiceáil nó bogadh fógra "Curtha leis" gan ghá a thaispeáint.
+- Ceartaithe: aimsíonn torrents hibrideacha agus v2 piaraí ón tús; tagann síolta gréasáin ar ais tar éis sosa.
+- Ceartaithe: níor mheaitseáil sloinn rialta breiseán ina raibh \w aon rud riamh.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

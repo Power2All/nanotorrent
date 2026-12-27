@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.4.10
+Versioon 0.5.0
 
-Kiirparandus ja allalaadimismootori uuendus.
+Pluginaid saab nüüd kirjutada nii Rhai kui ka Lua keeles ja need oskavad palju rohkem.
 
-- Parandatud: ainult BitTorrent v2 torrent võis pärast taaskäivitust, uuesti kontrollimist või teisaldamist tagasi tulla teise torrentina, 0% peal. Torrentid, millega see on juba juhtunud, tuleb uuesti lisada. Hübriidtorrentid jäävad nüüd samuti oma v2 parve.
-- Parandatud: libtorrent-põhised kliendid saavad nüüd NanoTorrentist v2-torrenti tükkide räsid ning ainult v2 magnetlinke saab nüüd selliste klientide kaudu lahendada. v2 magnetlingi kaudu lisatud torrent säilitab oma räsid ja jagab seetõttu ka pärast taaskäivitust.
-- Uus: .torrent-faile saab aknale lohistada.
-- Uus: värvid edenemisribadele ja valitud reale ning valitud rea tekstile kontuur või vari, et olekuvärvid jääksid loetavaks.
-- Uuendatud: allalaadimismootor ja muud komponendid.
+- Uus: Lua pluginad samade funktsioonide, õiguste ja heakskiiduga nagu Rhai pluginad, liivakastis, kust pole juurdepääsu failidele ega süsteemile.
+- Uus: pluginad saavad lisada otsingumootoreid uude Otsingu aknasse, menüükirjeid, veeru, olekuriba rea ja üksikasjade vahekaardi; kontrollida torrenteid enne nende lisamist; nimetada torrenteid ümber, hallata silte ja muuta kiirusepiiranguid.
+- Uus: paigalda ja uuenda pluginaid Eelistustes.
+- Uus: nanotorrent --benchmark mõõdab, kui kiiresti see arvuti suudab allalaadimisi kontrollida ja salvestada.
+- Uus: kui käivitamine GPU renderdajaga jookseb kokku, kasutab järgmine käivitus CPU renderdajat.
+- Turvalisem: torrent ei saa enam salvestada faile AppData kausta ega NanoTorrenti enda kaustadesse.
+- Parandatud: torrenti lisamisel valitud silt võis kaduda kuni taaskäivituseni.
+- Parandatud: uuesti kontrollimine või teisaldamine võis näidata asjatut teadet „Lisatud“.
+- Parandatud: hübriid- ja v2-torrentid leiavad partnereid kohe algusest; veebiseemned naasevad pärast pausi.
+- Parandatud: pluginate regulaaravaldised, mis sisaldasid \w, ei leidnud kunagi ühtegi vastet.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

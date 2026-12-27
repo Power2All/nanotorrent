@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Oʻzbekcha (Oʻzbekiston) - Partner Center: Uzbek (Uzbekistan) (uz-Latn-UZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.4.10
+Versiya 0.5.0
 
-Shoshilinch tuzatish va yuklab olish dvigateli yangilanishi.
+Plaginlarni endi Rhai bilan bir qatorda Lua tilida ham yozish mumkin va ular ancha koʻp narsa qila oladi.
 
-- Tuzatildi: faqat BitTorrent v2 uchun torrent qayta ishga tushirish, qayta tekshirish yoki koʻchirishdan soʻng 0% holatida boshqa torrent sifatida qaytishi mumkin edi. Bu allaqachon roʻy bergan torrentlarni qaytadan qoʻshish kerak. Gibrid torrentlar ham endi oʻz v2 toʻdasida qoladi.
-- Tuzatildi: libtorrent asosidagi mijozlar endi NanoTorrent dasturidan v2 torrent boʻlaklarining xeshlarini olishi mumkin, faqat v2 uchun magnit havolalarni esa endi libtorrent asosidagi mijozlardan aniqlash mumkin. v2 magnit havolasi orqali qoʻshilgan torrent oʻz xeshlarini saqlab qoladi, shuning uchun qayta ishga tushirilgandan keyin ham tarqatishda davom etadi.
-- Yangi: .torrent fayllarini oynaga sudrab tashlash mumkin.
-- Yangi: jarayon chiziqlari va tanlangan qator uchun ranglar, shuningdek tanlangan qatordagi matn uchun kontur yoki soya, shunda holat ranglari oʻqiladigan boʻlib qoladi.
-- Yangilandi: yuklab olish dvigateli va boshqa komponentlar.
+- Yangi: Lua plaginlari, Rhai plaginlari bilan bir xil funksiyalar, ruxsatlar va tasdiqlash bilan, fayllar yoki tizimga kirish imkoni boʻlmagan sandbox ichida.
+- Yangi: plaginlar yangi Qidiruv oynasiga qidiruv tizimlarini, shuningdek menyu bandlari, ustun, holat panelida qator va tafsilotlar varagʻini qoʻsha oladi; torrentlarni qoʻshilishidan oldin tekshira oladi; torrentlarni qayta nomlay, yorliqlarni boshqara va tezlik cheklovlarini oʻzgartira oladi.
+- Yangi: plaginlarni Afzalliklar boʻlimida oʻrnating va yangilang.
+- Yangi: nanotorrent --benchmark bu kompyuter yuklab olinganlarni qanchalik tez tekshirib, saqlay olishini oʻlchaydi.
+- Yangi: GPU renderer bilan ishga tushirish ishdan chiqsa, keyingi safar CPU renderer ishlatiladi.
+- Xavfsizroq: torrent endi fayllarni AppData ichiga yoki NanoTorrentning oʻz jildlariga saqlay olmaydi.
+- Tuzatildi: torrent qoʻshilayotganda tanlangan yorliq qayta ishga tushirilgunga qadar yoʻqolib qolishi mumkin edi.
+- Tuzatildi: qayta tekshirish yoki koʻchirish ortiqcha "Qoʻshildi" bildirishnomasini koʻrsatishi mumkin edi.
+- Tuzatildi: gibrid va v2 torrentlar boshidanoq peerlarni topadi; web seedlar pauzadan keyin qaytadi.
+- Tuzatildi: \w qatnashgan plagin muntazam ifodalari hech qachon hech narsaga mos kelmas edi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

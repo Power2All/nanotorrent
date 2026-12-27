@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Slovenčina (Slovensko) - Partner Center: Slovak (Slovakia) (sk-SK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzia 0.4.10
+Verzia 0.5.0
 
-Rýchla oprava a aktualizácia sťahovacieho enginu.
+Pluginy sa teraz dajú písať nielen v Rhai, ale aj v Lua, a dokážu oveľa viac.
 
-- Opravené: torrent len pre BitTorrent v2 sa mohol po reštarte, opätovnej kontrole alebo presune vrátiť ako iný torrent s 0%. Torrenty, ktorých sa to už týka, treba pridať znova. Hybridné torrenty teraz tiež zostávajú vo svojom v2 roji.
-- Opravené: klienti založení na libtorrent teraz môžu z aplikácie NanoTorrent získať hashe častí v2 torrentu a magnet odkazy len pre v2 sa teraz dajú vyriešiť z klientov založených na libtorrent. Torrent pridaný cez v2 magnet odkaz si zachová svoje hashe, takže po reštarte ďalej seeduje.
-- Novinka: súbory .torrent možno pretiahnuť do okna.
-- Novinka: farby pre indikátory priebehu a vybraný riadok a obrys alebo tieň textu vo vybranom riadku, aby farby stavov zostali čitateľné.
-- Aktualizované: sťahovací engine a ďalšie súčasti.
+- Novinka: pluginy v Lua s rovnakými funkciami, oprávneniami a schvaľovaním ako pluginy v Rhai, v izolovanom prostredí (sandbox) bez prístupu k súborom či systému.
+- Novinka: pluginy môžu pridať vyhľadávače v novom okne Hľadať, položky ponuky, stĺpec, údaj v stavovom riadku a kartu podrobností; kontrolovať torrenty pred pridaním; premenovať torrenty, spravovať štítky a meniť obmedzenia rýchlosti.
+- Novinka: inštalácia a aktualizácia pluginov v Nastaveniach.
+- Novinka: nanotorrent --benchmark zmeria, ako rýchlo dokáže tento počítač overovať a ukladať sťahované dáta.
+- Novinka: ak spustenie s GPU vykresľovačom spadne, ďalšie spustenie použije CPU vykresľovač.
+- Bezpečnejšie: torrent už nemôže ukladať súbory do AppData ani do vlastných priečinkov NanoTorrentu.
+- Opravené: štítok zvolený pri pridávaní torrentu mohol až do reštartu chýbať.
+- Opravené: opätovná kontrola alebo presun mohli zobraziť zbytočné upozornenie „Pridané“.
+- Opravené: hybridné a v2 torrenty nájdu peerov hneď od začiatku; webové seedy sa po pozastavení vrátia.
+- Opravené: regulárne výrazy v pluginoch obsahujúce \w sa nikdy s ničím nezhodovali.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

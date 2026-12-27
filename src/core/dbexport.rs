@@ -371,6 +371,45 @@ mod tests {
         assert!(cfg.get_labels().iter().any(|l| l.name == "Old" && !l.save_path_enabled));
     }
 
+    /// What `--import-settings` and the Preferences dialog print: the counts,
+    /// and - only when there are any - what was left out, by name.
+    #[test]
+    fn the_summary_names_what_was_not_applied() {
+        let tr = crate::ui::translator::Translator::load(
+            std::path::Path::new("does-not-exist"),
+            crate::DEFAULT_LOCALE,
+        );
+        let clean = Report { settings: 3, labels: 1, filters: 2, skipped: Vec::new() };
+        assert_eq!(clean.summary(&tr), "Imported 3 settings, 1 labels and 2 filters.");
+
+        let partial = Report {
+            settings: 1,
+            skipped: vec![String::from("plugins.grants"), String::from("no_such_setting")],
+            ..Report::default()
+        };
+        assert_eq!(
+            partial.summary(&tr),
+            "Imported 1 settings, 0 labels and 0 filters.\n\
+             Not applied (2): plugins.grants, no_such_setting"
+        );
+    }
+
+    /// A stored value that is not JSON is left out of an export rather than
+    /// written as a string - which would change it on the way back in - and
+    /// does not stop the rest from being exported.
+    #[test]
+    fn a_setting_that_is_not_json_is_left_out() {
+        let from = db();
+        let cfg = Configuration::new(from.clone());
+        cfg.set("theme_id", &"dark");
+        from.with(|c| c.execute("UPDATE setting SET value = 'not json' WHERE key = 'locale_name'", []))
+            .unwrap();
+        let json = export(&from).expect("export");
+        assert!(!json.contains("not json"), "{json}");
+        assert!(!json.contains("locale_name"), "{json}");
+        assert!(json.contains("\"theme_id\": \"dark\""), "{json}");
+    }
+
     #[test]
     fn a_file_that_is_not_ours_is_refused() {
         assert!(import(&db(), "{\"hello\":true}").is_err());

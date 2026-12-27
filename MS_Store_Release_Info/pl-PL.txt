@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Polski (Polska) - Partner Center: Polish (Poland) (pl-PL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent to port PicoTorrenta autorstwa Viktora Elofssona na język Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Wersja 0.4.10
+Wersja 0.5.0
 
-Pilna poprawka i aktualizacja silnika pobierania.
+Wtyczki można teraz pisać nie tylko w Rhai, ale także w Lua, i potrafią znacznie więcej.
 
-- Poprawki: torrent wyłącznie BitTorrent v2 mógł po ponownym uruchomieniu, ponownym sprawdzeniu lub przeniesieniu wrócić jako inny torrent, z 0%. Torrenty, którym już się to przytrafiło, trzeba dodać ponownie. Torrenty hybrydowe pozostają teraz także w swoim roju v2.
-- Poprawki: klienty oparte na libtorrent mogą teraz pobierać z NanoTorrent skróty fragmentów torrenta v2, a linki magnet tylko dla v2 można teraz rozwiązać z klientów opartych na libtorrent. Torrent dodany z linku magnet v2 zachowuje swoje skróty, więc po ponownym uruchomieniu nadal jest seedowany.
-- Nowość: pliki .torrent można upuszczać na okno.
-- Nowość: kolory pasków postępu i zaznaczonego wiersza oraz obrys lub cień tekstu w zaznaczonym wierszu, dzięki czemu kolory stanu pozostają czytelne.
-- Zaktualizowano: silnik pobierania i inne składniki.
+- Nowość: wtyczki Lua z tymi samymi funkcjami, uprawnieniami i zatwierdzaniem co wtyczki Rhai, w piaskownicy bez dostępu do plików ani systemu.
+- Nowość: wtyczki mogą dodawać wyszukiwarki w nowym oknie wyszukiwania, pozycje menu, kolumnę, wiersz na pasku stanu i kartę szczegółów; sprawdzać torrenty przed dodaniem; zmieniać nazwy torrentów, zarządzać etykietami i zmieniać ograniczenia prędkości.
+- Nowość: instalowanie i aktualizowanie wtyczek w Preferencjach.
+- Nowość: nanotorrent --benchmark mierzy, jak szybko ten komputer potrafi sprawdzać i zapisywać pobierane dane.
+- Nowość: jeśli uruchomienie z renderowaniem na GPU zakończy się awarią, przy następnym uruchomieniu używane jest renderowanie na CPU.
+- Bezpieczniej: torrent nie może już zapisywać plików w AppData ani w folderach samego NanoTorrent.
+- Poprawki: etykieta wybrana podczas dodawania torrenta mogła znikać aż do ponownego uruchomienia.
+- Poprawki: ponowne sprawdzanie lub przeniesienie mogło wyświetlić zbędne powiadomienie „Dodano”.
+- Poprawki: torrenty hybrydowe i v2 znajdują peery od samego początku; źródła WWW (web seeds) wracają po wstrzymaniu.
+- Poprawki: wyrażenia regularne we wtyczkach zawierające \w nigdy niczego nie dopasowywały.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

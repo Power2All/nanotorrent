@@ -39,6 +39,12 @@ pub fn available() -> bool {
 /// Make the login item match `ui.autostart`. Failures are logged, not raised:
 /// a start-up that cannot write a login item should still start.
 pub fn sync(cfg: &Configuration) {
+    // The login item is the real user's, not a test's: Preferences OK in the
+    // screenshot run and `/api/settings/apply` in the endpoint tests both reach
+    // this, and would add or remove the real one.
+    if cfg!(test) {
+        return;
+    }
     let want = cfg.get_bool("ui.autostart");
     let result = if want { program().and_then(|exe| install(&exe)) } else { remove() };
     match result {

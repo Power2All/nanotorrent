@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Deutsch (Deutschland) - Partner Center: German (Germany) (de-DE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent ist eine Rust-Portierung von PicoTorrent von Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.10
+Version 0.5.0
 
-Eine dringende Fehlerbehebung und eine Aktualisierung der Download-Engine.
+Plugins können jetzt neben Rhai auch in Lua geschrieben werden und können viel mehr.
 
-- Behoben: Ein reiner BitTorrent-v2-Torrent konnte nach einem Neustart, einer erneuten Prüfung oder einem Verschieben als anderer Torrent zurückkommen, bei 0%. Torrents, bei denen das bereits passiert ist, müssen erneut hinzugefügt werden. Hybride Torrents bleiben jetzt auch in ihrem v2-Schwarm.
-- Behoben: libtorrent-basierte Clients können jetzt die Hashwerte der Teile eines v2-Torrents von NanoTorrent abrufen, und reine v2-Magnetlinks lassen sich jetzt über solche Clients auflösen. Ein über einen v2-Magnetlink hinzugefügter Torrent behält seine Hashwerte und seedet daher auch nach einem Neustart.
-- Neu: .torrent-Dateien lassen sich per Drag & Drop auf das Fenster ziehen.
-- Neu: Farben für die Fortschrittsbalken und die ausgewählte Zeile sowie eine Kontur oder ein Schatten für den Text einer ausgewählten Zeile, damit die Zustandsfarben lesbar bleiben.
-- Aktualisiert: die Download-Engine und weitere Komponenten.
+- Neu: Lua-Plugins, mit denselben Funktionen, Berechtigungen und derselben Zustimmung wie Rhai-Plugins, in einer Sandbox ohne Zugriff auf Dateien oder das System.
+- Neu: Plugins können Suchmaschinen in einem neuen Fenster „Suche“ sowie Menüeinträge, eine Spalte, eine Statusleisten-Zeile und einen Details-Tab hinzufügen; Torrents vor dem Hinzufügen prüfen; Torrents umbenennen, Labels verwalten und die Geschwindigkeitsbegrenzungen ändern.
+- Neu: Plugins in den Einstellungen installieren und aktualisieren.
+- Neu: nanotorrent --benchmark misst, wie schnell dieser Computer Downloads prüfen und speichern kann.
+- Neu: Stürzt der Start mit dem GPU-Renderer ab, verwendet der nächste Start den CPU-Renderer.
+- Sicherer: Ein Torrent kann keine Dateien mehr in AppData oder in NanoTorrents eigenen Ordnern speichern.
+- Behoben: Ein beim Hinzufügen eines Torrents gewähltes Label konnte bis zu einem Neustart fehlen.
+- Behoben: Eine erneute Prüfung oder ein Verschieben konnte eine unerwartete „Hinzugefügt“-Meldung anzeigen.
+- Behoben: Hybrid- und v2-Torrents finden von Anfang an Peers; Webseeds kehren nach einer Pause zurück.
+- Behoben: Reguläre Ausdrücke in Plugins, die \w enthielten, fanden nie einen Treffer.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

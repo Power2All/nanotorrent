@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Français (France) - Partner Center: French (France) (fr-FR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,20 @@ NanoTorrent est un portage en Rust de PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.10
+Version 0.5.0
 
-Un correctif et une mise à jour du moteur de téléchargement.
+Les greffons peuvent désormais être écrits en Lua comme en Rhai, et font bien plus.
 
-- Correction : un torrent uniquement BitTorrent v2 pouvait revenir comme un autre torrent, à 0%, après un redémarrage, une revérification ou un déplacement. Les torrents déjà concernés doivent être ajoutés à nouveau. Les torrents hybrides restent désormais aussi dans leur essaim v2.
-- Correction : les clients basés sur libtorrent peuvent désormais obtenir auprès de NanoTorrent les hachages des pièces d’un torrent v2, et les liens magnet uniquement v2 peuvent être résolus auprès de ces clients. Un torrent ajouté par un lien magnet v2 conserve ses hachages, et reste donc en partage après un redémarrage.
-- Nouveauté : les fichiers .torrent peuvent être déposés sur la fenêtre.
-- Nouveauté : des couleurs pour les barres de progression et la ligne sélectionnée, ainsi qu’un contour ou une ombre pour le texte d’une ligne sélectionnée, afin que les couleurs d’état restent lisibles.
-- Mise à jour : le moteur de téléchargement et d’autres composants.
+- Nouveauté : greffons Lua, avec les mêmes fonctions, autorisations et approbation que les greffons Rhai, dans un bac à sable sans accès aux fichiers ni au système.
+- Nouveauté : les greffons peuvent ajouter des moteurs de recherche dans une nouvelle fenêtre Recherche, ainsi que des entrées de menu, une colonne, une ligne d’état et un onglet de détails ; vérifier les torrents avant ajout ; renommer des torrents, gérer les étiquettes et modifier les limites de vitesse.
+- Nouveauté : installez et mettez à jour les greffons dans Paramètres.
+- Nouveauté : nanotorrent --benchmark mesure la vitesse à laquelle cet ordinateur peut vérifier et enregistrer les téléchargements.
+- Nouveauté : si le démarrage avec le moteur de rendu GPU plante, le démarrage suivant utilise le moteur de rendu CPU.
+- Plus sûr : un torrent ne peut plus enregistrer de fichiers dans AppData ni dans les dossiers propres à NanoTorrent.
+- Correction : une étiquette choisie à l’ajout d’un torrent pouvait disparaître jusqu’au redémarrage.
+- Correction : une revérification ou un déplacement pouvait afficher une notification « Ajouté » intempestive.
+- Correction : les torrents hybrides et v2 trouvent des pairs dès le départ ; les sources web reviennent après une pause.
+- Correction : les expressions régulières des greffons contenant \w ne trouvaient jamais rien.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

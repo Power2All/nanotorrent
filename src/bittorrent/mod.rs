@@ -3,6 +3,8 @@ pub mod manager;
 pub mod metainfo;
 pub mod mse;
 pub mod session;
+#[cfg(test)]
+pub(crate) mod test_net;
 pub mod torrent_create;
 pub mod torrentstatus;
 pub mod v2;
