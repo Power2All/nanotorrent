@@ -655,6 +655,7 @@
     "nothing_to_show": "אין כאן מה להציג...",
     "error_add_refused": "{0} לא נוסף: {1}",
     "error_plugin_stalled": "התוסף {0} רץ יותר מ-{1} שניות בלי לסיים והושבת.",
+    "error_hybrid_inconsistent": "{0} הושהה: גיבובי החלקים שלו ב-v1 וב-v2 מתארים נתונים שונים.",
     "search": "חיפוש",
     "amp_search": "&חיפוש...",
     "search_stop": "עצור",

@@ -655,6 +655,7 @@
     "nothing_to_show": "Bu yerda koʻrsatiladigan hech narsa yoʻq...",
     "error_add_refused": "{0} qoʻshilmadi: {1}",
     "error_plugin_stalled": "{0} plagini {1} soniyadan ortiq tugamasdan ishladi va oʻchirildi.",
+    "error_hybrid_inconsistent": "{0} to'xtatildi: uning v1 va v2 boʻlak xeshlari turli maʼlumotlarni tavsiflaydi.",
     "search": "Qidiruv",
     "amp_search": "&Qidiruv...",
     "search_stop": "Toʻxtatish",

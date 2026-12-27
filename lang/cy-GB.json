@@ -655,6 +655,7 @@
     "nothing_to_show": "Dim byd i'w ddangos yma...",
     "error_add_refused": "Ni ychwanegwyd {0}: {1}",
     "error_plugin_stalled": "Bu'r ategyn {0} yn rhedeg am fwy na {1} eiliad heb orffen, ac fe'i diffoddwyd.",
+    "error_hybrid_inconsistent": "Oedwyd {0}: mae ei stwnshau darnau v1 a v2 yn disgrifio data gwahanol.",
     "search": "Chwilio",
     "amp_search": "&Chwilio ...",
     "search_stop": "Stopio",

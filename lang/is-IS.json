@@ -655,6 +655,7 @@
     "nothing_to_show": "Ekkert að sýna hér...",
     "error_add_refused": "{0} var ekki bætt við: {1}",
     "error_plugin_stalled": "Viðbótin {0} keyrði í meira en {1} sekúndur án þess að ljúka og var slökkt á henni.",
+    "error_hybrid_inconsistent": "{0} var sett í bið: v1- og v2-bútatætigildi þess lýsa ólíkum gögnum.",
     "search": "Leit",
     "amp_search": "&Leita ...",
     "search_stop": "Stöðva",

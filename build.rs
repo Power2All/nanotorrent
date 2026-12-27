@@ -404,6 +404,24 @@ fn verify_librqbit_patches() {
              hybrid torrent added running looks for peers in its v1 swarm \
              only, until it is paused and resumed)",
         ),
+        (
+            "vendor/librqbit/src/piece_verify.rs",
+            "NanoTorrent patch 0034",
+            "patches/0034-v2-hashes-from-peers-and-disk.patch (without it a \
+             v2 peer's request for block hashes is rejected, and a hybrid \
+             added from a magnet never gets its v2 hashes or checks its \
+             pieces against them)",
+        ),
+        (
+            "vendor/librqbit/src/torrent_state/live/mod.rs",
+            "NanoTorrent patch 0034",
+            "patches/0034-v2-hashes-from-peers-and-disk.patch (live peers)",
+        ),
+        (
+            "vendor/librqbit/src/session.rs",
+            "NanoTorrent patch 0034",
+            "patches/0034-v2-hashes-from-peers-and-disk.patch (resolved magnets)",
+        ),
     ];
 
     for (file, marker, patch) in checks {

@@ -655,6 +655,7 @@
     "nothing_to_show": "여기에 표시할 항목이 없습니다...",
     "error_add_refused": "{0}을(를) 추가하지 않았습니다: {1}",
     "error_plugin_stalled": "플러그인 {0}이(가) {1}초 넘게 끝나지 않아 꺼졌습니다.",
+    "error_hybrid_inconsistent": "{0}을(를) 일시 중지했습니다: v1과 v2 조각 해시가 서로 다른 데이터를 가리킵니다.",
     "search": "검색",
     "amp_search": "검색(&S)...",
     "search_stop": "중지",

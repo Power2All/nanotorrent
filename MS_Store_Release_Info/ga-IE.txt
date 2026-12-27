@@ -40,7 +40,7 @@ Is féidir breiseáin a scríobh in Lua anois, chomh maith le Rhai, agus is féi
 - Níos sábháilte: ní féidir le torrent comhaid a shábháil in AppData ná i bhfillteáin NanoTorrent féin a thuilleadh.
 - Ceartaithe: d'fhéadfadh lipéad a roghnaíodh agus torrent á chur leis dul ar iarraidh go dtí atosú.
 - Ceartaithe: d'fhéadfadh athsheiceáil nó bogadh fógra "Curtha leis" gan ghá a thaispeáint.
-- Ceartaithe: aimsíonn torrents hibrideacha agus v2 piaraí ón tús; tagann síolta gréasáin ar ais tar éis sosa.
+- Nua: tacaíocht iomlán do BitTorrent v2; aimsíonn torrents hibrideacha agus v2 piaraí ón tús; tagann síolta gréasáin ar ais tar éis sosa.
 - Ceartaithe: níor mheaitseáil sloinn rialta breiseán ina raibh \w aon rud riamh.
 
 

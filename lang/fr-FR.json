@@ -655,6 +655,7 @@
     "nothing_to_show": "Rien à afficher ici...",
     "error_add_refused": "{0} n'a pas été ajouté : {1}",
     "error_plugin_stalled": "Le plugin {0} a tourné plus de {1} secondes sans terminer et a été désactivé.",
+    "error_hybrid_inconsistent": "{0} a été mis en pause : ses hachages de pièces v1 et v2 décrivent des données différentes.",
     "search": "Recherche",
     "amp_search": "&Rechercher...",
     "search_stop": "Arrêter",

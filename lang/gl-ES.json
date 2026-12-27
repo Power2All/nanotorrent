@@ -655,6 +655,7 @@
     "nothing_to_show": "Non hai nada que amosar aquí...",
     "error_add_refused": "Non se engadiu {0}: {1}",
     "error_plugin_stalled": "O complemento {0} executouse durante máis de {1} segundos sen rematar e desactivouse.",
+    "error_hybrid_inconsistent": "Pausouse {0}: os seus hashes de pezas v1 e v2 describen datos diferentes.",
     "search": "Buscar",
     "amp_search": "&Buscar ...",
     "search_stop": "Deter",

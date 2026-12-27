@@ -40,7 +40,7 @@ Programtillegg kan nå skrives i Lua i tillegg til Rhai, og kan gjøre mye mer.
 - Tryggere: en torrent kan ikke lenger lagre filer i AppData eller i mappene til NanoTorrent selv.
 - Rettelser: en etikett som ble valgt da en torrent ble lagt til, kunne forsvinne frem til en omstart.
 - Rettelser: en ny kontroll eller en flytting kunne vise et overflødig «Lagt til»-varsel.
-- Rettelser: hybride og v2-torrenter finner likemenn fra starten av; web-seeds kommer tilbake etter en pause.
+- Nytt: full støtte for BitTorrent v2; hybride og v2-torrenter finner likemenn fra starten av; web-seeds kommer tilbake etter en pause.
 - Rettelser: regulære uttrykk i programtillegg som inneholdt \w, traff aldri noe.
 
 

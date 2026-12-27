@@ -655,6 +655,7 @@
     "nothing_to_show": "Nimic de afișat aici...",
     "error_add_refused": "{0} nu a fost adăugat: {1}",
     "error_plugin_stalled": "Pluginul {0} a rulat mai mult de {1} secunde fără să se termine și a fost dezactivat.",
+    "error_hybrid_inconsistent": "{0} a fost pus în pauză: hash-urile bucăților sale v1 și v2 descriu date diferite.",
     "search": "Căutare",
     "amp_search": "&Căutare...",
     "search_stop": "Oprește",

@@ -655,6 +655,7 @@
     "nothing_to_show": "表示する項目はありません...",
     "error_add_refused": "{0} は追加されませんでした: {1}",
     "error_plugin_stalled": "プラグイン {0} が {1} 秒以上終了しなかったため、オフにしました。",
+    "error_hybrid_inconsistent": "{0} を一時停止しました: v1 と v2 のピースハッシュが異なるデータを示しています。",
     "search": "検索",
     "amp_search": "検索(&S)...",
     "search_stop": "停止",

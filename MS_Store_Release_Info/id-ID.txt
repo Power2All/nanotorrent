@@ -40,7 +40,7 @@ Plugin kini dapat ditulis dalam Lua selain Rhai, dan dapat melakukan jauh lebih 
 - Lebih aman: torrent tidak lagi dapat menyimpan file di AppData atau di folder milik NanoTorrent sendiri.
 - Diperbaiki: label yang dipilih saat menambahkan torrent bisa hilang sampai aplikasi dimulai ulang.
 - Diperbaiki: pemeriksaan ulang atau pemindahan bisa memunculkan pemberitahuan "Ditambahkan" yang keliru.
-- Diperbaiki: torrent hybrid dan v2 menemukan peer sejak awal; web seed kembali setelah dijeda.
+- Baru: dukungan penuh BitTorrent v2; torrent hybrid dan v2 menemukan peer sejak awal; web seed kembali setelah dijeda.
 - Diperbaiki: ekspresi reguler plugin yang berisi \w tidak pernah cocok dengan apa pun.
 
 

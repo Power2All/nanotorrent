@@ -655,6 +655,7 @@
     "nothing_to_show": "M'hemm xejn x'jintwera hawn...",
     "error_add_refused": "{0} ma ġiex miżjud: {1}",
     "error_plugin_stalled": "Il-plugin {0} dam għaddej aktar minn {1} sekonda mingħajr ma spiċċa u ntefa.",
+    "error_hybrid_inconsistent": "{0} ġie pawżat: il-hashes tal-biċċiet v1 u v2 tiegħu jiddeskrivu data differenti.",
     "search": "Tfittxija",
     "amp_search": "&Fittex ...",
     "search_stop": "Waqqaf",

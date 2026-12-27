@@ -655,6 +655,7 @@
     "nothing_to_show": "Není tu nic k zobrazení...",
     "error_add_refused": "{0} nebyl přidán: {1}",
     "error_plugin_stalled": "Zásuvný modul {0} běžel déle než {1} sekund, aniž by skončil, a byl vypnut.",
+    "error_hybrid_inconsistent": "{0} byl pozastaven: jeho hashe částí v1 a v2 popisují odlišná data.",
     "search": "Hledat",
     "amp_search": "&Hledat...",
     "search_stop": "Zastavit",

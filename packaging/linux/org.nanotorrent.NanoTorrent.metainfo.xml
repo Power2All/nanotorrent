@@ -109,6 +109,8 @@
         <p>A plugin that stops responding for a minute is switched off, and the other plugins carry on. A plugin installed from the web interface waits for approval on the desktop.</p>
         <p>Fixed: a label or file priorities chosen when adding a torrent could be lost until a restart.</p>
         <p>A new command, nanotorrent --benchmark, measures how fast this computer can verify and save downloads.</p>
+        <p>BitTorrent v2 support is complete: other v2 clients can ask for the hashes of any part of a piece, a hybrid torrent added from a magnet link gets its v2 hashes from its peers, and hybrid torrents are checked against both their v1 and v2 hashes. Hybrid and v2 torrents find peers from the start, and web seeds come back after a pause.</p>
+        <p>If starting on the GPU renderer crashes, the next start uses the CPU renderer. Fixed: on GNOME the first Add magnet came up empty, and a recheck or a move could show a stray "Added" notice.</p>
       </description>
     </release>
     <release version="0.4.10" date="2026-12-23">

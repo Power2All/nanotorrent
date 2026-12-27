@@ -655,6 +655,7 @@
     "nothing_to_show": "Itt nincs mit megjeleníteni...",
     "error_add_refused": "{0} nem lett hozzáadva: {1}",
     "error_plugin_stalled": "A(z) {0} bővítmény több mint {1} másodpercig futott befejezés nélkül, ezért ki lett kapcsolva.",
+    "error_hybrid_inconsistent": "A(z) {0} szüneteltetve: a v1 és v2 szelet-hashei eltérő adatokat írnak le.",
     "search": "Keresés",
     "amp_search": "&Keresés...",
     "search_stop": "Leállítás",

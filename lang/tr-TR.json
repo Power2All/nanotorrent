@@ -655,6 +655,7 @@
     "nothing_to_show": "Burada gösterilecek bir şey yok...",
     "error_add_refused": "{0} eklenmedi: {1}",
     "error_plugin_stalled": "{0} eklentisi bitmeden {1} saniyeden uzun süre çalıştı ve kapatıldı.",
+    "error_hybrid_inconsistent": "{0} duraklatıldı: v1 ve v2 parça hash'leri farklı verileri tanımlıyor.",
     "search": "Ara",
     "amp_search": "&Ara...",
     "search_stop": "Durdur",

@@ -655,6 +655,7 @@
     "nothing_to_show": "Nie je tu nič na zobrazenie...",
     "error_add_refused": "{0} sa nepridal: {1}",
     "error_plugin_stalled": "Doplnok {0} bežal dlhšie ako {1} sekúnd bez dokončenia a bol vypnutý.",
+    "error_hybrid_inconsistent": "{0} bol pozastavený: jeho hashe častí v1 a v2 popisujú odlišné údaje.",
     "search": "Hľadať",
     "amp_search": "&Hľadať...",
     "search_stop": "Zastaviť",

@@ -40,7 +40,7 @@ Agora os complementos pódense escribir en Lua, ademais de en Rhai, e poden face
 - Máis seguro: un torrent xa non pode gardar ficheiros en AppData nin nos cartafoles propios de NanoTorrent.
 - Corrixido: unha etiqueta escollida ao engadir un torrent podía desaparecer ata reiniciar.
 - Corrixido: unha nova comprobación ou un traslado podían mostrar un aviso «Engadido» indebido.
-- Corrixido: os torrents híbridos e v2 atopan pares desde o principio; as sementes web volven tras unha pausa.
+- Novidade: compatibilidade completa con BitTorrent v2; os torrents híbridos e v2 atopan pares desde o principio; as sementes web volven tras unha pausa.
 - Corrixido: as expresións regulares dos complementos que contiñan \w nunca coincidían con nada.
 
 

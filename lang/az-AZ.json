@@ -655,6 +655,7 @@
     "nothing_to_show": "Burada göstəriləcək heç nə yoxdur...",
     "error_add_refused": "{0} əlavə edilmədi: {1}",
     "error_plugin_stalled": "{0} plagini {1} saniyədən çox bitmədən işlədi və söndürüldü.",
+    "error_hybrid_inconsistent": "{0} dayandırıldı: onun v1 və v2 parça heşləri fərqli verilənləri təsvir edir.",
     "search": "Axtarış",
     "amp_search": "&Axtarış...",
     "search_stop": "Dayandır",

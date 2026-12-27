@@ -40,7 +40,7 @@ Il-plugins issa jistgħu jinkitbu f’Lua kif ukoll f’Rhai, u jistgħu jagħml
 - Aktar sigur: torrent ma jistax aktar isalva fajls f’AppData jew fil-folders ta’ NanoTorrent stess.
 - Tiswijiet: tikketta magħżula meta jiżdied torrent setgħet tintilef sakemm jerġa’ jinbeda l-programm.
 - Tiswijiet: verifika mill-ġdid jew ċaqliq setgħu juru avviż "Miżjud" bla bżonn.
-- Tiswijiet: it-torrents ibridi u v2 isibu peers mill-bidu; il-web seeds jerġgħu lura wara pawża.
+- Ġdid: appoġġ sħiħ għal BitTorrent v2; it-torrents ibridi u v2 isibu peers mill-bidu; il-web seeds jerġgħu lura wara pawża.
 - Tiswijiet: l-espressjonijiet regolari tal-plugins li fihom \w qatt ma qablu ma’ xejn.
 
 

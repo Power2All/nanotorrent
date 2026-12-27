@@ -655,6 +655,7 @@
     "nothing_to_show": "Tiada apa-apa untuk dipaparkan di sini...",
     "error_add_refused": "{0} tidak ditambah: {1}",
     "error_plugin_stalled": "Pemalam {0} berjalan lebih daripada {1} saat tanpa selesai dan telah dimatikan.",
+    "error_hybrid_inconsistent": "{0} telah dijeda: cincangan kepingan v1 dan v2nya menerangkan data yang berbeza.",
     "search": "Carian",
     "amp_search": "&Cari...",
     "search_stop": "Henti",

@@ -655,6 +655,7 @@
     "nothing_to_show": "Babu abin da za a nuna a nan...",
     "error_add_refused": "Ba a ƙara {0} ba: {1}",
     "error_plugin_stalled": "Plugin {0} ya yi aiki fiye da daƙiƙa {1} ba tare da ya gama ba, kuma an kashe shi.",
+    "error_hybrid_inconsistent": "An dakatar da {0}: hash ɗin guntayensa na v1 da v2 suna bayyana bayanai daban-daban.",
     "search": "Bincike",
     "amp_search": "&Bincike...",
     "search_stop": "Tsaya",

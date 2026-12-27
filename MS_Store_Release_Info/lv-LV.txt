@@ -40,7 +40,7 @@ Spraudņus tagad var rakstīt ne tikai Rhai, bet arī Lua valodā, un tie spēj 
 - Drošāk: torrents vairs nevar saglabāt failus AppData vai pašas NanoTorrent mapēs.
 - Labojumi: torrenta pievienošanas laikā izvēlēta etiķete varēja pazust līdz restartēšanai.
 - Labojumi: atkārtota pārbaude vai pārvietošana varēja parādīt lieku paziņojumu "Pievienots".
-- Labojumi: hibrīdie un v2 torrenti atrod vienaudžus jau no paša sākuma; tīmekļa sēklotāji (web seeds) atgriežas pēc pauzes.
+- Jaunums: pilnīgs BitTorrent v2 atbalsts; hibrīdie un v2 torrenti atrod vienaudžus jau no paša sākuma; tīmekļa sēklotāji (web seeds) atgriežas pēc pauzes.
 - Labojumi: spraudņu regulārās izteiksmes, kas saturēja \w, nekad neko neatrada.
 
 

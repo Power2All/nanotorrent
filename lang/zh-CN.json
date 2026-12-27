@@ -655,6 +655,7 @@
     "nothing_to_show": "这里没有可显示的内容...",
     "error_add_refused": "未添加 {0}：{1}",
     "error_plugin_stalled": "插件 {0} 运行超过 {1} 秒仍未结束，已被关闭。",
+    "error_hybrid_inconsistent": "{0} 已暂停：其 v1 和 v2 分块哈希描述的是不同的数据。",
     "search": "搜索",
     "amp_search": "搜索(&S)...",
     "search_stop": "停止",

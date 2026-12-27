@@ -40,7 +40,7 @@ Inproppe kan nou in Lua sowel as Rhai geskryf word, en kan baie meer doen.
 - Veiliger: 'n torrent kan nie meer lêers in AppData of in NanoTorrent se eie vouers stoor nie.
 - Reggestel: 'n etiket wat gekies is toe 'n torrent bygevoeg is, kon tot 'n herbegin verdwyn.
 - Reggestel: 'n herkontrole of skuif kon 'n onverwagte "Bygevoeg"-kennisgewing wys.
-- Reggestel: hibriede en v2-torrents vind eweknieë van die begin af; websaaiers kom terug ná 'n pouse.
+- Nuut: volledige BitTorrent v2-ondersteuning; hibriede en v2-torrents vind eweknieë van die begin af; websaaiers kom terug ná 'n pouse.
 - Reggestel: gereelde uitdrukkings in inproppe wat \w bevat, het nooit met iets ooreengestem nie.
 
 

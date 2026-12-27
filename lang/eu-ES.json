@@ -655,6 +655,7 @@
     "nothing_to_show": "Ez dago hemen erakusteko ezer...",
     "error_add_refused": "Ez da {0} gehitu: {1}",
     "error_plugin_stalled": "{0} pluginak {1} segundo baino gehiago eman ditu amaitu gabe, eta desaktibatu egin da.",
+    "error_hybrid_inconsistent": "{0} pausatu da: bere v1 eta v2 zatien hash-ek datu desberdinak deskribatzen dituzte.",
     "search": "Bilaketa",
     "amp_search": "&Bilatu ...",
     "search_stop": "Gelditu",

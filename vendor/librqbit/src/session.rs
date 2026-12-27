@@ -1626,6 +1626,20 @@ impl Session {
                         )
                         .await?;
 
+                    // NanoTorrent patch 0034: the hook every .torrent add goes
+                    // through, for what a magnet turned out to be - a hybrid
+                    // gets its v2 handling from the first session, not from
+                    // the first restart. Its options only: the metadata is
+                    // already parsed. Not for a v2 magnet, whose interceptor
+                    // has set all of that up already.
+                    if !opts.list_only
+                        && opts.metadata_interceptor.is_none()
+                        && let Some(hook) = &self.torrent_bytes_hook
+                        && let Err(e) = hook(resolved_magnet.metadata.torrent_bytes.clone(), &mut opts)
+                    {
+                        warn!("torrent bytes hook on a resolved magnet: {e:#}");
+                    }
+
                     // Add back seen_peers into the peer stream, as we consumed some peers
                     // while resolving the magnet.
                     //
@@ -1643,6 +1657,22 @@ impl Session {
                         )
                         .boxed(),
                     );
+                    // Patch 0034: and a hybrid's other swarm, now that the
+                    // lookup - which had to use the primary hash - is done.
+                    let secondary = opts
+                        .secondary_info_hash
+                        .filter(|_| !opts.paused && !opts.list_only)
+                        .and_then(|ih| {
+                            self.make_peer_rx(
+                                ih,
+                                trackers.clone(),
+                                true,
+                                opts.force_tracker_interval,
+                                Vec::new(),
+                                private,
+                            )
+                        });
+                    let peer_rx = merge_two_optional_streams(peer_rx, secondary);
                     (resolved_magnet.metadata, peer_rx)
                 }
             }

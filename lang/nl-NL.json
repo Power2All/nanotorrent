@@ -655,6 +655,7 @@
     "nothing_to_show": "Hier valt niets te tonen...",
     "error_add_refused": "{0} is niet toegevoegd: {1}",
     "error_plugin_stalled": "Plug-in {0} liep langer dan {1} seconden zonder klaar te zijn en is uitgeschakeld.",
+    "error_hybrid_inconsistent": "{0} is gepauzeerd: de v1- en v2-stukhashes beschrijven verschillende gegevens.",
     "search": "Zoeken",
     "amp_search": "&Zoeken...",
     "search_stop": "Stoppen",

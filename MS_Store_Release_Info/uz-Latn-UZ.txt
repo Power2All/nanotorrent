@@ -40,7 +40,7 @@ Plaginlarni endi Rhai bilan bir qatorda Lua tilida ham yozish mumkin va ular anc
 - Xavfsizroq: torrent endi fayllarni AppData ichiga yoki NanoTorrentning oʻz jildlariga saqlay olmaydi.
 - Tuzatildi: torrent qoʻshilayotganda tanlangan yorliq qayta ishga tushirilgunga qadar yoʻqolib qolishi mumkin edi.
 - Tuzatildi: qayta tekshirish yoki koʻchirish ortiqcha "Qoʻshildi" bildirishnomasini koʻrsatishi mumkin edi.
-- Tuzatildi: gibrid va v2 torrentlar boshidanoq peerlarni topadi; web seedlar pauzadan keyin qaytadi.
+- Yangi: BitTorrent v2 to‘liq qo‘llab-quvvatlanadi; gibrid va v2 torrentlar boshidanoq peerlarni topadi; web seedlar pauzadan keyin qaytadi.
 - Tuzatildi: \w qatnashgan plagin muntazam ifodalari hech qachon hech narsaga mos kelmas edi.
 
 

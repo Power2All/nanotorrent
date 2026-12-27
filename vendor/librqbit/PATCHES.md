@@ -1361,3 +1361,34 @@ without the initial peers (handing them to both would only duplicate them).
 Only for an add that has its metadata: a magnet's metadata lookup handshakes
 with the primary hash, which a peer that knows the torrent only by its v2 hash
 turns away.
+
+## 0034 - v2 hashes from live peers and from the disk
+
+Two things BEP 52 has a client do that the hash seam (0008) could not.
+
+**Block hashes.** A peer whose piece failed asks for that piece's 16 KiB
+block hashes, to find the bad block. A `.torrent` carries hashes down to the
+piece layer only, so those were rejected. `HashProvider` gains `piece_for` -
+the one piece whose bytes answer a request below the layer it holds - and
+`hashes_from_piece`; the live peer handler reads that piece through the new
+`FileOps::read_piece`, if we have it, on the blocking pool, one read per peer
+at a time so repeated requests cannot queue up reads of whole pieces. The
+embedder checks the bytes against the piece hash before answering.
+
+**Fetching from live peers.** A hybrid added without `piece layers` - every
+hybrid magnet - had no v2 hashes, so it served none to v2-only peers and could
+not check a piece against its v2 half. They cannot be fetched during the
+metadata exchange as a v2 magnet's are (0008): that would hold the magnet up
+on every v1-only peer in the swarm. Instead `HashProvider::wanted` gives the
+requests to send a live peer whose handshake has the v2 bit, sent after its
+extended handshake (and the BEP 21 upload-only disconnect waits while any are
+outstanding), and `HashProvider::on_hashes` takes the answers - which the
+peer handler used to log as unsupported messages.
+
+**Resolved magnets.** A magnet's torrent never went through
+`torrent_bytes_hook` (0031), so the embedder only learnt it was a hybrid at
+the next restart. The hook now runs on the resolved metadata, for its options
+only, unless a metadata interceptor (a v2 magnet) already set them up; and a
+hybrid's secondary swarm is joined once the lookup is done, as 0033 does for
+an add from a `.torrent`.
+

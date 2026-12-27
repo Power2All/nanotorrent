@@ -40,7 +40,7 @@ Plug-ins kunnen nu naast Rhai ook in Lua worden geschreven, en kunnen veel meer.
 - Veiliger: een torrent kan geen bestanden meer opslaan in AppData of in de eigen mappen van NanoTorrent.
 - Opgelost: een label dat bij het toevoegen van een torrent was gekozen, kon tot een herstart verdwijnen.
 - Opgelost: opnieuw controleren of verplaatsen kon een onterechte melding "Toegevoegd" tonen.
-- Opgelost: hybride en v2-torrents vinden vanaf het begin peers; webseeds komen terug na een pauze.
+- Nieuw: volledige ondersteuning voor BitTorrent v2; hybride en v2-torrents vinden vanaf het begin peers; webseeds komen terug na een pauze.
 - Opgelost: reguliere expressies in plug-ins met \w kwamen nooit ergens mee overeen.
 
 

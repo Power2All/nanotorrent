@@ -655,6 +655,7 @@
     "nothing_to_show": "Siin pole midagi näidata...",
     "error_add_refused": "{0} jäi lisamata: {1}",
     "error_plugin_stalled": "Plugin {0} töötas üle {1} sekundi lõpetamata ja lülitati välja.",
+    "error_hybrid_inconsistent": "{0} peatati: selle v1 ja v2 tükiräsid kirjeldavad erinevaid andmeid.",
     "search": "Otsing",
     "amp_search": "&Otsing...",
     "search_stop": "Peata",

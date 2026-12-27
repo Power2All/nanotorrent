@@ -655,6 +655,7 @@
     "nothing_to_show": "Nothing to show here...",
     "error_add_refused": "{0} was not added: {1}",
     "error_plugin_stalled": "Plugin {0} ran for more than {1} seconds without finishing and was switched off.",
+    "error_hybrid_inconsistent": "{0} was paused: its v1 and v2 piece hashes describe different data.",
     "search": "Search",
     "amp_search": "&Search...",
     "search_stop": "Stop",

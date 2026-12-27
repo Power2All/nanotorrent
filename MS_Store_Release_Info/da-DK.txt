@@ -40,7 +40,7 @@ Plugins kan nu skrives i Lua såvel som i Rhai og kan meget mere.
 - Sikrere: en torrent kan ikke længere gemme filer i AppData eller i NanoTorrents egne mapper.
 - Rettet: en etiket valgt ved tilføjelse af en torrent kunne forsvinde indtil en genstart.
 - Rettet: en genkontrol eller en flytning kunne vise en overflødig "Tilføjet"-meddelelse.
-- Rettet: hybride og v2-torrents finder peers fra starten; webseeds vender tilbage efter en pause.
+- Nyt: fuld understøttelse af BitTorrent v2; hybride og v2-torrents finder peers fra starten; webseeds vender tilbage efter en pause.
 - Rettet: regulære udtryk i plugins, der indeholdt \w, matchede aldrig noget.
 
 

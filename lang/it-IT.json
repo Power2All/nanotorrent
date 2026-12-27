@@ -655,6 +655,7 @@
     "nothing_to_show": "Niente da mostrare qui...",
     "error_add_refused": "{0} non è stato aggiunto: {1}",
     "error_plugin_stalled": "Il plugin {0} è rimasto in esecuzione per più di {1} secondi senza terminare ed è stato disattivato.",
+    "error_hybrid_inconsistent": "{0} è stato messo in pausa: i suoi hash dei segmenti v1 e v2 descrivono dati diversi.",
     "search": "Cerca",
     "amp_search": "&Cerca...",
     "search_stop": "Interrompi",

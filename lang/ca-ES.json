@@ -655,6 +655,7 @@
     "nothing_to_show": "Aquí no hi ha res per mostrar...",
     "error_add_refused": "No s'ha afegit {0}: {1}",
     "error_plugin_stalled": "El connector {0} s'ha executat més de {1} segons sense acabar i s'ha desactivat.",
+    "error_hybrid_inconsistent": "S'ha aturat {0}: els seus hashs de peces v1 i v2 descriuen dades diferents.",
     "search": "Cerca",
     "amp_search": "&Cerca...",
     "search_stop": "Atura",

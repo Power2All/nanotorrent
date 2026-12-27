@@ -40,7 +40,7 @@ Pluginy sa teraz dajú písať nielen v Rhai, ale aj v Lua, a dokážu oveľa vi
 - Bezpečnejšie: torrent už nemôže ukladať súbory do AppData ani do vlastných priečinkov NanoTorrentu.
 - Opravené: štítok zvolený pri pridávaní torrentu mohol až do reštartu chýbať.
 - Opravené: opätovná kontrola alebo presun mohli zobraziť zbytočné upozornenie „Pridané“.
-- Opravené: hybridné a v2 torrenty nájdu peerov hneď od začiatku; webové seedy sa po pozastavení vrátia.
+- Novinka: plná podpora BitTorrent v2; hybridné a v2 torrenty nájdu peerov hneď od začiatku; webové seedy sa po pozastavení vrátia.
 - Opravené: regulárne výrazy v pluginoch obsahujúce \w sa nikdy s ničím nezhodovali.
 
 

@@ -655,6 +655,7 @@
     "nothing_to_show": "Không có gì để hiển thị ở đây...",
     "error_add_refused": "Chưa thêm {0}: {1}",
     "error_plugin_stalled": "Plugin {0} đã chạy hơn {1} giây mà không kết thúc và đã bị tắt.",
+    "error_hybrid_inconsistent": "{0} đã bị tạm dừng: các hash mảnh v1 và v2 của nó mô tả dữ liệu khác nhau.",
     "search": "Tìm kiếm",
     "amp_search": "Tìm kiếm (&S)...",
     "search_stop": "Dừng",

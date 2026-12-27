@@ -655,6 +655,7 @@
     "nothing_to_show": "Hier gibt es nichts anzuzeigen...",
     "error_add_refused": "{0} wurde nicht hinzugefügt: {1}",
     "error_plugin_stalled": "Plugin {0} lief länger als {1} Sekunden, ohne fertig zu werden, und wurde ausgeschaltet.",
+    "error_hybrid_inconsistent": "{0} wurde angehalten: Seine v1- und v2-Teile-Hashes beschreiben unterschiedliche Daten.",
     "search": "Suche",
     "amp_search": "&Suchen...",
     "search_stop": "Stoppen",

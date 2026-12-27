@@ -40,7 +40,7 @@ Tillägg kan nu skrivas i Lua, utöver Rhai, och kan göra mycket mer.
 - Säkrare: en torrent kan inte längre spara filer i AppData eller i NanoTorrents egna mappar.
 - Korrigerat: en etikett som valdes när en torrent lades till kunde försvinna fram till en omstart.
 - Korrigerat: en omkontroll eller flytt kunde visa ett felaktigt "Tillagd"-meddelande.
-- Korrigerat: hybrid- och v2-torrents hittar peers från början; webbseeds kommer tillbaka efter en paus.
+- Nytt: fullständigt stöd för BitTorrent v2; hybrid- och v2-torrents hittar peers från början; webbseeds kommer tillbaka efter en paus.
 - Korrigerat: reguljära uttryck i tillägg som innehöll \w matchade aldrig något.
 
 

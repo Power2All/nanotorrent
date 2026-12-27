@@ -655,6 +655,7 @@
     "nothing_to_show": "Nie ma tu nic do wyświetlenia...",
     "error_add_refused": "Nie dodano {0}: {1}",
     "error_plugin_stalled": "Wtyczka {0} działała dłużej niż {1} s, nie kończąc pracy, i została wyłączona.",
+    "error_hybrid_inconsistent": "Wstrzymano {0}: jego skróty części v1 i v2 opisują różne dane.",
     "search": "Szukaj",
     "amp_search": "&Szukaj...",
     "search_stop": "Zatrzymaj",

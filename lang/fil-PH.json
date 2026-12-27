@@ -655,6 +655,7 @@
     "nothing_to_show": "Walang maipapakita rito...",
     "error_add_refused": "Hindi naidagdag ang {0}: {1}",
     "error_plugin_stalled": "Tumakbo ang plugin na {0} nang higit sa {1} segundo nang hindi natatapos at pinatay ito.",
+    "error_hybrid_inconsistent": "Na-pause ang {0}: magkaibang data ang inilalarawan ng mga v1 at v2 piece hash nito.",
     "search": "Paghahanap",
     "amp_search": "&Maghanap...",
     "search_stop": "Ihinto",

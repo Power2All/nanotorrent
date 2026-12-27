@@ -655,6 +655,7 @@
     "nothing_to_show": "Níl aon rud le taispeáint anseo...",
     "error_add_refused": "Níor cuireadh {0} leis: {1}",
     "error_plugin_stalled": "Bhí an breiseán {0} ag rith ar feadh níos mó ná {1} soicind gan críochnú, agus múchadh é.",
+    "error_hybrid_inconsistent": "Cuireadh {0} ar sos: déanann a haiseanna píosaí v1 agus v2 cur síos ar shonraí difriúla.",
     "search": "Cuardach",
     "amp_search": "&Cuardach ...",
     "search_stop": "Stad",

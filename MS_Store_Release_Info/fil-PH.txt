@@ -40,7 +40,7 @@ Maaari na ring isulat ang mga plugin sa Lua, bukod sa Rhai, at mas marami na sil
 - Mas ligtas: hindi na makakapag-save ang isang torrent ng mga file sa AppData o sa sariling mga folder ng NanoTorrent.
 - Naayos: maaaring mawala hanggang sa mag-restart ang label na pinili habang nagdaragdag ng torrent.
 - Naayos: maaaring magpakita ng ligaw na abisong "Idinagdag" ang recheck o paglipat.
-- Naayos: nakakahanap na ng mga peer ang mga hybrid at v2 torrent mula sa simula; bumabalik ang mga web seed pagkatapos ng pause.
+- Bago: buong suporta sa BitTorrent v2; nakakahanap na ng mga peer ang mga hybrid at v2 torrent mula sa simula; bumabalik ang mga web seed pagkatapos ng pause.
 - Naayos: hindi kailanman tumugma sa anuman ang mga regular expression ng plugin na may \w.
 
 

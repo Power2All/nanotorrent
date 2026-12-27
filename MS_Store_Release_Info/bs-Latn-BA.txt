@@ -40,7 +40,7 @@ Dodaci se sada mogu pisati u Lua, kao i u Rhai, i mogu mnogo više.
 - Sigurnije: torrent više ne može spremati datoteke u AppData niti u vlastite foldere NanoTorrenta.
 - Ispravljeno: naljepnica odabrana pri dodavanju torrenta mogla je nestati do ponovnog pokretanja.
 - Ispravljeno: ponovna provjera ili premještanje moglo je prikazati suvišno obavještenje „Dodano“.
-- Ispravljeno: hibridni i v2 torrenti pronalaze peerove od početka; web seedovi se vraćaju nakon pauze.
+- Novo: potpuna podrška za BitTorrent v2; hibridni i v2 torrenti pronalaze peerove od početka; web seedovi se vraćaju nakon pauze.
 - Ispravljeno: regularni izrazi u dodacima koji sadrže \w nikada ništa nisu pronalazili.
 
 

@@ -655,6 +655,7 @@
     "nothing_to_show": "Täällä ei ole mitään näytettävää...",
     "error_add_refused": "Kohdetta {0} ei lisätty: {1}",
     "error_plugin_stalled": "Laajennus {0} oli käynnissä yli {1} sekuntia valmistumatta, ja se poistettiin käytöstä.",
+    "error_hybrid_inconsistent": "{0} keskeytettiin: sen v1- ja v2-osien tiivisteet kuvaavat eri dataa.",
     "search": "Haku",
     "amp_search": "&Haku...",
     "search_stop": "Lopeta",

@@ -297,6 +297,38 @@ impl<'a> FileOps<'a> {
         }
     }
 
+    /// NanoTorrent patch 0034: one whole piece, padding read as zeros - what a
+    /// BEP 52 hash request below the piece layer is answered from.
+    pub fn read_piece(&self, piece_index: ValidPieceIndex) -> anyhow::Result<Vec<u8>> {
+        let piece_length = self.torrent.lengths().piece_length(piece_index) as usize;
+        let mut absolute_offset = self.torrent.lengths().piece_offset(piece_index);
+        let mut out = Vec::with_capacity(piece_length);
+        let mut buf = vec![0u8; std::cmp::min(65536, piece_length)];
+        for (file_idx, fi) in self.file_infos.iter().enumerate() {
+            if out.len() == piece_length {
+                break;
+            }
+            if absolute_offset > fi.len {
+                absolute_offset -= fi.len;
+                continue;
+            }
+            let to_read: usize =
+                std::cmp::min(fi.len - absolute_offset, (piece_length - out.len()) as u64)
+                    .try_into()?;
+            update_hash_from_file(
+                file_idx,
+                fi,
+                absolute_offset,
+                self.files,
+                &mut |b| out.extend_from_slice(b),
+                &mut buf,
+                to_read,
+            )?;
+            absolute_offset = 0;
+        }
+        Ok(out)
+    }
+
     pub fn read_chunk(
         &self,
         who_sent: PeerHandle,

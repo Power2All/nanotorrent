@@ -655,6 +655,7 @@
     "nothing_to_show": "Tukaj ni ničesar za prikaz...",
     "error_add_refused": "{0} ni bil dodan: {1}",
     "error_plugin_stalled": "Vtičnik {0} je tekel več kot {1} sekund, ne da bi končal, in je bil izklopljen.",
+    "error_hybrid_inconsistent": "{0} je zaustavljen: njegove zgoščene vrednosti kosov v1 in v2 opisujejo različne podatke.",
     "search": "Iskanje",
     "amp_search": "&Iskanje ...",
     "search_stop": "Ustavi",

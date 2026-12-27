@@ -40,7 +40,7 @@ Plugins can now be written in Lua as well as Rhai, and can do much more.
 - Safer: a torrent can no longer save files in AppData or in NanoTorrent's own folders.
 - Fixed: a label chosen when adding a torrent could go missing until a restart.
 - Fixed: a recheck or a move could show a stray "Added" notice.
-- Fixed: hybrid and v2 torrents find peers from the start; web seeds come back after a pause.
+- New: complete BitTorrent v2 support; hybrid and v2 torrents find peers from the start; web seeds come back after a pause.
 - Fixed: plugin regular expressions containing \w never matched anything.
 
 

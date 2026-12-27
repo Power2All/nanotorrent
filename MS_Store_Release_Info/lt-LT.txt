@@ -40,7 +40,7 @@ Papildinius dabar galima rašyti ne tik Rhai, bet ir Lua kalba, ir jie gali daug
 - Saugiau: torrentas nebegali įrašyti failų į AppData ar į paties NanoTorrent aplankus.
 - Pataisymai: etiketė, pasirinkta pridedant torrentą, galėjo dingti iki paleidimo iš naujo.
 - Pataisymai: pakartotinis tikrinimas ar perkėlimas galėjo parodyti nereikalingą pranešimą „Pridėta“.
-- Pataisymai: hibridiniai ir v2 torrentai randa partnerių nuo pat pradžių; žiniatinklio šaltiniai (web seeds) grįžta po pristabdymo.
+- Nauja: visiškas BitTorrent v2 palaikymas; hibridiniai ir v2 torrentai randa partnerių nuo pat pradžių; žiniatinklio šaltiniai (web seeds) grįžta po pristabdymo.
 - Pataisymai: papildinių reguliarieji reiškiniai su \w niekada nieko nerasdavo.
 
 

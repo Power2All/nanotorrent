@@ -40,7 +40,7 @@ Plugins können jetzt neben Rhai auch in Lua geschrieben werden und können viel
 - Sicherer: Ein Torrent kann keine Dateien mehr in AppData oder in NanoTorrents eigenen Ordnern speichern.
 - Behoben: Ein beim Hinzufügen eines Torrents gewähltes Label konnte bis zu einem Neustart fehlen.
 - Behoben: Eine erneute Prüfung oder ein Verschieben konnte eine unerwartete „Hinzugefügt“-Meldung anzeigen.
-- Behoben: Hybrid- und v2-Torrents finden von Anfang an Peers; Webseeds kehren nach einer Pause zurück.
+- Neu: BitTorrent v2 wird vollständig unterstützt; Hybrid- und v2-Torrents finden von Anfang an Peers; Webseeds kehren nach einer Pause zurück.
 - Behoben: Reguläre Ausdrücke in Plugins, die \w enthielten, fanden nie einen Treffer.
 
 

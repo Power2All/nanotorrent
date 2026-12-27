@@ -40,7 +40,7 @@ Yanzu ana iya rubuta plugins da Lua, ban da Rhai, kuma suna iya yin abubuwa da y
 - Mafi aminci: torrent ba zai ƙara iya adana fayiloli a AppData ko a cikin manyan fayilolin NanoTorrent ba.
 - An gyara: lakabin da aka zaɓa yayin ƙara torrent zai iya ɓacewa har sai an sake farawa.
 - An gyara: sake dubawa ko motsawa zai iya nuna sanarwar "An ƙara" da ba ta dace ba.
-- An gyara: torrents na hybrid da v2 suna samun peers tun daga farko; web seeds suna dawowa bayan dakatarwa.
+- Sabo: cikakken tallafin BitTorrent v2; torrents na hybrid da v2 suna samun peers tun daga farko; web seeds suna dawowa bayan dakatarwa.
 - An gyara: regular expressions na plugin masu ɗauke da \w ba su taɓa daidaita da komai ba.
 
 

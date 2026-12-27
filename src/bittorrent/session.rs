@@ -3996,6 +3996,23 @@ fn on_torrent_added(
                             .collect()
                     });
 
+                // A hybrid caught with v1 and v2 hashes for different data:
+                // every piece fails one half or the other, so it would only
+                // ever re-download and drop the peers that sent it. Stopped,
+                // and said why, as libtorrent does.
+                for bad in crate::bittorrent::v2::take_inconsistent(|h| snapshot.iter().any(|(hash, ..)| hash == h)) {
+                    if let Some((_, name, _, handle)) = snapshot.iter().find(|(hash, ..)| *hash == bad) {
+                        match rq.pause(handle).await {
+                            Ok(()) => report_error(&events, SessionError::new("error_hybrid_inconsistent", [name.clone()])),
+                            // Still checking its files, say: again next tick.
+                            Err(e) => {
+                                tracing::debug!("pausing inconsistent hybrid {bad}: {e:#}");
+                                crate::bittorrent::v2::mark_inconsistent(&bad);
+                            }
+                        }
+                    }
+                }
+
                 let mut seen: HashMap<String, String> = HashMap::new();
                 for (hash, name, is_finished, handle) in snapshot {
                     // Just started, so its file ordering went with the old

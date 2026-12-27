@@ -40,7 +40,7 @@ Plaginlər indi Rhai ilə yanaşı Lua dilində də yazıla bilər və daha çox
 - Daha təhlükəsiz: torrent artıq faylları AppData qovluğunda və ya NanoTorrent-in öz qovluqlarında saxlaya bilməz.
 - Düzəldildi: torrent əlavə edilərkən seçilən nişan proqram yenidən başladılana qədər itə bilərdi.
 - Düzəldildi: yenidən yoxlama və ya köçürmə lazımsız "Əlavə edildi" bildirişi göstərə bilərdi.
-- Düzəldildi: hibrid və v2 torrentlər əvvəldən həmyaşıdlar tapır; veb-sidlər fasilədən sonra geri qayıdır.
+- Yeni: tam BitTorrent v2 dəstəyi; hibrid və v2 torrentlər əvvəldən həmyaşıdlar tapır; veb-sidlər fasilədən sonra geri qayıdır.
 - Düzəldildi: plaginlərdə \w olan müntəzəm ifadələr heç nəyə uyğun gəlmirdi.
 
 

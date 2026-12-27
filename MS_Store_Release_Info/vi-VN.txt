@@ -40,7 +40,7 @@ Giờ đây có thể viết tiện ích mở rộng bằng Lua, ngoài Rhai, v�
 - An toàn hơn: torrent không còn có thể lưu tệp vào AppData hoặc các thư mục riêng của NanoTorrent.
 - Sửa lỗi: nhãn được chọn khi thêm torrent có thể bị mất cho đến khi khởi động lại.
 - Sửa lỗi: kiểm tra lại hoặc di chuyển có thể hiện thông báo "Đã thêm" không đúng chỗ.
-- Sửa lỗi: torrent lai và v2 tìm thấy peer ngay từ đầu; web seed hoạt động trở lại sau khi tạm dừng.
+- Mới: hỗ trợ đầy đủ BitTorrent v2; torrent lai và v2 tìm thấy peer ngay từ đầu; web seed hoạt động trở lại sau khi tạm dừng.
 - Sửa lỗi: biểu thức chính quy trong tiện ích mở rộng có chứa \w không bao giờ khớp với bất cứ thứ gì.
 
 

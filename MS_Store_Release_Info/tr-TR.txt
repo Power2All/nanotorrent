@@ -40,7 +40,7 @@ Eklentiler artık Rhai'nin yanı sıra Lua ile de yazılabiliyor ve çok daha fa
 - Daha güvenli: bir torrent artık AppData'ya veya NanoTorrent'in kendi klasörlerine dosya kaydedemez.
 - Düzeltildi: torrent eklenirken seçilen etiket, yeniden başlatılana kadar kaybolabiliyordu.
 - Düzeltildi: yeniden denetleme veya taşıma, yersiz bir "Eklendi" bildirimi gösterebiliyordu.
-- Düzeltildi: hibrit ve v2 torrentler eşleri baştan buluyor; web kaynakları duraklatmadan sonra geri geliyor.
+- Yeni: tam BitTorrent v2 desteği; hibrit ve v2 torrentler eşleri baştan buluyor; web kaynakları duraklatmadan sonra geri geliyor.
 - Düzeltildi: \w içeren eklenti düzenli ifadeleri hiçbir zaman hiçbir şeyle eşleşmiyordu.
 
 

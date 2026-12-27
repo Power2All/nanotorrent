@@ -40,7 +40,7 @@ Nú er hægt að skrifa viðbætur í Lua auk Rhai, og þær geta gert miklu mei
 - Öruggara: torrent getur ekki lengur vistað skrár í AppData eða í eigin möppum NanoTorrent.
 - Lagað: merking sem valin var þegar torrent var bætt við gat horfið þar til forritið var endurræst.
 - Lagað: endurathugun eða flutningur gat birt óþarfa "Bætt við"-tilkynningu.
-- Lagað: blendings- og v2-torrent finna jafningja frá byrjun; web seed-tengingar koma aftur eftir hlé.
+- Nýtt: fullur stuðningur við BitTorrent v2; blendings- og v2-torrent finna jafningja frá byrjun; web seed-tengingar koma aftur eftir hlé.
 - Lagað: reglulegar segðir í viðbótum sem innihéldu \w pössuðu aldrei við neitt.
 
 

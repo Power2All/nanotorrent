@@ -655,6 +655,7 @@
     "nothing_to_show": "Tidak ada yang bisa ditampilkan di sini...",
     "error_add_refused": "{0} tidak ditambahkan: {1}",
     "error_plugin_stalled": "Plugin {0} berjalan lebih dari {1} detik tanpa selesai dan telah dimatikan.",
+    "error_hybrid_inconsistent": "{0} dijeda: hash bagian v1 dan v2-nya menggambarkan data yang berbeda.",
     "search": "Pencarian",
     "amp_search": "&Cari...",
     "search_stop": "Hentikan",

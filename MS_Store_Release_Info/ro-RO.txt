@@ -40,7 +40,7 @@ Pluginurile pot fi scrise acum în Lua, nu doar în Rhai, și pot face mult mai 
 - Mai sigur: un torrent nu mai poate salva fișiere în AppData sau în folderele proprii ale NanoTorrent.
 - Remedieri: o etichetă aleasă la adăugarea unui torrent putea lipsi până la o repornire.
 - Remedieri: o reverificare sau o mutare putea afișa o notificare „Adăugat” nepotrivită.
-- Remedieri: torrentele hibride și v2 găsesc parteneri de la început; sursele web revin după o pauză.
+- Nou: suport complet pentru BitTorrent v2; torrentele hibride și v2 găsesc parteneri de la început; sursele web revin după o pauză.
 - Remedieri: expresiile regulate din pluginuri care conțineau \w nu potriveau niciodată nimic.
 
 

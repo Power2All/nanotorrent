@@ -655,6 +655,7 @@
     "nothing_to_show": "Niks om hier te wys nie...",
     "error_add_refused": "{0} is nie bygevoeg nie: {1}",
     "error_plugin_stalled": "Inprop {0} het langer as {1} sekondes geloop sonder om klaar te maak en is afgeskakel.",
+    "error_hybrid_inconsistent": "{0} is gepouseer: sy v1- en v2-stukhashes beskryf verskillende data.",
     "search": "Soek",
     "amp_search": "&Soek...",
     "search_stop": "Stop",

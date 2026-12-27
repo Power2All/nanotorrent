@@ -655,6 +655,7 @@
     "nothing_to_show": "Nuk ka asgjë për të shfaqur këtu...",
     "error_add_refused": "{0} nuk u shtua: {1}",
     "error_plugin_stalled": "Shtojca {0} punoi më shumë se {1} sekonda pa përfunduar dhe u çaktivizua.",
+    "error_hybrid_inconsistent": "{0} u ndal: hash-et e pjesëve v1 dhe v2 të tij përshkruajnë të dhëna të ndryshme.",
     "search": "Kërko",
     "amp_search": "&Kërko ...",
     "search_stop": "Ndalo",

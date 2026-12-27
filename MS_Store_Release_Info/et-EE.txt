@@ -40,7 +40,7 @@ Pluginaid saab nüüd kirjutada nii Rhai kui ka Lua keeles ja need oskavad palju
 - Turvalisem: torrent ei saa enam salvestada faile AppData kausta ega NanoTorrenti enda kaustadesse.
 - Parandatud: torrenti lisamisel valitud silt võis kaduda kuni taaskäivituseni.
 - Parandatud: uuesti kontrollimine või teisaldamine võis näidata asjatut teadet „Lisatud“.
-- Parandatud: hübriid- ja v2-torrentid leiavad partnereid kohe algusest; veebiseemned naasevad pärast pausi.
+- Uus: täielik BitTorrent v2 tugi; hübriid- ja v2-torrentid leiavad partnereid kohe algusest; veebiseemned naasevad pärast pausi.
 - Parandatud: pluginate regulaaravaldised, mis sisaldasid \w, ei leidnud kunagi ühtegi vastet.
 
 

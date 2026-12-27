@@ -40,7 +40,7 @@ A bővítmények mostantól Rhai mellett Lua nyelven is írhatók, és sokkal t�
 - Biztonságosabb: egy torrent többé nem menthet fájlokat az AppData mappába vagy a NanoTorrent saját mappáiba.
 - Javítva: a torrent hozzáadásakor választott címke újraindításig eltűnhetett.
 - Javítva: egy újraellenőrzés vagy áthelyezés fölösleges „Hozzáadva” értesítést jeleníthetett meg.
-- Javítva: a hibrid és v2 torrentek már az elejétől találnak partnereket; a webes seedek szünet után visszatérnek.
+- Újdonság: teljes BitTorrent v2-támogatás; a hibrid és v2 torrentek már az elejétől találnak partnereket; a webes seedek szünet után visszatérnek.
 - Javítva: a \w-t tartalmazó reguláris kifejezések a bővítményekben soha semmire nem illeszkedtek.
 
 

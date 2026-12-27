@@ -40,7 +40,7 @@ Shtojcat tani mund të shkruhen edhe në Lua, përveç Rhai, dhe mund të bëjn�
 - Më i sigurt: një torrent nuk mund të ruajë më skedarë në AppData ose në dosjet e vetë NanoTorrent.
 - Rregulluar: një etiketë e zgjedhur gjatë shtimit të një torrenti mund të zhdukej deri në rinisje.
 - Rregulluar: një rikontroll ose një zhvendosje mund të shfaqte një njoftim të panevojshëm "Shtuar".
-- Rregulluar: torrentet hibride dhe v2 gjejnë peer-ë që në fillim; burimet web (web seeds) rikthehen pas një pauze.
+- E re: mbështetje e plotë për BitTorrent v2; torrentet hibride dhe v2 gjejnë peer-ë që në fillim; burimet web (web seeds) rikthehen pas një pauze.
 - Rregulluar: shprehjet e rregullta të shtojcave që përmbanin \w nuk përputheshin kurrë me asgjë.
 
 

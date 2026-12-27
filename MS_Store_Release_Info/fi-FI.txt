@@ -40,7 +40,7 @@ Lisäosia voi nyt kirjoittaa Rhain lisäksi myös Lualla, ja ne voivat tehdä pa
 - Turvallisempi: torrentti ei voi enää tallentaa tiedostoja AppData-kansioon tai NanoTorrentin omiin kansioihin.
 - Korjattu: torrenttia lisättäessä valittu tunniste saattoi kadota uudelleenkäynnistykseen asti.
 - Korjattu: uudelleentarkistus tai siirto saattoi näyttää aiheettoman ”Lisätty”-ilmoituksen.
-- Korjattu: hybridi- ja v2-torrentit löytävät vertaisia heti alusta; web-lähteet palaavat tauon jälkeen.
+- Uutta: täysi BitTorrent v2 -tuki; hybridi- ja v2-torrentit löytävät vertaisia heti alusta; web-lähteet palaavat tauon jälkeen.
 - Korjattu: lisäosien säännölliset lausekkeet, joissa oli \w, eivät koskaan löytäneet mitään.
 
 

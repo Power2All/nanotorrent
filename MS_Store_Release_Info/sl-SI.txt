@@ -40,7 +40,7 @@ Vtičnike lahko zdaj poleg Rhai pišete tudi v Lua, zmorejo pa tudi veliko več.
 - Varneje: torrent ne more več shranjevati datotek v AppData ali v lastne mape programa NanoTorrent.
 - Popravljeno: nalepka, izbrana pri dodajanju torrenta, je lahko izginila do ponovnega zagona.
 - Popravljeno: ponovno preverjanje ali premik je lahko prikazal odvečno obvestilo „Dodano“.
-- Popravljeno: hibridni in v2 torrenti najdejo soležnike že od začetka; spletni viri se po premoru vrnejo.
+- Novo: popolna podpora za BitTorrent v2; hibridni in v2 torrenti najdejo soležnike že od začetka; spletni viri se po premoru vrnejo.
 - Popravljeno: regularni izrazi v vtičnikih, ki so vsebovali \w, se niso nikoli ujemali z ničemer.
 
 

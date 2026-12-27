@@ -655,6 +655,7 @@
     "nothing_to_show": "Ingenting å vise her...",
     "error_add_refused": "{0} ble ikke lagt til: {1}",
     "error_plugin_stalled": "Programtillegget {0} kjørte i mer enn {1} sekunder uten å bli ferdig og ble slått av.",
+    "error_hybrid_inconsistent": "{0} ble satt på pause: v1- og v2-sjekksummene for bruddstykkene beskriver forskjellige data.",
     "search": "Søk",
     "amp_search": "&Søk...",
     "search_stop": "Stopp",

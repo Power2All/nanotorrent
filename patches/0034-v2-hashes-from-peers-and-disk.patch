@@ -1,0 +1,264 @@
+diff --git a/src/piece_verify.rs b/src/piece_verify.rs
+--- a/src/piece_verify.rs
++++ b/src/piece_verify.rs
+@@ -74,6 +74,39 @@
+         &self,
+         request: &peer_binary_protocol::HashRequest,
+     ) -> Option<Vec<[u8; 32]>>;
++
++    /// NanoTorrent patch 0034. For a request [`Self::hashes_for`] turned down
++    /// because only the data can answer it - the 16 KiB leaf layer, below the
++    /// `piece layers` a `.torrent` carries - the one piece whose bytes do. The
++    /// engine reads that piece, if it has it, and asks
++    /// [`Self::hashes_from_piece`]. `None`: nothing to read, reject.
++    fn piece_for(&self, _request: &peer_binary_protocol::HashRequest) -> Option<u32> {
++        None
++    }
++
++    /// The answer to `request` from `piece`, the bytes of the piece
++    /// [`Self::piece_for`] named, as the engine stores them (padding included).
++    /// `None` rejects - also when those bytes are not the piece they should be.
++    fn hashes_from_piece(
++        &self,
++        _request: &peer_binary_protocol::HashRequest,
++        _piece: &[u8],
++    ) -> Option<Vec<[u8; 32]>> {
++        None
++    }
++
++    /// NanoTorrent patch 0034. Hash requests to send a live peer that speaks
++    /// v2 - a hybrid added without its `piece layers` (every hybrid magnet)
++    /// fetches them this way. Asked once per such peer; whatever is returned
++    /// is taken as asked, so an implementation hands out each request to a few
++    /// peers at a time rather than to all of them.
++    fn wanted(&self) -> Vec<peer_binary_protocol::HashRequest> {
++        Vec::new()
++    }
++
++    /// A live peer's `hashes` answer. Unchecked: the implementation verifies
++    /// it against the file's `pieces root` before believing any of it.
++    fn on_hashes(&self, _request: &peer_binary_protocol::HashRequest, _hashes: &[[u8; 32]]) {}
+ }
+ 
+ /// Accumulates one piece's bytes and answers whether they are correct.
+diff --git a/src/file_ops.rs b/src/file_ops.rs
+--- a/src/file_ops.rs
++++ b/src/file_ops.rs
+@@ -297,6 +297,38 @@
+         }
+     }
+ 
++    /// NanoTorrent patch 0034: one whole piece, padding read as zeros - what a
++    /// BEP 52 hash request below the piece layer is answered from.
++    pub fn read_piece(&self, piece_index: ValidPieceIndex) -> anyhow::Result<Vec<u8>> {
++        let piece_length = self.torrent.lengths().piece_length(piece_index) as usize;
++        let mut absolute_offset = self.torrent.lengths().piece_offset(piece_index);
++        let mut out = Vec::with_capacity(piece_length);
++        let mut buf = vec![0u8; std::cmp::min(65536, piece_length)];
++        for (file_idx, fi) in self.file_infos.iter().enumerate() {
++            if out.len() == piece_length {
++                break;
++            }
++            if absolute_offset > fi.len {
++                absolute_offset -= fi.len;
++                continue;
++            }
++            let to_read: usize =
++                std::cmp::min(fi.len - absolute_offset, (piece_length - out.len()) as u64)
++                    .try_into()?;
++            update_hash_from_file(
++                file_idx,
++                fi,
++                absolute_offset,
++                self.files,
++                &mut |b| out.extend_from_slice(b),
++                &mut buf,
++                to_read,
++            )?;
++            absolute_offset = 0;
++        }
++        Ok(out)
++    }
++
+     pub fn read_chunk(
+         &self,
+         who_sent: PeerHandle,
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+--- a/src/torrent_state/live/mod.rs
++++ b/src/torrent_state/live/mod.rs
+@@ -647,6 +647,8 @@
+             tx,
+             counters,
+             first_message_received: AtomicBool::new(false),
++            peer_v2: AtomicBool::new(false),
++            leaf_reads: AtomicBool::new(false),
+             cancel_token: self.cancellation_token.child_token(),
+             client_name_and_version: self.shared.client_name_and_version().to_owned(),
+         };
+@@ -711,6 +713,8 @@
+             tx,
+             counters,
+             first_message_received: AtomicBool::new(false),
++            peer_v2: AtomicBool::new(false),
++            leaf_reads: AtomicBool::new(false),
+             cancel_token: state.cancellation_token.child_token(),
+             client_name_and_version: state.shared.client_name_and_version().to_owned(),
+         };
+@@ -1309,6 +1313,13 @@
+ 
+     first_message_received: AtomicBool,
+ 
++    // NanoTorrent patch 0034: the peer's handshake said it speaks BEP 52, so
++    // it can be asked for hashes; and whether a hash request is being answered
++    // from the disk right now - one at a time per peer, so asking for leaf
++    // hashes over and over cannot queue up reads of whole pieces.
++    peer_v2: AtomicBool,
++    leaf_reads: AtomicBool,
++
+     cancel_token: CancellationToken,
+ 
+     client_name_and_version: String,
+@@ -1374,7 +1385,15 @@
+             // the file being asked about, and reject politely if not. An
+             // ignored request leaves the asking peer waiting for a reply that
+             // never comes, which is the one outcome the BEP rules out.
+-            Message::HashRequest(request) => self.on_hash_request(request)?,
++            Message::HashRequest(request) => self.on_hash_request(request).await?,
++            // Patch 0034: answers to what `HashProvider::wanted` had us ask.
++            Message::Hashes(h) => {
++                if let Some(p) = self.state.shared.options.hash_provider.as_ref() {
++                    let hashes: Vec<[u8; 32]> = h.iter_hashes().collect();
++                    p.on_hashes(&h.request, &hashes);
++                }
++            }
++            Message::HashReject(r) => trace!(?r, "peer rejected our hash request"),
+             Message::Extended(ExtendedMessage::UtMetadata(UtMetadata::Request(
+                 metadata_piece_id,
+             ))) => {
+@@ -1426,6 +1445,7 @@
+     }
+ 
+     fn on_handshake(&self, handshake: Handshake, ckind: ConnectionKind) -> anyhow::Result<()> {
++        self.peer_v2.store(handshake.supports_v2(), Ordering::Relaxed);
+         self.state.set_peer_live(self.addr, handshake, ckind);
+         Ok(())
+     }
+@@ -1473,10 +1493,24 @@
+             }
+         }
+ 
++        // NanoTorrent patch 0034: hashes this torrent is still missing, asked of
++        // a peer that said it speaks v2. Before the BEP 21 disconnect below - a
++        // finished seed is exactly who has them.
++        let mut asked = false;
++        if self.peer_v2.load(Ordering::Relaxed)
++            && let Some(p) = self.state.shared.options.hash_provider.as_ref()
++        {
++            for request in p.wanted() {
++                asked = true;
++                let _ = self.tx.send(WriterRequest::Message(Message::HashRequest(request)));
++            }
++        }
++
+         // NanoTorrent, BEP 21: neither of us wants anything from the other.
+         // A graceful disconnect rather than an error - there is nothing wrong
+         // here, the connection just has no purpose.
+-        if hs.upload_only == Some(1) && self.state.is_finished() {
++        // Not while waiting for the hashes just asked for.
++        if hs.upload_only == Some(1) && self.state.is_finished() && !asked {
+             trace!("both ends are upload-only, disconnecting");
+             let _ = self.tx.send(WriterRequest::Disconnect(Ok(())));
+             return Ok(());
+@@ -1916,17 +1950,37 @@
+     /// The hashes themselves come from the embedder: the engine has no merkle
+     /// tree of its own, and for a torrent added from a `.torrent` the layers
+     /// travel outside the info dict, so only whoever parsed the file has them.
+-    fn on_hash_request(
++    async fn on_hash_request(
+         &self,
+         request: peer_binary_protocol::HashRequest,
+     ) -> anyhow::Result<()> {
+-        let answer = self
+-            .state
+-            .shared
+-            .options
+-            .hash_provider
+-            .as_ref()
+-            .and_then(|p| p.hashes_for(&request));
++        let provider = self.state.shared.options.hash_provider.as_ref();
++        let mut answer = provider.and_then(|p| p.hashes_for(&request));
++
++        // NanoTorrent patch 0034: below the piece layer only the data has the
++        // answer - read the piece, if we have it. One read per peer at a time,
++        // through the same blocking pool as writes.
++        let piece = provider
++            .filter(|_| answer.is_none())
++            .and_then(|p| p.piece_for(&request))
++            .and_then(|i| self.state.lengths.validate_piece_index(i));
++        if let (Some(provider), Some(piece)) = (provider, piece) {
++            let have = self
++                .state
++                .lock_read("hash request")
++                .get_chunks()
++                .is_ok_and(|c| c.get_have_pieces().as_slice().get(piece.get() as usize).is_some_and(|b| *b));
++            if have && !self.leaf_reads.swap(true, Ordering::Acquire) {
++                let read = self
++                    .state
++                    .shared
++                    .spawner
++                    .block_in_place_with_semaphore(|| self.state.file_ops().read_piece(piece))
++                    .await;
++                self.leaf_reads.store(false, Ordering::Release);
++                answer = read.ok().and_then(|bytes| provider.hashes_from_piece(&request, &bytes));
++            }
++        }
+ 
+         let message = match answer {
+             Some(hashes) if !hashes.is_empty() => {
+diff --git a/src/session.rs b/src/session.rs
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -1626,6 +1626,20 @@
+                         )
+                         .await?;
+ 
++                    // NanoTorrent patch 0034: the hook every .torrent add goes
++                    // through, for what a magnet turned out to be - a hybrid
++                    // gets its v2 handling from the first session, not from
++                    // the first restart. Its options only: the metadata is
++                    // already parsed. Not for a v2 magnet, whose interceptor
++                    // has set all of that up already.
++                    if !opts.list_only
++                        && opts.metadata_interceptor.is_none()
++                        && let Some(hook) = &self.torrent_bytes_hook
++                        && let Err(e) = hook(resolved_magnet.metadata.torrent_bytes.clone(), &mut opts)
++                    {
++                        warn!("torrent bytes hook on a resolved magnet: {e:#}");
++                    }
++
+                     // Add back seen_peers into the peer stream, as we consumed some peers
+                     // while resolving the magnet.
+                     //
+@@ -1643,6 +1657,22 @@
+                         )
+                         .boxed(),
+                     );
++                    // Patch 0034: and a hybrid's other swarm, now that the
++                    // lookup - which had to use the primary hash - is done.
++                    let secondary = opts
++                        .secondary_info_hash
++                        .filter(|_| !opts.paused && !opts.list_only)
++                        .and_then(|ih| {
++                            self.make_peer_rx(
++                                ih,
++                                trackers.clone(),
++                                true,
++                                opts.force_tracker_interval,
++                                Vec::new(),
++                                private,
++                            )
++                        });
++                    let peer_rx = merge_two_optional_streams(peer_rx, secondary);
+                     (resolved_magnet.metadata, peer_rx)
+                 }
+             }

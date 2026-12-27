@@ -655,6 +655,7 @@
     "nothing_to_show": "Inget att visa här...",
     "error_add_refused": "{0} lades inte till: {1}",
     "error_plugin_stalled": "Insticksprogrammet {0} körde i mer än {1} sekunder utan att bli klart och stängdes av.",
+    "error_hybrid_inconsistent": "{0} pausades: dess v1- och v2-hashar för delar beskriver olika data.",
     "search": "Sök",
     "amp_search": "&Sök...",
     "search_stop": "Stoppa",

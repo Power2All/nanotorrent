@@ -655,6 +655,7 @@
     "nothing_to_show": "Ovdje nema ništa za prikaz...",
     "error_add_refused": "{0} nije dodan: {1}",
     "error_plugin_stalled": "Dodatak {0} je radio duže od {1} sekundi bez završetka i isključen je.",
+    "error_hybrid_inconsistent": "{0} je pauziran: njegovi v1 i v2 hashovi dijelova opisuju različite podatke.",
     "search": "Pretraga",
     "amp_search": "&Pretraga ...",
     "search_stop": "Zaustavi",

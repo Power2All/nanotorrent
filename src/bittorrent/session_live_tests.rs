@@ -1827,3 +1827,248 @@ fn a_torrent_created_in_the_background_is_written_and_seeds() {
     assert!(rx.recv_timeout(PATIENCE).unwrap().is_err());
     assert!(!missing.exists());
 }
+
+// BitTorrent v2 over a real connection (engine patch 0034): hashes below the
+// piece layer worked out from the disk, a hybrid's layers fetched from a live
+// v2 peer, and a hybrid whose two halves disagree stopped with a reason.
+
+use librqbit_peer_protocol::HashRequest;
+
+/// A bare BEP 52 peer on loopback: handshake under `info_hash` with the v2
+/// bit set, one `hash request`, and what comes back - the hashes, or `None`
+/// for a `hash reject`. What else the peer sends (its bitfield, its extended
+/// handshake) is read past.
+fn ask_for_hashes(live: &Live, info_hash: &str, request: HashRequest) -> Option<Vec<[u8; 32]>> {
+    use librqbit_peer_protocol::{Handshake, Message};
+    use std::io::{Read, Write};
+    let port = live.s().rq().listen_addr().expect("the session does not listen").port();
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(PATIENCE)).unwrap();
+    let id: librqbit::Id20 = info_hash.parse().unwrap();
+    let mut hs = Handshake::new(id, librqbit::Id20::new(*b"-XX0001-v2-test-peer"));
+    hs.set_supports_v2();
+    let mut buf = vec![0u8; 1 << 16];
+    let n = hs.serialize_unchecked_len(&mut buf);
+    s.write_all(&buf[..n]).unwrap();
+    let mut theirs = [0u8; 68];
+    s.read_exact(&mut theirs).unwrap();
+    let (theirs, _) = Handshake::deserialize(&theirs).unwrap();
+    assert!(theirs.supports_v2(), "the peer does not say it speaks v2");
+    let n = Message::HashRequest(request).serialize(&mut buf, &Default::default).unwrap();
+    s.write_all(&buf[..n]).unwrap();
+    let mut pending = Vec::new();
+    loop {
+        if pending.len() >= 4 {
+            let len = u32::from_be_bytes(pending[..4].try_into().unwrap()) as usize + 4;
+            if pending.len() >= len {
+                let frame: Vec<u8> = pending.drain(..len).collect();
+                match Message::deserialize(&frame, &[]) {
+                    Ok((Message::Hashes(h), _)) if h.request == request => return Some(h.iter_hashes().collect()),
+                    Ok((Message::HashReject(r), _)) if r == request => return None,
+                    _ => {}
+                }
+                continue;
+            }
+        }
+        let n = s.read(&mut buf).expect("the peer went quiet");
+        assert!(n > 0, "the peer hung up");
+        pending.extend_from_slice(&buf[..n]);
+    }
+}
+
+/// A torrent of `version` at four blocks a piece - so the 16 KiB leaf layer
+/// is two layers below the piece layer - announcing to `tracker` if given.
+fn v2_torrent(source: &Path, version: TorrentVersion, tracker: Option<&str>) -> Vec<u8> {
+    build(&CreateInput {
+        source: source.to_path_buf(),
+        version,
+        piece_length: Some(4 * 16_384),
+        trackers: tracker.map(String::from).into_iter().collect(),
+        comment: String::new(),
+        private: false,
+        created_by: crate::buildinfo::user_agent(),
+    })
+    .unwrap()
+}
+
+/// How many layers a file's merkle tree has above its leaves.
+fn root_level(length: u64) -> u32 {
+    length.div_ceil(16_384).next_power_of_two().ilog2()
+}
+
+/// Fix 1: a v2 peer that asks for a piece's 16 KiB block hashes - what a
+/// libtorrent peer asks when a piece fails, to find the bad block - gets them,
+/// worked out from the piece on our disk, and they prove to the file's
+/// `pieces root`. For a v2-only torrent and a hybrid, in every file of a
+/// folder (the engine's piece index runs on across files and padding). And a
+/// piece that went bad on the disk is refused rather than vouched for.
+#[test]
+fn a_v2_peer_gets_block_hashes_from_our_disk() {
+    use crate::bittorrent::torrent_create::sha256;
+    let live = Live::start("v2-leaves");
+    for version in [TorrentVersion::V2, TorrentVersion::Hybrid] {
+        let name = format!("leaves-{version:?}");
+        let source = live.data().join(&name);
+        put(&source.join("a.bin"), 9 * 16_384 + 300, 1);
+        put(&source.join("b.bin"), 6 * 16_384 + 7, 2);
+        let bytes = v2_torrent(&source, version, None);
+        let meta = crate::bittorrent::v2::parse(&bytes).unwrap().unwrap();
+        let hash = live.add(bytes, &live.data(), true);
+        live.wait(&hash, "the data to verify", |t| t.progress >= 1.0);
+
+        for file in &meta.info.files {
+            let data = std::fs::read(source.join(file.path())).unwrap();
+            let root = file.pieces_root.unwrap();
+            for piece in [0, data.len().div_ceil(4 * 16_384) - 1] {
+                let request = HashRequest {
+                    pieces_root: root,
+                    base_layer: 0,
+                    index: (piece * 4) as u32,
+                    length: 4,
+                    proof_layers: root_level(file.length) - 1,
+                };
+                let got = ask_for_hashes(&live, &hash, request)
+                    .unwrap_or_else(|| panic!("{version:?} {}: piece {piece} refused", file.path()));
+                let (base, proof) = got.split_at(4);
+                let blocks: Vec<[u8; 32]> = data[piece * 4 * 16_384..]
+                    .chunks(16_384)
+                    .take(4)
+                    .map(sha256)
+                    .chain(std::iter::repeat([0u8; 32]))
+                    .take(4)
+                    .collect();
+                assert_eq!(base, blocks, "{version:?} {}: not the blocks' hashes", file.path());
+                assert!(
+                    crate::bittorrent::v2::verify_hashes(base, proof, request.index, &root),
+                    "{version:?} {}: piece {piece} does not prove to the root",
+                    file.path()
+                );
+            }
+        }
+
+        // One bit flipped on the disk after the check: the engine still
+        // counts the piece as had, the hashes say otherwise.
+        let a = source.join("a.bin");
+        let mut data = std::fs::read(&a).unwrap();
+        data[10] ^= 1;
+        std::fs::write(&a, &data).unwrap();
+        let file = meta.info.files.iter().find(|f| f.path() == "a.bin").unwrap();
+        let request = HashRequest {
+            pieces_root: file.pieces_root.unwrap(),
+            base_layer: 0,
+            index: 0,
+            length: 4,
+            proof_layers: root_level(file.length) - 1,
+        };
+        assert!(ask_for_hashes(&live, &hash, request).is_none(), "{version:?}: hashes for a bad piece");
+    }
+}
+
+/// Fix 2: a hybrid that arrives without its `piece layers` - from a magnet
+/// link, with or without its v2 hash in it - downloads as before, fetches the
+/// layers from the seeder over the BEP 52 hash exchange, and then serves them
+/// to the next peer like a hybrid added from its `.torrent`.
+#[test]
+fn a_hybrid_magnet_fetches_its_layers_from_a_v2_peer() {
+    use crate::core::utils::percent_encode;
+    let tracker = Tracker::start();
+    let seeder = Live::start("hybrid-layers-seed");
+    let source = seeder.data().join("hybrid-linked");
+    put(&source.join("a.bin"), 9 * 16_384 + 300, 3);
+    put(&source.join("b.bin"), 6 * 16_384, 4);
+    let bytes = v2_torrent(&source, TorrentVersion::Hybrid, Some(&tracker.url()));
+    let meta = crate::bittorrent::v2::parse(&bytes).unwrap().unwrap();
+    let hash = seeder.add(bytes, &seeder.data(), true);
+    let t = seeder.wait(&hash, "the seeder to verify", |t| t.progress >= 1.0);
+    let v1_only = seeder.s().magnet_uri(&hash, &t.name);
+    let v2: String = meta.info.info_hash_v2.iter().map(|b| format!("{b:02x}")).collect();
+    let both = format!("magnet:?xt=urn:btih:{hash}&xt=urn:btmh:1220{v2}&dn=hybrid-linked");
+
+    for (tag, uri) in [("both", both), ("btih", v1_only)] {
+        let leecher = Live::start(&format!("hybrid-layers-{tag}"));
+        let uri = format!("{uri}&tr={}", percent_encode(tracker.url().as_bytes(), false));
+        assert_eq!(leecher.add_magnet(&uri), hash);
+        leecher.wait(&hash, "the magnet to download", |t| t.progress >= 1.0);
+        assert_eq!(
+            tree(&leecher.data().join("hybrid-linked")),
+            tree(&source),
+            "{tag}: wrong bytes"
+        );
+
+        // Its piece layer, asked of the leecher: only there once fetched.
+        let file = meta.info.files.iter().find(|f| f.path() == "a.bin").unwrap();
+        let root = file.pieces_root.unwrap();
+        let request = HashRequest {
+            pieces_root: root,
+            base_layer: 2,
+            index: 0,
+            length: 4,
+            proof_layers: root_level(file.length) - 2 - 1,
+        };
+        let start = Instant::now();
+        let got = loop {
+            if let Some(got) = ask_for_hashes(&leecher, &hash, request) {
+                break got;
+            }
+            assert!(start.elapsed() < PATIENCE, "{tag}: the layers never arrived");
+            std::thread::sleep(Duration::from_millis(250));
+        };
+        let (base, proof) = got.split_at(4);
+        let pieces: Vec<[u8; 32]> = meta.layout.pieces.iter().filter(|p| p.file_index == 0).map(|p| p.hash).collect();
+        assert_eq!(&base[..3], &pieces[..], "{tag}: not the file's piece hashes");
+        assert!(crate::bittorrent::v2::verify_hashes(base, proof, 0, &root), "{tag}: does not prove");
+    }
+}
+
+/// Fix 3, end to end: a hybrid whose v1 hashes were made from one set of
+/// bytes and its v2 hashes from another, with the v1 bytes on the disk. The
+/// check finds pieces that pass one half and fail the other; the session
+/// pauses the torrent and says why, instead of downloading it forever and
+/// dropping every peer that sends a piece.
+#[test]
+fn a_hybrid_whose_halves_disagree_is_paused_with_the_reason() {
+    use crate::core::bencode::dict_get;
+    let live = Live::start("hybrid-halves");
+    let made = live.root.join("made");
+    put(&made.join("one/x.bin"), 6 * 16_384, 5);
+    put(&made.join("other/x.bin"), 6 * 16_384, 6);
+    let one = v2_torrent(&made.join("one/x.bin"), TorrentVersion::Hybrid, None);
+    let other = v2_torrent(&made.join("other/x.bin"), TorrentVersion::Hybrid, None);
+    // v1 from `one`, the file tree and piece layers from `other`.
+    let info = dict_get(&one, b"info").unwrap();
+    let tree_one = dict_get(info, b"file tree").unwrap();
+    let at = tree_one.as_ptr() as usize - info.as_ptr() as usize;
+    let tree_other = dict_get(dict_get(&other, b"info").unwrap(), b"file tree").unwrap();
+    let spliced = [&info[..at], tree_other, &info[at + tree_one.len()..]].concat();
+    let layers = dict_get(&other, b"piece layers").unwrap();
+    let torrent = [b"d4:info".as_slice(), &spliced, b"12:piece layers", layers, b"e"].concat();
+    std::fs::copy(made.join("one/x.bin"), live.data().join("x.bin")).unwrap();
+
+    // Not `Live::add`: the error can come before the add is announced.
+    let events = live.s().subscribe();
+    assert!(live.s().add_torrent(
+        AddTorrentSource::TorrentFileBytes(torrent),
+        AddParams {
+            save_path: Some(live.data().to_string_lossy().into_owned()),
+            start_torrent: true,
+            ..Default::default()
+        },
+    ));
+    let (mut hash, mut reason) = (None, None);
+    while hash.is_none() || reason.is_none() {
+        match events.recv_timeout(PATIENCE).expect("no add or no error came") {
+            SessionEvent::TorrentAdded { hash: added, .. } => hash = Some(added),
+            SessionEvent::Error(err) => {
+                assert_eq!(err.key, Some("error_hybrid_inconsistent"), "{err:?}");
+                assert_eq!(err.args, vec!["x.bin".to_string()]);
+                reason = Some(err);
+            }
+            _ => {}
+        }
+    }
+    let hash = hash.unwrap();
+    let t = live.wait(&hash, "the torrent to be paused", |t| {
+        matches!(t.state, State::DownloadingPaused | State::UploadingPaused)
+    });
+    assert!(t.progress < 1.0, "pieces that fail one half were counted as had");
+}

@@ -40,7 +40,7 @@ Wtyczki można teraz pisać nie tylko w Rhai, ale także w Lua, i potrafią znac
 - Bezpieczniej: torrent nie może już zapisywać plików w AppData ani w folderach samego NanoTorrent.
 - Poprawki: etykieta wybrana podczas dodawania torrenta mogła znikać aż do ponownego uruchomienia.
 - Poprawki: ponowne sprawdzanie lub przeniesienie mogło wyświetlić zbędne powiadomienie „Dodano”.
-- Poprawki: torrenty hybrydowe i v2 znajdują peery od samego początku; źródła WWW (web seeds) wracają po wstrzymaniu.
+- Nowość: pełna obsługa BitTorrent v2; torrenty hybrydowe i v2 znajdują peery od samego początku; źródła WWW (web seeds) wracają po wstrzymaniu.
 - Poprawki: wyrażenia regularne we wtyczkach zawierające \w nigdy niczego nie dopasowywały.
 
 

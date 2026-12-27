@@ -40,7 +40,7 @@ Ara els complements es poden escriure en Lua, a més de Rhai, i poden fer molt m
 - Més segur: un torrent ja no pot desar fitxers a AppData ni a les carpetes pròpies de NanoTorrent.
 - Corregit: una etiqueta triada en afegir un torrent podia desaparèixer fins a reiniciar.
 - Corregit: una reverificació o un trasllat podien mostrar un avís «Afegit» inesperat.
-- Corregit: els torrents híbrids i v2 troben parells des del principi; les llavors web tornen després d'una pausa.
+- Novetat: compatibilitat completa amb BitTorrent v2; els torrents híbrids i v2 troben parells des del principi; les llavors web tornen després d'una pausa.
 - Corregit: les expressions regulars dels complements que contenien \w no coincidien mai amb res.
 
 

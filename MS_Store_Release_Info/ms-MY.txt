@@ -40,7 +40,7 @@ Pemalam kini boleh ditulis dalam Lua serta Rhai, dan boleh melakukan lebih banya
 - Lebih selamat: torrent tidak lagi boleh menyimpan fail dalam AppData atau dalam folder NanoTorrent sendiri.
 - Pembaikan: label yang dipilih semasa menambah torrent boleh hilang sehingga dimulakan semula.
 - Pembaikan: semakan semula atau pemindahan boleh memaparkan notis "Ditambah" yang tidak sepatutnya.
-- Pembaikan: torrent hibrid dan v2 menemui rakan (peer) dari awal; benih web kembali selepas jeda.
+- Baharu: sokongan BitTorrent v2 yang lengkap; torrent hibrid dan v2 menemui rakan (peer) dari awal; benih web kembali selepas jeda.
 - Pembaikan: ungkapan nalar pemalam yang mengandungi \w tidak pernah sepadan dengan apa-apa.
 
 

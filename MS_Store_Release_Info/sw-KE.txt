@@ -40,7 +40,7 @@ Programu-jalizi sasa zinaweza kuandikwa kwa Lua pamoja na Rhai, na zinaweza kufa
 - Salama zaidi: torrent haiwezi tena kuhifadhi faili katika AppData au katika folda za NanoTorrent zenyewe.
 - Imerekebishwa: lebo iliyochaguliwa wakati wa kuongeza torrent ingeweza kupotea hadi programu ianzishwe upya.
 - Imerekebishwa: ukaguzi upya au kuhamisha kungeweza kuonyesha arifa ya "Imeongezwa" isiyofaa.
-- Imerekebishwa: torrent mseto na za v2 hupata wenzao tangu mwanzo; vyanzo vya wavuti (web seeds) hurudi baada ya kusitishwa.
+- Mpya: usaidizi kamili wa BitTorrent v2; torrent mseto na za v2 hupata wenzao tangu mwanzo; vyanzo vya wavuti (web seeds) hurudi baada ya kusitishwa.
 - Imerekebishwa: misemo ya kawaida (regular expressions) ya programu-jalizi iliyokuwa na \w haikuwahi kulingana na chochote.
 
 

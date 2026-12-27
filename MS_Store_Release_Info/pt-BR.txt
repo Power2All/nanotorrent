@@ -40,7 +40,7 @@ Agora os plugins podem ser escritos em Lua, além de Rhai, e podem fazer muito m
 - Mais seguro: um torrent não pode mais salvar arquivos em AppData nem nas pastas do próprio NanoTorrent.
 - Correções: uma etiqueta escolhida ao adicionar um torrent podia sumir até reiniciar.
 - Correções: uma nova verificação ou uma movimentação podia mostrar um aviso "Adicionado" indevido.
-- Correções: torrents híbridos e v2 encontram pares desde o início; web seeds voltam após uma pausa.
+- Novidade: suporte completo ao BitTorrent v2; torrents híbridos e v2 encontram pares desde o início; web seeds voltam após uma pausa.
 - Correções: expressões regulares de plugins que continham \w nunca encontravam nenhuma correspondência.
 
 

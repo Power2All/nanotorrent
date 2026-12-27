@@ -655,6 +655,7 @@
     "nothing_to_show": "Čia nėra ką rodyti...",
     "error_add_refused": "{0} nepridėtas: {1}",
     "error_plugin_stalled": "Papildinys {0} veikė ilgiau nei {1} s nebaigęs darbo ir buvo išjungtas.",
+    "error_hybrid_inconsistent": "{0} pristabdytas: jo v1 ir v2 dalių maišos reikšmės aprašo skirtingus duomenis.",
     "search": "Paieška",
     "amp_search": "&Paieška...",
     "search_stop": "Stabdyti",

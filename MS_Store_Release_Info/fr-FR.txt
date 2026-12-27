@@ -40,7 +40,7 @@ Les greffons peuvent désormais être écrits en Lua comme en Rhai, et font bien
 - Plus sûr : un torrent ne peut plus enregistrer de fichiers dans AppData ni dans les dossiers propres à NanoTorrent.
 - Correction : une étiquette choisie à l’ajout d’un torrent pouvait disparaître jusqu’au redémarrage.
 - Correction : une revérification ou un déplacement pouvait afficher une notification « Ajouté » intempestive.
-- Correction : les torrents hybrides et v2 trouvent des pairs dès le départ ; les sources web reviennent après une pause.
+- Nouveauté : prise en charge complète de BitTorrent v2 ; les torrents hybrides et v2 trouvent des pairs dès le départ ; les sources web reviennent après une pause.
 - Correction : les expressions régulières des greffons contenant \w ne trouvaient jamais rien.
 
 

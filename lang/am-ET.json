@@ -655,6 +655,7 @@
     "nothing_to_show": "እዚህ የሚታይ ምንም ነገር የለም...",
     "error_add_refused": "{0} አልተጨመረም፦ {1}",
     "error_plugin_stalled": "ተሰኪ {0} ሳይጨርስ ከ{1} ሰከንዶች በላይ ስለሮጠ ጠፍቷል።",
+    "error_hybrid_inconsistent": "{0} ቆሟል፦ የv1 እና v2 የቁራጭ ሃሾቹ የተለያየ ውሂብን ይገልጻሉ።",
     "search": "ፍለጋ",
     "amp_search": "&ፍለጋ...",
     "search_stop": "አቁም",

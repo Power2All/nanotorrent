@@ -655,6 +655,7 @@
     "nothing_to_show": "Hakuna cha kuonyesha hapa...",
     "error_add_refused": "{0} haikuongezwa: {1}",
     "error_plugin_stalled": "Programu-jalizi {0} iliendeshwa kwa zaidi ya sekunde {1} bila kumaliza na ikazimwa.",
+    "error_hybrid_inconsistent": "{0} imesitishwa: hash za vipande vyake vya v1 na v2 zinaeleza data tofauti.",
     "search": "Tafuta",
     "amp_search": "&Tafuta...",
     "search_stop": "Simamisha",

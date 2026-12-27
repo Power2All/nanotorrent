@@ -573,7 +573,11 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   password to type. Turned on and off from Preferences ▸ Database or the
   command line, and any change made outside NanoTorrent is detected rather than
   silently accepted. Also **export and import** of your settings, labels and
-  filters as JSON — passwords and plugin grants deliberately left out.
+  filters as JSON — passwords and plugin grants deliberately left out. On the
+  command line: `--database-status`, `--encrypt-database`,
+  `--decrypt-database`, `--export-settings FILE` and `--import-settings FILE`;
+  all but the status and the export write the database, so close NanoTorrent
+  first.
 - **Command line** — **every** preference the dialog offers is also settable
   without it: `--list-settings` prints all of them with their current values,
   units and accepted ranges, `--get NAME` reads one and `--set NAME VALUE`
@@ -928,7 +932,7 @@ Verified against the vendored librqbit 9.1.0 sources rather than assumed.
 | [27](https://www.bittorrent.org/beps/bep_0027.html) | Private torrents | **Full** | Honoured on add (no DHT), and settable when creating one. |
 | [29](https://www.bittorrent.org/beps/bep_0029.html) | uTP | **Full** | Preferences ▸ Connection, **off** by default — it adds a UDP socket on the same port, and upstream still calls it experimental. Worth enabling where TCP is throttled. |
 | [47](https://www.bittorrent.org/beps/bep_0047.html) | Padding files | **Full** | Recognised, skipped, and hidden from the file lists (Preferences ▸ General to show them). Generated for hybrid torrents, which need them so their v1 and v2 layouts agree. |
-| [52](https://www.bittorrent.org/beps/bep_0052.html) | BitTorrent v2 | **Partial** | Reading is complete: **v2-only `.torrent` files and v2-only magnets both download and seed**, verified against their merkle piece hashes — implemented in `src/bittorrent/v2.rs` on top of engine seams, since no librqbit release implements BEP 52 ([rqbit#546](https://github.com/ikatson/rqbit/issues/546)). A v2-only magnet joins under its truncated SHA-256 hash, fetches the info dict over BEP 9, then fetches `piece layers` with the hash messages (21/22/23) and checks each against the file's `pieces root` before any data is requested. **Hybrids announce under both info hashes** and accept incoming connections on either, so they are present in both swarms; their data transfer uses the v1 half, as every client does. Creating v1, v2 and hybrid torrents works. The gaps are on the *seeding* side — see below. |
+| [52](https://www.bittorrent.org/beps/bep_0052.html) | BitTorrent v2 | **Full** | Downloading is complete: **v2-only `.torrent` files and v2-only magnets both download and seed**, verified against their merkle piece hashes — implemented in `src/bittorrent/v2.rs` on top of engine seams, since no librqbit release implements BEP 52 ([rqbit#546](https://github.com/ikatson/rqbit/issues/546)). A v2-only magnet joins under its truncated SHA-256 hash, fetches the info dict over BEP 9, then fetches `piece layers` with the hash messages (21/22/23) and checks each against the file's `pieces root` before any data is requested. **Hybrids announce under both info hashes** from their first start (patch 0033) and accept incoming connections on either, so they are present in both swarms; their data transfer uses the v1 half, as every client does. A v2-only torrent announces to its own trackers, and *Copy magnet* gives it a `btmh:` link. Seeding answers every hash request - piece layers and above from the tree, the 16 KiB block hashes below them worked out from the piece on disk (patch 0034). A hybrid without `piece layers` (every hybrid magnet) fetches them from v2 peers, and once a hybrid has them each piece is checked against **both** halves; a hybrid whose halves disagree is refused or paused with the reason. Creating v1, v2 and hybrid torrents works. All over loopback only: seeding against libtorrent 2.0.11, the patch 0034 parts between two NanoTorrents and a bare v2 test peer - see below. |
 
 Not a BEP, but worth listing beside them: **MSE/PE** connection encryption (the
 Vuze/Azureus specification) is implemented in `src/bittorrent/mse.rs` and wired
@@ -960,11 +964,23 @@ require-encryption toggles for each.
   through `v2::apply` (engine patch 0031). Before that, a v2-only torrent came
   back from any of those as a different torrent that could not verify a piece.
 
-  Still missing: leaf-layer (16 KiB) hash requests are rejected rather than
-  computed from the data, a hybrid without `piece layers` (every hybrid
-  magnet) serves no hashes, and a hybrid's v1 and v2 halves are not checked
-  against each other. `vendor/librqbit/PATCHES.md` (0008, 0009, 0019, 0031)
-  has the detail.
+  The rest of BEP 52 came with patch 0034. A request for 16 KiB block hashes
+  - what a libtorrent peer sends when a piece fails, to find the bad block -
+  is answered from the piece on disk, read on the blocking pool one request
+  per peer at a time, and only once those bytes hash to the piece hash. A
+  hybrid that arrived without `piece layers` (every hybrid magnet) asks live
+  v2 peers for them, a few at a time, believes them only once they prove to
+  each file's `pieces root`, and from then on serves them and checks every
+  piece against both halves. A hybrid whose halves list different files is
+  refused at the add; one whose halves hash different data - every piece
+  passes one and fails the other - is paused with the reason, as libtorrent
+  does, rather than re-downloading forever. Fetched layers are not kept: the
+  stored `.torrent` is the engine's, so a restart asks again.
+  `vendor/librqbit/PATCHES.md` (0008, 0009, 0019, 0031, 0033, 0034) has the
+  detail; `a_v2_peer_gets_block_hashes_from_our_disk`,
+  `a_hybrid_magnet_fetches_its_layers_from_a_v2_peer` and
+  `a_hybrid_whose_halves_disagree_is_paused_with_the_reason` run each over a
+  real connection.
 
   Seeding has been checked against libtorrent 2.0.11, over loopback: it
   downloads a v2-only torrent of four files from NanoTorrent and verifies every
@@ -1152,6 +1168,18 @@ a benchmark.
   announce list - and now keeps its trackers; Copy magnet gives it a BEP 52
   `btmh:1220...` link. Web seeds were started only by a fresh add, so a pause,
   a restart or a recheck lost them; they now come back with the torrent.
+- **BitTorrent v2, the rest of it** (engine patch 0034). BEP 52 now reads
+  **Full**: a v2 peer's request for a piece's 16 KiB block hashes is answered
+  from the piece on our disk, after checking it still hashes right; a hybrid
+  added without `piece layers` - every hybrid magnet - fetches them from v2
+  peers over the hash exchange, then serves them; and every hybrid piece is
+  checked against both its v1 and v2 hash once the layers are in. A hybrid
+  whose halves list different files is refused; one whose halves describe
+  different data is paused with an error naming it. The engine also runs the
+  `.torrent` hook on a resolved magnet, so a hybrid magnet gets all of this
+  - and its v2 swarm - in its first session, not after a restart. A torrent
+  of files that each fit in one piece now advertises v2 too: it has block
+  hashes to give.
 - **A recheck could look like a remove and an add.** A recheck, a move, a
   tracker edit and a folder rename have the engine forget the torrent and add
   it straight back; a once-a-second scan that fell in between toasted

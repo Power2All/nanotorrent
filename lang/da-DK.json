@@ -655,6 +655,7 @@
     "nothing_to_show": "Intet at vise her...",
     "error_add_refused": "{0} blev ikke tilføjet: {1}",
     "error_plugin_stalled": "Plugin {0} kørte i mere end {1} sekunder uden at blive færdigt og blev slået fra.",
+    "error_hybrid_inconsistent": "{0} blev sat på pause: dens v1- og v2-hashes for dele beskriver forskellige data.",
     "search": "Søg",
     "amp_search": "&Søg...",
     "search_stop": "Stop",

@@ -655,6 +655,7 @@
     "nothing_to_show": "Šeit nav ko rādīt...",
     "error_add_refused": "{0} netika pievienots: {1}",
     "error_plugin_stalled": "Spraudnis {0} darbojās ilgāk par {1} sekundēm, nepabeidzot darbu, un tika izslēgts.",
+    "error_hybrid_inconsistent": "{0} tika apturēts: tā v1 un v2 gabalu jaucējkodi apraksta atšķirīgus datus.",
     "search": "Meklēšana",
     "amp_search": "&Meklēt...",
     "search_stop": "Apturēt",

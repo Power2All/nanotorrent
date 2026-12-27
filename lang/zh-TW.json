@@ -655,6 +655,7 @@
     "nothing_to_show": "這裡沒有可顯示的內容...",
     "error_add_refused": "未新增 {0}：{1}",
     "error_plugin_stalled": "外掛程式 {0} 執行超過 {1} 秒仍未結束，已被關閉。",
+    "error_hybrid_inconsistent": "{0} 已暫停：其 v1 與 v2 區塊雜湊描述的是不同的資料。",
     "search": "搜尋",
     "amp_search": "搜尋(&S)...",
     "search_stop": "停止",

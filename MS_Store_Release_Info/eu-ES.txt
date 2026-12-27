@@ -40,7 +40,7 @@ Pluginak Lua-n ere idatz daitezke orain, Rhai-z gain, eta askoz gehiago egin dez
 - Seguruagoa: torrent batek ezin ditu jada fitxategiak gorde AppData karpetan edo NanoTorrent-en beraren karpetetan.
 - Zuzenduta: torrent bat gehitzean aukeratutako etiketa desager zitekeen berrabiarazi arte.
 - Zuzenduta: berriro egiaztatzean edo lekuz aldatzean «Gehituta» jakinarazpen okerra ager zitekeen.
-- Zuzenduta: torrent hibridoek eta v2 torrentek hasieratik aurkitzen dituzte pareak; web-haziak pausa baten ondoren itzultzen dira.
+- Berria: BitTorrent v2 euskarri osoa; torrent hibridoek eta v2 torrentek hasieratik aurkitzen dituzte pareak; web-haziak pausa baten ondoren itzultzen dira.
 - Zuzenduta: \w zuten pluginen adierazpen erregularrek ez zuten inoiz ezerekin bat egiten.
 
 

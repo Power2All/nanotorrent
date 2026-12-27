@@ -40,7 +40,7 @@ Gellir ysgrifennu ategion yn Lua bellach, yn ogystal â Rhai, a gallant wneud ll
 - Mwy diogel: ni all torrent gadw ffeiliau yn AppData nac yn ffolderi NanoTorrent ei hun mwyach.
 - Wedi’i drwsio: gallai label a ddewiswyd wrth ychwanegu torrent fynd ar goll tan ailgychwyn.
 - Wedi’i drwsio: gallai ailwirio neu symud ddangos hysbysiad “Ychwanegwyd” diangen.
-- Wedi’i drwsio: mae torrents hybrid a v2 yn dod o hyd i gyfoedion o’r dechrau; mae hadau gwe’n dod yn ôl ar ôl saib.
+- Newydd: cefnogaeth lawn i BitTorrent v2; mae torrents hybrid a v2 yn dod o hyd i gyfoedion o’r dechrau; mae hadau gwe’n dod yn ôl ar ôl saib.
 - Wedi’i drwsio: doedd mynegiadau rheolaidd ategion a oedd yn cynnwys \w byth yn cyfateb i ddim.
 
 
