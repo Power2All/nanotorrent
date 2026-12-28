@@ -263,6 +263,54 @@ fn as_text(v: &Value) -> String {
     }
 }
 
+/// Most of one plugin log line that is kept, in characters.
+const LOG_LINE: usize = 2000;
+/// Most plugin log lines written per minute; the rest are dropped.
+const LOG_LINES_PER_MINUTE: u32 = 120;
+
+/// Write a plugin's `log` / Lua `print` line to the log file - bounded. The
+/// log is never rotated, and a plugin needs no permission to log: unbounded,
+/// a script logging 8 MB strings from a five-second timer filled the disk.
+pub(crate) fn plugin_log(text: &str) {
+    match log_admit() {
+        Some(true) => tracing::info!(target: "plugin", "{}", log_text(text)),
+        Some(false) => tracing::warn!(
+            target: "plugin",
+            "more than {LOG_LINES_PER_MINUTE} plugin log lines this minute; dropping the rest"
+        ),
+        None => {}
+    }
+}
+
+/// This thread's next log line: `Some(true)` to write it, `Some(false)` for
+/// the first one over the minute's budget (which says so), `None` after.
+fn log_admit() -> Option<bool> {
+    use std::cell::Cell;
+    use std::time::Instant;
+    thread_local! {
+        static WINDOW: Cell<Option<(Instant, u32)>> = const { Cell::new(None) };
+    }
+    let now = Instant::now();
+    let (start, count) = match WINDOW.get() {
+        Some((start, count)) if now.duration_since(start).as_secs() < 60 => (start, count + 1),
+        _ => (now, 1),
+    };
+    WINDOW.set(Some((start, count)));
+    match count {
+        c if c <= LOG_LINES_PER_MINUTE => Some(true),
+        c if c == LOG_LINES_PER_MINUTE + 1 => Some(false),
+        _ => None,
+    }
+}
+
+/// At most LOG_LINE characters of `text`, cut on a character boundary.
+fn log_text(text: &str) -> std::borrow::Cow<'_, str> {
+    match text.char_indices().nth(LOG_LINE) {
+        Some((cut, _)) => format!("{}... ({} bytes)", &text[..cut], text.len()).into(),
+        None => text.into(),
+    }
+}
+
 /// Every function this plugin may call, and nothing it may not.
 ///
 /// A function whose permission is missing is NOT in the list, rather than in
@@ -305,12 +353,11 @@ pub fn host_functions(session: &Arc<Session>, cfg: &Arc<Configuration>, grant: &
     }));
 
     // The same log file as everything else, under the `plugin` target, so a
-    // misbehaving script is findable after the fact.
+    // misbehaving script is findable after the fact. Bounded: see plugin_log.
     f.push(HostFn::new("log", 1..=1, |a| {
         // Read first: inside the macro it is only read when INFO is being
         // logged, so a wrong argument would fail or not by the log level.
-        let text = a.text(0)?;
-        tracing::info!(target: "plugin", "{text}");
+        plugin_log(&a.text(0)?);
         ok(())
     }));
 
@@ -360,26 +407,18 @@ pub fn host_functions(session: &Arc<Session>, cfg: &Arc<Configuration>, grant: &
 
     // ---- driving the session ----------------------------------------------
     if has(Permission::Control) {
-        let s = session.clone();
-        f.push(HostFn::new("pause", 1..=1, move |a| {
-            s.pause(a.str(0)?);
-            ok(())
-        }));
-        let s = session.clone();
-        f.push(HostFn::new("resume", 1..=1, move |a| {
-            s.resume(a.str(0)?);
-            ok(())
-        }));
-        let s = session.clone();
-        f.push(HostFn::new("recheck", 1..=1, move |a| {
-            s.recheck(a.str(0)?);
-            ok(())
-        }));
-        let s = session.clone();
-        f.push(HostFn::new("reannounce", 1..=1, move |a| {
-            s.reannounce(a.str(0)?);
-            ok(())
-        }));
+        for (name, act) in [
+            ("pause", Session::pause as fn(&Session, &str)),
+            ("resume", Session::resume),
+            ("recheck", Session::recheck),
+            ("reannounce", Session::reannounce),
+        ] {
+            let s = session.clone();
+            f.push(HostFn::new(name, 1..=1, move |a| {
+                act(&s, a.str(0)?);
+                ok(())
+            }));
+        }
 
         // Named rather than numeric: "queue_move(h, 2)" says nothing at the
         // call site, and an unknown name is a typo worth reporting as false.
@@ -464,19 +503,19 @@ pub fn host_functions(session: &Arc<Session>, cfg: &Arc<Configuration>, grant: &
     }
 
     if has(Permission::Storage) {
-        let s = session.clone();
-        f.push(HostFn::new("move_storage", 2..=2, move |a| {
-            s.move_storage(a.str(0)?, a.str(1)?);
-            ok(())
-        }));
-
-        // Where it WILL live, without moving what is already there. The pair
-        // of them is why both are under `storage` rather than `control`.
-        let s = session.clone();
-        f.push(HostFn::new("set_location", 2..=2, move |a| {
-            s.set_location(a.str(0)?, a.str(1)?);
-            ok(())
-        }));
+        // `set_location` is where it WILL live, without moving what is
+        // already there. The pair of them is why both are under `storage`
+        // rather than `control`.
+        for (name, act) in [
+            ("move_storage", Session::move_storage as fn(&Session, &str, &str)),
+            ("set_location", Session::set_location),
+        ] {
+            let s = session.clone();
+            f.push(HostFn::new(name, 2..=2, move |a| {
+                act(&s, a.str(0)?, a.str(1)?);
+                ok(())
+            }));
+        }
 
         // The torrent's own folder on disk, renamed - the same operation as
         // the desktop's Rename with "rename the folder too". False with the
@@ -485,7 +524,7 @@ pub fn host_functions(session: &Arc<Session>, cfg: &Arc<Configuration>, grant: &
         let s = session.clone();
         let plugin = name.to_owned();
         f.push(HostFn::new("rename_folder", 2..=2, move |a| {
-            ok(match s.rename_folder(a.str(0)?, a.str(1)?) {
+            ok(match s.rename_folder(a.str(0)?, a.str(1)?, true) {
                 Ok(_) => true,
                 Err(err) => {
                     tracing::warn!(target: "plugin", "{plugin}: rename_folder: {err}");
@@ -936,57 +975,28 @@ fn network_functions(
 /// the desktop should degrade to doing nothing visible on a server, not fail
 /// on its first line.
 fn ui_functions(f: &mut Vec<HostFn>, name: &str) {
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_window", 1..=1, move |a| {
-        let title = a.str(0)?.to_owned();
-        super::ui::update(&plugin, move |w| w.title = title);
-        ok(())
-    }));
-
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_status", 1..=1, move |a| {
-        let text = a.text(0)?;
-        super::ui::update(&plugin, move |w| w.status = text);
-        ok(())
-    }));
+    setter(f, name, "ui_window", |a, _| Ok(a.str(0)?.to_owned()), |w, v| w.title = v);
+    setter(f, name, "ui_status", |a, _| a.text(0), |w, v| w.status = v);
 
     // Empty placeholder means no field, so a plugin that never calls this
     // gets a window with no input rather than an unlabelled box.
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_input", 1..=1, move |a| {
-        let placeholder = a.str(0)?.to_owned();
-        super::ui::update(&plugin, move |w| w.placeholder = placeholder);
-        ok(())
-    }));
-
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_buttons", 1..=1, move |a| {
-        let buttons: Vec<(String, String)> = a
-            .list(0)?
-            .iter()
-            .filter(|b| b.is_object())
-            .map(|b| (text_field(b, "id"), text_field(b, "label")))
-            .collect();
-        super::ui::update(&plugin, move |w| w.buttons = buttons);
-        ok(())
-    }));
-
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_rows", 1..=1, move |a| {
-        let rows = list(a.list(0)?);
-        super::ui::update(&plugin, move |ui| ui.rows = rows);
-        ok(())
-    }));
+    setter(f, name, "ui_input", |a, _| Ok(a.str(0)?.to_owned()), |w, v| w.placeholder = v);
+    setter(
+        f,
+        name,
+        "ui_buttons",
+        |a, _| {
+            let buttons = a.list(0)?.iter().filter(|b| b.is_object());
+            Ok(buttons.map(|b| (text_field(b, "id"), text_field(b, "label"))).collect())
+        },
+        |w, v| w.buttons = v,
+    );
+    setter(f, name, "ui_rows", |a, _| Ok(list(a.list(0)?)), |w, v| w.rows = v);
 
     // An optional upper list: the things the main list shows the contents OF
     // - feeds, categories, accounts. Empty restores the single-list window,
     // so a plugin that never calls this sees no change.
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_groups", 1..=1, move |a| {
-        let rows = list(a.list(0)?);
-        super::ui::update(&plugin, move |ui| ui.groups = rows);
-        ok(())
-    }));
+    setter(f, name, "ui_groups", |a, _| Ok(list(a.list(0)?)), |w, v| w.groups = v);
 
     // Declaring a window is not showing it: a plugin prepares one at load and
     // opens it when asked, so nothing appears on somebody's screen unbidden.
@@ -999,12 +1009,7 @@ fn ui_functions(f: &mut Vec<HostFn>, name: &str) {
     // Items on the file context menu in a torrent's details panel - the one
     // place a plugin reaches outside its own window. Items only: the plugin
     // says what to call it and gets told which file it was used on.
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_file_menu", 1..=1, move |a| {
-        let items = menu_values(&plugin, a.list(0)?);
-        super::ui::update(&plugin, move |ui| ui.file_menu = items);
-        ok(())
-    }));
+    setter(f, name, "ui_file_menu", |a, p| Ok(menu_values(p, a.list(0)?)), |w, v| w.file_menu = v);
 
     // A dropdown of the plugin's own in the main window's menu bar. Calling
     // this IS the declaration - a plugin that never calls it gets no menu.
@@ -1085,21 +1090,11 @@ fn ui_functions(f: &mut Vec<HostFn>, name: &str) {
 
     // Items on the torrent list's context menu. The click hands back every
     // selected torrent, so "send these three to my NAS" is one action.
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_torrent_menu", 1..=1, move |a| {
-        let items = menu_values(&plugin, a.list(0)?);
-        super::ui::update(&plugin, move |ui| ui.torrent_menu = items);
-        ok(())
-    }));
+    setter(f, name, "ui_torrent_menu", |a, p| Ok(menu_values(p, a.list(0)?)), |w, v| w.torrent_menu = v);
 
     // A short line in the status bar. Plain text, cut to one short line:
     // the bar belongs to the client and is shared.
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_status_bar", 1..=1, move |a| {
-        let text = short_text(&a.text(0)?);
-        super::ui::update(&plugin, move |ui| ui.status_bar = text);
-        ok(())
-    }));
+    setter(f, name, "ui_status_bar", |a, _| Ok(short_text(&a.text(0)?)), |w, v| w.status_bar = v);
 
     // A section on the details panel's Plugins tab. Declaring it is what
     // makes `on_details(hash)` arrive whenever the panel shows a torrent;
@@ -1165,10 +1160,22 @@ fn ui_functions(f: &mut Vec<HostFn>, name: &str) {
     // what puts a Configure button on the plugin's row in Preferences. Not
     // inferred from having a window: plenty of useful windows are somewhere to
     // work rather than somewhere to configure.
-    let plugin = name.to_owned();
-    f.push(HostFn::new("ui_configurable", 1..=1, move |a| {
-        let needed = a.bool(0)?;
-        super::ui::update(&plugin, move |ui| ui.configurable = needed);
+    setter(f, name, "ui_configurable", |a, _| a.bool(0), |w, v| w.configurable = v);
+}
+
+/// A one-argument window setter: `read` the argument (it is given the
+/// plugin's name too), then `store` it in the plugin's window.
+fn setter<T: 'static>(
+    f: &mut Vec<HostFn>,
+    plugin: &str,
+    name: &'static str,
+    read: impl Fn(&Args, &str) -> Result<T, String> + 'static,
+    store: fn(&mut super::ui::PluginUi, T),
+) {
+    let plugin = plugin.to_owned();
+    f.push(HostFn::new(name, 1..=1, move |a| {
+        let value = read(&a, &plugin)?;
+        super::ui::update(&plugin, move |w| store(w, value));
         ok(())
     }));
 }
@@ -1444,8 +1451,13 @@ fn checked_url(url: &str) -> Result<String, String> {
     if !lower.starts_with("http://") && !lower.starts_with("https://") {
         return Err(String::from("only http and https URLs can be fetched"));
     }
+    if crate::webui::streamtoken::names_live(url) {
+        return Err(String::from(STREAM_REFUSED));
+    }
     Ok(url.to_owned())
 }
+
+const STREAM_REFUSED: &str = "a stream URL is for a player; a plugin cannot fetch it";
 
 /// One HTTP GET, run on the session's runtime because the plugin thread is not
 /// one and a second runtime for this would be absurd.
@@ -1471,6 +1483,11 @@ pub(super) fn fetch_bytes(
             .send()
             .await
             .map_err(|e| crate::core::http::describe(&e))?;
+        // Also where a redirect ended up: a server of the plugin's own can
+        // send it back to the stream URL it was given.
+        if crate::webui::streamtoken::names_live(response.url().as_str()) {
+            return Err(String::from(STREAM_REFUSED));
+        }
         let status = response.status().as_u16();
 
         // Streamed rather than `.bytes()`, so an endless response is cut off
@@ -1838,6 +1855,23 @@ mod tests {
     use rhai::{Array, Dynamic, Map};
 
     use super::*;
+
+    #[test]
+    fn a_plugin_log_line_is_bounded_in_length_and_rate() {
+        assert_eq!(log_text("short"), "short");
+        let long = "é".repeat(LOG_LINE * 3);
+        let cut = log_text(&long);
+        assert!(cut.chars().count() < LOG_LINE + 40 && cut.ends_with(" bytes)"), "{}", cut.len());
+        // A fresh thread, so this test's budget is its own.
+        std::thread::spawn(|| {
+            let seen: Vec<_> = (0..LOG_LINES_PER_MINUTE + 5).map(|_| log_admit()).collect();
+            assert!(seen[..LOG_LINES_PER_MINUTE as usize].iter().all(|s| *s == Some(true)));
+            assert_eq!(seen[LOG_LINES_PER_MINUTE as usize], Some(false), "the first dropped line says so");
+            assert!(seen[LOG_LINES_PER_MINUTE as usize + 1..].iter().all(|s| s.is_none()));
+        })
+        .join()
+        .unwrap();
+    }
 
     /// A plugin's icon is written straight into the web interface's markup, so
     /// the sanitiser is the only thing between a plugin and an injected tag.

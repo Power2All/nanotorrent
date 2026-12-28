@@ -12,41 +12,21 @@
 mod common;
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const PATIENCE: Duration = Duration::from_secs(60);
 
-/// A portable copy of the binary in a folder of its own, so the test has a
-/// profile and a single-instance port nobody else is using - including a
-/// NanoTorrent the developer has open.
-struct Copy {
-    dir: PathBuf,
-    exe: PathBuf,
-    /// One copy at a time. A portable profile's single-instance port is a
-    /// hash of its folder into a range of a thousand, so two copies running
-    /// side by side can land on the same one now and then - and the second
-    /// then hands itself to the first, which is the behaviour under test
-    /// going off for the wrong reason.
-    _turn: std::sync::MutexGuard<'static, ()>,
-}
-
-static TURN: Mutex<()> = Mutex::new(());
+use common::Copy;
 
 impl Copy {
-    fn new(tag: &str) -> Copy {
-        // A test that failed while holding it poisons it; the next one can
-        // still run.
-        let turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let dir = std::env::temp_dir().join(format!("nt-headless-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("data")).unwrap();
-        let exe = dir.join("nanotorrent");
-        common::install(Path::new(env!("CARGO_BIN_EXE_nanotorrent-gui")), &exe);
-        std::fs::write(dir.join("portable.txt"), "").unwrap();
-        let copy = Copy { dir, exe, _turn: turn };
+    /// A portable copy with a download folder, set up so nothing leaves the
+    /// machine.
+    fn with_settings(tag: &str) -> Copy {
+        let copy = Copy::new(tag);
+        std::fs::create_dir_all(copy.dir.join("data")).unwrap();
 
         // Nothing leaves the machine: no DHT, LSD or PeX; strict mode through
         // a proxy on a loopback port nothing listens on, which switches uTP
@@ -56,8 +36,9 @@ impl Copy {
         let free = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let (port, proxy) = (free().to_string(), free().to_string());
         let data = copy.dir.join("data");
-        let settings: [(&str, &str); 11] = [
+        let settings: [(&str, &str); 12] = [
             ("dht", "off"),
+            ("upnp", "off"),
             ("lsd", "off"),
             ("pex", "off"),
             ("check-updates", "off"),
@@ -76,28 +57,10 @@ impl Copy {
         copy
     }
 
-    fn command(&self, args: &[&str]) -> Command {
-        let mut cmd = Command::new(&self.exe);
-        cmd.args(args)
-            // A home of its own: a portable copy still looks at the per-user
-            // profile to offer copying it across, and must not read the real
-            // one to do so.
-            .env("HOME", self.dir.join("home"))
-            .env("XDG_DATA_HOME", self.dir.join("home").join("share"))
-            // And no display, so a window could not open if anything tried.
-            .env_remove("DISPLAY")
-            .env_remove("WAYLAND_DISPLAY")
-            .stdin(Stdio::null());
-        cmd
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        self.command(args).output().unwrap()
-    }
-
     fn spawn(&self, args: &[&str]) -> Run {
         let mut child = self
             .command(args)
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -116,12 +79,6 @@ impl Copy {
         let out = collect(Box::new(child.stdout.take().unwrap()));
         let err = collect(Box::new(child.stderr.take().unwrap()));
         Run { child, out, err }
-    }
-}
-
-impl Drop for Copy {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
@@ -198,7 +155,7 @@ impl Run {
 /// and save its state on SIGTERM - then come back with the torrent still there.
 #[test]
 fn a_headless_run_takes_hand_offs_and_stops_cleanly() {
-    let copy = Copy::new("run");
+    let copy = Copy::with_settings("run");
     let data = copy.dir.join("data").join("payload.bin");
     std::fs::write(&data, (0..300_000u32).map(|i| (i * 7 % 251) as u8).collect::<Vec<_>>()).unwrap();
     let torrent = copy.dir.join("payload.torrent");
@@ -237,7 +194,7 @@ fn a_headless_run_takes_hand_offs_and_stops_cleanly() {
 /// cannot be read is reported on stderr rather than only in the log.
 #[test]
 fn a_headless_run_adds_what_it_is_started_with() {
-    let copy = Copy::new("args");
+    let copy = Copy::with_settings("args");
     let data = copy.dir.join("data").join("named.bin");
     std::fs::write(&data, vec![42u8; 50_000]).unwrap();
     let torrent = copy.dir.join("named.torrent");
@@ -257,7 +214,7 @@ fn a_headless_run_adds_what_it_is_started_with() {
 /// level that is not one is refused before anything starts.
 #[test]
 fn log_level_quietens_a_headless_run_and_refuses_nonsense() {
-    let copy = Copy::new("level");
+    let copy = Copy::with_settings("level");
 
     let bad = copy.run(&["--headless", "--log-level", "loud"]);
     assert_eq!(bad.status.code(), Some(2), "{bad:?}");

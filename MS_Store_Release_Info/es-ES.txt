@@ -30,18 +30,14 @@ NanoTorrent es una adaptación a Rust de PicoTorrent, de Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versión 0.5.0
 
-Ahora los complementos pueden escribirse en Lua, además de en Rhai, y pueden hacer mucho más.
-
-- Novedad: complementos en Lua, con las mismas funciones, permisos y aprobación que los de Rhai, en un entorno aislado sin acceso a los archivos ni al sistema.
-- Novedad: los complementos pueden añadir buscadores en una nueva ventana Buscar, elementos de menú, una columna, una línea en la barra de estado y una pestaña de detalles; revisar los torrents antes de añadirlos; cambiar el nombre de torrents, gestionar etiquetas y cambiar los límites de velocidad.
-- Novedad: instala y actualiza complementos desde Preferencias.
-- Novedad: nanotorrent --benchmark mide lo rápido que este equipo puede verificar y guardar las descargas.
-- Novedad: si al iniciar con el renderizador de GPU se produce un bloqueo, el siguiente inicio usa el renderizador de CPU.
-- Más seguro: un torrent ya no puede guardar archivos en AppData ni en las carpetas propias de NanoTorrent.
-- Corregido: una etiqueta elegida al añadir un torrent podía desaparecer hasta reiniciar.
-- Corregido: una nueva comprobación o un traslado podían mostrar un aviso «Añadido» indebido.
-- Novedad: compatibilidad completa con BitTorrent v2; los torrents híbridos y v2 encuentran pares desde el principio; las semillas web vuelven tras una pausa.
-- Corregido: las expresiones regulares de los complementos que contenían \w nunca coincidían con nada.
+- Novedad: complementos en Lua junto a los de Rhai, en un entorno aislado sin acceso a los archivos ni al sistema.
+- Novedad: los complementos pueden añadir buscadores en una nueva ventana Buscar, elementos de menú, una columna, una línea en la barra de estado y una pestaña de detalles, revisar los torrents antes de añadirlos, e instalarse y actualizarse desde Preferencias.
+- Novedad: compatibilidad completa con BitTorrent v2; los torrents híbridos y v2 encuentran pares desde el inicio, y las semillas web vuelven tras una pausa.
+- Novedad: la redirección de puertos tiene un interruptor, funciona con routers UPnP, NAT-PMP y PCP por IPv4 e IPv6, y abre también los puertos de uTP y DHT.
+- Novedad: la pestaña Pares muestra el cliente, la conexión y el progreso de cada par.
+- Novedad: nanotorrent --benchmark mide lo rápido que este equipo verifica y guarda las descargas.
+- Más seguro: un torrent ya no puede guardar archivos en AppData ni en las carpetas propias de NanoTorrent, y los complementos, la interfaz web y el código de red están reforzados contra abusos.
+- Corregido: si falla el renderizador de GPU, ahora se usa el de CPU; una etiqueta elegida al añadir podía desaparecer; una nueva comprobación o un traslado podían mostrar un aviso «Añadido» indebido; un torrent en cola ahora se muestra como «En cola»; un límite de velocidad inferior a 16 KB/s detenía las transferencias en vez de ralentizarlas; corregidas traducciones erróneas en muchos idiomas.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,10 +46,11 @@ Aplicación nativa en Rust: arranque rápido y poca memoria
 Nunca publicidad, telemetría ni cuentas
 Enlaces magnet y archivos .torrent
 DHT, intercambio de pares, niveles de rastreadores y rastreadores UDP
+Redirección de puertos con UPnP, NAT-PMP y PCP, por IPv4 e IPv6
 Cifrado de conexiones (MSE/PE), exigible si lo desea
 Creación de torrents, incluidos BitTorrent v2 e híbridos
 Compatibilidad con proxy SOCKS y HTTP
-Interfaz web opcional protegida con contraseña
+Interfaz web opcional protegida con contraseña para control remoto
 Línea de comandos completa para scripts y equipos sin pantalla
 Etiquetas y filtros para mantener ordenada una lista larga
 Banderas de país de los pares resueltas en su propio equipo

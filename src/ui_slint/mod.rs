@@ -361,7 +361,7 @@ impl Ui {
 fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
     let paused = matches!(
         status.state,
-        State::DownloadingPaused | State::UploadingPaused
+        State::DownloadingPaused | State::UploadingPaused | State::DownloadingQueued | State::UploadingQueued
     );
     let dash = || SharedString::from("-");
 
@@ -413,7 +413,13 @@ fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
         // Filled in by `refresh`, which holds the plugins' column.
         plugin: SharedString::new(),
         selected,
-        state: status.state as i32,
+        // Queued wears its paused counterpart's colour and icon: the colour
+        // table stops at 7, and 8 and 9 are the bars' and the selection's.
+        state: match status.state {
+            State::DownloadingQueued => State::DownloadingPaused,
+            State::UploadingQueued => State::UploadingPaused,
+            s => s,
+        } as i32,
     }
 }
 
@@ -1056,6 +1062,12 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("status", 130.0),
         ("downloaded", 120.0),
         ("pieces", 80.0),
+        // Added after the rest, so saved widths - keyed by position - still
+        // mean the same columns.
+        ("peer_client", 160.0),
+        ("connection", 90.0),
+        ("progress", 80.0),
+        ("uploaded", 110.0),
     ],
     &[
         ("url", 300.0),
@@ -1066,6 +1078,17 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("next_announce", 130.0),
     ],
 ];
+
+/// How a peer's transport reads in the Peers tab: the engine's "tcp", "utp"
+/// and "socks", as they are written elsewhere.
+fn peer_connection(kind: &str) -> &str {
+    match kind {
+        "tcp" => "TCP",
+        "utp" => "\u{3bc}TP",
+        "socks" => "SOCKS",
+        other => other,
+    }
+}
 
 /// Every list whose columns can be sized, in the order the markup sends.
 ///
@@ -1380,6 +1403,10 @@ fn visible_cells(window: &MainWindow, list: usize) -> Vec<Vec<String>> {
                 p.status.to_string(),
                 p.downloaded.to_string(),
                 p.pieces.to_string(),
+                p.client.to_string(),
+                p.connection.to_string(),
+                p.progress.to_string(),
+                p.uploaded.to_string(),
             ]
         }),
         3 => collect(window.get_detail_trackers(), |t| {
@@ -2734,6 +2761,10 @@ fn refresh_detail_tab(window: &MainWindow, ui: &Rc<Ui>, hash: &str) {
                         status: p.state.as_str().into(),
                         downloaded: utils::to_human_file_size(p.fetched_bytes as i64).into(),
                         pieces: p.pieces.to_string().into(),
+                        client: p.client.as_str().into(),
+                        connection: peer_connection(&p.connection).into(),
+                        progress: format!("{:.1}%", p.progress * 100.0).into(),
+                        uploaded: utils::to_human_file_size(p.uploaded_bytes as i64).into(),
                     }
                 })
                 .collect();
@@ -4718,6 +4749,7 @@ fn apply_web(d: &PreferencesDialog, ui: &Rc<Ui>) -> bool {
         ui.session.clone(),
         ui.cfg.clone(),
         ui.env.clone(),
+        ui.geoip.clone(),
     ) {
         Ok(handle) => {
             *ui.web.borrow_mut() = handle;
@@ -5603,6 +5635,7 @@ macro_rules! checkbox_settings {
         set_limit_upload get_limit_upload "libtorrent.enable_upload_rate_limit";
         set_enable_dht get_enable_dht "libtorrent.enable_dht";
         set_enable_lsd get_enable_lsd "libtorrent.enable_lsd";
+        set_enable_upnp get_enable_upnp "libtorrent.enable_upnp";
         set_enable_utp get_enable_utp "libtorrent.enable_utp";
         set_enable_pex get_enable_pex "libtorrent.enable_pex";
         set_enable_geoip get_enable_geoip "geoip.enabled";
@@ -6609,7 +6642,7 @@ fn open_rename(ui: &Rc<Ui>, hash: &str) {
         dismiss(&u, &d);
         // The folder first: whether it is the torrent's own is judged partly
         // by the name it is shown under, which is about to change.
-        let moved = folder.then(|| u.session.rename_folder(&hash, &name));
+        let moved = folder.then(|| u.session.rename_folder(&hash, &name, false));
         u.session.rename(&hash, &name);
         if let Some(Err(err)) = moved {
             tracing::warn!("renaming the folder of {hash} failed: {err}");
@@ -6877,9 +6910,10 @@ fn poll_create_torrent(ui: &Rc<Ui>) {
     match outcome {
         Ok(bytes) => {
             if add_to_session {
-                // The folder the source data already lives in, so the new
-                // torrent seeds in place instead of re-downloading it.
-                let save_path = source.parent().map(|p| p.to_string_lossy().into_owned());
+                // Where the source data already lives, so the new torrent
+                // seeds in place instead of re-downloading it.
+                let save_path = crate::bittorrent::torrent_create::seed_from(&source, &bytes)
+                    .map(|p| p.to_string_lossy().into_owned());
                 ui.session.add_torrent(
                     AddTorrentSource::TorrentFileBytes(bytes),
                     AddParams { save_path, start_torrent: true, ..Default::default() },

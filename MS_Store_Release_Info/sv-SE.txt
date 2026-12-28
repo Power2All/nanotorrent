@@ -30,18 +30,14 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Version 0.5.0
 
-Tillägg kan nu skrivas i Lua, utöver Rhai, och kan göra mycket mer.
-
-- Nytt: Lua-tillägg med samma funktioner, behörigheter och godkännande som Rhai-tillägg, i en sandlåda utan åtkomst till filer eller systemet.
-- Nytt: tillägg kan lägga till sökmotorer i ett nytt Sök-fönster, menyalternativ, en kolumn, en rad i statusfältet och en detaljflik; granska torrents innan de läggs till; byta namn på torrents, hantera etiketter och ändra hastighetsgränserna.
-- Nytt: installera och uppdatera tillägg under Inställningar.
-- Nytt: nanotorrent --benchmark mäter hur snabbt den här datorn kan kontrollera och spara nedladdningar.
-- Nytt: om start med GPU-renderaren kraschar används CPU-renderaren vid nästa start.
-- Säkrare: en torrent kan inte längre spara filer i AppData eller i NanoTorrents egna mappar.
-- Korrigerat: en etikett som valdes när en torrent lades till kunde försvinna fram till en omstart.
-- Korrigerat: en omkontroll eller flytt kunde visa ett felaktigt "Tillagd"-meddelande.
+- Nytt: Lua-tillägg vid sidan av Rhai-tillägg, i en sandlåda utan åtkomst till filer eller systemet.
+- Nytt: tillägg kan lägga till sökmotorer i ett nytt Sök-fönster, menyalternativ, en kolumn, en rad i statusfältet och en detaljflik, granska torrents innan de läggs till och installeras och uppdateras under Inställningar.
 - Nytt: fullständigt stöd för BitTorrent v2; hybrid- och v2-torrents hittar peers från början; webbseeds kommer tillbaka efter en paus.
-- Korrigerat: reguljära uttryck i tillägg som innehöll \w matchade aldrig något.
+- Nytt: portvidarebefordran har en brytare, fungerar med UPnP-, NAT-PMP- och PCP-routrar över IPv4 och IPv6 och öppnar även uTP- och DHT-portarna.
+- Nytt: fliken Jämlikar visar varje peers klient, anslutning och förlopp.
+- Nytt: nanotorrent --benchmark mäter hur snabbt den här datorn kan kontrollera och spara nedladdningar.
+- Säkrare: en torrent kan inte längre spara filer i AppData eller i NanoTorrents egna mappar, och tillägg, webbgränssnittet och nätverkskoden är härdade mot missbruk.
+- Korrigerat: en krasch i GPU-renderaren växlar nu till CPU-renderaren; en etikett som valdes vid tillägg kunde försvinna; en omkontroll eller flytt kunde visa ett felaktigt "Tillagd"-meddelande; en torrent i kö visas nu som ”I kö”; en hastighetsgräns under 16 KB/s stoppade överföringar i stället för att sakta ner dem; felaktiga översättningar på många språk är rättade.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Inbyggt Rust-program: startar snabbt och är snålt med minne
 Aldrig reklam, telemetri eller konto
 Magnetlänkar och .torrent-filer
 DHT, nodutbyte, trackernivåer och UDP-trackers
+Portvidarebefordran via UPnP, NAT-PMP och PCP, över IPv4 och IPv6
 Anslutningskryptering (MSE/PE), vid behov obligatorisk
 Skapa torrenter, inklusive BitTorrent v2 och hybrider
 Stöd för SOCKS- och HTTP-proxy

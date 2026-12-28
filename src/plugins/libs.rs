@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn rhai_imports_come_from_lib_and_nowhere_else() {
-        let root = std::env::temp_dir().join(format!("nanotorrent-libs-{}", std::process::id()));
+        let root = crate::bittorrent::ScratchDir::new("libs");
         let lib = dir(&root);
         std::fs::create_dir_all(&lib).unwrap();
         std::fs::write(lib.join("util.rhai"), "fn twice(x) { x * 2 }").unwrap();
@@ -98,6 +98,5 @@ mod tests {
             let err = engine.eval::<i64>(escape).unwrap_err().to_string();
             assert!(err.contains("Module not found"), "{escape}: {err}");
         }
-        std::fs::remove_dir_all(&root).unwrap();
     }
 }

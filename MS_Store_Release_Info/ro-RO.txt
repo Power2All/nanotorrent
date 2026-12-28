@@ -30,18 +30,14 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versiunea 0.5.0
 
-Pluginurile pot fi scrise acum în Lua, nu doar în Rhai, și pot face mult mai multe.
-
-- Nou: pluginuri Lua, cu aceleași funcții, permisiuni și aprobare ca pluginurile Rhai, într-un mediu izolat (sandbox), fără acces la fișiere sau la sistem.
-- Nou: pluginurile pot adăuga motoare de căutare într-o fereastră nouă Căutare, precum și elemente de meniu, o coloană, un rând în bara de stare și o filă de detalii; pot verifica torrentele înainte de adăugare; pot redenumi torrente, gestiona etichete și schimba limitele de viteză.
-- Nou: instalați și actualizați pluginuri din Preferințe.
-- Nou: nanotorrent --benchmark măsoară cât de repede poate acest computer să verifice și să salveze descărcările.
-- Nou: dacă pornirea cu motorul de randare GPU se prăbușește, următoarea pornire folosește motorul de randare CPU.
-- Mai sigur: un torrent nu mai poate salva fișiere în AppData sau în folderele proprii ale NanoTorrent.
-- Remedieri: o etichetă aleasă la adăugarea unui torrent putea lipsi până la o repornire.
-- Remedieri: o reverificare sau o mutare putea afișa o notificare „Adăugat” nepotrivită.
+- Nou: pluginuri Lua alături de cele Rhai, într-un mediu izolat (sandbox), fără acces la fișiere sau la sistem.
+- Nou: pluginurile pot adăuga motoare de căutare într-o fereastră nouă Căutare, precum și elemente de meniu, o coloană, un rând în bara de stare și o filă de detalii, pot verifica torrentele înainte de adăugare și se instalează și actualizează din Preferințe.
 - Nou: suport complet pentru BitTorrent v2; torrentele hibride și v2 găsesc parteneri de la început; sursele web revin după o pauză.
-- Remedieri: expresiile regulate din pluginuri care conțineau \w nu potriveau niciodată nimic.
+- Nou: redirecționarea porturilor are un comutator, funcționează cu routere UPnP, NAT-PMP și PCP prin IPv4 și IPv6 și deschide și porturile uTP și DHT.
+- Nou: fila „Parteneri” arată clientul, conexiunea și progresul fiecărui partener.
+- Nou: nanotorrent --benchmark măsoară cât de repede poate acest computer să verifice și să salveze descărcările.
+- Mai sigur: un torrent nu mai poate salva fișiere în AppData sau în folderele proprii ale NanoTorrent, iar pluginurile, interfața web și codul de rețea sunt mai bine protejate împotriva abuzurilor.
+- Remedieri: o prăbușire a motorului de randare GPU trece acum la motorul de randare CPU; o etichetă aleasă la adăugare putea lipsi; o reverificare sau o mutare putea afișa o notificare „Adăugat” nepotrivită; un torrent aflat în coadă apare acum ca „În coadă”; o limită de viteză sub 16 KB/s oprea transferurile în loc să le încetinească; traducerile greșite din multe limbi au fost corectate.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Aplicație nativă în Rust: pornire rapidă și memorie puțină
 Niciodată reclame, telemetrie sau cont
 Linkuri magnet și fișiere .torrent
 DHT, schimb de parteneri, niveluri de trackere și trackere UDP
+Redirecționarea porturilor prin UPnP, NAT-PMP și PCP, pe IPv4 și IPv6
 Criptarea conexiunilor (MSE/PE), obligatorie la cerere
 Creare de torrente, inclusiv BitTorrent v2 și hibride
 Suport pentru proxy SOCKS și HTTP

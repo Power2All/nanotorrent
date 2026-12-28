@@ -19,13 +19,9 @@ use crate::core::database::Database;
 use crate::core::environment::Environment;
 use crate::ui::translator::Translator;
 
-/// `on` / `off`, and their usual spellings. `None` for anything else.
+/// `on` / `off`, spelt any way `--set` takes them. `None` for anything else.
 fn on_off(arg: Option<&String>) -> Option<bool> {
-    match arg.map(String::as_str) {
-        Some("on" | "true" | "1") => Some(true),
-        Some("off" | "false" | "0") => Some(false),
-        _ => None,
-    }
+    crate::cli::on_off(arg?)
 }
 
 /// The web-interface half of `--help`, in the configured language.
@@ -197,13 +193,13 @@ mod tests {
     #[test]
     fn on_and_off_take_the_usual_spellings_only() {
         let arg = |s: &str| Some(String::from(s));
-        for on in ["on", "true", "1"] {
+        for on in ["on", "true", "1", "yes"] {
             assert_eq!(super::on_off(arg(on).as_ref()), Some(true), "{on}");
         }
-        for off in ["off", "false", "0"] {
+        for off in ["off", "false", "0", "no"] {
             assert_eq!(super::on_off(arg(off).as_ref()), Some(false), "{off}");
         }
-        for neither in ["ON", "yes", "", "of"] {
+        for neither in ["ON", "", "of"] {
             assert_eq!(super::on_off(arg(neither).as_ref()), None, "{neither}");
         }
         assert_eq!(super::on_off(None), None);

@@ -1,0 +1,125 @@
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -77,12 +77,31 @@ pub fn get_local_ip_relative_to(
+     bail!("couldn't find a local ip address")
+ }
+ 
++/// NanoTorrent patch 0039: which transport a mapping is for. Upstream mapped
++/// TCP only, which leaves uTP and the DHT unreachable behind a router.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum PortProtocol {
++    Tcp,
++    Udp,
++}
++
++impl PortProtocol {
++    fn as_str(self) -> &'static str {
++        match self {
++            PortProtocol::Tcp => "TCP",
++            PortProtocol::Udp => "UDP",
++        }
++    }
++}
++
+ async fn forward_port(
+     control_url: Url,
+     local_ip: IpAddr,
+     port: u16,
++    protocol: PortProtocol,
+     lease_duration: Duration,
+ ) -> anyhow::Result<()> {
++    let protocol = protocol.as_str();
+     let request_body = format!(
+         r#"
+         <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+@@ -91,11 +110,11 @@ async fn forward_port(
+                 <u:AddPortMapping xmlns:u="{SERVICE_TYPE_WAN_IP_CONNECTION}">
+                     <NewRemoteHost></NewRemoteHost>
+                     <NewExternalPort>{port}</NewExternalPort>
+-                    <NewProtocol>TCP</NewProtocol>
++                    <NewProtocol>{protocol}</NewProtocol>
+                     <NewInternalPort>{port}</NewInternalPort>
+                     <NewInternalClient>{local_ip}</NewInternalClient>
+                     <NewEnabled>1</NewEnabled>
+-                    <NewPortMappingDescription>rust UPnP</NewPortMappingDescription>
++                    <NewPortMappingDescription>NanoTorrent</NewPortMappingDescription>
+                     <NewLeaseDuration>{}</NewLeaseDuration>
+                 </u:AddPortMapping>
+             </s:Body>
+@@ -130,7 +149,7 @@ async fn forward_port(
+     if !status.is_success() {
+         bail!("failed port forwarding: {}", status);
+     } else {
+-        debug!(%local_ip, port, "successfully port forwarded");
++        debug!(%local_ip, port, protocol, "successfully port forwarded");
+     }
+     Ok(())
+ }
+@@ -383,7 +402,7 @@ impl Default for UpnpPortForwarderOptions {
+ }
+ 
+ pub struct UpnpPortForwarder {
+-    ports: Vec<u16>,
++    ports: Vec<(PortProtocol, u16)>,
+     opts: UpnpPortForwarderOptions,
+     bind_device: Option<BindDevice>,
+ }
+@@ -398,12 +417,20 @@ impl UpnpPortForwarder {
+             bail!("empty ports")
+         }
+         Ok(Self {
+-            ports,
++            ports: ports.into_iter().map(|p| (PortProtocol::Tcp, p)).collect(),
+             opts: opts.unwrap_or_default(),
+             bind_device,
+         })
+     }
+ 
++    /// NanoTorrent patch 0039: also lease these ports for UDP. `new` keeps
++    /// upstream's meaning - its ports are TCP.
++    pub fn with_udp(mut self, ports: impl IntoIterator<Item = u16>) -> Self {
++        self.ports
++            .extend(ports.into_iter().map(|p| (PortProtocol::Udp, p)));
++        self
++    }
++
+     async fn parse_endpoint(
+         &self,
+         discover_response: UpnpDiscoverResponse,
+@@ -443,14 +470,20 @@ impl UpnpPortForwarder {
+         }
+     }
+ 
+-    async fn manage_port(&self, control_url: Url, local_ip: IpAddr, port: u16) -> ! {
++    async fn manage_port(
++        &self,
++        control_url: Url,
++        local_ip: IpAddr,
++        (protocol, port): (PortProtocol, u16),
++    ) -> ! {
+         let lease_duration = self.opts.lease_duration;
+         let mut interval = tokio::time::interval(lease_duration / 2);
+         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+ 
+         loop {
+             interval.tick().await;
+-            if let Err(e) = forward_port(control_url.clone(), local_ip, port, lease_duration).await
++            if let Err(e) =
++                forward_port(control_url.clone(), local_ip, port, protocol, lease_duration).await
+             {
+                 warn!("failed to forward port: {e:#}");
+             }
+@@ -458,9 +491,9 @@ impl UpnpPortForwarder {
+     }
+ 
+     async fn manage_service(&self, control_url: Url, local_ip: IpAddr) -> anyhow::Result<()> {
+-        futures::future::join_all(self.ports.iter().cloned().map(|port| {
+-            self.manage_port(control_url.clone(), local_ip, port)
+-                .instrument(debug_span!("manage_port", port = port))
++        futures::future::join_all(self.ports.iter().cloned().map(|(protocol, port)| {
++            self.manage_port(control_url.clone(), local_ip, (protocol, port))
++                .instrument(debug_span!("manage_port", port = port, protocol = protocol.as_str()))
+         }))
+         .await;
+         Ok(())

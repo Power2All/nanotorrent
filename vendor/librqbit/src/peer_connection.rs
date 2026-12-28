@@ -44,6 +44,15 @@ pub trait PeerConnectionHandler {
     fn advertises_v2(&self) -> bool {
         false
     }
+    /// NanoTorrent patch 0035: the hash this torrent goes by in v2 - a
+    /// hybrid's second one, a v2-only torrent's only one. `None` for v1.
+    fn v2_info_hash(&self) -> Option<Id20> {
+        None
+    }
+    /// NanoTorrent patch 0035: this connection is v2 by both ends' reckoning,
+    /// so the BEP 52 hash messages may be sent on it. Called before
+    /// [`Self::on_handshake`].
+    fn on_v2_connection(&self) {}
     fn should_send_bitfield(&self) -> bool;
     fn serialize_bitfield_message_to_buf(&self, buf: &mut [u8]) -> anyhow::Result<usize>;
     fn on_handshake(&self, handshake: Handshake, ckind: ConnectionKind) -> anyhow::Result<()>;
@@ -179,9 +188,23 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
             .read_write_timeout
             .unwrap_or_else(|| Duration::from_secs(10));
 
-        if incoming.handshake.info_hash != self.info_hash {
+        // NanoTorrent patch 0035: BEP 52, as libtorrent reads it. A
+        // handshake under the v2 hash is a v2 connection. One under a
+        // hybrid's v1 hash with the upgrade bit is upgraded by answering with
+        // the v2 hash - the peer counts it as v1 otherwise, and drops us for
+        // sending it a hash message. Anything else is v1.
+        let v2_hash = self.handler.v2_info_hash();
+        let theirs = incoming.handshake.info_hash;
+        let (ours, v2) = if Some(theirs) == v2_hash {
+            (theirs, true)
+        } else if theirs != self.info_hash {
             return Err(Error::WrongInfoHash);
-        }
+        } else {
+            match v2_hash {
+                Some(v2_hash) if incoming.handshake.supports_v2() => (v2_hash, true),
+                _ => (self.info_hash, false),
+            }
+        };
 
         if incoming.handshake.peer_id == self.peer_id {
             return Err(Error::ConnectingToOurselves);
@@ -193,7 +216,7 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
         );
 
         let mut write_buf = Box::new([0u8; MAX_MSG_LEN]);
-        let mut my_handshake = Handshake::new(self.info_hash, self.peer_id);
+        let mut my_handshake = Handshake::new(ours, self.peer_id);
         if self.handler.advertises_v2() {
             my_handshake.set_supports_v2();
         }
@@ -211,6 +234,9 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
         // What the peer supports is in the peer's handshake, not in ours.
         let handshake_supports_extended = incoming.handshake.supports_extended();
 
+        if v2 {
+            self.handler.on_v2_connection();
+        }
         self.handler
             .on_handshake(incoming.handshake, incoming.kind)
             .map_err(Error::Anyhow)?;
@@ -277,7 +303,10 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
                 decoded_id=?try_decode_peer_id(h.peer_id),
                 "connected",
             );
-            if h.info_hash != self.info_hash {
+            // NanoTorrent patch 0035: a peer that upgraded our v1 handshake
+            // answers with the v2 hash, and the connection is v2 from then on.
+            let v2_hash = self.handler.v2_info_hash();
+            if h.info_hash != self.info_hash && Some(h.info_hash) != v2_hash {
                 return Err(Error::WrongInfoHash);
             }
 
@@ -285,6 +314,9 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
                 return Err(Error::ConnectingToOurselves);
             }
 
+            if Some(h.info_hash) == v2_hash {
+                self.handler.on_v2_connection();
+            }
             self.handler.on_handshake(h, ckind).map_err(Error::Anyhow)?;
 
             self.manage_peer(ManagePeerArgs {

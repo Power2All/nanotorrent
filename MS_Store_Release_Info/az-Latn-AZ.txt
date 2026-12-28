@@ -30,18 +30,14 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versiya 0.5.0
 
-Plaginlər indi Rhai ilə yanaşı Lua dilində də yazıla bilər və daha çox iş görə bilər.
-
-- Yeni: Lua plaginləri, Rhai plaginləri ilə eyni funksiyalar, icazələr və təsdiqlə, fayllara və sistemə çıxışı olmayan təcrid olunmuş mühitdə.
-- Yeni: plaginlər yeni Axtarış pəncərəsində axtarış sistemləri, menyu elementləri, sütun, status zolağı sətri və təfərrüatlar vərəqi əlavə edə; torrentləri əlavə olunmazdan əvvəl yoxlaya; torrentlərin adını dəyişə, nişanları idarə edə və sürət limitlərini dəyişə bilər.
-- Yeni: plaginləri Nizamlamalar bölməsində quraşdırın və yeniləyin.
+- Yeni: Rhai plaginlərinin yanında Lua plaginləri, fayllara və sistemə çıxışı olmayan təcrid olunmuş mühitdə.
+- Yeni: plaginlər yeni Axtarış pəncərəsində axtarış sistemləri, menyu elementləri, sütun, status zolağı sətri və təfərrüatlar vərəqi əlavə edə, torrentləri əlavə olunmazdan əvvəl yoxlaya bilər; onları Nizamlamalar bölməsində quraşdırmaq və yeniləmək olar.
+- Yeni: tam BitTorrent v2 dəstəyi; hibrid və v2 torrentlər əvvəldən iştirakçılar tapır, veb-sidlər isə fasilədən sonra geri qayıdır.
+- Yeni: port yönləndirməsinin açarı var, IPv4 və IPv6 üzərindən UPnP, NAT-PMP və PCP routerləri ilə işləyir və uTP və DHT portlarını da açır.
+- Yeni: İştirakçılar vərəqi hər iştirakçının klientini, bağlantısını və irəliləyişini göstərir.
 - Yeni: nanotorrent --benchmark bu kompüterin endirmələri nə qədər sürətlə yoxlayıb yadda saxlaya bildiyini ölçür.
-- Yeni: GPU renderləyicisi ilə başlama çökərsə, növbəti başlanğıcda CPU renderləyicisi istifadə olunur.
-- Daha təhlükəsiz: torrent artıq faylları AppData qovluğunda və ya NanoTorrent-in öz qovluqlarında saxlaya bilməz.
-- Düzəldildi: torrent əlavə edilərkən seçilən nişan proqram yenidən başladılana qədər itə bilərdi.
-- Düzəldildi: yenidən yoxlama və ya köçürmə lazımsız "Əlavə edildi" bildirişi göstərə bilərdi.
-- Yeni: tam BitTorrent v2 dəstəyi; hibrid və v2 torrentlər əvvəldən həmyaşıdlar tapır; veb-sidlər fasilədən sonra geri qayıdır.
-- Düzəldildi: plaginlərdə \w olan müntəzəm ifadələr heç nəyə uyğun gəlmirdi.
+- Daha təhlükəsiz: torrent artıq faylları AppData qovluğunda və ya NanoTorrent-in öz qovluqlarında saxlaya bilməz, plaginlər, veb interfeys və şəbəkə kodu isə sui-istifadəyə qarşı gücləndirilib.
+- Düzəldildi: GPU renderləyicisi çökəndə indi CPU renderləyicisinə keçilir; əlavə edilərkən seçilən nişan itə bilərdi; yenidən yoxlama və ya köçürmə lazımsız "Əlavə edildi" bildirişi göstərə bilərdi; növbədəki torrent indi "Növbədə" kimi göstərilir; 16 KB/s-dən aşağı sürət limiti ötürmələri yavaşlatmaq əvəzinə dayandırırdı; bir çox dildəki səhv tərcümələr düzəldildi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Doğma Rust tətbiqi: sürətli başlayır, yaddaşa yüngüldür
 Reklam yoxdur, telemetriya yoxdur, hesab yoxdur, heç vaxt
 Maqnit keçidləri və .torrent faylları
 DHT, tərəf-müqabil mübadiləsi, izləyici pillələri və UDP izləyiciləri
+UPnP, NAT-PMP və PCP ilə port yönləndirməsi, IPv4 və IPv6 üzərindən
 Bağlantı şifrələnməsi (MSE/PE), istəsəniz məcburi
 BitTorrent v2 və hibrid daxil olmaqla torrent yaradın
 SOCKS və HTTP proksi dəstəyi
@@ -70,7 +67,7 @@ torrent müştərisi
 maqnit keçidi
 p2p
 fayl paylaşma
-yükləmə menecseri
+yükləmə meneceri
 
 
 --- COPYRIGHT AND TRADEMARK INFO (max 200 characters) --------------------------

@@ -1,0 +1,75 @@
+diff --git a/src/torrent_state/live/peer/mod.rs b/src/torrent_state/live/peer/mod.rs
+--- a/src/torrent_state/live/peer/mod.rs
++++ b/src/torrent_state/live/peer/mod.rs
+@@ -288,6 +288,12 @@
+     pub tx: PeerTx,
+ 
+     pub connection_kind: ConnectionKind,
++
++    /// NanoTorrent patch 0037: where a peer that connected to us accepts
++    /// connections - its address with the port from its extended handshake -
++    /// so PEX can pass it on. None for the peers we connected to, which PEX
++    /// already knows by the address it dialled.
++    pub listen_addr: Option<std::net::SocketAddr>,
+ }
+ 
+ impl LivePeerState {
+@@ -308,6 +314,7 @@
+             request_slots_changed: Default::default(),
+             tx,
+             connection_kind,
++            listen_addr: None,
+         }
+     }
+ 
+diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
+--- a/src/torrent_state/live/mod.rs
++++ b/src/torrent_state/live/mod.rs
+@@ -1240,7 +1240,26 @@
+             }
+ 
+             {
+-                let live_peers = self.peers.live_outgoing_peers.read();
++                // NanoTorrent patch 0037: the peers that connected to us too,
++                // at the port each said it listens on - libtorrent passes
++                // those on, and a client others can reach has mostly those.
++                // Never the recipient itself.
++                let own = self
++                    .peers
++                    .with_live(this_peer_addr, |live| live.listen_addr)
++                    .flatten();
++                let mut live_peers: HashSet<SocketAddr> =
++                    self.peers.live_outgoing_peers.read().clone();
++                live_peers.extend(
++                    self.peers
++                        .states
++                        .iter()
++                        .filter_map(|e| e.value().get_live().and_then(|l| l.listen_addr)),
++                );
++                live_peers.remove(&this_peer_addr);
++                if let Some(own) = own {
++                    live_peers.remove(&own);
++                }
+                 connected.clear();
+                 dropped.clear();
+ 
+@@ -1510,6 +1529,19 @@
+                 });
+         }
+ 
++        // NanoTorrent patch 0037: a peer that connected to us says here where
++        // it listens; PEX passes that on.
++        if self.incoming
++            && let Some(port) = hs.p.and_then(|p| u16::try_from(p).ok()).filter(|p| *p != 0)
++        {
++            let listen = SocketAddr::new(self.addr.ip(), port);
++            self.state
++                .peers
++                .with_live_mut(self.addr, "remember listen port", |live| {
++                    live.listen_addr = Some(listen);
++                });
++        }
++
+         if let Some(reqq) = hs.reqq.and_then(|reqq| usize::try_from(reqq).ok())
+             && reqq > 0
+         {

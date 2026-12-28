@@ -33,7 +33,7 @@ use slint::platform::{
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, Rgb8Pixel};
 
 use super::{MainWindow, Row, Ui};
-use crate::bittorrent::session::live_tests::{Live, folder, make};
+use crate::bittorrent::session::live_tests::{Live, folder, make, slow_peer};
 use crate::bittorrent::session::AddTorrentSource;
 use crate::bittorrent::torrent_create::TorrentVersion;
 
@@ -312,6 +312,22 @@ fn script() {
     for (tab, name) in [(1, "main-details-files"), (2, "main-details-peers"), (3, "main-details-trackers")] {
         window.set_current_tab(tab);
         pump(1200);
+        if tab == 2 {
+            // The downloading peer, with every column filled in: it has had
+            // something from us, and is part of the way.
+            let ready = || {
+                slint::Model::iter(&window.get_detail_peers()).any(|p| {
+                    !p.client.is_empty() && p.uploaded != "0 bytes" && p.progress.ends_with('%') && p.progress != "100.0%"
+                })
+            };
+            let start = Instant::now();
+            while !ready() && start.elapsed() < Duration::from_secs(60) {
+                pump(500);
+            }
+            let rows: Vec<_> = slint::Model::iter(&window.get_detail_peers()).collect();
+            assert!(ready(), "no peer row with its client, upload and progress: {rows:?}");
+            assert!(rows.iter().all(|p| p.connection == "TCP" && p.addr.starts_with("127.0.0.1:")), "{rows:?}");
+        }
         shoot(window.window(), name, Some(MAIN));
     }
     // Issue #40: a file's priority menu, from a right-click on it. The first
@@ -741,7 +757,8 @@ fn window_screenshots() {
     // nothing downloaded, so the list shows more than one state.
     let mut live = Live::start("shots");
     let photos = folder(&live.data().join("Holiday Photos 2026"));
-    live.seed(&photos, TorrentVersion::V1);
+    // Through a tracker, to a slow downloader, so the Peers tab has a real peer.
+    let (_, _tracker, _peer) = slow_peer("shots-peer", &live, &photos);
     let single = live.data().join("ubuntu-26.04-desktop-amd64.iso");
     std::fs::write(&single, vec![7u8; 300_000]).unwrap();
     live.seed(&single, TorrentVersion::Hybrid);

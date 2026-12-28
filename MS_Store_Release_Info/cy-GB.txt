@@ -30,18 +30,14 @@ Trosiad Rust o PicoTorrent gan Viktor Elofsson yw NanoTorrent.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Fersiwn 0.5.0
 
-Gellir ysgrifennu ategion yn Lua bellach, yn ogystal â Rhai, a gallant wneud llawer mwy.
-
-- Newydd: ategion Lua, gyda’r un swyddogaethau, caniatâd a chymeradwyaeth ag ategion Rhai, mewn blwch tywod heb fynediad at ffeiliau na’r system.
-- Newydd: gall ategion ychwanegu peiriannau chwilio mewn ffenestr Chwilio newydd, eitemau dewislen, colofn, llinell yn y bar statws a thab manylion; gwirio torrents cyn eu hychwanegu; ailenwi torrents, rheoli labeli a newid y terfynau cyflymder.
-- Newydd: gosod a diweddaru ategion yn Dewisiadau.
+- Newydd: ategion Lua ochr yn ochr ag ategion Rhai, mewn blwch tywod heb fynediad at ffeiliau na’r system.
+- Newydd: gall ategion ychwanegu peiriannau chwilio mewn ffenestr Chwilio newydd, eitemau dewislen, colofn, llinell yn y bar statws a thab manylion, gwirio torrents cyn eu hychwanegu, a chael eu gosod a’u diweddaru yn Dewisiadau.
+- Newydd: cefnogaeth lawn i BitTorrent v2; mae torrents hybrid a v2 yn dod o hyd i gymheiriaid o’r dechrau, ac mae hadau gwe’n dod yn ôl ar ôl saib.
+- Newydd: mae gan anfon pyrth ymlaen switsh, mae’n gweithio gyda llwybryddion UPnP, NAT-PMP a PCP dros IPv4 ac IPv6, ac mae’n agor pyrth uTP a DHT hefyd.
+- Newydd: mae’r tab Cymheiriaid yn dangos cleient, cysylltiad a chynnydd pob cymar.
 - Newydd: mae nanotorrent --benchmark yn mesur pa mor gyflym y gall y cyfrifiadur hwn wirio a chadw lawrlwythiadau.
-- Newydd: os yw cychwyn gyda’r rendrwr GPU yn chwalu, bydd y cychwyn nesaf yn defnyddio’r rendrwr CPU.
-- Mwy diogel: ni all torrent gadw ffeiliau yn AppData nac yn ffolderi NanoTorrent ei hun mwyach.
-- Wedi’i drwsio: gallai label a ddewiswyd wrth ychwanegu torrent fynd ar goll tan ailgychwyn.
-- Wedi’i drwsio: gallai ailwirio neu symud ddangos hysbysiad “Ychwanegwyd” diangen.
-- Newydd: cefnogaeth lawn i BitTorrent v2; mae torrents hybrid a v2 yn dod o hyd i gyfoedion o’r dechrau; mae hadau gwe’n dod yn ôl ar ôl saib.
-- Wedi’i drwsio: doedd mynegiadau rheolaidd ategion a oedd yn cynnwys \w byth yn cyfateb i ddim.
+- Mwy diogel: ni all torrent gadw ffeiliau yn AppData nac yn ffolderi NanoTorrent ei hun mwyach, ac mae ategion, y rhyngwyneb gwe a’r cod rhwydwaith wedi’u cryfhau rhag camddefnydd.
+- Wedi’i drwsio: mae chwalfa ar y rendrwr GPU bellach yn troi at y rendrwr CPU; gallai label a ddewiswyd wrth ychwanegu fynd ar goll; gallai ailwirio neu symud ddangos hysbysiad “Ychwanegwyd” diangen; mae torrent mewn ciw bellach yn cael ei ddangos fel “Mewn ciw”; roedd terfyn cyflymder o dan 16 KB/s yn atal trosglwyddiadau yn lle eu harafu; mae cyfieithiadau anghywir mewn llawer o ieithoedd wedi’u cywiro.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Rhaglen Rust frodorol: cyflym i gychwyn ac ysgafn ar gof
 Dim hysbysebu, dim telemetreg, dim cyfrif, byth
 Dolenni magnet a ffeiliau .torrent
 DHT, cyfnewid cymheiriaid, haenau tracwyr a thracwyr UDP
+Anfon pyrth ymlaen drwy UPnP, NAT-PMP a PCP, dros IPv4 ac IPv6
 Amgryptio cysylltiadau (MSE/PE), yn orfodol os dymunwch
 Creu torentau, gan gynnwys BitTorrent v2 a hybrid
 Cefnogaeth ddirprwy SOCKS a HTTP

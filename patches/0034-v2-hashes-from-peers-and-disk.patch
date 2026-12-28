@@ -83,6 +83,23 @@ diff --git a/src/file_ops.rs b/src/file_ops.rs
      pub fn read_chunk(
          &self,
          who_sent: PeerHandle,
+diff --git a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
+--- a/src/torrent_state/mod.rs
++++ b/src/torrent_state/mod.rs
+@@ -284,6 +284,13 @@
+         &self.shared
+     }
+ 
++    /// NanoTorrent patch 0034: what answers this torrent's hash requests, so
++    /// the embedder can tell which torrent a provider of its own belongs to -
++    /// the info hash cannot, with the same torrent in two sessions.
++    pub fn hash_provider(&self) -> Option<&Arc<dyn crate::piece_verify::HashProvider>> {
++        self.shared.options.hash_provider.as_ref()
++    }
++
+     /// The resolved on-disk folder this torrent's files are written under.
+     pub fn output_folder(&self) -> &Path {
+         &self.shared.options.output_folder
 diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
 --- a/src/torrent_state/live/mod.rs
 +++ b/src/torrent_state/live/mod.rs
@@ -104,7 +121,35 @@ diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
              cancel_token: state.cancellation_token.child_token(),
              client_name_and_version: state.shared.client_name_and_version().to_owned(),
          };
-@@ -1309,6 +1313,13 @@
+@@ -839,6 +843,27 @@
+     pub fn peer_id(&self) -> Id20 {
+         self.shared.peer_id
+     }
++    /// NanoTorrent patch 0034: a piece we have, read whole off the disk
++    /// (padding as zeros) through the same blocking pool as writes. `None`
++    /// for a piece we do not have or that does not exist.
++    pub async fn read_had_piece(&self, index: u32) -> anyhow::Result<Option<Vec<u8>>> {
++        let Some(piece) = self.lengths.validate_piece_index(index) else {
++            return Ok(None);
++        };
++        let have = self
++            .lock_read("read piece")
++            .get_chunks()
++            .is_ok_and(|c| c.get_have_pieces().as_slice().get(index as usize).is_some_and(|b| *b));
++        if !have {
++            return Ok(None);
++        }
++        self.shared
++            .spawner
++            .block_in_place_with_semaphore(|| self.file_ops().read_piece(piece))
++            .await
++            .map(Some)
++    }
++
+     pub(crate) fn file_ops(&self) -> FileOps<'_> {
+         FileOps::new(
+             &self.metadata.info,
+@@ -1309,6 +1334,13 @@
  
      first_message_received: AtomicBool,
  
@@ -118,7 +163,7 @@ diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
      cancel_token: CancellationToken,
  
      client_name_and_version: String,
-@@ -1374,7 +1385,15 @@
+@@ -1374,7 +1406,15 @@
              // the file being asked about, and reject politely if not. An
              // ignored request leaves the asking peer waiting for a reply that
              // never comes, which is the one outcome the BEP rules out.
@@ -135,7 +180,7 @@ diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
              Message::Extended(ExtendedMessage::UtMetadata(UtMetadata::Request(
                  metadata_piece_id,
              ))) => {
-@@ -1426,6 +1445,7 @@
+@@ -1426,6 +1466,7 @@
      }
  
      fn on_handshake(&self, handshake: Handshake, ckind: ConnectionKind) -> anyhow::Result<()> {
@@ -143,7 +188,7 @@ diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
          self.state.set_peer_live(self.addr, handshake, ckind);
          Ok(())
      }
-@@ -1473,10 +1493,24 @@
+@@ -1473,10 +1514,24 @@
              }
          }
  
@@ -169,7 +214,7 @@ diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
              trace!("both ends are upload-only, disconnecting");
              let _ = self.tx.send(WriterRequest::Disconnect(Ok(())));
              return Ok(());
-@@ -1916,17 +1950,37 @@
+@@ -1916,17 +1971,28 @@
      /// The hashes themselves come from the embedder: the engine has no merkle
      /// tree of its own, and for a torrent added from a `.torrent` the layers
      /// travel outside the info dict, so only whoever parsed the file has them.
@@ -189,28 +234,19 @@ diff --git a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
 +        let mut answer = provider.and_then(|p| p.hashes_for(&request));
 +
 +        // NanoTorrent patch 0034: below the piece layer only the data has the
-+        // answer - read the piece, if we have it. One read per peer at a time,
-+        // through the same blocking pool as writes.
++        // answer - read the piece, if we have it. One read per peer at a time.
 +        let piece = provider
 +            .filter(|_| answer.is_none())
-+            .and_then(|p| p.piece_for(&request))
-+            .and_then(|i| self.state.lengths.validate_piece_index(i));
-+        if let (Some(provider), Some(piece)) = (provider, piece) {
-+            let have = self
-+                .state
-+                .lock_read("hash request")
-+                .get_chunks()
-+                .is_ok_and(|c| c.get_have_pieces().as_slice().get(piece.get() as usize).is_some_and(|b| *b));
-+            if have && !self.leaf_reads.swap(true, Ordering::Acquire) {
-+                let read = self
-+                    .state
-+                    .shared
-+                    .spawner
-+                    .block_in_place_with_semaphore(|| self.state.file_ops().read_piece(piece))
-+                    .await;
-+                self.leaf_reads.store(false, Ordering::Release);
-+                answer = read.ok().and_then(|bytes| provider.hashes_from_piece(&request, &bytes));
-+            }
++            .and_then(|p| p.piece_for(&request));
++        if let (Some(provider), Some(piece)) = (provider, piece)
++            && !self.leaf_reads.swap(true, Ordering::Acquire)
++        {
++            let read = self.state.read_had_piece(piece).await;
++            self.leaf_reads.store(false, Ordering::Release);
++            answer = read
++                .ok()
++                .flatten()
++                .and_then(|bytes| provider.hashes_from_piece(&request, &bytes));
 +        }
  
          let message = match answer {
@@ -262,3 +298,34 @@ diff --git a/src/session.rs b/src/session.rs
                      (resolved_magnet.metadata, peer_rx)
                  }
              }
+@@ -2109,6 +2139,30 @@
+         }
+     }
+ 
++    /// NanoTorrent patch 0034: the `.torrent` to keep for a torrent from now
++    /// on - the same info dict with more around it, such as the `piece layers`
++    /// a hybrid fetched from peers. Kept on the handle, which re-adds start
++    /// from, and in persistence, which restarts start from.
++    pub async fn replace_torrent_bytes(
++        &self,
++        handle: &ManagedTorrentHandle,
++        torrent_bytes: Bytes,
++    ) -> anyhow::Result<()> {
++        let Some(old) = handle.metadata.load_full() else {
++            bail!("no metadata yet");
++        };
++        handle.metadata.store(Some(Arc::new(TorrentMetadata {
++            info: old.info.clone(),
++            torrent_bytes,
++            info_bytes: old.info_bytes.clone(),
++            file_infos: old.file_infos.clone(),
++        })));
++        if let Some(p) = self.persistence.as_ref() {
++            p.store(handle.id(), handle).await?;
++        }
++        Ok(())
++    }
++
+     pub async fn pause(&self, handle: &ManagedTorrentHandle) -> anyhow::Result<()> {
+         handle.pause()?;
+         self.try_update_persistence_metadata(handle).await;

@@ -30,18 +30,14 @@ NanoTorrent is a Rust port of PicoTorrent by Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Version 0.5.0
 
-Plugins can now be written in Lua as well as Rhai, and can do much more.
-
-- New: Lua plugins, with the same functions, permissions and approval as Rhai ones, in a sandbox with no access to files or the system.
-- New: plugins can add search engines in a new Search window, menu items, a column, a status bar line and a details tab; check torrents before they are added; rename torrents, manage labels and change the speed limits.
-- New: install and update plugins in Preferences.
+- New: Lua plugins beside Rhai ones, in a sandbox with no access to files or the system.
+- New: plugins can add search engines in a new Search window, menu items, a column, a status bar line and a details tab, check torrents before they are added, and be installed and updated in Preferences.
+- New: complete BitTorrent v2 support; hybrid and v2 torrents find peers from the start, and web seeds come back after a pause.
+- New: port forwarding has a switch, works with UPnP, NAT-PMP and PCP routers over IPv4 and IPv6, and opens the uTP and DHT ports too.
+- New: the Peers tab shows each peer's client, connection and progress.
 - New: nanotorrent --benchmark measures how fast this computer can verify and save downloads.
-- New: if starting on the GPU renderer crashes, the next start uses the CPU renderer.
-- Safer: a torrent can no longer save files in AppData or in NanoTorrent's own folders.
-- Fixed: a label chosen when adding a torrent could go missing until a restart.
-- Fixed: a recheck or a move could show a stray "Added" notice.
-- New: complete BitTorrent v2 support; hybrid and v2 torrents find peers from the start; web seeds come back after a pause.
-- Fixed: plugin regular expressions containing \w never matched anything.
+- Safer: a torrent can no longer save files in AppData or in NanoTorrent's own folders, and plugins, the web interface and the network code are hardened against misuse.
+- Fixed: a crash on the GPU renderer now falls back to the CPU renderer; a label chosen when adding could go missing; a recheck or a move could show a stray "Added" notice; a queued torrent now shows as "Queued"; a speed limit under 16 KB/s stopped transfers instead of slowing them; wrong translations in many languages are corrected.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Native Rust application: quick to start and light on memory
 No advertising, no telemetry, no account, ever
 Magnet links and .torrent files
 DHT, peer exchange, tracker tiers and UDP trackers
+Port forwarding through UPnP, NAT-PMP and PCP, over IPv4 and IPv6
 Connection encryption (MSE/PE), optionally required
 Create torrents, including BitTorrent v2 and hybrid
 SOCKS and HTTP proxy support

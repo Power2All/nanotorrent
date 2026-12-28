@@ -30,18 +30,14 @@ NanoTorrent to port PicoTorrenta autorstwa Viktora Elofssona na język Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Wersja 0.5.0
 
-Wtyczki można teraz pisać nie tylko w Rhai, ale także w Lua, i potrafią znacznie więcej.
-
-- Nowość: wtyczki Lua z tymi samymi funkcjami, uprawnieniami i zatwierdzaniem co wtyczki Rhai, w piaskownicy bez dostępu do plików ani systemu.
-- Nowość: wtyczki mogą dodawać wyszukiwarki w nowym oknie wyszukiwania, pozycje menu, kolumnę, wiersz na pasku stanu i kartę szczegółów; sprawdzać torrenty przed dodaniem; zmieniać nazwy torrentów, zarządzać etykietami i zmieniać ograniczenia prędkości.
-- Nowość: instalowanie i aktualizowanie wtyczek w Preferencjach.
-- Nowość: nanotorrent --benchmark mierzy, jak szybko ten komputer potrafi sprawdzać i zapisywać pobierane dane.
-- Nowość: jeśli uruchomienie z renderowaniem na GPU zakończy się awarią, przy następnym uruchomieniu używane jest renderowanie na CPU.
-- Bezpieczniej: torrent nie może już zapisywać plików w AppData ani w folderach samego NanoTorrent.
-- Poprawki: etykieta wybrana podczas dodawania torrenta mogła znikać aż do ponownego uruchomienia.
-- Poprawki: ponowne sprawdzanie lub przeniesienie mogło wyświetlić zbędne powiadomienie „Dodano”.
+- Nowość: wtyczki Lua obok wtyczek Rhai, w piaskownicy bez dostępu do plików ani systemu.
+- Nowość: wtyczki mogą dodawać wyszukiwarki w nowym oknie wyszukiwania, pozycje menu, kolumnę, wiersz na pasku stanu i kartę szczegółów oraz sprawdzać torrenty przed dodaniem; instaluje się je i aktualizuje w Preferencjach.
 - Nowość: pełna obsługa BitTorrent v2; torrenty hybrydowe i v2 znajdują peery od samego początku; źródła WWW (web seeds) wracają po wstrzymaniu.
-- Poprawki: wyrażenia regularne we wtyczkach zawierające \w nigdy niczego nie dopasowywały.
+- Nowość: przekierowanie portów ma przełącznik, działa z routerami UPnP, NAT-PMP i PCP przez IPv4 i IPv6 i otwiera też porty uTP i DHT.
+- Nowość: karta „Peery” pokazuje klienta, połączenie i postęp każdego peera.
+- Nowość: nanotorrent --benchmark mierzy, jak szybko ten komputer potrafi sprawdzać i zapisywać pobierane dane.
+- Bezpieczniej: torrent nie może już zapisywać plików w AppData ani w folderach samego NanoTorrent, a wtyczki, interfejs WWW i kod sieciowy są lepiej chronione przed nadużyciami.
+- Poprawki: po awarii renderowania na GPU program przechodzi teraz na renderowanie na CPU; etykieta wybrana przy dodawaniu mogła znikać; ponowne sprawdzanie lub przeniesienie mogło wyświetlić zbędne powiadomienie „Dodano”; torrent w kolejce jest teraz pokazywany jako „W kolejce”; limit prędkości poniżej 16 KB/s zatrzymywał transfery zamiast je spowalniać; poprawiono błędne tłumaczenia w wielu językach.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Natywna aplikacja w Rust: szybki start i mało pamięci
 Nigdy reklam, telemetrii ani konta
 Odnośniki magnet i pliki .torrent
 DHT, wymiana peerów, poziomy trackerów i trackery UDP
+Przekierowanie portów przez UPnP, NAT-PMP i PCP, w IPv4 i IPv6
 Szyfrowanie połączeń (MSE/PE), w razie potrzeby wymagane
 Tworzenie torrentów, w tym BitTorrent v2 i hybrydowych
 Obsługa serwerów proxy SOCKS i HTTP

@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 
 use super::auth::{Attempts, Credentials, Limits};
 use super::{AppState, file_rows, make_app};
-use crate::bittorrent::session::live_tests::{Live, folder, make};
+use crate::bittorrent::session::live_tests::{Live, folder, make, slow_peer};
 use crate::bittorrent::torrent_create::TorrentVersion;
 use crate::core::configuration::Configuration;
 use crate::core::environment::Environment;
@@ -429,7 +429,8 @@ fn the_web_page_works_in_a_real_browser() {
 
     let live = Live::start("webpage");
     let source = folder(&live.data().join("set"));
-    let hash = live.seed(&source, TorrentVersion::V1);
+    // Through a tracker, to a slow downloader, so the Peers tab has a real peer.
+    let (hash, _tracker, _peer) = slow_peer("webpage-peer", &live, &source);
     let other = folder(&live.root.join("other"));
     std::fs::write(other.join("marker"), b"different content, different hash").unwrap();
     let other_torrent = live.root.join("other.torrent");
@@ -444,6 +445,7 @@ fn the_web_page_works_in_a_real_browser() {
         cfg: Arc::new(Configuration::new(live.db.clone())),
         env: Arc::new(Environment::at(live.root.join("profile"))),
         stream_tokens: Arc::default(),
+        geoip: crate::core::geoip::GeoIp::new(),
     });
     let cfg = state.cfg.clone();
     let tr = state.translator();
@@ -477,7 +479,7 @@ fn the_web_page_works_in_a_real_browser() {
                         r.querySelector('td[data-col=\"3\"] .state').textContent])({r})"
         ),
     );
-    assert_eq!(cells, json!(["set", "107.43 KB", tr.i18n("state_uploading")]));
+    assert_eq!(cells, json!(["set", "1.02 MB", tr.i18n("state_uploading")]));
     assert_eq!(b.js("return document.getElementById('version').textContent"), format!("v{}", env!("CARGO_PKG_VERSION")));
     assert_eq!(b.js("return document.getElementById('count').textContent"), tr.i18n("num_torrents").replace("{0}", "1"));
     b.healthy("after the first paint");
@@ -511,6 +513,25 @@ fn the_web_page_works_in_a_real_browser() {
     until("the priority to reach the session", || {
         file_rows(&session, &hash).iter().any(|f| f.index == a && f.priority == 2)
     });
+
+    // --- details: peers ---------------------------------------------------
+    // The slow downloader, with every column filled in: its address, client,
+    // connection, how far it is, and what it has had from us - refreshed by
+    // the tab while it is open, so the row is waited for, not read once.
+    b.click("the Peers tab", "document.querySelector('#tdet-tabs [data-pane=\"tdet-p-peers\"]')");
+    let heads = b.wait(
+        "the peer table's captions",
+        "(h => h.length === 7 && h)([...document.querySelectorAll('#tdet-peers th')].map(e => e.textContent))",
+    );
+    assert!(heads.to_string().contains(&tr.i18n("peer_client")), "{heads}");
+    let peer_row = b.wait(
+        "the downloading peer's row",
+        "[...document.querySelectorAll('#tdet-peers tr')].map(r => [...r.querySelectorAll('td')].map(d => d.textContent))\
+         .find(c => c.length === 7 && c[0].startsWith('127.0.0.1:') && c[2] && c[3] === 'TCP'\
+           && /^\\d+\\.\\d%$/.test(c[4]) && c[4] !== '100.0%' && c[6] !== '0 B')",
+    );
+    assert!(peer_row.to_string().contains("127.0.0.1:"), "{peer_row}");
+    b.screenshot("details-peers");
 
     // --- details: trackers ------------------------------------------------
     // A tracker change makes the engine forget the torrent and add it back,

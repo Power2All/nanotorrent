@@ -14,13 +14,13 @@ NanoTorrent është një klient BitTorrent i vogël dhe i shpejtë që nuk ju de
 
 Pa llogari. Pa reklama. Pa telemetri, pa analitikë, pa raportim rrëzimesh. Nuk mblidhet asgjë për ju ose për atë që shkarkoni. NanoTorrent është me burim të hapur nën Licencën MIT, ndaj kjo është diçka që mund ta verifikoni, jo diçka që duhet ta besoni.
 
-Shtoni torrente nga skedarë ose lidhje magnet, shikoni ato në një listë që mund ta renditni, etiketoni dhe filtroni, dhe hapni panelin e detajeve për skedarët, bashkëmoshatarët dhe gjurmuesit. Mbështeten DHT, shkëmbimi i bashkëmoshatarëve, nivele të shumta gjurmuesish, gjurmues UDP dhe torrente private, ndërsa lidhjet mund të shifrohen, duke refuzuar sipas dëshirës çdo gjë të pashifruar.
+Shtoni torrente nga skedarë ose lidhje magnet, shikoni ato në një listë që mund ta renditni, etiketoni dhe filtroni, dhe hapni panelin e detajeve për skedarët, pjesëmarrësit dhe gjurmuesit. Mbështeten DHT, shkëmbimi i pjesëmarrësve, nivele të shumta gjurmuesish, gjurmues UDP dhe torrente private, ndërsa lidhjet mund të shifrohen, duke refuzuar sipas dëshirës çdo gjë të pashifruar.
 
 Ka më shumë se një mënyrë për ta drejtuar. Dritarja e desktopit është ajo e dukshmja. Një ndërfaqe web opsionale, e fikur si parazgjedhje dhe e mbrojtur me fjalëkalim, ju lejon të kontrolloni një klient në punë nga një shfletues në një makinë tjetër. Dhe çdo cilësim është i disponueshëm nga rreshti i komandës, gjë që e bën NanoTorrent të skriptueshëm dhe të përdorshëm në një makinë pa ekran.
 
 Mund të krijoni edhe torrente, përfshirë ato BitTorrent v2 dhe hibride.
 
-Flamujt e shteteve të bashkëmoshatarëve vijnë nga një bazë të dhënash e mbajtur në kompjuterin tuaj. Asnjë adresë nuk kërkohet ndonjëherë përmes rrjetit.
+Flamujt e shteteve të pjesëmarrësve vijnë nga një bazë të dhënash e mbajtur në kompjuterin tuaj. Asnjë adresë nuk kërkohet ndonjëherë përmes rrjetit.
 
 I disponueshëm në 76 gjuhë, me tema të ndritura dhe të errëta që ndjekin Windows.
 
@@ -30,18 +30,14 @@ NanoTorrent është një port në Rust i PicoTorrent nga Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versioni 0.5.0
 
-Shtojcat tani mund të shkruhen edhe në Lua, përveç Rhai, dhe mund të bëjnë shumë më tepër.
-
-- E re: shtojca Lua, me të njëjtat funksione, leje dhe miratim si shtojcat Rhai, në një mjedis të izoluar (sandbox) pa qasje në skedarë apo në sistem.
-- E re: shtojcat mund të shtojnë motorë kërkimi në një dritare të re kërkimi, elemente menuje, një kolonë, një rresht në shiritin e gjendjes dhe një skedë detajesh; të kontrollojnë torrentet para se të shtohen; të riemërtojnë torrente, të menaxhojnë etiketat dhe të ndryshojnë kufijtë e shpejtësisë.
-- E re: instaloni dhe përditësoni shtojca te Parapëlqimet.
-- E re: nanotorrent --benchmark mat sa shpejt mund ta verifikojë dhe ruajë ky kompjuter shkarkimet.
-- E re: nëse nisja me renderuesin GPU rrëzohet, nisja e radhës përdor renderuesin CPU.
-- Më i sigurt: një torrent nuk mund të ruajë më skedarë në AppData ose në dosjet e vetë NanoTorrent.
-- Rregulluar: një etiketë e zgjedhur gjatë shtimit të një torrenti mund të zhdukej deri në rinisje.
-- Rregulluar: një rikontroll ose një zhvendosje mund të shfaqte një njoftim të panevojshëm "Shtuar".
+- E re: shtojca Lua krahas shtojcave Rhai, në një mjedis të izoluar (sandbox) pa qasje në skedarë apo në sistem.
+- E re: shtojcat mund të shtojnë motorë kërkimi në një dritare të re kërkimi, elemente menuje, një kolonë, një rresht në shiritin e gjendjes dhe një skedë detajesh, të kontrollojnë torrentet para se të shtohen dhe instalohen e përditësohen te Parapëlqimet.
 - E re: mbështetje e plotë për BitTorrent v2; torrentet hibride dhe v2 gjejnë peer-ë që në fillim; burimet web (web seeds) rikthehen pas një pauze.
-- Rregulluar: shprehjet e rregullta të shtojcave që përmbanin \w nuk përputheshin kurrë me asgjë.
+- E re: përcjellja e portave ka një çelës, funksionon me rutera UPnP, NAT-PMP dhe PCP mbi IPv4 dhe IPv6 dhe hap edhe portat e uTP dhe DHT.
+- E re: skeda Pjesëmarrës shfaq klientin, lidhjen dhe progresin e çdo pjesëmarrësi.
+- E re: nanotorrent --benchmark mat sa shpejt mund ta verifikojë dhe ruajë ky kompjuter shkarkimet.
+- Më i sigurt: një torrent nuk mund të ruajë më skedarë në AppData ose në dosjet e vetë NanoTorrent, dhe shtojcat, ndërfaqja web dhe kodi i rrjetit janë forcuar kundër keqpërdorimit.
+- Rregulluar: një rrëzim i renderuesit GPU tani kalon te renderuesi CPU; një etiketë e zgjedhur gjatë shtimit mund të zhdukej; një rikontroll ose zhvendosje mund të shfaqte një njoftim të panevojshëm "Shtuar"; një torrent në radhë tani shfaqet si "Në radhë"; një kufi shpejtësie nën 16 KB/s i ndalonte transferimet në vend që t'i ngadalësonte; përkthimet e gabuara në shumë gjuhë janë korrigjuar.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -49,14 +45,15 @@ Shtojcat tani mund të shkruhen edhe në Lua, përveç Rhai, dhe mund të bëjn�
 Aplikacion vendas në Rust: nisje e shpejtë dhe kujtesë e kursyer
 Pa reklama, pa telemetri, pa llogari, kurrë
 Lidhje magnet dhe skedarë .torrent
-DHT, shkëmbim bashkëmoshatarësh, nivele gjurmuesish dhe gjurmues UDP
+DHT, shkëmbim pjesëmarrësish, nivele gjurmuesish dhe gjurmues UDP
+Përcjellje portash me UPnP, NAT-PMP dhe PCP, mbi IPv4 dhe IPv6
 Shifrim i lidhjeve (MSE/PE), opsionalisht i detyrueshëm
 Krijoni torrente, përfshirë BitTorrent v2 dhe hibride
 Mbështetje për ndërmjetës SOCKS dhe HTTP
 Ndërfaqe web opsionale e mbrojtur me fjalëkalim për kontroll në distancë
 Rresht i plotë komande për skriptim dhe makina pa ekran
 Etiketa dhe filtra për të mbajtur rregull në një listë të gjatë
-Flamuj shtetesh të bashkëmoshatarëve gjetur në kompjuterin tuaj
+Flamuj shtetesh të pjesëmarrësve gjetur në kompjuterin tuaj
 Tema të ndritura dhe të errëta që ndjekin Windows
 I disponueshëm në 76 gjuhë
 Burim i hapur nën Licencën MIT
@@ -82,7 +79,7 @@ menaxher shkarkimesh
 
 NanoTorrent është softuer i lirë dhe me burim të hapur, lëshuar nën Licencën MIT. Teksti i plotë i licencës dhe kodi i plotë burimor janë të disponueshëm në https://github.com/Power2All/nanotorrent
 
-Sofueri ofrohet "siç është", pa asnjë garanci të çfarëdo lloji, të shprehur ose të nënkuptuar. Komponentët e palëve të treta ruajnë licencat e tyre, të cilat renditen në depon burimore.
+Softueri ofrohet "siç është", pa asnjë garanci të çfarëdo lloji, të shprehur ose të nënkuptuar. Komponentët e palëve të treta ruajnë licencat e tyre, të cilat renditen në depon burimore.
 
 NanoTorrent është një mjet i përgjithshëm për transferim skedarësh. Ai nuk strehon, nuk indekson, nuk furnizon, nuk rekomandon dhe nuk mbështet asnjë përmbajtje çfarëdo qoftë. Ju jeni përgjegjës të siguroheni që përdorimi juaj i tij përputhet me ligjin aty ku jetoni dhe me të drejtat e mbajtësve të të drejtave të autorit.
 

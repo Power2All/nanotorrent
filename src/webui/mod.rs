@@ -178,6 +178,9 @@ struct AppState {
     /// Capability tokens for the streaming endpoint - the one way in that is
     /// not the web interface's password. See [`streamtoken`].
     stream_tokens: Arc<streamtoken::StreamTokens>,
+    /// The window's GeoIP database, for peer countries in the qBittorrent
+    /// API. Empty (every lookup `None`) while switched off or still loading.
+    geoip: Arc<crate::core::geoip::GeoIp>,
 }
 
 impl AppState {
@@ -1193,11 +1196,26 @@ async fn h_stream(
 /// The desktop's Peers tab has always had this; the web API could describe a
 /// torrent but not its swarm, which left a third-party dashboard unable to show
 /// the one thing that explains a slow download.
+///
+/// The rows plugins get from `peers()`, plus `country`: the GeoIP database's
+/// name for it, "" when GeoIP is off or does not know.
 async fn h_peers(
     state: web::Data<AppState>,
     hash: web::Path<String>,
 ) -> actix_web::Result<HttpResponse> {
-    torrent_json(&state, hash.into_inner(), |st, hash| st.session.peers(hash)).await
+    torrent_json(&state, hash.into_inner(), |st, hash| {
+        st.session
+            .peers(hash)
+            .into_iter()
+            .map(|peer| {
+                let country = st.geoip.lookup(&peer.addr).map(|(_, name)| name).unwrap_or_default();
+                let mut row = serde_json::to_value(&peer).unwrap_or_default();
+                row["country"] = country.into();
+                row
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
 }
 
 /// `GET /api/torrents/{hash}/magnet` - a magnet link for a torrent already here.
@@ -1577,7 +1595,7 @@ async fn h_rename(
     }
     torrent_json(&state, hash.into_inner(), move |st, h| {
         // The folder first, as on the desktop: see `open_rename`.
-        let folder_error = folder.then(|| st.session.rename_folder(h, &name).err()).flatten();
+        let folder_error = folder.then(|| st.session.rename_folder(h, &name, false).err()).flatten();
         st.session.rename(h, &name);
         serde_json::json!({ "folder_error": folder_error })
     })
@@ -2066,11 +2084,12 @@ pub fn restart(
     session: Arc<Session>,
     cfg: Arc<Configuration>,
     env: Arc<Environment>,
+    geoip: Arc<crate::core::geoip::GeoIp>,
 ) -> Result<Option<ServerHandle>> {
     if let Some(handle) = current {
         stop(handle);
     }
-    spawn(session, cfg, env)
+    spawn(session, cfg, env, geoip)
 }
 
 /// Start the web interface if it is enabled and configured.
@@ -2082,6 +2101,7 @@ pub fn spawn(
     session: Arc<Session>,
     cfg: Arc<Configuration>,
     env: Arc<Environment>,
+    geoip: Arc<crate::core::geoip::GeoIp>,
 ) -> Result<Option<ServerHandle>> {
     let wc = WebConfig::load(&cfg);
     if !wc.enabled {
@@ -2125,7 +2145,6 @@ pub fn spawn(
     // Hand the handle back to the caller synchronously, so a bind failure is
     // reported at startup rather than vanishing into a detached thread.
     let (tx, rx) = std::sync::mpsc::channel::<Result<ServerHandle>>();
-    let addr = wc.socket_addr();
     let scheme = if tls_config.is_some() { "https" } else { "http" };
     // Cloned because the thread below outlives this scope.
     let server_wc = wc.clone();
@@ -2135,7 +2154,7 @@ pub fn spawn(
         .spawn(move || {
             let system = actix_web::rt::System::new();
             system.block_on(async move {
-                match build(&addr, session, cfg, env, creds, tls_config, &server_wc) {
+                match build(session, cfg, env, geoip, creds, tls_config, &server_wc) {
                     Ok(server) => {
                         let _ = tx.send(Ok(server.handle()));
                         if let Err(err) = server.await {
@@ -2171,14 +2190,16 @@ pub fn spawn(
 /// with a real error - inside the server thread it would only reach a log line
 /// nobody is watching.
 fn build(
-    addr: &str,
     session: Arc<Session>,
     cfg: Arc<Configuration>,
     env: Arc<Environment>,
+    geoip: Arc<crate::core::geoip::GeoIp>,
     creds: Credentials,
     tls_config: Option<rustls::ServerConfig>,
     wc: &WebConfig,
 ) -> Result<actix_web::dev::Server> {
+    let addr = wc.socket_addr();
+    let addr = addr.as_str();
     // Subscribed once for the lifetime of the server, not per request: a
     // per-request subscription would only ever see events raised while that
     // one request was in flight.
@@ -2196,6 +2217,7 @@ fn build(
         env,
         errors,
         stream_tokens: stream_tokens.clone(),
+        geoip,
     });
     let creds = web::Data::new(creds);
     // Built out here, not in the factory closure: the closure runs once per
@@ -2596,6 +2618,16 @@ mod tests {
             OneOrMany::Many(_) => unreachable!(),
         };
         assert!(add_source(&mut neither).is_err(), "needs one source");
+
+        let mut both = match serde_json::from_str::<OneOrMany<AddRequest>>(
+            r#"{"magnet":"magnet:?xt=1","torrent_file":"ZA=="}"#,
+        )
+        .unwrap()
+        {
+            OneOrMany::One(r) => *r,
+            OneOrMany::Many(_) => unreachable!(),
+        };
+        assert!(add_source(&mut both).is_err(), "both sources at once");
     }
 
     use super::*;
@@ -2728,10 +2760,14 @@ mod tests {
             state: String::from("live"),
             fetched_bytes: 5,
             pieces: 2,
+            uploaded_bytes: 7,
+            connection: String::from("utp"),
+            client: String::from("qBittorrent/5.0.2"),
+            progress: 0.5,
         };
         assert_eq!(
             serde_json::to_string(&peer).unwrap(),
-            r#"{"addr":"1.2.3.4:6881","state":"live","fetched_bytes":5,"pieces":2}"#
+            r#"{"addr":"1.2.3.4:6881","state":"live","fetched_bytes":5,"pieces":2,"uploaded_bytes":7,"connection":"utp","client":"qBittorrent/5.0.2","progress":0.5}"#
         );
 
         let row = |kind| TrackerRow {

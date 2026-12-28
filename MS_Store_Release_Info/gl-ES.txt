@@ -14,7 +14,7 @@ NanoTorrent é un cliente BitTorrent pequeno e rápido que non se mete no teu ca
 
 Sen conta. Sen publicidade. Sen telemetría, sen analítica, sen informes de fallos. Non se recolle nada sobre ti nin sobre o que descargas. NanoTorrent é de código aberto baixo a Licenza MIT, así que iso é algo que podes comprobar en vez de algo que tes que crer.
 
-Engade torrents desde ficheiros ou ligazóns magnet, mírraos nunha lista que podes ordenar, etiquetar e filtrar, e abre o panel de detalles para ficheiros, pares e rastrexadores. Admítense DHT, intercambio de pares, varios niveis de rastrexadores, rastrexadores UDP e torrents privados, e as conexións poden cifrarse, rexeitando opcionalmente todo o non cifrado.
+Engade torrents desde ficheiros ou ligazóns magnet, míraos nunha lista que podes ordenar, etiquetar e filtrar, e abre o panel de detalles para ficheiros, pares e rastrexadores. Admítense DHT, intercambio de pares, varios niveis de rastrexadores, rastrexadores UDP e torrents privados, e as conexións poden cifrarse, rexeitando opcionalmente todo o non cifrado.
 
 Hai máis dun xeito de manexalo. A xanela de escritorio é o evidente. Unha interface web opcional, desactivada por defecto e protexida cun contrasinal, permíteche controlar un cliente en execución desde un navegador noutra máquina. E cada configuración está dispoñible desde a liña de ordes, o que fai NanoTorrent scriptable e utilizable nunha máquina sen pantalla.
 
@@ -30,18 +30,14 @@ NanoTorrent é un porte a Rust de PicoTorrent de Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versión 0.5.0
 
-Agora os complementos pódense escribir en Lua, ademais de en Rhai, e poden facer moito máis.
-
-- Novidade: complementos en Lua, coas mesmas funcións, permisos e aprobación ca os de Rhai, nun contorno illado sen acceso aos ficheiros nin ao sistema.
-- Novidade: os complementos poden engadir buscadores nunha nova xanela Buscar, elementos de menú, unha columna, unha liña na barra de estado e unha lapela de detalles; revisar os torrents antes de engadilos; renomear torrents, xestionar etiquetas e cambiar os límites de velocidade.
-- Novidade: instala e actualiza complementos desde Preferencias.
+- Novidade: complementos en Lua xunto aos de Rhai, nun contorno illado sen acceso aos ficheiros nin ao sistema.
+- Novidade: os complementos poden engadir buscadores nunha nova xanela Buscar, elementos de menú, unha columna, unha liña na barra de estado e unha lapela de detalles, revisar os torrents antes de engadilos, e instalarse e actualizarse desde Preferencias.
+- Novidade: compatibilidade completa con BitTorrent v2; os torrents híbridos e v2 atopan pares desde o principio, e as sementes web volven tras unha pausa.
+- Novidade: a redirección de portos ten un interruptor, funciona con routers UPnP, NAT-PMP e PCP por IPv4 e IPv6, e tamén abre os portos de uTP e DHT.
+- Novidade: a lapela Pares mostra o cliente, a conexión e o progreso de cada par.
 - Novidade: nanotorrent --benchmark mide a rapidez coa que este ordenador pode verificar e gardar as descargas.
-- Novidade: se o inicio co renderizador de GPU falla, o seguinte inicio usa o renderizador de CPU.
-- Máis seguro: un torrent xa non pode gardar ficheiros en AppData nin nos cartafoles propios de NanoTorrent.
-- Corrixido: unha etiqueta escollida ao engadir un torrent podía desaparecer ata reiniciar.
-- Corrixido: unha nova comprobación ou un traslado podían mostrar un aviso «Engadido» indebido.
-- Novidade: compatibilidade completa con BitTorrent v2; os torrents híbridos e v2 atopan pares desde o principio; as sementes web volven tras unha pausa.
-- Corrixido: as expresións regulares dos complementos que contiñan \w nunca coincidían con nada.
+- Máis seguro: un torrent xa non pode gardar ficheiros en AppData nin nos cartafoles propios de NanoTorrent, e os complementos, a interface web e o código de rede reforzáronse contra abusos.
+- Corrixido: un fallo do renderizador de GPU agora pasa ao renderizador de CPU; unha etiqueta escollida ao engadir podía desaparecer; unha nova comprobación ou un traslado podían mostrar un aviso «Engadido» indebido; un torrent na cola agora móstrase como «Na cola»; un límite de velocidade inferior a 16 KB/s detiña as transferencias en vez de abrandalas; corrixíronse traducións erróneas en moitos idiomas.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Aplicación nativa en Rust: rápida en arrancar e lixeira en memoria
 Sen publicidade, sen telemetría, sen conta, nunca
 Ligazóns magnet e ficheiros .torrent
 DHT, intercambio de pares, niveis de rastrexadores e rastrexadores UDP
+Redirección de portos con UPnP, NAT-PMP e PCP, por IPv4 e IPv6
 Cifrado de conexións (MSE/PE), opcionalmente obrigatorio
 Crea torrents, incluídos BitTorrent v2 e híbridos
 Compatibilidade con proxies SOCKS e HTTP

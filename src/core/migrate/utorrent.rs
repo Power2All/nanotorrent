@@ -60,10 +60,28 @@ pub fn scan(profile: &Path, cancel: &AtomicBool) -> Result<Scan> {
     Ok(super::collect(torrents, cancel, |(name, value)| read_one(profile, &name, value)))
 }
 
+/// A key naming a network share (`\\server\share\...`, `//server/...`)
+/// or a Windows device path is not read: opening one on Windows connects to
+/// that server and hands it the user's NTLM credentials, and resume.dat is
+/// a file the user may have been given.
+fn local_path(key: &str) -> bool {
+    if key.starts_with("\\\\") || key.starts_with("//") {
+        return false;
+    }
+    match Path::new(key).components().next() {
+        Some(std::path::Component::Prefix(p)) => matches!(p.kind(), std::path::Prefix::Disk(_)),
+        _ => true,
+    }
+}
+
 fn read_one(profile: &Path, key: &str, value: &[u8]) -> Option<ImportEntry> {
     // The key is usually just a filename beside resume.dat, but uTorrent
     // stores an absolute path when the torrent was loaded from elsewhere.
     let candidate = Path::new(key);
+    if !local_path(key) {
+        tracing::warn!("uTorrent import: skipped {key}, which is not on this computer");
+        return None;
+    }
     let torrent_path = if candidate.is_absolute() {
         candidate.to_path_buf()
     } else {
@@ -109,6 +127,16 @@ fn parent_of(path: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::core::bencode::build;
+
+    #[test]
+    fn a_resume_key_on_a_network_share_is_not_read() {
+        for key in [r"\\attacker.example\s\x.torrent", "//attacker.example/s/x.torrent", r"\\?\UNC\h\s\x.torrent"] {
+            assert!(!local_path(key), "{key}");
+        }
+        for key in ["x.torrent", "/home/u/x.torrent", r"C:\Users\u\x.torrent"] {
+            assert!(local_path(key), "{key}");
+        }
+    }
 
     struct Profile(PathBuf);
 

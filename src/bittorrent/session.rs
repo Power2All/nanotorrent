@@ -93,8 +93,10 @@ pub struct ImportReport {
     pub settings: usize,
 }
 
-/// Per-torrent metadata persisted in the `torrent` table.
-#[derive(Clone)]
+/// Per-torrent metadata persisted in the `torrent` table. A new one is
+/// `added_on`, `label_id` and `queue_position` with the rest `Default`: not
+/// completed, nothing uploaded.
+#[derive(Clone, Default)]
 struct TorrentMeta {
     added_on: DateTime<Local>,
     completed_on: Option<DateTime<Local>>,
@@ -132,24 +134,6 @@ struct TorrentMeta {
     /// of the add's label or queue place, so the add's own record replaces it
     /// instead of deferring to it.
     placeholder: bool,
-}
-
-impl TorrentMeta {
-    /// A torrent with no history yet: not completed, nothing uploaded.
-    fn new(added_on: DateTime<Local>, label_id: Option<i32>, queue_position: i64) -> Self {
-        TorrentMeta {
-            added_on,
-            completed_on: None,
-            label_id,
-            queue_position,
-            uploaded_total: 0,
-            seen_uploaded: 0,
-            flushed_uploaded: 0,
-            info_hashes: None,
-            display_name: None,
-            placeholder: false,
-        }
-    }
 }
 
 /// Not downloaded at all.
@@ -744,6 +728,16 @@ pub struct PeerEntry {
     pub state: String,
     pub fetched_bytes: u64,
     pub pieces: u32,
+    /// Bytes sent to this peer.
+    pub uploaded_bytes: u64,
+    /// `"tcp"`, `"utp"` or `"socks"`; empty while still connecting.
+    pub connection: String,
+    /// What the peer calls itself in its extended handshake (`v`), empty if
+    /// it has not said.
+    pub client: String,
+    /// How much of the torrent the peer has, 0 to 1, from the pieces it has
+    /// announced; 0 until it has.
+    pub progress: f32,
 }
 
 /// Something that happened to a torrent, delivered to every subscriber.
@@ -1025,6 +1019,8 @@ pub struct Session {
     /// Torrents forgotten by the engine for a moment, to be added straight
     /// back; see [`Readding`].
     readding: Arc<Mutex<std::collections::HashSet<String>>>,
+    /// Held by the running NAT-PMP/PCP mapper; see [`spawn_portmap`].
+    portmap_turn: Arc<tokio::sync::Mutex<()>>,
     /// librqbit's JSON session folder (holds the per-torrent `.bitv`
     /// fastresume files), for force-recheck.
     session_path: std::path::PathBuf,
@@ -1114,6 +1110,15 @@ pub(crate) fn default_save_path(cfg: &Configuration) -> PathBuf {
 /// Kept next to the session because refusing to start IS the feature: a
 /// component that cannot be covered must not run, and protection that is not
 /// in place must stop the client rather than be quietly skipped.
+/// Where to join the DHT, from `NANOTORRENT_DHT_BOOTSTRAP` - comma-separated
+/// `host:port` - in place of librqbit's public routers, for a private network
+/// or a test lab that cannot reach them. Unset or empty: the public ones.
+fn dht_bootstrap(value: Option<&str>) -> Option<Vec<String>> {
+    let nodes: Vec<String> =
+        value?.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect();
+    (!nodes.is_empty()).then_some(nodes)
+}
+
 fn strict_limits(cfg: &Configuration) -> Result<crate::core::netguard::Restrictions> {
     use crate::core::netguard::{Decision, Intent, decide, look_up};
 
@@ -1143,6 +1148,43 @@ fn strict_limits(cfg: &Configuration) -> Result<crate::core::netguard::Restricti
             Err(anyhow::anyhow!("{why}"))
         }
     }
+}
+
+/// Whether NAT-PMP/PCP should run, and with uTP: the UPnP switch covers all
+/// three ways of asking the router (as qBittorrent's one checkbox does), and
+/// strict mode stops all three.
+fn portmap_wanted(cfg: &Configuration, limits: crate::core::netguard::Restrictions) -> Option<bool> {
+    (cfg.get_bool("libtorrent.enable_upnp") && !limits.disable_upnp)
+        .then(|| cfg.get_bool("libtorrent.enable_utp") && !limits.disable_utp)
+}
+
+/// NAT-PMP and PCP for `rq`'s ports, beside the engine's own UPnP (vendor
+/// patch 0039) and for the same ones: TCP on the listening port, UDP on it
+/// with uTP, UDP on the DHT's. Ends with the engine session - a settings
+/// rebuild stops it, deleting its mappings, and starts the next, which waits
+/// on `turn` until those deletes are done.
+fn spawn_portmap(
+    rt: &tokio::runtime::Handle,
+    rq: &Arc<RqbitSession>,
+    utp: Option<bool>,
+    turn: &Arc<tokio::sync::Mutex<()>>,
+) {
+    use crate::bittorrent::portmap::{Proto, run};
+    let (Some(utp), Some(port)) = (utp, rq.announce_port()) else {
+        return;
+    };
+    let mut ports = vec![(Proto::Tcp, port)];
+    if utp {
+        ports.push((Proto::Udp, port));
+    }
+    if let Some(dht) = rq.get_dht().map(|d| d.listen_addr().port())
+        && dht != 0
+        && !ports.contains(&(Proto::Udp, dht))
+    {
+        ports.push((Proto::Udp, dht));
+    }
+    let token = rq.cancellation_token().clone();
+    rt.spawn(run(ports, async move { token.cancelled().await }, turn.clone()));
 }
 
 fn build_session_options(
@@ -1198,6 +1240,7 @@ fn build_session_options(
         // "no DHT at all", and persistence is a field inside it.
         dht: (cfg.get_bool("libtorrent.enable_dht") && !limits.disable_dht)
             .then(|| librqbit::DhtSessionConfig {
+                bootstrap_addrs: dht_bootstrap(std::env::var("NANOTORRENT_DHT_BOOTSTRAP").ok().as_deref()),
                 persistence: Some(librqbit::dht::DhtPersistenceConfig {
                     config_filename: Some(env.get_application_data_path().join("dht.json")),
                     ..Default::default()
@@ -1235,10 +1278,11 @@ fn build_session_options(
             // the DHT. Without it here the listener binds [::] regardless,
             // which on Windows cannot be pinned to a v4-only interface.
             ipv4_only: limits.ipv4_only,
-            // Off in strict mode: UPnP asks the local router to open a
-            // port, which both announces this machine on the LAN and is
-            // meaningless when the traffic leaves through a tunnel anyway.
-            enable_upnp_port_forwarding: !limits.disable_upnp,
+            // Off when switched off, and always in strict mode: UPnP asks the
+            // local router to open a port, which both announces this machine
+            // on the LAN and is meaningless when the traffic leaves through a
+            // tunnel anyway.
+            enable_upnp_port_forwarding: cfg.get_bool("libtorrent.enable_upnp") && !limits.disable_upnp,
             ..Default::default()
         }),
         // Local service discovery (BEP 14). The preference has existed since
@@ -1372,6 +1416,18 @@ fn reset_dht_port(path: &std::path::Path) {
     };
     obj.insert("addr".into(), "0.0.0.0:0".into());
     let _ = std::fs::write(path, json.to_string());
+}
+
+/// How many pieces the torrent has; 0 while its metadata is not known yet.
+fn total_pieces(handle: &ManagedTorrent) -> u64 {
+    handle.metadata.load_full().map_or(0, |m| m.lengths().total_pieces() as u64)
+}
+
+/// Every file's path inside the torrent, in metadata order; empty while the
+/// metadata is not known yet.
+fn relative_files(handle: &ManagedTorrent) -> Vec<PathBuf> {
+    let meta = handle.metadata.load_full();
+    meta.map(|m| m.file_infos.iter().map(|fi| fi.relative_filename.clone()).collect()).unwrap_or_default()
 }
 
 /// Why a torrent's files may not be put in `folder`, if they may not - the
@@ -1521,7 +1577,8 @@ impl Session {
 
         let default_save_path = default_save_path(cfg);
 
-        let opts = build_session_options(cfg, env, strict_limits(cfg)?);
+        let limits = strict_limits(cfg)?;
+        let opts = build_session_options(cfg, env, limits);
 
         // Before librqbit reads it: an unreadable index is fatal there, and a
         // torrent client that will not launch is worse than one that lost its
@@ -1542,10 +1599,12 @@ impl Session {
                 reset_dht_port(&env.get_application_data_path().join("dht.json"));
                 rt.block_on(RqbitSession::new_with_opts(
                     default_save_path,
-                    build_session_options(cfg, env, strict_limits(cfg)?),
+                    build_session_options(cfg, env, limits),
                 ))?
             }
         };
+        let portmap_turn = Arc::default();
+        spawn_portmap(rt.handle(), &inner, portmap_wanted(cfg, limits), &portmap_turn);
 
         // Built here so a bad proxy setting stops the session from starting
         // rather than being discovered later by a web seed going direct.
@@ -1572,6 +1631,7 @@ impl Session {
             binding_lost: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             queue_paused: Arc::new(Mutex::new(std::collections::HashSet::new())),
             readding: Arc::default(),
+            portmap_turn,
             session_path: env.get_session_state_path(),
             http,
             magnets,
@@ -1658,11 +1718,13 @@ impl Session {
             }
         };
         let opts = build_session_options(cfg, env, limits);
+        let portmap = portmap_wanted(cfg, limits);
         let default_save_path = default_save_path(cfg);
 
         let inner_slot = self.inner.clone();
         let events = self.events.clone();
         let magnets = self.magnets.clone();
+        let portmap_turn = self.portmap_turn.clone();
         let fetching = magnets.suspend_running();
 
         self.rt.spawn(async move {
@@ -1676,6 +1738,7 @@ impl Session {
                 Ok(new_session) => {
                     *inner_slot.write().unwrap() = new_session.clone();
                     tracing::info!("session rebuilt with new settings");
+                    spawn_portmap(&tokio::runtime::Handle::current(), &new_session, portmap, &portmap_turn);
                     for hash in &fetching {
                         magnets.spawn(hash);
                     }
@@ -1772,14 +1835,13 @@ impl Session {
                     uploaded_total: uploaded,
                     flushed_uploaded: uploaded,
                     display_name,
-                    ..TorrentMeta::new(
-                        added_on
-                            .and_then(|ts| DateTime::from_timestamp(ts, 0))
-                            .map(|dt| dt.with_timezone(&Local))
-                            .unwrap_or_else(Local::now),
-                        label_id,
-                        queue_position,
-                    )
+                    added_on: added_on
+                        .and_then(|ts| DateTime::from_timestamp(ts, 0))
+                        .map(|dt| dt.with_timezone(&Local))
+                        .unwrap_or_else(Local::now),
+                    label_id,
+                    queue_position,
+                    ..Default::default()
                 },
             );
         }
@@ -1850,17 +1912,7 @@ impl Session {
             return;
         };
 
-        // Relative paths of all files in the torrent.
-        let files: Vec<PathBuf> = handle
-            .metadata
-            .load_full()
-            .map(|m| {
-                m.file_infos
-                    .iter()
-                    .map(|fi| fi.relative_filename.clone())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let files = relative_files(&handle);
         if files.is_empty() {
             return;
         }
@@ -1923,15 +1975,12 @@ impl Session {
         // and the whole torrent downloads again. So try the obvious correction
         // before giving up - if <picked>/<torrent name> is where the data
         // actually is, use that.
-        let meta = handle.metadata.load_full();
-        let first = meta
-            .as_ref()
-            .and_then(|m| m.file_infos.first().map(|fi| fi.relative_filename.clone()));
+        let files = relative_files(&handle);
         let picked = std::path::Path::new(new_folder);
         let mut new_folder = new_folder.to_string();
         let mut first_missing = false;
 
-        if let Some(rel) = &first
+        if let Some(rel) = files.first()
             && !on_disk(picked.join(rel)).exists()
         {
             let nested = handle.name().map(|n| picked.join(n));
@@ -1946,10 +1995,6 @@ impl Session {
 
         // Refused before the torrent is forgotten, which a re-add the engine
         // then refused would make permanent.
-        let files: Vec<PathBuf> = meta
-            .as_ref()
-            .map(|m| m.file_infos.iter().map(|fi| fi.relative_filename.clone()).collect())
-            .unwrap_or_default();
         if let Some(why) = refused(&new_folder, &files) {
             report_error(&self.events, SessionError::new("error_set_location_failed", [why]));
             return;
@@ -2003,6 +2048,15 @@ impl Session {
     /// not the torrent's to rename. The second test is what keeps a folder
     /// renamed once renameable after the shown name changes on its own.
     pub fn rename_folder_target(&self, hash: &str) -> Option<PathBuf> {
+        self.folder_target(hash, false)
+    }
+
+    /// [`Self::rename_folder_target`]; with `own_files_only`, a folder counts
+    /// as the torrent's only when it holds nothing but the torrent's files -
+    /// its name is not enough. A plugin can set a torrent's location and its
+    /// display name, so by name alone it could point a torrent at
+    /// ~/Documents, call it "Documents", and rename the user's folder.
+    fn folder_target(&self, hash: &str, own_files_only: bool) -> Option<PathBuf> {
         let handle = self.find(hash)?;
         let meta = handle.metadata.load_full()?;
         let folder = handle.output_folder().to_path_buf();
@@ -2033,7 +2087,7 @@ impl Session {
                 .map(|entries| entries.flatten().all(|e| ours(&e.file_name())))
                 .unwrap_or(false)
         };
-        (named || only_ours()).then_some(folder)
+        ((named && !own_files_only) || only_ours()).then_some(folder)
     }
 
     /// Rename the folder a torrent's files are in to `name`, and point the
@@ -2045,13 +2099,15 @@ impl Session {
     /// engine holds no file open in the folder - Windows refuses to rename one
     /// that does - and re-added afterwards at whichever folder now has the
     /// data, so a failure leaves it exactly where it was.
-    pub fn rename_folder(&self, hash: &str, name: &str) -> Result<PathBuf, String> {
+    ///
+    /// `own_files_only` for a request from a plugin: see [`Self::folder_target`].
+    pub fn rename_folder(&self, hash: &str, name: &str, own_files_only: bool) -> Result<PathBuf, String> {
         let name = name.trim();
         if !is_plain_name(name) {
             return Err(format!("{name:?} is not a folder name"));
         }
         let old = self
-            .rename_folder_target(hash)
+            .folder_target(hash, own_files_only)
             .ok_or_else(|| String::from("this torrent has no folder of its own to rename"))?;
         let new = old.with_file_name(name);
         if new == old {
@@ -2098,47 +2154,30 @@ impl Session {
     ) {
         let mut candidates = Vec::new();
 
-        {
-            let queue_paused = self.queue_paused.lock().unwrap();
-            for row in rows {
-                use QueueKind::*;
-                let entry =
-                    |kind, running| (row.info_hash.clone(), row.queue_position, kind, running);
-                match row.state {
-                    State::Downloading | State::DownloadingMetadata => {
-                        candidates.push(entry(Download, true))
-                    }
-                    State::DownloadingPaused if queue_paused.contains(&row.info_hash) => {
-                        candidates.push(entry(Download, false))
-                    }
-                    State::Uploading => candidates.push(entry(Seed, true)),
-                    State::UploadingPaused if queue_paused.contains(&row.info_hash) => {
-                        candidates.push(entry(Seed, false))
-                    }
-                    _ => {}
-                }
+        for row in rows {
+            use QueueKind::*;
+            let entry = |kind, running| (row.info_hash.clone(), row.queue_position, kind, running);
+            match row.state {
+                State::Downloading | State::DownloadingMetadata => candidates.push(entry(Download, true)),
+                State::DownloadingQueued => candidates.push(entry(Download, false)),
+                State::Uploading => candidates.push(entry(Seed, true)),
+                State::UploadingQueued => candidates.push(entry(Seed, false)),
+                _ => {}
             }
         }
 
         let (pause, resume) =
             decide_queue(active_limit, active_downloads, active_seeds, candidates);
 
-        {
-            let mut queue_paused = self.queue_paused.lock().unwrap();
-            for hash in &pause {
-                queue_paused.insert(hash.clone());
-            }
-            for hash in &resume {
-                queue_paused.remove(hash);
-            }
+        // `pause` and `resume` are the user's too, and take a torrent out of
+        // the queue's hands; the queue marks its own pauses after.
+        for hash in &resume {
+            self.resume(hash);
         }
-
-        for hash in pause {
-            self.pause(&hash);
+        for hash in &pause {
+            self.pause(hash);
         }
-        for hash in resume {
-            self.resume(&hash);
-        }
+        self.queue_paused.lock().unwrap().extend(pause);
     }
 
     /// Everything needed to forget + re-add a torrent: its handle, metadata
@@ -2669,6 +2708,10 @@ impl Session {
             match source.settings(root) {
                 Ok(pairs) => {
                     for (key, value) in pairs {
+                        if !crate::core::dbexport::foreign_import_may_write(&key) {
+                            tracing::warn!("import: left out setting {key}, which no other client has");
+                            continue;
+                        }
                         // Snapshot BEFORE writing, so a later cancel can put
                         // the old value back exactly - NULL included.
                         let before = cfg.export_value(&key);
@@ -2791,7 +2834,7 @@ fn on_torrent_added(
             };
             let m = meta
                 .entry(hash.clone())
-                .or_insert(TorrentMeta::new(now, params.label_id, queue_position));
+                .or_insert(TorrentMeta { added_on: now, label_id: params.label_id, queue_position, ..Default::default() });
             // The poll got there first: keep what it counted, take the rest
             // from the add.
             if m.placeholder {
@@ -2842,6 +2885,8 @@ fn on_torrent_added(
     /// Pause one torrent. Unknown hashes are ignored: the list and the engine
     /// are refreshed on a tick, so a stale row can outlive its torrent.
     pub fn pause(&self, hash: &str) {
+        // By hand, so no longer the queue's: it stays paused, as "Stopped".
+        self.queue_paused.lock().unwrap().remove(hash);
         // Still waiting for metadata: stopping it means no longer asking.
         let stopped = self
             .magnets
@@ -2869,6 +2914,7 @@ fn on_torrent_added(
 
     /// Resume one torrent, ignoring an unknown hash.
     pub fn resume(&self, hash: &str) {
+        self.queue_paused.lock().unwrap().remove(hash);
         // Started by hand, so it is also started once its metadata is in -
         // whatever the Add dialog said when it went in stopped.
         let waiting = match self.magnets.pending.lock().unwrap().get_mut(hash) {
@@ -3192,6 +3238,12 @@ fn on_torrent_added(
         Self::stored_priorities(&self.db, hash)
     }
 
+    /// Whether the add has written `hash`'s `torrent` row yet.
+    fn has_row(db: &Database, hash: &str) -> bool {
+        db.with(|conn| conn.query_row("select 1 from torrent where info_hash = ?1", [hash], |_| Ok(())))
+            .is_ok()
+    }
+
     /// [`Self::file_priorities`], for the scan task, which has the database
     /// but no session.
     fn stored_priorities(db: &Database, hash: &str) -> HashMap<usize, i64> {
@@ -3219,7 +3271,7 @@ fn on_torrent_added(
     /// which is what patch 0017 added a way to hand over.
     pub fn set_file_priority(&self, hash: &str, file_index: usize, priority: i64) {
         let priority = priority.clamp(PRIORITY_SKIP, PRIORITY_MAX);
-        let _ = self.db.with(|conn| {
+        let stored = self.db.with(|conn| {
             match priority {
                 // Normal is the default, so it is stored by NOT storing it -
                 // a torrent nobody has fiddled with costs no rows at all.
@@ -3235,6 +3287,9 @@ fn on_torrent_added(
                 ),
             }
         });
+        if let Err(e) = stored {
+            tracing::warn!("{hash} file {file_index}: priority {priority} not stored: {e}");
+        }
         // 0 skip, 1 normal, 2 high, 3 maximum - see the PRIORITY_ consts.
         tracing::debug!("{hash} file {file_index} set to priority {priority}");
         self.apply_file_priorities(hash);
@@ -3433,7 +3488,9 @@ fn on_torrent_added(
                 // a session-only total over a real one.
                 let meta = meta_map.entry(hash.clone()).or_insert_with(|| TorrentMeta {
                     placeholder: true,
-                    ..TorrentMeta::new(Local::now(), None, queue_position)
+                    added_on: Local::now(),
+                    queue_position,
+                    ..Default::default()
                 });
 
                 // Accumulate rather than read. The engine's counter only ever
@@ -3482,10 +3539,12 @@ fn on_torrent_added(
                     TorrentStatsState::Initializing { .. } => State::CheckingFiles,
                     TorrentStatsState::Error => State::Error,
                     TorrentStatsState::Paused => {
-                        if stats.finished {
-                            State::UploadingPaused
-                        } else {
-                            State::DownloadingPaused
+                        let queued = self.queue_paused.lock().unwrap().contains(&hash);
+                        match (stats.finished, queued) {
+                            (true, true) => State::UploadingQueued,
+                            (true, false) => State::UploadingPaused,
+                            (false, true) => State::DownloadingQueued,
+                            (false, false) => State::DownloadingPaused,
                         }
                     }
                     TorrentStatsState::Live => {
@@ -3543,11 +3602,7 @@ fn on_torrent_added(
                 // (per_peer_have_pieces visibility patch). Availability is the
                 // "distributed copies" approximation: the sum of every
                 // connected peer's completion fraction.
-                let total_pieces = handle
-                    .metadata
-                    .load_full()
-                    .map(|m| m.lengths().total_pieces() as u64)
-                    .unwrap_or(0);
+                let total_pieces = total_pieces(handle);
                 let (seeds_current, availability) = match (handle.live(), total_pieces) {
                     (Some(live), total) if total > 0 => {
                         let peers = live.per_peer_have_pieces();
@@ -4000,21 +4055,40 @@ fn on_torrent_added(
                 // every piece fails one half or the other, so it would only
                 // ever re-download and drop the peers that sent it. Stopped,
                 // and said why, as libtorrent does.
-                for bad in crate::bittorrent::v2::take_inconsistent(|h| snapshot.iter().any(|(hash, ..)| hash == h)) {
-                    if let Some((_, name, _, handle)) = snapshot.iter().find(|(hash, ..)| *hash == bad) {
+                for bad in crate::bittorrent::v2::take_inconsistent(|b| snapshot.iter().any(|(.., h)| b.is_of(h))) {
+                    if let Some((_, name, _, handle)) = snapshot.iter().find(|(.., h)| bad.is_of(h)) {
                         match rq.pause(handle).await {
                             Ok(()) => report_error(&events, SessionError::new("error_hybrid_inconsistent", [name.clone()])),
                             // Still checking its files, say: again next tick.
                             Err(e) => {
-                                tracing::debug!("pausing inconsistent hybrid {bad}: {e:#}");
-                                crate::bittorrent::v2::mark_inconsistent(&bad);
+                                tracing::debug!("pausing inconsistent hybrid {}: {e:#}", bad.id);
+                                crate::bittorrent::v2::mark_inconsistent(bad);
                             }
                         }
                     }
                 }
 
+                // A hybrid whose piece layers came in from peers: the pieces
+                // it already had are checked against v2 too, then the layers
+                // kept. Off the tick - that can read the whole torrent once.
+                for done in crate::bittorrent::v2::take_layered(|l| snapshot.iter().any(|(.., h)| l.is_of(h))) {
+                    if let Some((.., handle)) = snapshot.iter().find(|(.., h)| done.is_of(h)) {
+                        let (rq, handle) = (rq.clone(), handle.clone());
+                        tokio::spawn(async move { crate::bittorrent::v2::finish_layered(&rq, &handle, done).await });
+                    }
+                }
+
                 let mut seen: HashMap<String, String> = HashMap::new();
                 for (hash, name, is_finished, handle) in snapshot {
+                    // The engine lists a torrent as soon as it has it, and the
+                    // add writes its `torrent` row only once the engine's add
+                    // returns. Caught in between, it is not announced yet -
+                    // next tick it is: whoever hears "added" may set a file
+                    // priority or a tag at once, and those rows reference
+                    // that one.
+                    if !live.contains_key(&hash) && !Self::has_row(&db, &hash) {
+                        continue;
+                    }
                     // Just started, so its file ordering went with the old
                     // live state. Skipped files need nothing: the engine keeps
                     // those across a pause.
@@ -4283,14 +4357,39 @@ fn on_torrent_added(
             return Vec::new();
         };
 
+        // What each peer has announced, against the torrent's piece count -
+        // the same figures the availability column sums.
+        let have: HashMap<String, f32> = self
+            .find(hash)
+            .and_then(|h| {
+                let total = total_pieces(&h);
+                let live = h.live()?;
+                (total > 0).then(|| {
+                    live.per_peer_have_pieces()
+                        .into_iter()
+                        .map(|(addr, n)| (addr.to_string(), (n as f32 / total as f32).min(1.0)))
+                        .collect()
+                })
+            })
+            .unwrap_or_default();
+
         let mut peers: Vec<PeerEntry> = snapshot
             .peers
             .into_iter()
             .map(|(addr, stats)| PeerEntry {
+                progress: have.get(&addr).copied().unwrap_or(0.0),
                 addr,
                 state: stats.state.to_string(),
                 fetched_bytes: stats.counters.fetched_bytes,
                 pieces: stats.counters.downloaded_and_checked_pieces,
+                uploaded_bytes: stats.counters.uploaded_bytes,
+                // librqbit keeps the kind's type private; its serde names
+                // are the "tcp"/"utp"/"socks" wanted here.
+                connection: serde_json::to_value(stats.conn_kind)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_owned))
+                    .unwrap_or_default(),
+                client: stats.client_name.unwrap_or_default(),
             })
             .collect();
 
@@ -4320,11 +4419,7 @@ fn on_torrent_added(
         // Connected peers grouped by what found them (patch 0019). A paused
         // torrent has no live state and therefore no counts, which is right:
         // the numbers describe connections, and it has none.
-        let total_pieces = handle
-            .metadata
-            .load_full()
-            .map(|m| m.lengths().total_pieces() as u64)
-            .unwrap_or(0);
+        let total_pieces = total_pieces(&handle);
         let by_source = match handle.live() {
             Some(live) if total_pieces > 0 => live.peer_counts_by_source(total_pieces),
             _ => Vec::new(),
@@ -4641,6 +4736,10 @@ mod layout_tests {
     use std::path::{Path, PathBuf};
 
     fn torrent_of(source: &Path) -> Vec<u8> {
+        torrent_as(source, TorrentVersion::V1)
+    }
+
+    fn torrent_as(source: &Path, version: TorrentVersion) -> Vec<u8> {
         build(&CreateInput {
             source: source.to_path_buf(),
             trackers: vec![],
@@ -4648,7 +4747,7 @@ mod layout_tests {
             created_by: "test".into(),
             private: false,
             piece_length: Some(65_536),
-            version: TorrentVersion::V1,
+            version,
         })
         .unwrap()
     }
@@ -4663,6 +4762,10 @@ mod layout_tests {
                 listen: None,
                 disable_trackers: true,
                 persistence: None,
+                // As the app's session has it, so v2-only torrents parse.
+                torrent_bytes_hook: Some(std::sync::Arc::new(|bytes, opts| {
+                    crate::bittorrent::v2::apply(bytes, opts).map_err(anyhow::Error::msg)
+                })),
                 ..Default::default()
             },
         )
@@ -4734,6 +4837,52 @@ mod layout_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A folder with one file in it makes a v1 or hybrid torrent in the
+    /// multi-file form, which names a directory: every other client writes
+    /// `Album/track.flac` (patch 0036). Before, one file meant no directory
+    /// whatever the form, so the data landed beside where other clients put
+    /// it. A v2-only torrent has no form, only its file tree, and one file at
+    /// its root is a single-file torrent - libtorrent's reading, which
+    /// qBittorrent users' data is laid out by - so that one stays flat.
+    ///
+    /// And for each, "create and seed" finds the data it was made from:
+    /// `seed_from` plus the engine's folder rule land on the source file. A
+    /// one-file folder used to be looked for beside itself and downloaded
+    /// again.
+    #[tokio::test]
+    async fn a_folder_with_one_file_keeps_its_folder() {
+        use crate::bittorrent::torrent_create::seed_from;
+        let dir = scratch_dir("layout-one-in-folder");
+        let src = dir.join("Album");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("track.flac"), vec![3u8; 150_000]).unwrap();
+        let alone = dir.join("single.mkv");
+        std::fs::write(&alone, vec![4u8; 150_000]).unwrap();
+
+        let into = dir.join("downloads");
+        for version in [TorrentVersion::V1, TorrentVersion::V2, TorrentVersion::Hybrid] {
+            let folder = torrent_as(&src, version);
+            let file = torrent_as(&alone, version);
+            let flat = version == TorrentVersion::V2;
+            assert_eq!(
+                folder_for(folder.clone(), &into, true).await,
+                if flat { into.clone() } else { into.join("Album") },
+                "{version:?}: a folder holding one file"
+            );
+            assert_eq!(
+                folder_for(file.clone(), &into, true).await,
+                into,
+                "{version:?}: a single file was given a folder of its own"
+            );
+
+            let seeds = folder_for(folder.clone(), &seed_from(&src, &folder).unwrap(), true).await;
+            assert!(seeds.join("track.flac").is_file(), "{version:?}: create-and-seed looks in {seeds:?}");
+            let seeds = folder_for(file.clone(), &seed_from(&alone, &file).unwrap(), true).await;
+            assert!(seeds.join("single.mkv").is_file(), "{version:?}: create-and-seed looks in {seeds:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Every other add in this file is a re-add pointing at data that already
     /// exists, and those must keep using the folder they were handed.
     #[tokio::test]
@@ -4752,6 +4901,17 @@ mod layout_tests {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn dht_bootstrap_nodes_come_from_the_environment_value() {
+        use super::dht_bootstrap;
+        assert_eq!(dht_bootstrap(None), None);
+        assert_eq!(dht_bootstrap(Some(" , ")), None);
+        assert_eq!(
+            dht_bootstrap(Some("10.0.0.2:6881, node.lan:6881,")),
+            Some(vec!["10.0.0.2:6881".to_string(), "node.lan:6881".to_string()])
+        );
+    }
 
     #[test]
     fn only_a_single_path_component_is_a_plain_name() {
@@ -4780,8 +4940,8 @@ mod tests {
         db.with(|c| c.execute("insert into label (id, name, color, color_enabled, save_path, save_path_enabled, apply_filter, apply_filter_enabled) values (3, 'Feeds', '', 0, '', 0, '', 0)", [])).unwrap();
         let now = chrono::Local::now();
         let meta = Arc::new(Mutex::new(HashMap::from([
-            (String::from("old"), TorrentMeta::new(now, None, 0)),
-            (String::from("new"), TorrentMeta { placeholder: true, uploaded_total: 5, ..TorrentMeta::new(now, None, 1) }),
+            (String::from("old"), TorrentMeta { added_on: now, ..Default::default() }),
+            (String::from("new"), TorrentMeta { placeholder: true, uploaded_total: 5, added_on: now, queue_position: 1, ..Default::default() }),
         ])));
         let src = AddTorrentSource::TorrentFileBytes(Vec::new());
         let params = AddParams {
@@ -4854,7 +5014,8 @@ mod tests {
             completed_on: Some(chrono::Local::now()),
             uploaded_total,
             flushed_uploaded: uploaded_total,
-            ..TorrentMeta::new(chrono::Local::now(), None, 0)
+            added_on: chrono::Local::now(),
+            ..Default::default()
         }
     }
 
@@ -5751,6 +5912,33 @@ mod tests {
         assert!(resume.is_empty());
     }
 
+    /// UPnP follows its switch, defaults on (what every earlier build did),
+    /// and strict mode turns it off whatever the switch says.
+    #[test]
+    fn upnp_follows_its_switch_and_strict_mode_overrides_it() {
+        use crate::core::configuration::Configuration;
+        use crate::core::database::Database;
+        use crate::core::environment::Environment;
+        use crate::core::netguard::Restrictions;
+        use std::sync::Arc;
+
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        db.migrate().unwrap();
+        let cfg = Configuration::new(db);
+        let env = Environment::at(std::env::temp_dir());
+        let upnp = |limits: Restrictions| {
+            super::build_session_options(&cfg, &env, limits)
+                .listen
+                .is_some_and(|l| l.enable_upnp_port_forwarding)
+        };
+        let strict = Restrictions { disable_upnp: true, ..Default::default() };
+
+        assert!(upnp(Restrictions::default()), "on by default");
+        assert!(!upnp(strict), "strict mode turns it off");
+        cfg.set("libtorrent.enable_upnp", &false);
+        assert!(!upnp(Restrictions::default()), "switched off");
+    }
+
     /// The ipfilter.* settings map to a blocklist URL librqbit can load.
     #[test]
     fn ipfilter_settings_produce_blocklist_url() {
@@ -5798,8 +5986,7 @@ mod tests {
     /// from the other side.
     #[test]
     fn every_torrent_shape_reaches_the_add_dialog() {
-        let dir = std::env::temp_dir().join("nanotorrent-v2-msg-test");
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::bittorrent::ScratchDir::new("v2-msg");
         let payload = dir.join("payload.bin");
         std::fs::write(&payload, vec![7u8; 300 * 1024]).unwrap();
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();

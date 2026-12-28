@@ -422,6 +422,76 @@ fn verify_librqbit_patches() {
             "NanoTorrent patch 0034",
             "patches/0034-v2-hashes-from-peers-and-disk.patch (resolved magnets)",
         ),
+        (
+            "vendor/librqbit/src/torrent_state/mod.rs",
+            "NanoTorrent patch 0034",
+            "patches/0034-v2-hashes-from-peers-and-disk.patch (a hybrid's \
+             fetched layers are found again, and kept)",
+        ),
+        (
+            "vendor/librqbit/src/peer_connection.rs",
+            "NanoTorrent patch 0035",
+            "patches/0035-hybrid-v2-handshakes.patch (without it libtorrent \
+             drops a hybrid's connections for sending hash messages on what \
+             it counts as a v1 connection, and peers from the v2 swarm are \
+             turned away)",
+        ),
+        (
+            "vendor/librqbit/src/session.rs",
+            "NanoTorrent patch 0036",
+            "patches/0036-subfolder-by-torrent-form.patch (a torrent of one \
+             file in a folder loses its folder, and a created one-file \
+             folder is downloaded again instead of seeded)",
+        ),
+        (
+            "vendor/librqbit/src/torrent_state/live/peer/mod.rs",
+            "NanoTorrent patch 0037",
+            "patches/0037-pex-passes-on-incoming-peers.patch (PEX names only \
+             the peers we dialled, never the ones that connected to us)",
+        ),
+        (
+            "vendor/librqbit-peer-protocol/src/extended/ut_pex.rs",
+            "NanoTorrent patch 0037",
+            "patches/0037-pex-passes-on-incoming-peers-peerproto.patch (PEX \
+             without added.f, which libtorrent - qBittorrent, Deluge - throws \
+             away whole)",
+        ),
+        (
+            "vendor/librqbit/src/session.rs",
+            "NanoTorrent patch 0038",
+            "patches/0038-mse-hybrid-v2-swarm.patch (an encrypted peer from a \
+             hybrid's v2 swarm is dropped before its handshake)",
+        ),
+        (
+            "vendor/librqbit/src/session.rs",
+            "NanoTorrent patch 0039",
+            "patches/0039-upnp-forwards-udp.patch (UPnP leases TCP only: uTP and \
+             the DHT stay unreachable behind a router)",
+        ),
+        (
+            "vendor/librqbit-upnp/src/lib.rs",
+            "NanoTorrent patch 0039",
+            "patches/0039-upnp-forwards-udp-upnp.patch (the UPnP crate cannot \
+             lease a UDP port)",
+        ),
+        (
+            "vendor/librqbit-upnp/src/lib.rs",
+            "NanoTorrent patch 0040",
+            "patches/0040-upnp-igdv2-upnp.patch (an IGDv2 router, which lists \
+             WANIPConnection:2, gets no port forward at all)",
+        ),
+        (
+            "vendor/librqbit/src/limits.rs",
+            "NanoTorrent patch 0041",
+            "patches/0041-rate-limits-below-one-block.patch (a speed limit under \
+             16 KB/s stops transfers instead of slowing them)",
+        ),
+        (
+            "vendor/librqbit-upnp/src/lib.rs",
+            "NanoTorrent patch 0042",
+            "patches/0042-upnp-untrusted-answers-upnp.patch (any host on the LAN \
+             can crash the client with a deeply nested UPnP description)",
+        ),
     ];
 
     for (file, marker, patch) in checks {

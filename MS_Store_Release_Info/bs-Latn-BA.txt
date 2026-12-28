@@ -14,13 +14,13 @@ To je izvorna aplikacija napisana u Rustu, a ne web stranica u prozoru. Pokreće
 
 Bez računa. Bez reklama. Bez telemetrije, bez analitike, bez prijavljivanja padova. Ništa se ne prikuplja o vama ni o tome šta preuzimate. NanoTorrent je otvorenog koda pod MIT licencom, pa je to nešto što možete provjeriti, a ne nešto što morate uzeti na vjeru.
 
-Dodajte torrente iz datoteka ili magnet linkova, pratite ih u listi koju možete sortirati, označavati i filtrirati, i otvorite panel s detaljima za datoteke, vršnjake i trackere. Podržani su DHT, razmjena vršnjaka, više nivoa trackera, UDP trackeri i privatni torrenti, a veze se mogu šifrirati uz opciono odbijanje svega nešifriranog.
+Dodajte torrente iz datoteka ili magnet linkova, pratite ih u listi koju možete sortirati, označavati i filtrirati, i otvorite panel s detaljima za datoteke, peerove i trackere. Podržani su DHT, razmjena peerova, više nivoa trackera, UDP trackeri i privatni torrenti, a veze se mogu šifrirati uz opciono odbijanje svega nešifriranog.
 
 Postoji više načina da ga vodite. Prozor na radnoj površini je očigledan. Opcioni web interfejs, standardno isključen i zaštićen šifrom, omogućava vam da upravljate klijentom koji radi iz preglednika na drugoj mašini. A svaka postavka je dostupna iz komandne linije, što NanoTorrent čini skriptabilnim i upotrebljivim na mašini bez priključenog ekrana.
 
 Možete i praviti torrente, uključujući BitTorrent v2 i hibridne.
 
-Zastave država vršnjaka dolaze iz baze podataka koja se čuva na vašem računaru. Nijedna adresa se nikada ne traži preko mreže.
+Zastave država peerova dolaze iz baze podataka koja se čuva na vašem računaru. Nijedna adresa se nikada ne traži preko mreže.
 
 Dostupan na 76 jezika, sa svijetlom i tamnom temom koje prate Windows.
 
@@ -30,18 +30,14 @@ NanoTorrent je Rust port PicoTorrenta autora Viktora Elofssona.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verzija 0.5.0
 
-Dodaci se sada mogu pisati u Lua, kao i u Rhai, i mogu mnogo više.
-
-- Novo: Lua dodaci, s istim funkcijama, dozvolama i odobrenjem kao Rhai dodaci, u izolovanom okruženju bez pristupa datotekama ili sistemu.
-- Novo: dodaci mogu dodati pretraživače u novom prozoru Pretraga, stavke menija, kolonu, red u statusnoj traci i karticu s detaljima; provjeriti torrente prije dodavanja; preimenovati torrente, upravljati naljepnicama i mijenjati ograničenja brzine.
-- Novo: instalirajte i ažurirajte dodatke u Postavkama.
+- Novo: Lua dodaci uz Rhai dodatke, u izolovanom okruženju bez pristupa datotekama ili sistemu.
+- Novo: dodaci mogu dodati pretraživače u novom prozoru Pretraga, stavke menija, kolonu, red u statusnoj traci i karticu s detaljima, provjeriti torrente prije dodavanja, a instaliraju se i ažuriraju u Postavkama.
+- Novo: potpuna podrška za BitTorrent v2; hibridni i v2 torrenti pronalaze peerove od početka, a web seedovi se vraćaju nakon pauze.
+- Novo: prosljeđivanje portova ima prekidač, radi s UPnP, NAT-PMP i PCP ruterima preko IPv4 i IPv6 te otvara i uTP i DHT portove.
+- Novo: kartica Peerovi prikazuje klijent, vezu i napredak svakog peera.
 - Novo: nanotorrent --benchmark mjeri koliko brzo ovaj računar može provjeravati i spremati preuzimanja.
-- Novo: ako se pokretanje s GPU iscrtavačem sruši, sljedeće pokretanje koristi CPU iscrtavač.
-- Sigurnije: torrent više ne može spremati datoteke u AppData niti u vlastite foldere NanoTorrenta.
-- Ispravljeno: naljepnica odabrana pri dodavanju torrenta mogla je nestati do ponovnog pokretanja.
-- Ispravljeno: ponovna provjera ili premještanje moglo je prikazati suvišno obavještenje „Dodano“.
-- Novo: potpuna podrška za BitTorrent v2; hibridni i v2 torrenti pronalaze peerove od početka; web seedovi se vraćaju nakon pauze.
-- Ispravljeno: regularni izrazi u dodacima koji sadrže \w nikada ništa nisu pronalazili.
+- Sigurnije: torrent više ne može spremati datoteke u AppData niti u vlastite foldere NanoTorrenta, a dodaci, web interfejs i mrežni kod zaštićeni su od zloupotrebe.
+- Ispravljeno: pad GPU iscrtavača sada prelazi na CPU iscrtavač; naljepnica odabrana pri dodavanju mogla je nestati; ponovna provjera ili premještanje moglo je prikazati suvišno obavještenje „Dodano“; torrent u redu sada se prikazuje kao „U redu čekanja“; ograničenje brzine ispod 16 KB/s zaustavljalo je prenos umjesto da ga uspori; ispravljeni su pogrešni prijevodi na mnogim jezicima.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -49,14 +45,15 @@ Dodaci se sada mogu pisati u Lua, kao i u Rhai, i mogu mnogo više.
 Izvorna Rust aplikacija: brzo se pokreće i štedi memoriju
 Bez reklama, bez telemetrije, bez računa, nikada
 Magnet linkovi i .torrent datoteke
-DHT, razmjena vršnjaka, nivoi trackera i UDP trackeri
+DHT, razmjena peerova, nivoi trackera i UDP trackeri
+Prosljeđivanje portova putem UPnP, NAT-PMP i PCP, preko IPv4 i IPv6
 Šifriranje veza (MSE/PE), opciono obavezno
 Pravite torrente, uključujući BitTorrent v2 i hibridne
 Podrška za SOCKS i HTTP proxy
 Opcioni web interfejs zaštićen šifrom za daljinsko upravljanje
 Puna komandna linija za skriptiranje i mašine bez ekrana
 Naljepnice i filteri za red u dugoj listi
-Zastave država vršnjaka potražene na vašem računaru
+Zastave država peerova potražene na vašem računaru
 Svijetla i tamna tema koje prate Windows
 Dostupan na 76 jezika
 Otvoreni kod pod MIT licencom

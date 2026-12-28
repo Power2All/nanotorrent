@@ -163,6 +163,38 @@ and `window_screenshots`, below. On Windows the clipboard pair runs as is
 (`NT_CLIPBOARD_DESKTOP=1 cargo test a_magnet_copied_in_another_program -- --ignored`)
 from an interactive session; it does use the real clipboard there.
 
+### Against other clients: the swarm lab
+
+`tools/swarm-lab/lab.sh` puts two headless NanoTorrents - one behind a NAT
+router - in a swarm with qBittorrent (libtorrent 2.1), Transmission 4 and two
+scripted libtorrent 2.0.11 peers, on Docker networks with no way out, each
+link given delay, jitter, loss and a rate cap:
+
+```
+tools/swarm-lab/lab.sh up        # build, stage, start; ~700 MB of images the first time
+tools/swarm-lab/lab.sh run       # every scenario, from an empty swarm (or: run A D H)
+tools/swarm-lab/lab.sh down      # stop, delete what it wrote, remove the images it pulled
+```
+
+A hybrid magnet in a mixed swarm with NAT and churn, v2-only and v1
+torrents, a corrupt peer found with v2 block hashes, required encryption and
+uTP switched on live, PEX in both directions, DHT with no tracker, and UPnP,
+NAT-PMP and PCP each opening the NAT router (a scripted gateway, `igd.py`, on
+the router), an IGDv2 router as well, and PCP and UPnP opening its IPv6
+firewall;
+`tools/swarm-lab/run.py` says what each checks. It needs Linux, Docker with
+Compose, `patchelf` and `strip`, and stages everything in
+`target/swarm-lab`. It found the one-file-folder layout bug (engine patch
+0036) and that no libtorrent-based client ever took a peer from
+NanoTorrent's PEX (0037). A full run takes about 15 minutes. It cannot hang: a
+wait in which no client's progress moves for 150 seconds stops and says who
+the tracker holds, and the whole run is capped at `LAB_TIMEOUT` seconds
+(default 4800).
+
+`a_hybrid_magnet_trades_layers_with_libtorrent` is the quicker check on
+v2 interop alone: libtorrent from a Python venv, over loopback, no Docker
+(`tools/libtorrent-hybrid-peer.py` says how).
+
 ### In a VM
 
 `src/core/vm_tests.rs` does for real what the other tests only record:

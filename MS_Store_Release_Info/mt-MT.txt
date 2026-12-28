@@ -30,18 +30,14 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verżjoni 0.5.0
 
-Il-plugins issa jistgħu jinkitbu f’Lua kif ukoll f’Rhai, u jistgħu jagħmlu ħafna aktar.
-
-- Ġdid: plugins tal-Lua, bl-istess funzjonijiet, permessi u approvazzjoni tal-plugins tar-Rhai, f’sandbox mingħajr aċċess għall-fajls jew għas-sistema.
-- Ġdid: il-plugins jistgħu jżidu magni tat-tfittxija f’tieqa ġdida tat-Tfittxija, oġġetti fil-menu, kolonna, linja fil-bar tal-istatus u tab tad-dettalji; jiċċekkjaw it-torrents qabel ma jiżdiedu; ibiddlu l-isem tat-torrents, jimmaniġġjaw it-tikketti u jbiddlu l-limiti tal-veloċità.
-- Ġdid: installa u aġġorna l-plugins mill-Preferenzi.
-- Ġdid: nanotorrent --benchmark ikejjel kemm dan il-kompjuter jista’ jivverifika u jsalva d-downloads malajr.
-- Ġdid: jekk il-bidu bir-renderer tal-GPU jiġġarraf, il-bidu ta’ wara juża r-renderer tas-CPU.
-- Aktar sigur: torrent ma jistax aktar isalva fajls f’AppData jew fil-folders ta’ NanoTorrent stess.
-- Tiswijiet: tikketta magħżula meta jiżdied torrent setgħet tintilef sakemm jerġa’ jinbeda l-programm.
-- Tiswijiet: verifika mill-ġdid jew ċaqliq setgħu juru avviż "Miżjud" bla bżonn.
+- Ġdid: plugins tal-Lua ħdejn dawk tar-Rhai, f’sandbox mingħajr aċċess għall-fajls jew għas-sistema.
+- Ġdid: il-plugins jistgħu jżidu magni tat-tfittxija f’tieqa ġdida tat-Tfittxija, oġġetti fil-menu, kolonna, linja fil-bar tal-istatus u tab tad-dettalji, jiċċekkjaw it-torrents qabel ma jiżdiedu, u jiġu installati u aġġornati mill-Preferenzi.
 - Ġdid: appoġġ sħiħ għal BitTorrent v2; it-torrents ibridi u v2 isibu peers mill-bidu; il-web seeds jerġgħu lura wara pawża.
-- Tiswijiet: l-espressjonijiet regolari tal-plugins li fihom \w qatt ma qablu ma’ xejn.
+- Ġdid: il-port forwarding għandu swiċċ, jaħdem ma' routers UPnP, NAT-PMP u PCP fuq IPv4 u IPv6, u jiftaħ ukoll il-portijiet tal-uTP u d-DHT.
+- Ġdid: it-tab "Peers" juri l-klijent, il-konnessjoni u l-progress ta’ kull peer.
+- Ġdid: nanotorrent --benchmark ikejjel kemm dan il-kompjuter jista’ jivverifika u jsalva d-downloads malajr.
+- Aktar sigur: torrent ma jistax aktar isalva fajls f’AppData jew fil-folders ta’ NanoTorrent stess, u l-plugins, l-interfaċċja web u l-kodiċi tan-netwerk issa huma aktar protetti kontra l-abbuż.
+- Tiswijiet: meta r-renderer tal-GPU jiġġarraf, issa jintuża r-renderer tas-CPU; tikketta magħżula meta jiżdied torrent setgħet tintilef; verifika mill-ġdid jew ċaqliq setgħu juru avviż "Miżjud" bla bżonn; torrent fil-kju issa jidher bħala "Fil-kju"; limitu tal-veloċità taħt 16 KB/s kien iwaqqaf it-trasferimenti minflok inaqqsilhom il-veloċità; traduzzjonijiet żbaljati f’ħafna lingwi ġew ikkoreġuti.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Applikazzjoni nattiva bir-Rust: tibda malajr u ħafifa fuq il-memorja
 Ebda reklamar, ebda telemetrija, ebda kont, qatt
 Links magnet u fajls .torrent
 DHT, skambju ta' peers, saffi ta' trackers u trackers UDP
+Port forwarding permezz ta' UPnP, NAT-PMP u PCP, fuq IPv4 u IPv6
 Kriptaġġ tal-konnessjoni (MSE/PE), obbligatorju jekk trid
 Oħloq torrents, inklużi BitTorrent v2 u ibridi
 Appoġġ għal proxy SOCKS u HTTP

@@ -140,6 +140,17 @@ impl Staged {
             std::process::id()
         ));
         let _ = std::fs::remove_file(&database);
+        // The temp folder is shared on Linux and macOS, and this is the whole
+        // settings database - decrypted, for an encrypted profile. Created
+        // new (so a file or link someone else put there first is refused) and
+        // owner-only, before either branch below writes into it.
+        let mut open = std::fs::OpenOptions::new();
+        open.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+        let mut file = open
+            .open(&database)
+            .with_context(|| format!("creating {}", database.display()))?;
         let staged = Staged {
             source: source.to_path_buf(),
             database,
@@ -151,9 +162,10 @@ impl Staged {
             let sealed =
                 std::fs::read(&from).with_context(|| format!("reading {}", from.display()))?;
             let plain = dbkey::unseal(&key, &sealed)?;
-            std::fs::write(&staged.database, plain)
+            std::io::Write::write_all(&mut file, &plain)
                 .with_context(|| format!("writing {}", staged.database.display()))?;
         } else {
+            drop(file); // VACUUM INTO fills the empty file itself
             // Read-only, and a copy made BY SQLite rather than of the file's
             // bytes: another NanoTorrent may have this database open, and
             // VACUUM INTO reads one consistent snapshot of it where a file copy
@@ -339,6 +351,13 @@ mod tests {
         assert_eq!(staged.locale().as_deref(), Some("fr-FR"));
         let head = std::fs::read(&staged.database).unwrap();
         assert!(head.starts_with(b"SQLite format 3\0"), "the staged copy is still sealed");
+        // The clear copy sits in the shared temp folder: owner-only.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&staged.database).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "the decrypted copy is readable by others");
+        }
         drop(staged);
 
         std::fs::remove_file(from.join(dbkey::KEY_FILE)).unwrap();

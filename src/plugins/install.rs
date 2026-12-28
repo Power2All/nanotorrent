@@ -130,7 +130,7 @@ pub fn install(
     }
     std::fs::rename(&staged, &target).map_err(|e| e.to_string())?;
     if let Some(t) = translations {
-        std::fs::write(dir.join(format!("{name}_translations.json")), t).map_err(|e| e.to_string())?;
+        std::fs::write(super::strings::catalogue_path(&target), t).map_err(|e| e.to_string())?;
     }
     tracing::info!("installed plugin {name} into {}", dir.display());
     Ok(name)
@@ -165,10 +165,7 @@ pub fn install_new(
 pub fn install_file(cfg: &Configuration, dir: &Path, file: &Path) -> Result<String, String> {
     let bytes = read_capped(file)?;
     let file_name = file.file_name().and_then(|n| n.to_str()).ok_or("no file name")?;
-    let translations = file.with_file_name(format!(
-        "{}_translations.json",
-        Path::new(file_name).file_stem().and_then(|s| s.to_str()).unwrap_or_default()
-    ));
+    let translations = super::strings::catalogue_path(file);
     let translations = translations.is_file().then(|| read_capped(&translations)).transpose()?;
     install_new(cfg, dir, file_name, &bytes, translations.as_deref(), false)
 }

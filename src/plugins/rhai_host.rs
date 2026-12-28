@@ -13,6 +13,96 @@ use serde_json::Value;
 
 use super::api::{self, HostFn};
 
+/// What one Rhai plugin may hold, as a Lua one may (`lua_host::MEMORY_LIMIT`).
+pub(super) const MEMORY_LIMIT: isize = 64 * 1024 * 1024;
+
+/// Rhai has no allocator hook, and its per-value limits miss what closures
+/// and curried functions capture: a script could grow without bound. So the
+/// process allocator counts, on the plugin thread, while a Rhai plugin's own
+/// code runs - per plugin, carried from call to call, so what a handler keeps
+/// in its scope stays on its bill. Host functions run uncounted: what they
+/// build is the host's.
+///
+/// ponytail: approximate - memory a plugin's call allocates and something
+/// else frees later (an error message the host logs) stays on its bill. The
+/// ceiling is far above what any real plugin holds, so the drift does not
+/// reach it.
+mod meter {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Bytes held by the plugin whose code is running on this thread;
+        /// None while none is. Const and drop-free, so the allocator can
+        /// read it without allocating.
+        static HELD: Cell<Option<isize>> = const { Cell::new(None) };
+    }
+
+    fn add(n: isize) {
+        let _ = HELD.try_with(|h| {
+            if let Some(v) = h.get() {
+                h.set(Some(v + n));
+            }
+        });
+    }
+
+    struct Counting;
+
+    // SAFETY: every call is passed straight to `System`; the counting only
+    // touches a thread-local Cell.
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc(l) };
+            if !p.is_null() {
+                add(l.size() as isize);
+            }
+            p
+        }
+        unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
+            let p = unsafe { System.alloc_zeroed(l) };
+            if !p.is_null() {
+                add(l.size() as isize);
+            }
+            p
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            unsafe { System.dealloc(p, l) };
+            add(-(l.size() as isize));
+        }
+        unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {
+            let q = unsafe { System.realloc(p, l, new) };
+            if !q.is_null() {
+                add(new as isize - l.size() as isize);
+            }
+            q
+        }
+    }
+
+    #[global_allocator]
+    static GLOBAL: Counting = Counting;
+
+    /// Run `f` with this thread's allocations counted onto `held`.
+    pub(super) fn counted<T>(held: &mut isize, f: impl FnOnce() -> T) -> T {
+        let outer = HELD.replace(Some(*held));
+        let out = f();
+        *held = HELD.replace(outer).unwrap_or(*held);
+        out
+    }
+
+    /// Run `f` without counting - host work inside a plugin's call.
+    pub(super) fn uncounted<T>(f: impl FnOnce() -> T) -> T {
+        let outer = HELD.replace(None);
+        let out = f();
+        HELD.set(outer);
+        out
+    }
+
+    /// Is the plugin running on this thread over its ceiling?
+    pub(super) fn over() -> bool {
+        HELD.get().is_some_and(|v| v > super::MEMORY_LIMIT)
+    }
+}
+
 /// Ceiling on a single handler call, in Rhai operations. A script that loops
 /// forever dies here instead of pinning a core.
 pub(super) const MAX_OPERATIONS: u64 = 500_000;
@@ -28,7 +118,12 @@ pub(super) const MAX_OPERATIONS: u64 = 500_000;
 pub(super) fn apply_limits(engine: &mut Engine) {
     engine.set_max_operations(MAX_OPERATIONS);
     // A host the watchdog gave up on stops here, not at the budget.
-    engine.on_progress(|_| super::abandoned().then_some(Dynamic::UNIT));
+    engine.on_progress(|_| {
+        if meter::over() {
+            return Some(Dynamic::from(format!("the plugin holds more than {} MB", MEMORY_LIMIT >> 20)));
+        }
+        super::abandoned().then_some(Dynamic::UNIT)
+    });
     engine.set_max_call_levels(64);
     engine.set_max_expr_depths(64, 32);
 
@@ -83,10 +178,15 @@ pub(super) fn register_fn(engine: &mut Engine, f: &HostFn) {
     let body = |call: api::HostCall| {
         move |_: NativeCallContext, args: &mut [&mut Dynamic]| -> Result<Dynamic, Box<EvalAltResult>> {
             let values = args.iter().map(|a| to_value(a)).collect::<Result<Vec<_>, _>>()?;
-            let answer = call(&values).map_err(|message| -> Box<EvalAltResult> {
-                EvalAltResult::ErrorRuntime(message.into(), Position::NONE).into()
-            })?;
-            rhai::serde::to_dynamic(&answer)
+            // The host's work is the host's; what it hands back to the script
+            // is the script's, so that copy is made counted.
+            let answer = meter::uncounted(|| call(&values));
+            let out = match &answer {
+                Ok(v) => rhai::serde::to_dynamic(v),
+                Err(m) => Err(EvalAltResult::ErrorRuntime(m.as_str().into(), Position::NONE).into()),
+            };
+            meter::uncounted(|| drop(answer));
+            out
         }
     };
     // Rhai ships a `parse_json(string)` of its own, which throws on broken
@@ -108,6 +208,8 @@ pub(super) struct RhaiScript {
     /// Per-plugin state, so a script can keep values between events without
     /// globals shared with other plugins.
     scope: Scope<'static>,
+    /// Bytes this plugin's code holds; see [`meter`].
+    held: isize,
 }
 
 impl RhaiScript {
@@ -128,10 +230,10 @@ impl RhaiScript {
         // Top-level statements run once here. Anything a handler needs later
         // has to live in this scope.
         let mut scope = Scope::new();
-        engine
-            .run_ast_with_scope(&mut scope, &ast)
+        let mut held = 0;
+        meter::counted(&mut held, || engine.run_ast_with_scope(&mut scope, &ast).map_err(|e| describe(&e)))
             .map_err(|e| format!("failed on load: {e}"))?;
-        Ok(RhaiScript { engine, ast, scope })
+        Ok(RhaiScript { engine, ast, scope, held })
     }
 
     /// Compile only, for Preferences: whether the file parses, without
@@ -150,24 +252,28 @@ impl RhaiScript {
 
     /// Call a handler. The caller has checked `handles`.
     pub(super) fn call(&mut self, func: &str, args: &[Value]) -> Result<(), String> {
-        self.invoke(func, args).map(|_| ())
+        self.invoke(func, args, false).map(|_| ())
     }
 
-    fn invoke(&mut self, func: &str, args: &[Value]) -> Result<Dynamic, String> {
-        let args = args
-            .iter()
-            .map(rhai::serde::to_dynamic)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| e.to_string())?;
-        self.engine
-            .call_fn::<Dynamic>(&mut self.scope, &self.ast, func, args)
-            .map_err(|e| e.to_string())
+    /// Call `func`, counted (see [`meter`]); with `answer`, what it returned
+    /// as JSON, which is built uncounted - it is the host's to keep.
+    fn invoke(&mut self, func: &str, args: &[Value], answer: bool) -> Result<Value, String> {
+        let (engine, ast, scope) = (&self.engine, &self.ast, &mut self.scope);
+        meter::counted(&mut self.held, || {
+            let args = args.iter().map(rhai::serde::to_dynamic).collect::<Result<Vec<_>, _>>();
+            let result = args.and_then(|args| engine.call_fn::<Dynamic>(scope, ast, func, args));
+            meter::uncounted(|| match &result {
+                Ok(d) if answer => to_value(d).map_err(|e| e.to_string()),
+                Ok(_) => Ok(Value::Null),
+                Err(e) => Err(describe(e)),
+            })
+        })
     }
 
     /// Call a function and hand back what it returned: the hooks whose answer
     /// matters (`on_torrent_adding`), and the tests that read results back.
     pub(super) fn eval(&mut self, func: &str, args: &[Value]) -> Result<Value, String> {
-        to_value(&self.invoke(func, args)?).map_err(|e| e.to_string())
+        self.invoke(func, args, true)
     }
 
     /// Compiled from source and not run, for the tests that only ask which
@@ -176,7 +282,16 @@ impl RhaiScript {
     pub(super) fn compile_only(source: &str) -> Result<Self, String> {
         let engine = Engine::new();
         let ast = engine.compile(source).map_err(|e| e.to_string())?;
-        Ok(RhaiScript { engine, ast, scope: Scope::new() })
+        Ok(RhaiScript { engine, ast, scope: Scope::new(), held: 0 })
+    }
+}
+
+/// An error as the plugin window shows it: a call the memory ceiling stopped
+/// says so, where Rhai's own text is a bare "Script terminated".
+fn describe(e: &EvalAltResult) -> String {
+    match e.unwrap_inner() {
+        EvalAltResult::ErrorTerminated(why, _) if why.is_string() => why.to_string(),
+        _ => e.to_string(),
     }
 }
 
@@ -188,8 +303,7 @@ mod tests {
     /// instead of overflowing the stack converting it; one within it is not.
     #[test]
     fn a_deeply_nested_value_is_refused_not_a_crash() {
-        let dir = std::env::temp_dir().join(format!("nanotorrent-rhai-deep-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::bittorrent::ScratchDir::new("rhai-deep");
         let path = dir.join("deep.rhai");
         std::fs::write(&path, "fn nest(n) { let a = []; for i in 0..n { a = [a]; } a }").unwrap();
         // On a stack the size the plugin thread gets: building the value and
@@ -201,6 +315,41 @@ mod tests {
             assert!(s.eval("nest", &[serde_json::json!(100)]).is_ok());
         };
         std::thread::Builder::new().stack_size(256 << 20).spawn(run).unwrap().join().unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A plugin is held to 64 MB, in one call or kept across many. Rhai's
+    /// own size checks sum the strings in an array or map but not what a
+    /// closure captured, which is how a script got past them; and what a call
+    /// only used for a moment is given back when it ends.
+    #[test]
+    fn a_rhai_plugin_is_held_to_its_memory_ceiling() {
+        let dir = crate::bittorrent::ScratchDir::new("rhai-mem");
+        let path = dir.join("mem.rhai");
+        std::fs::write(
+            &path,
+            r#"
+            let keep = [];
+            fn mb(i) { let s = "x"; for j in 0..20 { s += s; } s + i }
+            fn burst(n) { let a = []; for i in 0..n { let big = mb(i); a.push(|| big); } a.len() }
+            fn hold(i) { let big = mb(i); keep.push(|| big); keep.len() }
+            fn release() { keep.clear(); 0 }
+            "#,
+        )
+        .unwrap();
+        let mut s = RhaiScript::load(&path, &[]).unwrap();
+        let n = |i: i64| [serde_json::json!(i)];
+
+        let err = s.eval("burst", &n(200)).unwrap_err();
+        assert!(err.contains("more than 64 MB"), "{err}");
+        assert_eq!(s.eval("burst", &n(20)).unwrap(), serde_json::json!(20), "the burst's memory was not given back");
+
+        let stopped = (0..200).find_map(|i| s.eval("hold", &n(i)).err());
+        let err = stopped.expect("200 MB kept across calls without a complaint");
+        assert!(err.contains("more than 64 MB"), "{err}");
+        // The refused call's own megabyte was given back, so the plugin can
+        // still free what it kept, and then keep more again.
+        s.eval("release", &[]).unwrap();
+        assert!(s.held < 8 << 20, "{} bytes still on the bill after release", s.held);
+        assert_eq!(s.eval("hold", &n(0)).unwrap(), serde_json::json!(1));
     }
 }

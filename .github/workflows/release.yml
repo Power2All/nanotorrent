@@ -354,7 +354,7 @@ jobs:
                  torrent client wants their local network. LSD is on by
                  default, so this prompt appears on first launch. -->
             <key>NSLocalNetworkUsageDescription</key>
-            <string>NanoTorrent finds peers sharing the same torrents on your local network, so transfers between your own machines do not go out over the internet. Declining only disables that; everything else keeps working.</string>
+            <string>NanoTorrent finds peers sharing the same torrents on your local network, so transfers between your own machines do not go out over the internet, and asks your router to open its port so other peers can reach it. Declining only disables those two; everything else keeps working.</string>
             <key>CFBundleDocumentTypes</key>
             <array>
               <dict>

@@ -288,6 +288,12 @@ pub(crate) struct LivePeerState {
     pub tx: PeerTx,
 
     pub connection_kind: ConnectionKind,
+
+    /// NanoTorrent patch 0037: where a peer that connected to us accepts
+    /// connections - its address with the port from its extended handshake -
+    /// so PEX can pass it on. None for the peers we connected to, which PEX
+    /// already knows by the address it dialled.
+    pub listen_addr: Option<std::net::SocketAddr>,
 }
 
 impl LivePeerState {
@@ -308,6 +314,7 @@ impl LivePeerState {
             request_slots_changed: Default::default(),
             tx,
             connection_kind,
+            listen_addr: None,
         }
     }
 

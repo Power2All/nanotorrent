@@ -922,29 +922,5 @@ fn base64(bytes: &[u8]) -> String {
 /// A server on the loopback address answering GETs for these paths, and 404
 /// for anything else, until the test ends. Returns its base URL.
 pub(super) fn serve(routes: Vec<(&'static str, Vec<u8>)>) -> String {
-    use std::io::{Read, Write};
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    std::thread::spawn(move || {
-        for mut stream in listener.incoming().flatten() {
-            let mut request = Vec::new();
-            let mut buf = [0_u8; 1024];
-            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
-                match stream.read(&mut buf) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => request.extend_from_slice(&buf[..n]),
-                }
-            }
-            let line = String::from_utf8_lossy(&request);
-            let path = line.split_whitespace().nth(1).unwrap_or("");
-            let (status, body) = match routes.iter().find(|(p, _)| *p == path) {
-                Some((_, body)) => ("200 OK", body.as_slice()),
-                None => ("404 Not Found", &b""[..]),
-            };
-            let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
-            let _ = stream.write_all(head.as_bytes());
-            let _ = stream.write_all(body);
-        }
-    });
-    base
+    crate::core::geoip::serve_http(routes.into_iter().map(|(path, body)| (path, 200, body)).collect()).0
 }

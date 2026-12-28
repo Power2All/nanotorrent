@@ -139,6 +139,7 @@ fn answer(mut conn: TcpStream, handler: &Handler, log: &Mutex<Vec<Request>>) {
 /// there can be, in a test.
 pub(crate) struct Tracker {
     http: HttpServer,
+    hidden: Arc<Mutex<Vec<u16>>>,
 }
 
 impl Tracker {
@@ -151,7 +152,9 @@ impl Tracker {
     /// Asking to be announced to every `interval` seconds - long, for a test
     /// counting announces that should only happen when asked for.
     pub(crate) fn every(interval: u32) -> Tracker {
-        let state: Mutex<HashMap<String, Vec<u16>>> = Mutex::default();
+        let state: Mutex<HashMap<Vec<u8>, Vec<u16>>> = Mutex::default();
+        let hidden: Arc<Mutex<Vec<u16>>> = Arc::default();
+        let hide = hidden.clone();
         let http = HttpServer::start(move |req| {
             let (Some(hash), Some(port)) = (
                 req.query("info_hash"),
@@ -159,13 +162,17 @@ impl Tracker {
             ) else {
                 return reply(400, b"");
             };
+            // By the bytes: clients escape the same hash differently (case,
+            // and which characters), and libtorrent is not librqbit.
+            let hash: Vec<u8> = percent_encoding::percent_decode_str(hash).collect();
             let mut swarms = state.lock().unwrap();
-            let peers = swarms.entry(hash.to_string()).or_default();
+            let peers = swarms.entry(hash).or_default();
             if !peers.contains(&port) {
                 peers.push(port);
             }
             let mut compact = Vec::new();
-            for p in peers.iter().filter(|p| **p != port) {
+            let hidden = hide.lock().unwrap();
+            for p in peers.iter().filter(|p| **p != port && !hidden.contains(p)) {
                 compact.extend_from_slice(&[127, 0, 0, 1]);
                 compact.extend_from_slice(&p.to_be_bytes());
             }
@@ -174,7 +181,13 @@ impl Tracker {
             body.push(b'e');
             reply(200, &body)
         });
-        Tracker { http }
+        Tracker { http, hidden }
+    }
+
+    /// Never hand out the peer at `port`: it can still announce and be told
+    /// about everyone else, but nobody can connect to it - a peer behind NAT.
+    pub(crate) fn hide(&self, port: u16) {
+        self.hidden.lock().unwrap().push(port);
     }
 
     pub(crate) fn url(&self) -> String {

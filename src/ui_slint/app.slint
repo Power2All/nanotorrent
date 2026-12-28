@@ -105,6 +105,14 @@ export struct PeerEntryRow {
     status: string,
     downloaded: string,
     pieces: string,
+    /// What the peer calls itself; empty until its handshake says.
+    client: string,
+    /// TCP, µTP or SOCKS.
+    connection: string,
+    /// How much of the torrent it has, "45.3%".
+    progress: string,
+    /// What it has had from us.
+    uploaded: string,
 }
 
 export struct TrackerEntryRow {
@@ -3048,6 +3056,10 @@ export component MainWindow inherits Window {
                                         DCell { w: DCols.peers[2]; text: p.status; }
                                         DCell { w: DCols.peers[3]; text: p.downloaded; align: right; }
                                         DCell { w: DCols.peers[4]; text: p.pieces; align: right; }
+                                        DCell { w: DCols.peers[5]; text: p.client; }
+                                        DCell { w: DCols.peers[6]; text: p.connection; }
+                                        DCell { w: DCols.peers[7]; text: p.progress; align: right; }
+                                        DCell { w: DCols.peers[8]; text: p.uploaded; align: right; }
                                     }
                                 }
                             }

@@ -208,10 +208,7 @@ mod tests {
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("nt-writeguard-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        resolve(&dir)
+        resolve(&crate::bittorrent::scratch_dir(&format!("writeguard-{tag}")))
     }
 
     /// A guard for a made-up machine inside `root`: a home with a profile,

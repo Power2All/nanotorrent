@@ -88,6 +88,17 @@ pub fn issue_live(hash: &str, index: usize) -> Option<String> {
         .issue(hash, index)
 }
 
+/// Does `text` carry a live token? A plugin is handed `stream_url` for a
+/// player; fetching it itself with `http_get` would give it the file's bytes,
+/// which the plugin API promises it never sees. The server takes the token
+/// only as raw hex in the query, so the URL holding it is the only spelling.
+pub fn names_live(text: &str) -> bool {
+    LIVE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|t| t.named_in(text))
+}
+
 /// Live tokens, keyed by the token string itself.
 #[derive(Default)]
 pub struct StreamTokens {
@@ -113,6 +124,11 @@ impl StreamTokens {
         live.retain(|_, (_, last)| now.duration_since(*last) < TTL);
         live.insert(token.clone(), (scope, now));
         Some(token)
+    }
+
+    /// Does `text` contain one of these tokens? See [`names_live`].
+    fn named_in(&self, text: &str) -> bool {
+        self.live.lock().unwrap_or_else(|e| e.into_inner()).keys().any(|k| text.contains(k.as_str()))
     }
 
     /// Is this token good for this file, right now? Using it extends its life.
@@ -153,6 +169,21 @@ mod tests {
 
     const H: &str = "054a5889ebc72ba5c7cc76f49ca6e0c18ea4237c";
     const OTHER: &str = "1053100314102abae6552ef0fddabe3df61fef07";
+
+    #[test]
+    fn a_url_carrying_a_live_token_is_recognised() {
+        let t = StreamTokens::default();
+        let token = t.issue(H, 0).unwrap();
+        let url = format!("http://localhost:8080/api/torrents/{H}/files/0/stream?token={token}");
+        assert!(t.named_in(&url));
+        assert!(t.named_in(&format!("http://plugin.example/r?to={}", urlish(&url))));
+        assert!(!t.named_in(&format!("http://localhost:8080/api/torrents/{H}/files/0/stream?token={}", new_token())));
+    }
+
+    /// The token as it sits in a URL that only redirects to the stream.
+    fn urlish(url: &str) -> String {
+        url.replace(':', "%3A").replace('/', "%2F")
+    }
 
     #[test]
     fn a_token_opens_only_what_it_was_minted_for() {

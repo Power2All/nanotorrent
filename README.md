@@ -20,7 +20,7 @@ Site: <https://www.nanotorrent.org>
 | Settings storage      | SQLite (`PicoTorrent.sqlite`)   | Same schema (`NanoTorrent.sqlite`)                   |
 | Resume data           | libtorrent resume blobs in DB   | librqbit session persistence (JSON + `.bitv` mmap)   |
 | Translations          | `lang/*.json` embedded in a DB  | Same `lang/*.json` compiled into the executable      |
-| Single instance / IPC | Win32 mutex + `WM_COPYDATA`     | Loopback TCP on port 37549                           |
+| Single instance / IPC | Win32 mutex + `WM_COPYDATA`     | Loopback TCP on port 37549, with a per-profile token |
 | Notifications         | tray balloons                   | Native desktop notifications on all three platforms, plus in-app toasts |
 | Remote access         | —                               | Optional authenticated HTTPS web interface           |
 | Logging               | boost::log to file              | `tracing` to file                                    |
@@ -140,7 +140,9 @@ A portable copy has its own single-instance channel, so it can run alongside the
 installed one. A torrent or magnet opened through a copy goes to that copy's
 window, not the other one's. That channel is the `instance.lock` and
 `instance.port` files in the copy's folder; the lock is let go when the copy
-exits or crashes, so leftover files mean nothing. Two copies running at once each need their own
+exits or crashes, so leftover files mean nothing. Beside them is
+`instance.token`, readable only by you: a copy handing over a torrent has to
+send it, so another account on the same machine cannot. Two copies running at once each need their own
 listening port (Preferences ▸ Connection), since both default to 6881.
 
 ### Headless mode
@@ -179,6 +181,13 @@ refused. How much is logged is set per run with `--log-level`, in either mode:
 
 `RUST_LOG` still works as well; the flag wins when both are set. A misspelt
 level is refused rather than quietly logging nothing.
+
+On a network that cannot reach the public DHT routers - a private network, or
+a test lab - `NANOTORRENT_DHT_BOOTSTRAP=host:port[,host:port...]` names the
+nodes to join through instead. It applies to the window as well. Those
+nodes have to know others already: the DHT keeps the nodes an answer names,
+not the node that answered, so joining through one that knows nobody leaves
+NanoTorrent with no DHT nodes at all.
 
 - **Windows:** run it as `nanotorrent --headless` from a terminal. That is the
   console launcher, which holds the prompt until NanoTorrent has stopped.
@@ -262,11 +271,12 @@ PNGs from flagpedia.net — see `res/flags/SOURCE.md`) and are embedded the same
 way; refresh them with `tools/update-flags.ps1`.
 
 The engine is vendored: `vendor/librqbit`, `vendor/librqbit-tracker-comms`,
-`vendor/librqbit-peer-protocol` and `vendor/librqbit-dualstack-sockets` are the
-published crates.io sources plus a small stack of mostly visibility-only
-patches, wired in via `[patch.crates-io]`. The three sibling crates are
-vendored because some features reach past librqbit itself — per-tracker
-announce stats, the BEP 52 hash messages, and two Windows socket fixes. See
+`vendor/librqbit-peer-protocol`, `vendor/librqbit-upnp` and
+`vendor/librqbit-dualstack-sockets` are the published crates.io sources plus a
+small stack of mostly visibility-only patches, wired in via
+`[patch.crates-io]`. The four sibling crates are vendored because some
+features reach past librqbit itself — per-tracker announce stats, the BEP 52
+hash messages and PEX, UPnP leasing UDP, and two Windows socket fixes. See
 `vendor/librqbit/PATCHES.md`; `build.rs` verifies the patches are present and
 fails with instructions if a re-vendor dropped one. Re-vendor with
 `tools/update-librqbit.ps1`.
@@ -326,8 +336,8 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   Binding to a VPN interface or pointing at a SOCKS proxy is a *preference* on
   its own: the components that cannot honour it carry on regardless, and on a
   torrent client those are the loudest ones. DHT and uTP are UDP and neither has
-  any proxy code; local peer discovery is LAN multicast; UPnP talks to the
-  router. Strict mode switches off whatever the chosen protection cannot cover,
+  any proxy code; local peer discovery is LAN multicast; UPnP, NAT-PMP and
+  PCP talk to the router. Strict mode switches off whatever the chosen protection cannot cover,
   refuses to start when the named interface is not present, and pauses every
   torrent if that interface disappears while running. What it does **not**
   promise: it is not a firewall. It stops this client from talking around the
@@ -544,9 +554,11 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   added and then renamed aside rather than deleted: the file is yours, and a
   scanner that eats its input is one wrong path away from clearing a folder
   somebody was keeping.
-- **Folder layout** — a torrent holding **one file** writes that file straight
-  into the save path; one holding **several** gets a folder named after the
-  torrent and keeps its own sub-paths inside it. A save path already named
+- **Folder layout** — a **single-file** torrent writes that file straight
+  into the save path; one made from a **folder** gets a folder named after the
+  torrent and keeps its own sub-paths inside it - even when that folder holds
+  one file, as every other client does it. (A v2-only torrent has no such
+  form: one file at its root is a single file, as libtorrent reads it.) A save path already named
   after the torrent is used as it is rather than nested inside itself, so
   picking the folder by hand and re-adding a torrent both land in the same
   place. The rule follows the torrent through the incomplete folder and the
@@ -783,7 +795,8 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
 
 - **An API a third party can build on** — the web interface's routes are the
   integration surface, and the gaps against what the desktop can do are closed:
-  `GET /api/torrents/{hash}/peers` for the swarm and
+  `GET /api/torrents/{hash}/peers` for the swarm (each peer's client,
+  connection, progress, bytes each way and, with GeoIP on, country) and
   `GET /api/torrents/{hash}/magnet` to export a torrent already added. Plugins
   reach the same capabilities through Rhai or Lua, under the permissions in
   [docs/PLUGINS.md](docs/PLUGINS.md) — the rule being that anything the web
@@ -849,9 +862,9 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
     path, and adding with a category that does not exist creates it.
   - **Tags are tags** — the same ones Preferences and the browser show.
   - **States** use qBittorrent 5.0's names: `downloading`/`stalledDL`,
-    `uploading`/`stalledUP`, `stoppedDL`/`stoppedUP`, `checkingDL`/
-    `checkingUP`, `metaDL`, `error`. The `queued*` and `forced*` states are
-    never reported.
+    `uploading`/`stalledUP`, `stoppedDL`/`stoppedUP`, `queuedDL`/`queuedUP`
+    (waiting for a queue slot), `checkingDL`/`checkingUP`, `metaDL`, `error`.
+    The `forced*` states are never reported.
   - **Paths:** `save_path` is the folder a torrent is in and `content_path`
     is the torrent's own folder (or its one file), as qBittorrent reports
     them. File names in `torrents/files` are relative to `save_path`.
@@ -860,6 +873,11 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   - **Share limits:** `-2` follows the global limit and `-1` means none, both
     ways.
   - **`setLocation` moves the data**, as in qBittorrent.
+  - **`sync/torrentPeers`** lists each peer's address, client, connection
+    (`BT` or `μTP`, with qBittorrent's `P` flag for the latter), progress,
+    bytes each way and - with GeoIP switched on, which `show_flags` reports -
+    its country. Always a full update. Speeds are not tracked per peer and
+    come back as `0`.
 
   **What it does not do:**
 
@@ -874,9 +892,12 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
     with `--set`, which validate them.
   - **`sync/maindata` is always a full update.** Every client has to handle
     one, since it is what the first request gets.
-  - **Not offered:** per-torrent speed limits, renaming torrents or files,
-    sequential download, super-seeding, RSS, search, the log, and the peer
-    list (`sync/torrentPeers`). A field qBittorrent has and NanoTorrent does
+  - **Renaming** is `torrents/rename` (the name shown) and
+    `torrents/renameFolder` for the torrent's own top folder only.
+    `torrents/renameFile` is not offered: a file's name inside the torrent is
+    the metadata's, which the engine finds the data by.
+  - **Not offered:** per-torrent speed limits, renaming files,
+    sequential download, super-seeding, RSS, search and the log. A field qBittorrent has and NanoTorrent does
     not is still sent, with the value qBittorrent itself uses for "unknown" or
     "off" (`-1`, `0`, `""`), so a client reading it does not trip on a
     missing key.
@@ -920,7 +941,7 @@ Verified against the vendored librqbit 9.1.0 sources rather than assumed.
 | [6](https://www.bittorrent.org/beps/bep_0006.html) | Fast extension | **Full** | All five messages, advertised and implemented. `have all` / `have none` replace a whole bitfield; `reject request` puts a piece straight back in the queue instead of waiting out a timeout, and is now sent rather than dropping the connection when we decline a request. |
 | [9](https://www.bittorrent.org/beps/bep_0009.html) | Metadata exchange | **Full** | `ut_metadata` — what makes magnet links work. |
 | [10](https://www.bittorrent.org/beps/bep_0010.html) | Extension protocol | **Full** | Carries the `NanoTorrent <version>` client string. |
-| [11](https://www.bittorrent.org/beps/bep_0011.html) | Peer exchange | **Full** | `ut_pex`, toggleable in Preferences. |
+| [11](https://www.bittorrent.org/beps/bep_0011.html) | Peer exchange | **Full** | `ut_pex`, toggleable in Preferences. Passes on the peers that connected to it as well as those it dialled, with the per-peer flags libtorrent requires (patch 0037); checked against qBittorrent and libtorrent in the swarm lab. |
 | [12](https://www.bittorrent.org/beps/bep_0012.html) | Multitracker metadata | **Full** | Tiers are announced to and shown per-tier in the Trackers tab. |
 | [14](https://www.bittorrent.org/beps/bep_0014.html) | Local service discovery | **Full** | Preferences ▸ Connection, on by default. Finds peers on the same network without a tracker or the DHT. |
 | [15](https://www.bittorrent.org/beps/bep_0015.html) | UDP tracker protocol | **Full** | |
@@ -932,7 +953,7 @@ Verified against the vendored librqbit 9.1.0 sources rather than assumed.
 | [27](https://www.bittorrent.org/beps/bep_0027.html) | Private torrents | **Full** | Honoured on add (no DHT), and settable when creating one. |
 | [29](https://www.bittorrent.org/beps/bep_0029.html) | uTP | **Full** | Preferences ▸ Connection, **off** by default — it adds a UDP socket on the same port, and upstream still calls it experimental. Worth enabling where TCP is throttled. |
 | [47](https://www.bittorrent.org/beps/bep_0047.html) | Padding files | **Full** | Recognised, skipped, and hidden from the file lists (Preferences ▸ General to show them). Generated for hybrid torrents, which need them so their v1 and v2 layouts agree. |
-| [52](https://www.bittorrent.org/beps/bep_0052.html) | BitTorrent v2 | **Full** | Downloading is complete: **v2-only `.torrent` files and v2-only magnets both download and seed**, verified against their merkle piece hashes — implemented in `src/bittorrent/v2.rs` on top of engine seams, since no librqbit release implements BEP 52 ([rqbit#546](https://github.com/ikatson/rqbit/issues/546)). A v2-only magnet joins under its truncated SHA-256 hash, fetches the info dict over BEP 9, then fetches `piece layers` with the hash messages (21/22/23) and checks each against the file's `pieces root` before any data is requested. **Hybrids announce under both info hashes** from their first start (patch 0033) and accept incoming connections on either, so they are present in both swarms; their data transfer uses the v1 half, as every client does. A v2-only torrent announces to its own trackers, and *Copy magnet* gives it a `btmh:` link. Seeding answers every hash request - piece layers and above from the tree, the 16 KiB block hashes below them worked out from the piece on disk (patch 0034). A hybrid without `piece layers` (every hybrid magnet) fetches them from v2 peers, and once a hybrid has them each piece is checked against **both** halves; a hybrid whose halves disagree is refused or paused with the reason. Creating v1, v2 and hybrid torrents works. All over loopback only: seeding against libtorrent 2.0.11, the patch 0034 parts between two NanoTorrents and a bare v2 test peer - see below. |
+| [52](https://www.bittorrent.org/beps/bep_0052.html) | BitTorrent v2 | **Full** | Downloading is complete: **v2-only `.torrent` files and v2-only magnets both download and seed**, verified against their merkle piece hashes — implemented in `src/bittorrent/v2.rs` on top of engine seams, since no librqbit release implements BEP 52 ([rqbit#546](https://github.com/ikatson/rqbit/issues/546)). A v2-only magnet joins under its truncated SHA-256 hash, fetches the info dict over BEP 9, then fetches `piece layers` with the hash messages (21/22/23) and checks each against the file's `pieces root` before any data is requested. **Hybrids announce under both info hashes** from their first start (patch 0033) and accept incoming connections on either, so they are present in both swarms; their data transfer uses the v1 half, as every client does. A v2-only torrent announces to its own trackers, and *Copy magnet* gives it a `btmh:` link. Seeding answers every hash request - piece layers and above from the tree, the 16 KiB block hashes below them worked out from the piece on disk (patch 0034). A hybrid without `piece layers` (every hybrid magnet) fetches them from v2 peers, and once a hybrid has them each piece is checked against **both** halves; a hybrid whose halves disagree is refused or paused with the reason. Creating v1, v2 and hybrid torrents works. Checked against libtorrent 2.0.11 both ways over loopback - a hybrid magnet fetches its layers from libtorrent and serves them to a second libtorrent, which verifies its v2 trees - and block-hash requests between NanoTorrents and a bare v2 test peer; and in the swarm lab with qBittorrent 5 and Transmission 4 too, over delayed, lossy links and through NAT, where libtorrent fetched block hashes from NanoTorrent to single out a corrupt peer. Not yet on the public internet. See below. |
 
 Not a BEP, but worth listing beside them: **MSE/PE** connection encryption (the
 Vuze/Azureus specification) is implemented in `src/bittorrent/mse.rs` and wired
@@ -974,13 +995,32 @@ require-encryption toggles for each.
   piece against both halves. A hybrid whose halves list different files is
   refused at the add; one whose halves hash different data - every piece
   passes one and fails the other - is paused with the reason, as libtorrent
-  does, rather than re-downloading forever. Fetched layers are not kept: the
-  stored `.torrent` is the engine's, so a restart asks again.
-  `vendor/librqbit/PATCHES.md` (0008, 0009, 0019, 0031, 0033, 0034) has the
-  detail; `a_v2_peer_gets_block_hashes_from_our_disk`,
-  `a_hybrid_magnet_fetches_its_layers_from_a_v2_peer` and
-  `a_hybrid_whose_halves_disagree_is_paused_with_the_reason` run each over a
-  real connection.
+  does, rather than re-downloading forever. Once fetched, the pieces it already
+  had - checked against v1 alone until then - are read back and checked
+  against v2, and only then are the layers kept in its stored `.torrent`, so
+  a restart, recheck or move does not fetch them again.
+
+  Which connections may carry the hash messages follows BEP 52 as libtorrent
+  reads it (patch 0035): one under the v2 hash, or under a hybrid's v1 hash
+  with the upgrade bit, which we answer under the v2 hash. libtorrent drops a
+  peer that sends hash messages on any other connection - which NanoTorrent
+  did, until the libtorrent test below found it - and peers that found us in
+  a hybrid's v2 swarm were turned away at the handshake.
+
+  `vendor/librqbit/PATCHES.md` (0008, 0009, 0019, 0031, 0033-0036, 0038) has
+  the detail. `a_v2_peer_gets_block_hashes_from_our_disk`,
+  `a_hybrid_magnet_fetches_its_layers_from_a_v2_peer` (with a restart and a
+  recheck after the seeder is gone), `pieces_had_before_the_layers_came_are_checked_against_them`,
+  `a_hybrid_whose_halves_disagree_is_paused_with_the_reason` and
+  `a_hybrid_connection_is_v2_by_both_ends_reckoning` run each over a real
+  connection. `a_hybrid_magnet_trades_layers_with_libtorrent` (ignored by
+  default; `tools/libtorrent-hybrid-peer.py` runs the other end) has
+  libtorrent 2.0.11 make and seed a hybrid with its own pad files, NanoTorrent
+  fetch it by magnet - both hashes, and v1 alone - with its layers, first as
+  if behind NAT (the tracker never hands out its address, so every connection
+  is one NanoTorrent opened) and then reachable, and a
+  second libtorrent download it from NanoTorrent alone, asking it for the
+  layers, and finish with its v2 trees complete and verified.
 
   Seeding has been checked against libtorrent 2.0.11, over loopback: it
   downloads a v2-only torrent of four files from NanoTorrent and verifies every
@@ -989,9 +1029,34 @@ require-encryption toggles for each.
   whole 16 KiB block past the end of the data, which patch 0028 now answers.
   The wire format matches libtorrent's byte for byte, the merkle arithmetic is
   checked both directions, and the serving path is checked by feeding its
-  answers back through the same verification a receiving client applies — but
-  it has not crossed a real network: a live v2 swarm to test against has yet to
-  present itself.
+  answers back through the same verification a receiving client applies.
+
+  It has since crossed an emulated network. The swarm lab
+  (`tools/swarm-lab/lab.sh`, see `docs/BUILDING.md`) puts two NanoTorrents -
+  one behind a NAT router - in a swarm with qBittorrent 5, Transmission 4
+  and two libtorrent 2.0.11 peers, every link given delay, jitter, loss and
+  a rate cap. A hybrid magnet, v2-only and v1 torrents all complete with
+  identical bytes everywhere, piece layers fetched and kept; libtorrent asks
+  NanoTorrent for block hashes to find which peer sent a corrupt piece and
+  bans that one only; required encryption, uTP, PEX both ways and a
+  trackerless DHT swarm each work, the first two switched on while running.
+  It found patches 0036 and 0037.
+
+  On the public internet (2026-12-27), behind a home NAT with no port
+  forwarded: Debian 13.8's netinst, its web seeds removed so peers were the
+  only source, came in whole from the swarm, and again from a bare magnet
+  with no tracker - metadata and peers from the public DHT alone - matching
+  Debian's published SHA-256 both times. The peers were qBittorrent,
+  Deluge, rTorrent and Transmission, over TCP and uTP. That swarm is v1: no
+  public v2 or hybrid swarm could be found to join, so v2 on the open
+  internet is still to come.
+
+  On macOS 26 (Tahoe, x86_64, in a VM, 2026-12-27 and 28): it builds with no
+  clippy warnings, the test suite passes there (bar the three Windows-only
+  drive-path tests), and the release build, wrapped in a `.app` the way the
+  release workflow wraps it, starts on screen: the main window, the
+  first-run "Encrypt the settings database?" dialog and the Local Network
+  permission prompt, with the DHT connected.
 
   One quirk worth knowing: librqbit reads only a magnet's `xt` key, so a hybrid
   link that puts its v1 hash in `xt.1` looks v2-only to it. `v2::normalise_magnet`
@@ -1010,10 +1075,14 @@ Not shortcomings, and nothing here is waiting on work — this is what the three
 operating systems do, and an app that behaved otherwise would be the surprising
 one. Collected so nobody has to file them twice.
 
-- On **macOS**, local service discovery trips Local Network Privacy: the system
-  asks for permission on first launch, because LSD sends multicast and LSD is on
-  by default. The bundle carries an `NSLocalNetworkUsageDescription` so the
-  dialog says why. Declining disables LSD and nothing else.
+- On **macOS**, local service discovery and UPnP trip Local Network Privacy:
+  the system asks for permission on first launch, because both send multicast
+  on the local network (LSD to find peers, UPnP to find the router) and both
+  are on by default. The bundle carries an `NSLocalNetworkUsageDescription` so
+  the dialog says why. Declining disables LSD and UPnP (NAT-PMP and PCP with
+  it, since they talk to the router too; the log then shows "No route to
+  host" for the UPnP search once a minute) - so behind a router
+  the port has to be forwarded by hand - and nothing else.
 - **Desktop notifications need the platform to provide one.** Windows and macOS
   always can; on Linux they go to the D-Bus notification daemon, so a session
   without one (a headless box, a bare WM) logs a warning and shows nothing.
@@ -1177,9 +1246,115 @@ a benchmark.
   whose halves list different files is refused; one whose halves describe
   different data is paused with an error naming it. The engine also runs the
   `.torrent` hook on a resolved magnet, so a hybrid magnet gets all of this
-  - and its v2 swarm - in its first session, not after a restart. A torrent
-  of files that each fit in one piece now advertises v2 too: it has block
-  hashes to give.
+  - and its v2 swarm - in its first session, not after a restart. Fetched
+  layers are kept, after the pieces had before they came are checked against
+  them too. A torrent of files that each fit in one piece now advertises v2
+  too: it has block hashes to give. Tested against libtorrent 2.0.11 both
+  ways, which found that libtorrent dropped every connection it opened to us
+  for a hash message on what it counts as a v1 connection, and that peers
+  from a hybrid's v2 swarm were refused at the handshake (patch 0035).
+- **A folder with one file in it lost its folder** (engine patch 0036). The
+  engine gave a torrent its own directory only when it held two or more
+  files, so `Album/track.flac` landed as `track.flac` - not where qBittorrent,
+  Transmission or libtorrent put it - and NanoTorrent's own "create and seed"
+  of such a folder looked for the file beside the folder and downloaded it
+  again. The torrent's form decides now; a v2-only torrent with one file at
+  its root is that file alone, as libtorrent reads it. "Create and seed"
+  finds its source for v1, v2 and hybrid; torrents already added stay where
+  they are. Found by a swarm lab run against qBittorrent, Transmission and
+  libtorrent.
+- **No libtorrent client took a peer from NanoTorrent's PEX** (engine patch
+  0037). Its PEX messages left out the flags byte per peer, and libtorrent -
+  so qBittorrent and Deluge - discards a peer list without one, whole. They
+  also named only the peers NanoTorrent had dialled, never those that
+  connected to it, which on a reachable client is most of them. Both fixed;
+  found by the swarm lab.
+- **An encrypted peer from a hybrid's v2 swarm was dropped** (engine patch
+  0038) before its handshake: the encryption handshake looked for the
+  torrent under its v1 hash only.
+- **A file priority set the moment a torrent was added could be lost.**
+  "Added" was announced as soon as the engine listed the torrent, a moment
+  before its own record was written, so a priority set in that moment - by
+  a plugin's on-added hook, or a qBittorrent-API client right after its
+  add - was refused and dropped without a word. Seen as an intermittent
+  test failure on Windows; "added" now waits for the record.
+- **A torrent waiting for a queue slot said "Stopped".** The queue limits
+  pause what does not fit, and start it again when there is room - but it
+  showed as stopped, in the window, the web page and the qBittorrent API
+  (`stoppedUP`). It is "Queued" now (`queuedDL`/`queuedUP`, `status =
+  "queued"` in filters, `DownloadingQueued`/`UploadingQueued` to plugins). A
+  queued torrent paused by hand is the user's again: it stays paused when a
+  slot frees up, where before the queue started it anyway.
+- **UPnP has a switch** (Preferences ▸ Connection, `--set upnp`, on by
+  default as it always was). It asks the router to forward the listening
+  port, which is what lets peers reach a client behind a home router. Strict
+  mode still turns it off. The swarm lab tests it against a UPnP gateway on
+  its NAT router: switched on, a peer outside that can only connect in
+  downloads from the NanoTorrent behind it; switched off, the router is not
+  asked again and the port closes when the lease runs out. It forwards UDP
+  as well as TCP - the listening port for uTP, and the DHT's own port - where
+  librqbit had leased TCP only, which left uTP and the DHT unreachable behind
+  a router (patch 0039; the lab checks a uTP connection and a DHT ping from
+  outside, and a download over uTP alone). The mappings are named
+  `NanoTorrent` on the router's page, not `rust UPnP`. A router that
+  describes itself as IGDv2 (`WANIPConnection:2`) got no forward at all,
+  because librqbit took only version 1 from the description; it takes
+  either now (patch 0040). Such a router's IPv6 firewall service
+  (`WANIPv6FirewallControl`) is asked too, for a pinhole per port - over
+  IPv6, from this machine's own address, which is what miniupnpd insists
+  on, and over IPv4 if that fails - renewed with the lease and deleted when
+  the switch goes off.
+- **NAT-PMP and PCP**, for routers that offer those instead of UPnP (Apple's,
+  and many firewalls): the same switch, the same ports, asked of the default
+  gateway in PCP first and NAT-PMP if that is all it speaks; leased for two
+  minutes, renewed every one, and deleted when the switch goes off. Over
+  IPv6, where there is no NAT but the router's firewall still keeps new
+  connections out, PCP asks the IPv6 gateway to open the same ports to this
+  machine's own address. Changing a setting restarts the session, and the
+  new session's mappings wait for the old one's deletes, so a change cannot
+  leave the ports closed until the next renewal. The log says which gateway
+  was asked and whether it answered. The lab runs scenario U against a
+  router speaking UPnP (IGDv1 and IGDv2), NAT-PMP and PCP, over IPv4 and
+  IPv6. On Windows a stand-in PCP gateway on the VM's network answered over
+  both: the IPv4 gateway found with `GetBestRoute`, the IPv6 one - a
+  link-local router, with its zone - with `GetBestRoute2`. On macOS 26 a
+  stand-in on the VM's gateway mapped both ports and saw them deleted on
+  stop.
+- **The qBittorrent API lists peers** (`sync/torrentPeers`), so a front-end's
+  Peers tab works, with each peer's progress and, with GeoIP on, its country.
+  The web API's and plugins' peer rows gained four fields: `client`,
+  `connection`, `uploaded_bytes` and `progress`, and the desktop Peers tab
+  shows them as columns. The web page gained a Peers tab of its own. Both
+  tabs are tested with a real peer: a second session downloading the
+  selected torrent at 1 KiB/s, so it is connected and part of the way when
+  the row is read.
+- **A speed limit under 16 KB/s stopped transfers instead of slowing them**
+  (engine patch 0041). The engine's limiter refused outright any request
+  bigger than one second's worth - and every block is 16 KiB - so the peer
+  was dropped, under a low download limit, a low upload limit, or low
+  alternative limits. A block now waits for its bytes a second's worth at a
+  time. Under about 2 KB/s a block still cannot be asked for within the
+  engine's 10-second idle timeout, so that is the floor.
+- **Hardened against hostile input, from a security audit.** A UPnP answer
+  from any host on the LAN could crash the client with a deeply nested
+  description; answers are now size- and time-capped, depth-checked, and only
+  taken from the router that sent them (engine patch 0042). A peer that
+  connected and said nothing held an encrypted-handshake slot for ever; it
+  now gets 20 s. A v2 magnet's peer could hand over hash layers nobody asked
+  for, and a v2 torrent could claim billions of pieces. The web login's lockout
+  counts an IPv6 attacker per /64, and password checks no longer tie up the
+  server. A PicoTorrent import cannot set the web interface's or plugins'
+  settings; a uTorrent import does not open network-share paths (which leaks
+  the Windows login hash); the portable-copy offer stages the database
+  owner-only. Plugins: torrent events need `read`, logging is capped, Lua's
+  table functions cannot be looped in C, a folder is renamed only if it holds
+  nothing but the torrent's files, an `execute` plugin takes only ids it drew
+  from the web interface, `http_get` cannot fetch a `stream_url`, and a Rhai
+  plugin is held to 64 MB like a Lua one (closures had slipped past Rhai's
+  own size checks). Handing a torrent to the running copy over the loopback
+  port now takes the profile's owner-only `instance.token`: any account on
+  the machine could reach that port, and a headless copy adds what it is
+  handed at once.
 - **A recheck could look like a remove and an add.** A recheck, a move, a
   tracker edit and a folder rename have the engine forget the torrent and add
   it straight back; a once-a-second scan that fell in between toasted
@@ -2009,7 +2184,7 @@ rather than leak*. Binding to a VPN interface or pointing at a SOCKS proxy has
 always been a preference rather than a guarantee: the parts that cannot honour
 it carry on regardless, and on a torrent client those are the loudest ones. DHT
 and uTP are UDP and neither has any proxy code; local peer discovery is LAN
-multicast; UPnP talks to the router. Leave them running behind a proxy and the
+multicast; UPnP, NAT-PMP and PCP talk to the router. Leave them running behind a proxy and the
 client announces its real address on every torrent while the settings screen
 says "proxy". Strict mode switches off whatever the chosen protection cannot
 cover, **refuses to start** if the named interface is not there, and **pauses

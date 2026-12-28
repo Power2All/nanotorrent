@@ -30,18 +30,14 @@ Is leagan Rust de PicoTorrent le Viktor Elofsson é NanoTorrent.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Leagan 0.5.0
 
-Is féidir breiseáin a scríobh in Lua anois, chomh maith le Rhai, agus is féidir leo i bhfad níos mó a dhéanamh.
-
-- Nua: breiseáin Lua, leis na feidhmeanna, na ceadanna agus an faomhadh céanna le breiseáin Rhai, i mbosca gainimh gan rochtain ar chomhaid ná ar an gcóras.
-- Nua: is féidir le breiseáin innill chuardaigh a chur le fuinneog nua chuardaigh, chomh maith le míreanna roghchláir, colún, líne sa bharra stádais agus cluaisín sonraí; torrents a sheiceáil sula gcuirtear leis iad; torrents a athainmniú, lipéid a bhainistiú agus na teorainneacha luais a athrú.
-- Nua: suiteáil agus nuashonraigh breiseáin sna Sainroghanna.
-- Nua: tomhaiseann nanotorrent --benchmark cé chomh tapa is féidir leis an ríomhaire seo íoslódálacha a fhíorú agus a shábháil.
-- Nua: má thuairteann an tosú leis an rindreálaí GPU, úsáidtear an rindreálaí CPU an chéad uair eile.
-- Níos sábháilte: ní féidir le torrent comhaid a shábháil in AppData ná i bhfillteáin NanoTorrent féin a thuilleadh.
-- Ceartaithe: d'fhéadfadh lipéad a roghnaíodh agus torrent á chur leis dul ar iarraidh go dtí atosú.
-- Ceartaithe: d'fhéadfadh athsheiceáil nó bogadh fógra "Curtha leis" gan ghá a thaispeáint.
-- Nua: tacaíocht iomlán do BitTorrent v2; aimsíonn torrents hibrideacha agus v2 piaraí ón tús; tagann síolta gréasáin ar ais tar éis sosa.
-- Ceartaithe: níor mheaitseáil sloinn rialta breiseán ina raibh \w aon rud riamh.
+- Nua: breiseáin Lua taobh le breiseáin Rhai, i mbosca gainimh gan rochtain ar chomhaid ná ar an gcóras.
+- Nua: is féidir le breiseáin innill chuardaigh a chur le fuinneog nua chuardaigh, mar aon le míreanna roghchláir, colún, líne sa bharra stádais agus cluaisín sonraí, torrentanna a sheiceáil sula gcuirtear leis iad, agus is féidir iad a shuiteáil agus a nuashonrú sna Sainroghanna.
+- Nua: tacaíocht iomlán do BitTorrent v2; aimsíonn torrentanna hibrideacha agus v2 piaraí ón tús, agus tagann síolta gréasáin ar ais tar éis sosa.
+- Nua: tá lasc ag atreorú poirt, oibríonn sé le ródairí UPnP, NAT-PMP agus PCP thar IPv4 agus IPv6, agus osclaíonn sé poirt uTP agus DHT.
+- Nua: taispeánann an cluaisín Piaraí cliant, ceangal agus dul chun cinn gach piara.
+- Nua: tomhaiseann nanotorrent --benchmark luas fíoraithe agus sábhála íoslódálacha an ríomhaire seo.
+- Níos sábháilte: ní féidir le torrent comhaid a shábháil in AppData ná i bhfillteáin NanoTorrent féin a thuilleadh, agus cosnaíodh breiseáin, an comhéadan gréasáin agus an cód líonra ar mhí-úsáid.
+- Ceartaithe: má thuairteann an rindreálaí GPU, úsáidtear an ceann CPU anois; d'fhéadfadh lipéad a roghnaíodh agus torrent á chur leis dul ar iarraidh; d'fhéadfadh athsheiceáil nó bogadh fógra "Curtha leis" gan ghá a thaispeáint; taispeántar torrent sa scuaine anois mar “Sa scuaine”; chuir teorainn luais faoi 16 KB/s stop le haistrithe in ionad iad a mhoilliú; ceartaíodh aistriúcháin mhíchearta i go leor teangacha.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Feidhmchlár dúchasach Rust: gasta ag tosú agus éadrom ar chuimhne
 Gan fógraíocht, gan cianmhéadracht, gan cuntas, riamh
 Naisc magnet agus comhaid .torrent
 DHT, malartú piaraí, sraitheanna rianairí agus rianairí UDP
+Atreorú poirt trí UPnP, NAT-PMP agus PCP, thar IPv4 agus IPv6
 Criptiú ceangail (MSE/PE), éigeantach de rogha
 Cruthaigh torrentanna, lena n-áirítear BitTorrent v2 agus hibrideacha
 Tacaíocht seachfhreastalaí SOCKS agus HTTP

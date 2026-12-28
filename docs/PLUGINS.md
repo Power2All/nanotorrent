@@ -199,6 +199,11 @@ Define any of these. All are optional; a plugin that defines none does nothing.
 | `on_ui_form_cancel(form_id)` | A form was dismissed without saving |
 | `on_ui_configure()` | Configure was pressed on your Preferences row |
 
+The torrent handlers - `on_torrent_added`, `_completed`, `_removed`,
+`_duplicate`, `_state` - and `on_error` are only called on a plugin with the
+`read` permission: they tell it which torrents you have, and that is what
+`read` asks you to allow.
+
 `on_tick` fires on a wall-clock deadline, so a busy session does not starve it.
 Once a minute unless the plugin calls `tick_every(seconds)` — from its top
 level or any handler — which sets that plugin's own interval, anywhere from 5
@@ -208,7 +213,9 @@ that wants to poll something should do it here rather than in a loop.
 
 `on_torrent_state` hands over the old and new values of a torrent's `state`
 field (`Downloading`, `DownloadingPaused`, `Uploading`, `UploadingPaused`,
-`CheckingFiles`, `DownloadingMetadata`, `Error`). The session has no event for
+`DownloadingQueued`, `UploadingQueued`, `CheckingFiles`, `DownloadingMetadata`,
+`Error`). The two queued states are a torrent the queue limits paused, which
+the queue starts again by itself; paused is the user's. The session has no event for
 that, so the host compares states every five seconds — **only** while some
 plugin defines the handler; nobody listening costs nothing. A torrent new since
 the last look was announced by `on_torrent_added` and has no old state to
@@ -300,7 +307,7 @@ retry rather than ignoring the result.
 | `exists(hash)` | `bool` |
 | `session_rates()` | `#{ download: int, upload: int }`, bytes/sec |
 | `files(hash)` | Array of `#{ index, name, length, progress, priority }` |
-| `peers(hash)` | Array of `#{ addr, state, fetched_bytes, pieces }` |
+| `peers(hash)` | Array of `#{ addr, state, fetched_bytes, pieces, uploaded_bytes, connection, client, progress }` - `connection` is `"tcp"`, `"utp"` or `"socks"`, `client` what the peer calls itself, both empty until known; `progress` how much of the torrent the peer has, 0 to 1 |
 | `trackers(hash)` | Array of `#{ url, tier }` |
 | `share_limits(hash)` | `#{ ratio, seed_minutes }` — `()` where there is no override |
 | `magnet_uri(hash)` | A magnet link for a torrent already added, or `""` |
@@ -931,7 +938,9 @@ until they are approved again, like any edit to the header.
 
 Every Rhai handler call runs under a ceiling: 500,000 Rhai operations, 64 call
 levels, 64 expression depth (32 inside a function), 50,000-element arrays and
-maps, and strings of twice the 4 MB HTTP ceiling.
+maps, and strings of twice the 4 MB HTTP ceiling. Each Rhai plugin may hold
+64 MB in all - what its scope keeps and what its closures capture included -
+and a call that would go past it stops with "the plugin holds more than 64 MB".
 
 Every Lua call — the top level included — may run 10 million VM instructions,
 and each plugin's Lua state may hold 64 MB. Lua's own nesting limits apply as

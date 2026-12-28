@@ -10,7 +10,7 @@ Store listings > uz-Latn-UZ. The character limits shown are Microsoft's.
 
 NanoTorrent — yoʻlingizni toʻsmaydigan kichik va tez BitTorrent mijozi.
 
-U oynadagi veb-sahifa emas, Rust tilida yozilgan tabiiy ilova. U darhol ishga tushadi va odatdagi zamonaviy mijoz talab qiladigan xotiraning faqat kichik bir qismini ishlatadi.
+U oynadagi veb-sahifa emas, Rust tilida yozilgan mahalliy ilova. U darhol ishga tushadi va odatdagi zamonaviy mijoz talab qiladigan xotiraning faqat kichik bir qismini ishlatadi.
 
 Hisob yoʻq. Reklama yoʻq. Telemetriya yoʻq, tahlil yoʻq, nosozlik hisoboti yoʻq. Siz haqingizda yoki yuklab olganlaringiz haqida hech narsa toʻplanmaydi. NanoTorrent MIT litsenziyasi ostida ochiq kodli, shuning uchun bu ishonish kerak boʻlgan narsa emas, tekshirib koʻrishingiz mumkin boʻlgan narsa.
 
@@ -18,7 +18,7 @@ Torrentlarni fayllardan yoki magnit havolalardan qoʻshing, ularni saralash, bel
 
 Uni boshqarishning bir nechta yoʻli bor. Ish stoli oynasi — koʻrinib turgan yoʻl. Sukut boʻyicha oʻchirilgan va parol bilan himoyalangan ixtiyoriy veb-interfeys ishlab turgan mijozni boshqa kompyuterdagi brauzerdan boshqarishga imkon beradi. Har bir sozlama buyruq satridan mavjud, bu NanoTorrent-ni skript yozishga yaroqli va ekrani yoʻq kompyuterda ishlatishga qulay qiladi.
 
-Siz shuningdek BitTorrent v2 va gibrid kiritilgan torrent yaratishingiz mumkin.
+Siz torrentlar ham yaratishingiz mumkin, jumladan BitTorrent v2 va gibrid torrentlar.
 
 Tengdoshlarning mamlakat bayroqlari oʻz kompyuteringizda saqlanadigan maʼlumotlar bazasidan olinadi. Hech qanday manzil tarmoq orqali qidirilmaydi.
 
@@ -30,28 +30,25 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versiya 0.5.0
 
-Plaginlarni endi Rhai bilan bir qatorda Lua tilida ham yozish mumkin va ular ancha koʻp narsa qila oladi.
-
-- Yangi: Lua plaginlari, Rhai plaginlari bilan bir xil funksiyalar, ruxsatlar va tasdiqlash bilan, fayllar yoki tizimga kirish imkoni boʻlmagan sandbox ichida.
-- Yangi: plaginlar yangi Qidiruv oynasiga qidiruv tizimlarini, shuningdek menyu bandlari, ustun, holat panelida qator va tafsilotlar varagʻini qoʻsha oladi; torrentlarni qoʻshilishidan oldin tekshira oladi; torrentlarni qayta nomlay, yorliqlarni boshqara va tezlik cheklovlarini oʻzgartira oladi.
-- Yangi: plaginlarni Afzalliklar boʻlimida oʻrnating va yangilang.
-- Yangi: nanotorrent --benchmark bu kompyuter yuklab olinganlarni qanchalik tez tekshirib, saqlay olishini oʻlchaydi.
-- Yangi: GPU renderer bilan ishga tushirish ishdan chiqsa, keyingi safar CPU renderer ishlatiladi.
-- Xavfsizroq: torrent endi fayllarni AppData ichiga yoki NanoTorrentning oʻz jildlariga saqlay olmaydi.
-- Tuzatildi: torrent qoʻshilayotganda tanlangan yorliq qayta ishga tushirilgunga qadar yoʻqolib qolishi mumkin edi.
-- Tuzatildi: qayta tekshirish yoki koʻchirish ortiqcha "Qoʻshildi" bildirishnomasini koʻrsatishi mumkin edi.
+- Yangi: Rhai plaginlari yonida Lua plaginlari, fayllar yoki tizimga kirish imkoni boʻlmagan sandbox ichida.
+- Yangi: plaginlar yangi Qidiruv oynasiga qidiruv tizimlarini, menyu bandlari, ustun, holat panelida qator va tafsilotlar varagʻini qoʻsha oladi, torrentlarni qoʻshilishidan oldin tekshira oladi; ular Afzalliklar boʻlimida oʻrnatiladi va yangilanadi.
 - Yangi: BitTorrent v2 to‘liq qo‘llab-quvvatlanadi; gibrid va v2 torrentlar boshidanoq peerlarni topadi; web seedlar pauzadan keyin qaytadi.
-- Tuzatildi: \w qatnashgan plagin muntazam ifodalari hech qachon hech narsaga mos kelmas edi.
+- Yangi: portlarni yo‘naltirishda kalit bor; u IPv4 va IPv6 orqali UPnP, NAT-PMP va PCP routerlari bilan ishlaydi va uTP hamda DHT portlarini ham ochadi.
+- Yangi: Tengdoshlar varagʻi har bir peerning mijozi, ulanishi va jarayonini koʻrsatadi.
+- Yangi: nanotorrent --benchmark bu kompyuter yuklab olinganlarni qanchalik tez tekshirib, saqlay olishini oʻlchaydi.
+- Xavfsizroq: torrent endi fayllarni AppData ichiga yoki NanoTorrentning oʻz jildlariga saqlay olmaydi, plaginlar, veb-interfeys va tarmoq kodi esa suiisteʼmolga qarshi mustahkamlandi.
+- Tuzatildi: GPU renderer ishdan chiqsa, endi CPU renderer ishlatiladi; qoʻshishda tanlangan yorliq yoʻqolib qolishi mumkin edi; qayta tekshirish yoki koʻchirish ortiqcha "Qoʻshildi" bildirishnomasini koʻrsatishi mumkin edi; navbatdagi torrent endi “Navbatda” deb ko‘rsatiladi; 16 KB/s dan past tezlik cheklovi uzatishlarni sekinlashtirish o‘rniga to‘xtatib qo‘yardi; ko‘p tillardagi noto‘g‘ri tarjimalar tuzatildi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
 
-Tabiiy Rust ilovasi: tez ishga tushadi va xotiraga yengil
+Mahalliy Rust ilovasi: tez ishga tushadi va xotiraga yengil
 Reklama yoʻq, telemetriya yoʻq, hisob yoʻq, hech qachon
 Magnit havolalar va .torrent fayllari
 DHT, tengdoshlar almashinuvi, treker pogʻonalari va UDP trekerlari
+UPnP, NAT-PMP va PCP orqali portlarni yo‘naltirish, IPv4 va IPv6 orqali
 Ulanishni shifrlash (MSE/PE), xohlasangiz majburiy
-BitTorrent v2 va gibrid kiritilgan torrent yaratish
+Torrent yaratish, jumladan BitTorrent v2 va gibrid
 SOCKS va HTTP proksi qoʻllab-quvvatlashi
 Masofadan boshqarish uchun parol bilan himoyalangan ixtiyoriy veb-interfeys
 Skriptlar va ekransiz kompyuterlar uchun toʻliq buyruq satri

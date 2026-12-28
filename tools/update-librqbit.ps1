@@ -8,11 +8,12 @@
 # The vendored copies are the PUBLISHED crate sources (not the git workspace),
 # so all their dependencies keep resolving from crates.io.
 #
-# Four crates are vendored, because several features reach past librqbit:
+# Five crates are vendored, because several features reach past librqbit:
 # patch 0005 (per-tracker announce stats) needs librqbit-tracker-comms, patches
 # 0008 and 0010 (BEP 52 hash messages, fast extension) need
 # librqbit-peer-protocol, and patches 0013 and 0014 (the Windows UDP reset fix
-# and bind-to-interface) need librqbit-dualstack-sockets. The first three share
+# and bind-to-interface) need librqbit-dualstack-sockets, and patch 0039 (UPnP
+# leasing UDP) needs librqbit-upnp. The first four share
 # librqbit's version number, so one -Version covers them; the sockets crate is
 # versioned separately and is handled below.
 
@@ -40,7 +41,7 @@ New-Item -ItemType Directory -Path $work | Out-Null
 # A .crate is a tar.gz; Windows 10+ ships bsdtar.
 # librqbit-dualstack-sockets is versioned SEPARATELY from the librqbit family
 # (0.7.0, not 9.1.0), so it is re-vendored by hand rather than by -Version.
-foreach ($crate in @("librqbit", "librqbit-tracker-comms", "librqbit-peer-protocol")) {
+foreach ($crate in @("librqbit", "librqbit-tracker-comms", "librqbit-peer-protocol", "librqbit-upnp")) {
     $crateFile = Join-Path $work "$crate.crate"
     Invoke-WebRequest "https://static.crates.io/crates/$crate/$crate-$Version.crate" `
         -OutFile $crateFile -UserAgent "nanotorrent-update-script"
@@ -72,7 +73,7 @@ foreach ($crate in @("librqbit", "librqbit-tracker-comms", "librqbit-peer-protoc
 #    -c core.autocrlf=false keeps the crate sources as upstream published them.
 #
 # *-comms.patch -> vendor/librqbit-tracker-comms, *-peerproto.patch ->
-# vendor/librqbit-peer-protocol, *-sockets.patch ->
+# vendor/librqbit-peer-protocol, *-upnp.patch -> vendor/librqbit-upnp, *-sockets.patch ->
 # vendor/librqbit-dualstack-sockets, everything else -> vendor/librqbit.
 # The suffixes have to be unmistakable - "-peer" once collided with a
 # librqbit feature legitimately called "synthetic-peer".
@@ -83,6 +84,7 @@ Get-ChildItem $patches -Filter "*.patch" | Sort-Object Name | ForEach-Object {
     $target = switch -Wildcard ($_.Name) {
         "*-comms.patch" { "librqbit-tracker-comms" }
         "*-peerproto.patch" { "librqbit-peer-protocol" }
+        "*-upnp.patch"      { "librqbit-upnp" }
         "*-sockets.patch"   { "librqbit-dualstack-sockets" }
         default         { "librqbit" }
     }

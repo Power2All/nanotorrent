@@ -142,6 +142,23 @@ table.move = function(a1, f, e, ...)
     if (tonumber(e) or 0) - (tonumber(f) or 0) > 10000000 then raw_error("table.move: the range is too large", 2) end
     return raw_move(a1, f, e, ...)
 end
+-- These loop in C up to the table's length, which a __len metamethod can
+-- make anything: #t here asks that metamethod in Lua, where the budget
+-- still counts, and refuses a length no real table has.
+local function sized(name, raw, last)
+    return function(t, ...)
+        local n = last(t, ...)
+        if (tonumber(n) or 0) > 10000000 then raw_error("table." .. name .. ": the table is too long", 2) end
+        return raw(t, ...)
+    end
+end
+local function len(t) return #t end
+table.insert = sized("insert", table.insert, len)
+table.remove = sized("remove", table.remove, len)
+table.sort = sized("sort", table.sort, len)
+table.concat = sized("concat", table.concat, function(t, sep, i, j)
+    return (tonumber(j) or #t) - (tonumber(i) or 1)
+end)
 "#;
 
 /// One loaded Lua plugin.
@@ -193,7 +210,7 @@ impl LuaScript {
                         |s| s.to_string_lossy(),
                     ))
                     .collect();
-                tracing::info!(target: "plugin", "{}", words.join("\t"));
+                crate::plugins::api::plugin_log(&words.join("\t"));
                 Ok(())
             })?,
         )?;
@@ -346,7 +363,7 @@ mod tests {
     /// nothing outside it.
     #[test]
     fn require_reaches_lib_and_nothing_else() {
-        let root = std::env::temp_dir().join(format!("nanotorrent-lua-lib-{}", std::process::id()));
+        let root = crate::bittorrent::ScratchDir::new("lua-lib");
         let lib = crate::plugins::libs::dir(&root);
         std::fs::create_dir_all(&lib).unwrap();
         std::fs::write(lib.join("util.lua"), "count = (count or 0) + 1 return { twice = function(x) return x * 2 end }").unwrap();
@@ -363,7 +380,6 @@ mod tests {
             let out = out.as_str().unwrap();
             assert!(out.starts_with("false:"), "{name}: {out}");
         }
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// A binary chunk is refused even if a script found a way to hand one in:
@@ -421,6 +437,11 @@ mod tests {
             "('x'):rep(1e12)",
             "string.rep('a', 1e9, ',')",
             "table.move({}, 1, math.maxinteger, 1)",
+            // A length that is a lie, which these four loop up to in C.
+            "table.insert(setmetatable({}, { __len = function() return math.maxinteger - 1 end }), 1, 0)",
+            "table.remove(setmetatable({}, { __len = function() return math.maxinteger - 1 end }), 1)",
+            "table.sort(setmetatable({}, { __len = function() return math.maxinteger - 1 end }))",
+            "table.concat(setmetatable({}, { __index = function() return 'x' end }), '', 1, math.maxinteger)",
         ] {
             let mut s = script(&format!("function f() {body} end"));
             let err = s.call("f", &[]).unwrap_err();
@@ -429,10 +450,13 @@ mod tests {
         let mut s = script(
             "function f()
                  local t = setmetatable({}, { __index = function() return 1 end })
+                 local l = {3, 1}
+                 table.insert(l, 2) table.insert(l, 1, 4) table.sort(l) table.remove(l, 1)
                  return t.x .. string.rep('ab', 3, '-') .. ('z'):rep(2) .. table.concat(table.move({1, 2}, 1, 2, 2), '')
+                     .. table.concat(l, ',')
              end",
         );
-        assert_eq!(s.eval("f", &[]).unwrap(), json!("1ab-ab-abzz112"));
+        assert_eq!(s.eval("f", &[]).unwrap(), json!("1ab-ab-abzz1122,3,4"));
     }
 
     /// An ordinary pcall still behaves like one.
@@ -578,7 +602,7 @@ mod tests {
     /// by name, not loaded.
     #[test]
     fn an_oversized_library_is_refused() {
-        let root = std::env::temp_dir().join(format!("nanotorrent-lua-biglib-{}", std::process::id()));
+        let root = crate::bittorrent::ScratchDir::new("lua-biglib");
         let lib = crate::plugins::libs::dir(&root);
         std::fs::create_dir_all(&lib).unwrap();
         std::fs::write(lib.join("huge.lua"), vec![b' '; crate::plugins::install::MAX_BYTES + 1]).unwrap();
@@ -591,6 +615,5 @@ mod tests {
         let out = s.eval("load_it", &[]).unwrap();
         let out = out.as_str().unwrap();
         assert!(out.starts_with("false:") && out.contains("library huge is larger than"), "{out}");
-        std::fs::remove_dir_all(&root).unwrap();
     }
 }

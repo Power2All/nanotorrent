@@ -12,45 +12,18 @@
 
 mod common;
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use common::Copy;
 
-/// A portable copy of the program, with a download folder and a second
-/// folder, all removed when it goes.
-struct Sandbox {
-    dir: PathBuf,
-    exe: PathBuf,
-}
+use std::path::Path;
+use std::process::Output;
 
-impl Sandbox {
-    fn new(tag: &str) -> Sandbox {
-        let dir = std::env::temp_dir().join(format!("nt-bench-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        for sub in ["downloads", "other"] {
-            std::fs::create_dir_all(dir.join(sub)).unwrap();
-        }
-        let exe = dir.join("nanotorrent");
-        common::install(Path::new(env!("CARGO_BIN_EXE_nanotorrent-gui")), &exe);
-        std::fs::write(dir.join("portable.txt"), "").unwrap();
-        Sandbox { dir, exe }
+/// A portable copy of the program, with a download folder and a second folder.
+fn sandbox(tag: &str) -> Copy {
+    let copy = Copy::new(tag);
+    for sub in ["downloads", "other"] {
+        std::fs::create_dir_all(copy.dir.join(sub)).unwrap();
     }
-
-    fn run(&self, args: &[&str]) -> Output {
-        Command::new(&self.exe)
-            .args(args)
-            // No display, so no window could open if anything tried.
-            .env_remove("DISPLAY")
-            .env_remove("WAYLAND_DISPLAY")
-            .stdin(Stdio::null())
-            .output()
-            .unwrap()
-    }
-}
-
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
+    copy
 }
 
 fn is_empty(dir: &Path) -> bool {
@@ -88,7 +61,7 @@ fn assert_report(out: &Output, folder: &Path) {
 /// profile names - the sandbox's own - and leaves nothing in it.
 #[test]
 fn benchmark_measures_in_the_download_folder() {
-    let sb = Sandbox::new("default");
+    let sb = sandbox("default");
     let downloads = sb.dir.join("downloads");
     let set = sb.run(&["--set", "save-path", downloads.to_str().unwrap()]);
     assert!(set.status.success(), "--set save-path: {set:?}");
@@ -103,7 +76,7 @@ fn benchmark_measures_in_the_download_folder() {
 /// A folder on the command line wins over the download folder.
 #[test]
 fn benchmark_measures_in_a_named_folder() {
-    let sb = Sandbox::new("named");
+    let sb = sandbox("named");
     let other = sb.dir.join("other");
     let out = sb.run(&["--benchmark", "--quick", other.to_str().unwrap()]);
     assert_report(&out, &other);
@@ -113,7 +86,7 @@ fn benchmark_measures_in_a_named_folder() {
 /// `--help` lists it, so it can be found.
 #[test]
 fn help_mentions_the_benchmark() {
-    let sb = Sandbox::new("help");
+    let sb = sandbox("help");
     let out = sb.run(&["--help"]);
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("--benchmark"), "--help does not list --benchmark:\n{text}");

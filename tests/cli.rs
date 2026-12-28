@@ -21,65 +21,18 @@ mod common;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::sync::Mutex;
 
-/// A copy of the program in a folder of its own, removed when it goes.
-struct Copy {
-    dir: PathBuf,
-    exe: PathBuf,
-    /// One copy at a time. The flags that write probe the copy's
-    /// single-instance port, which is a hash of its folder into a range of a
-    /// thousand: two copies probing at once could each see the other.
-    _turn: std::sync::MutexGuard<'static, ()>,
-}
-
-static TURN: Mutex<()> = Mutex::new(());
+use common::Copy;
 
 impl Copy {
-    /// A portable copy: `portable.txt` beside it, so its profile is `dir`.
-    fn new(tag: &str) -> Copy {
-        let copy = Copy::bare(tag);
-        std::fs::write(copy.dir.join("portable.txt"), "").unwrap();
-        copy
-    }
-
-    /// A copy that is not portable yet. Its per-user folder is inside `dir`
-    /// too, through HOME and XDG_DATA_HOME.
-    fn bare(tag: &str) -> Copy {
-        let turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let dir = std::env::temp_dir().join(format!("nt-cli-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("home")).unwrap();
-        // The program finds its folder through /proc/self/exe, which is the
-        // resolved path - so the one compared against here has to be too.
-        let dir = dir.canonicalize().unwrap();
-        let exe = dir.join("nanotorrent");
-        common::install(Path::new(env!("CARGO_BIN_EXE_nanotorrent-gui")), &exe);
-        Copy { dir, exe, _turn: turn }
-    }
-
-    /// The per-user profile folder this copy would use if it were not portable.
+    /// The per-user profile folder this copy would use if it were not portable
+    /// - `Environment::user_data_dir`, under this copy's HOME.
     fn user_profile(&self) -> PathBuf {
-        self.dir.join("home").join("share").join("nanotorrent")
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut cmd = Command::new(&self.exe);
-        cmd.args(args)
-            .env("HOME", self.dir.join("home"))
-            .env("XDG_DATA_HOME", self.dir.join("home").join("share"))
-            .env_remove("NANOTORRENT_PORTABLE")
-            .env_remove("NANOTORRENT_CONSOLE")
-            .env_remove("APPIMAGE")
-            .env_remove("RUST_LOG")
-            // No display, so no window could open if anything tried.
-            .env_remove("DISPLAY")
-            .env_remove("WAYLAND_DISPLAY");
-        cmd
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        self.command(args).stdin(Stdio::null()).output().unwrap()
+        if cfg!(target_os = "macos") {
+            self.dir.join("home").join("Library/Application Support/NanoTorrent")
+        } else {
+            self.dir.join("home").join("share").join("nanotorrent")
+        }
     }
 
     /// Run with `input` on stdin, the way `echo -n ... | nanotorrent` does.
@@ -115,12 +68,6 @@ impl Copy {
 
     fn key(&self) -> PathBuf {
         self.dir.join("NanoTorrent.key")
-    }
-}
-
-impl Drop for Copy {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 

@@ -1,0 +1,104 @@
+name: ntlab
+
+# Two networks with no way out: `wan` is the internet, `lan` a home network
+# behind `router`. Nothing here can reach anything outside the lab. Both have
+# IPv6 too (unique-local, so nothing outside could route it anyway): over it
+# the router does no NAT, only a firewall, which PCP can open (scenario U).
+networks:
+  wan:
+    internal: true
+    enable_ipv6: true
+    # Addresses Docker picks itself come from ip_range, clear of the fixed ones.
+    ipam: {config: [{subnet: 10.77.0.0/24}, {subnet: "fd77::/64", ip_range: "fd77::1:0/112"}]}
+  lan:
+    internal: true
+    enable_ipv6: true
+    ipam: {config: [{subnet: 10.77.1.0/24}, {subnet: "fd77:1::/64", ip_range: "fd77:1::1:0/112"}]}
+
+x-tools: &tools
+  image: ntlab-tools:latest
+  cap_add: [NET_ADMIN]
+  volumes:
+    - ./lab:/lab:ro
+    - ./share:/share
+
+x-netem: &netem
+  image: ntlab-tools:latest
+  cap_add: [NET_ADMIN]
+  volumes: [./lab:/lab:ro]
+  command: sh -c "/lab/netem.sh && exec sleep infinity"
+
+services:
+  tracker:
+    <<: *tools
+    networks: {wan: {ipv4_address: 10.77.0.10}}
+    command: sh -c "/lab/netem.sh && exec python3 -u /lab/tracker.py"
+
+  router:
+    <<: *tools
+    networks:
+      wan: {ipv4_address: 10.77.0.2, ipv6_address: "fd77::2"}
+      lan: {ipv4_address: 10.77.1.2, ipv6_address: "fd77:1::2"}
+    sysctls: {net.ipv4.ip_forward: 1, net.ipv6.conf.all.forwarding: 1}
+    command: sh /lab/router.sh
+
+  ctl:  # where the orchestrator's API calls come from; forwards nothing
+    <<: *tools
+    networks:
+      wan: {ipv4_address: 10.77.0.5}
+      lan: {ipv4_address: 10.77.1.5}
+    command: sleep infinity
+
+  seed-lt:
+    <<: *tools
+    networks: {wan: {ipv4_address: 10.77.0.20}}
+    command: sh -c "/lab/netem.sh && exec python3 -u /lab/ltd.py"
+
+  leech-lt:
+    <<: *tools
+    networks: {wan: {ipv4_address: 10.77.0.21, ipv6_address: "fd77::21"}}
+    command: sh -c "/lab/netem.sh && exec python3 -u /lab/ltd.py"
+
+  qbt:
+    image: qbittorrentofficial/qbittorrent-nox:latest
+    environment: {QBT_LEGAL_NOTICE: confirm, QBT_WEBUI_PORT: "8080"}
+    volumes:
+      - ./qbt-config:/config
+      - ./qbt-dl:/downloads
+      - ./share:/share
+    networks: {wan: {ipv4_address: 10.77.0.30}}
+  qbt-netem:
+    <<: *netem
+    network_mode: service:qbt
+
+  trans:
+    image: lscr.io/linuxserver/transmission:latest
+    environment: {PUID: "1000", PGID: "1000", TZ: Etc/UTC}
+    volumes:
+      - ./trans-config:/config
+      - ./trans-dl:/downloads
+      - ./share:/share
+    networks: {wan: {ipv4_address: 10.77.0.31}}
+  trans-netem:
+    <<: *netem
+    network_mode: service:trans
+
+  nt-pub:
+    <<: *tools
+    networks: {wan: {ipv4_address: 10.77.0.40}}
+    volumes: [./lab:/lab:ro, ./share:/share, ./nt:/ntsrc:ro]
+    environment:
+      NANOTORRENT_DHT_BOOTSTRAP: 10.77.0.20:6881,10.77.0.21:6881
+      NT_LOG: "info,librqbit::session=debug,librqbit::peer_connection=trace,nanotorrent_gui::bittorrent::v2=debug"
+    command: sh /lab/nt.sh
+
+  nt-nat:
+    <<: *tools
+    networks: {lan: {ipv4_address: 10.77.1.40, ipv6_address: "fd77:1::40"}}
+    volumes: [./lab:/lab:ro, ./share:/share, ./nt:/ntsrc:ro]
+    environment:
+      NANOTORRENT_DHT_BOOTSTRAP: 10.77.0.20:6881,10.77.0.21:6881
+      ROUTE_VIA: 10.77.1.2
+      ROUTE_VIA6: "fd77:1::2"
+      NT_LOG: "info,librqbit::session=debug,librqbit::peer_connection=trace,nanotorrent_gui::bittorrent::v2=debug"
+    command: sh /lab/nt.sh

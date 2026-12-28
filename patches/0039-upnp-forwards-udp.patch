@@ -1,0 +1,49 @@
+diff --git a/src/session.rs b/src/session.rs
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -986,6 +986,8 @@ impl Session {
+             });
+ 
+             if let Some(mut listen) = listen_result {
++                // NanoTorrent patch 0039: before the socket is taken below.
++                let utp_listening = listen.utp_socket.is_some();
+                 if let Some(tcp) = listen.tcp_socket.take() {
+                     let max_pending_incoming_handshake_checks =
+                         listen.max_pending_incoming_handshake_checks;
+@@ -1019,12 +1021,22 @@ impl Session {
+                 if listen.enable_upnp_port_forwarding
+                     && let Some(announce_port) = listen.announce_port
+                 {
+-                    info!(port = announce_port, "starting UPnP port forwarder");
++                    // NanoTorrent patch 0039: UDP too - uTP on the listening
++                    // port, and the DHT on its own. Upstream leased TCP only,
++                    // so neither could be reached behind a router.
++                    let mut udp: Vec<u16> = utp_listening.then_some(announce_port).into_iter().collect();
++                    if let Some(dht_port) = session.dht.as_ref().map(|d| d.listen_addr().port())
++                        && dht_port != 0
++                        && !udp.contains(&dht_port)
++                    {
++                        udp.push(dht_port);
++                    }
++                    info!(port = announce_port, ?udp, "starting UPnP port forwarder");
+                     let bind_device = bind_device.clone();
+                     session.spawn(
+                         debug_span!(parent: session.rs(), "upnp_forward", port = announce_port),
+                         "upnp_forward",
+-                        Self::task_upnp_port_forwarder(announce_port, bind_device),
++                        Self::task_upnp_port_forwarder(announce_port, udp, bind_device),
+                     );
+                 }
+             }
+@@ -1244,9 +1256,10 @@ impl Session {
+ 
+     async fn task_upnp_port_forwarder(
+         port: u16,
++        udp: Vec<u16>,
+         bind_device: Option<BindDevice>,
+     ) -> anyhow::Result<()> {
+-        let pf = librqbit_upnp::UpnpPortForwarder::new(vec![port], None, bind_device)?;
++        let pf = librqbit_upnp::UpnpPortForwarder::new(vec![port], None, bind_device)?.with_udp(udp);
+         pf.run_forever().await
+     }
+ 

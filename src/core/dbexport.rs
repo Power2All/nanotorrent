@@ -61,6 +61,16 @@ const PRIVATE: &[&str] = &[
     "plugins.grants",
 ];
 
+/// May importing another client's settings write `key`? Never the
+/// [`PRIVATE`] keys, and nothing about the web interface, plugins or the
+/// network guard: no other client has those settings, so a profile that
+/// carries them was made to - to switch the web interface on with a password
+/// of its choosing, or to approve plugin permissions.
+pub(crate) fn foreign_import_may_write(key: &str) -> bool {
+    !PRIVATE.contains(&key)
+        && !["webui.", "plugins.", "network."].iter().any(|p| key.starts_with(p))
+}
+
 /// The file format. Field names are the JSON keys, so renaming one is a
 /// breaking change to files people already have - and that includes the
 /// fields of [`Label`] and [`Filter`], which are written as they are.
@@ -234,6 +244,17 @@ pub fn import(db: &Arc<Database>, json: &str) -> Result<Report> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_clients_settings_cannot_reach_the_web_interface_or_plugins() {
+        for key in ["webui.password_hash", "webui.enabled", "webui.bind_address", "plugins.grants",
+                    "plugins.enabled", "network.strict", "libtorrent.proxy_password"] {
+            assert!(!foreign_import_may_write(key), "{key}");
+        }
+        for key in ["libtorrent.download_rate_limit", "libtorrent.listen_interfaces", "locale_name"] {
+            assert!(foreign_import_may_write(key), "{key}");
+        }
+    }
 
     fn db() -> Arc<Database> {
         let db = Arc::new(Database::open_in_memory().unwrap());

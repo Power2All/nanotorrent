@@ -1,9 +1,10 @@
 # NanoTorrent patches on librqbit
 
 Currently vendored: **librqbit 9.1.0**, **librqbit-tracker-comms 9.1.0**,
-**librqbit-peer-protocol 9.1.0** and **librqbit-dualstack-sockets 0.7.0**.
+**librqbit-peer-protocol 9.1.0**, **librqbit-upnp 9.1.0** and
+**librqbit-dualstack-sockets 0.7.0**.
 
-The first three share librqbit's version number; the sockets crate is
+The first four share librqbit's version number; the sockets crate is
 versioned separately and moves on its own schedule.
 
 These are unmodified copies of the **published** crates from crates.io (so all
@@ -25,8 +26,9 @@ instructions if a re-vendor dropped one.
 The patches are **ordered**: each is a diff from the state the previous one
 left behind, so they must be applied lowest number first. The suffix picks the
 crate - `*-comms.patch` to `vendor/librqbit-tracker-comms`,
-`*-peerproto.patch` to `vendor/librqbit-peer-protocol`, `*-sockets.patch` to
-`vendor/librqbit-dualstack-sockets`, and everything else to `vendor/librqbit`.
+`*-peerproto.patch` to `vendor/librqbit-peer-protocol`, `*-upnp.patch` to
+`vendor/librqbit-upnp`, `*-sockets.patch` to `vendor/librqbit-dualstack-sockets`,
+and everything else to `vendor/librqbit`.
 `tools/update-librqbit.ps1` applies them all in name order and reports any that
 no longer land cleanly.
 
@@ -47,6 +49,30 @@ no longer land cleanly.
 | 0013 | Windows UDP resets (`-sockets`) | 1 | **bug fix** |
 | 0014 | Windows bind-to-interface (`-sockets`) | 3 | **behaviour** |
 | 0015 | torrent path escape | 1 | **security** |
+| 0016 | files not created until a torrent starts | 5 | **behaviour** |
+| 0017 | settable file priority ordering | 2 | opt-in seam |
+| 0018 | a tier for trackers added by hand | 2 | **bug fix** |
+| 0019 | swarm participation and v2 seeding | 13 | **behaviour** |
+| 0020 | containing directory for an explicit output folder | 1 | **behaviour** |
+| 0021 | finished and paused torrents release their files | 8 | **bug fix** |
+| 0022 | drive-prefixed path components refused | 1 | **security** |
+| 0023 | axum only with the HTTP API | 1 | packaging |
+| 0024 | announce by tier, BEP 12 (+ `-comms`) | 1 + 1 | **behaviour** |
+| 0025 | in-flight piece indices | 2 | visibility only |
+| 0026 | check data on a re-add while staying paused | 2 | opt-in flags |
+| 0027 | `.!nT` on incomplete files | 10 | opt-in flags |
+| 0028 | libtorrent's padded end-of-torrent block | 2 | **bug fix** |
+| 0029 | already managed, by hash only (upstream) | 1 | **bug fix** |
+| 0030 | HAVE for every piece (upstream) | 1 | **bug fix** |
+| 0031 | v2 on every add | 3 | **bug fix** |
+| 0032 | write guard | 2 | **security** |
+| 0033 | a hybrid in both swarms from its first start | 1 | **bug fix** |
+| 0034 | v2 hashes from live peers and from the disk | 5 | **behaviour** |
+| 0035 | which connections are v2 | 2 | **bug fix** |
+| 0036 | a torrent's folder follows its form | 1 | **bug fix** |
+| 0037 | PEX libtorrent takes, naming incoming peers (+ `-peerproto`) | 2 + 1 | **bug fix** |
+| 0038 | encrypted peers from a hybrid's v2 swarm | 1 | **bug fix** |
+| 0039 | UPnP forwards UDP too (+ `-upnp`) | 1 + 1 | **behaviour** |
 
 ## 0001 - engine visibility
 
@@ -680,9 +706,12 @@ too few uncles to verify what it sent. Found by comparing with spill, which is
 interop-tested against libtorrent 2.1.2. A single-hash request (libtorrent 2.1
 sends them) is answered too, with its own sibling first.
 
-Also worth knowing: the hash exchange has been checked against libtorrent's
-source, not a running libtorrent. Seeding a `.torrent` was tested against
-libtorrent 2.0.11 over loopback, but that client had the piece layers already.
+Also worth knowing: the hash exchange was first checked against libtorrent's
+source only, and seeding a `.torrent` against libtorrent 2.0.11 over loopback
+with a client that had the piece layers already. Since 0034/0035 it has run
+against a live libtorrent 2.0.11 both ways - piece layers fetched from it and
+served to it (`a_hybrid_magnet_trades_layers_with_libtorrent`); see 0035 for
+what that found.
 
 ## Retired patches
 
@@ -1385,6 +1414,16 @@ extended handshake (and the BEP 21 upload-only disconnect waits while any are
 outstanding), and `HashProvider::on_hashes` takes the answers - which the
 peer handler used to log as unsupported messages.
 
+**Keeping fetched layers.** Three small additions so the embedder can finish
+the job once a hybrid's layers are in: `TorrentStateLive::read_had_piece` (a
+piece we have, read whole - the hash-request path above uses it too),
+`Session::replace_torrent_bytes` (the same info dict with more around it, put
+on the handle for re-adds and stored again in persistence for restarts), and
+`ManagedTorrent::hash_provider` (so the embedder can tell which torrent a
+provider of its own belongs to - the info hash cannot, with the same torrent
+in two sessions, as in tests). NanoTorrent reads back the pieces it had before
+the layers came, checks them against v2, then keeps the layers.
+
 **Resolved magnets.** A magnet's torrent never went through
 `torrent_bytes_hook` (0031), so the embedder only learnt it was a hybrid at
 the next restart. The hook now runs on the resolved metadata, for its options
@@ -1392,3 +1431,194 @@ only, unless a metadata interceptor (a v2 magnet) already set them up; and a
 hybrid's secondary swarm is joined once the lookup is done, as 0033 does for
 an add from a `.torrent`.
 
+## 0035 - which connections are v2
+
+0008 read the handshake's v2 bit as "this peer speaks v2", and 0034 sent
+hash requests to every such peer. That is not what the bit means. BEP 52, as
+libtorrent implements it: a connection is v2 when the handshake carries the
+v2 (truncated) info hash; the bit on a handshake under a hybrid's **v1** hash
+asks to upgrade, and the receiving side upgrades by answering under the v2
+hash. libtorrent counts any other connection as v1 and disconnects a peer that
+sends it a hash message ("invalid message") - which is what NanoTorrent did on
+every connection libtorrent opened to it. Found by the libtorrent interop test
+(`a_hybrid_magnet_trades_layers_with_libtorrent`, driven by
+`tools/libtorrent-hybrid-peer.py`).
+
+It also turned up a gap in 0009: the session matched an incoming handshake
+under a hybrid's v2 hash to the torrent, and `manage_peer_incoming` then
+refused it as `WrongInfoHash`, so peers that found us in the v2 swarm were
+turned away after all.
+
+Now, in `peer_connection.rs`: an incoming handshake under the v2 hash is
+accepted and answered under it; one under a hybrid's v1 hash with the bit is
+answered under the v2 hash; anything else is v1 as before. An outgoing
+connection also accepts an answer under the v2 hash. Either way the handler
+learns the connection is v2 (`on_v2_connection`), and only then does 0034 ask
+the peer for hashes. That covers the connections we open, too: our v1
+handshake carries the bit, and libtorrent, taking it as v2, answers under the
+v2 hash (`associated_info_hash()` follows `protocol_v2`) - the upgrade, seen
+from our side. An older client answers under the v1 hash and stays v1. So a
+NanoTorrent nobody can connect to, behind NAT, still gets a hybrid's layers
+from libtorrent peers it reaches; the interop test's first phase hides its
+NanoTorrents from the tracker to check exactly that.
+
+## 0036 - a torrent's folder follows its form
+
+`get_default_subfolder_for_torrent` wrapped the data in a directory named
+after the torrent only when it held two or more files. A torrent in the
+multi-file form (`files`) with one file in it - which is what a folder with
+one file makes - therefore lost its directory: NanoTorrent wrote
+`Downloads/track.flac` where qBittorrent, Transmission and libtorrent write
+`Downloads/Album/track.flac`, so data downloaded by another client was not
+found when the torrent was added over it. Worse, NanoTorrent's own "create
+and seed" adds the torrent with the source folder's parent as its save path,
+so a one-file folder was looked for beside itself, not found, and downloaded
+again instead of seeded.
+
+Now the form decides: single-file form (`length`) gets no directory, the
+multi-file form gets one whatever its count. A v2-only torrent has no form,
+only its file tree, and libtorrent reads one file at the tree's root as a
+single-file torrent, named after that file whatever `name` says; `v2.rs`
+builds the engine's view of such a torrent in the single-file form, so
+NanoTorrent lays it out as qBittorrent does. Its creator still writes the
+folder's name, so "create and seed" seeds that one from inside the folder
+(`torrent_create::seed_from`). Re-adds (restart, recheck, move) pass their
+folder verbatim and never reach this, so torrents already added stay where
+they are. Found by the swarm lab, where every other client disagreed; pinned
+by `a_folder_with_one_file_keeps_its_folder` for v1, v2 and hybrid, both the
+layout and "create and seed" finding its source.
+
+## 0037 - PEX that libtorrent takes, naming the peers that connected to us
+
+Two halves, both found by the swarm lab, where two libtorrents each told by
+the tracker only of NanoTorrent never found each other through its PEX.
+
+**`0037-pex-passes-on-incoming-peers-peerproto.patch`**, to
+`vendor/librqbit-peer-protocol`: `UtPex::from_addrs` wrote `added` and
+`added6` but never their `added.f` / `added6.f`, the flags byte per peer that
+BEP 11 lists. libtorrent's `ut_pex` reads an `added` list only when an
+`added.f` of exactly one byte per peer comes with it, and otherwise skips the
+list whole - so nothing NanoTorrent passed on over PEX ever reached
+qBittorrent, Deluge or any other libtorrent client (its log shows
+`<== PEX [ dropped: 0 added: 1 ]` and its peer list stays as it was). Now a
+zero flags byte goes with each. `test_pex_roundtrip` checks both are on the
+wire.
+
+**`0037-pex-passes-on-incoming-peers.patch`**: `task_send_pex_to_peer` built every message from `live_outgoing_peers`, the
+peers this client dialled. Those that connected to it were never passed on -
+and a client others can reach has mostly those. libtorrent passes them on at
+the port each gives as `p` in its extended handshake.
+
+Now `on_extended_handshake` keeps an incoming peer's listen address (its IP,
+that port) on its `LivePeerState`, and the PEX sender adds every live peer's
+to the outgoing ones, leaving out the recipient itself. The address goes with
+the live state, so a disconnect drops it with nothing else to keep in step.
+`pex_passes_on_peers_that_connected_to_us` connects two peers, the first
+naming a listen port, and waits for the second's PEX to name it.
+
+## 0038 - encrypted peers from a hybrid's v2 swarm
+
+The MSE responder works out which torrent an encrypted peer wants from
+`HASH('req2', SKEY)`, trying each torrent's hash in turn - and was offered
+only `info_hash()`, a hybrid's v1 hash. A peer that found the hybrid in its
+v2 swarm keys MSE on that swarm's hash, the SHA-256 truncated to 20 bytes
+(libtorrent does), matched nothing and was dropped before its handshake was
+read: patch 0033 and 0035 let it in in plaintext only. Now the hybrid's
+`secondary_info_hash()` is offered too.
+`an_encrypted_peer_from_a_hybrids_v2_swarm_gets_in` connects encrypted under
+each hash, with incoming encryption required; without the patch the v2 one
+fails the MSE handshake.
+
+## 0039 - UPnP forwards UDP too
+
+Applies to **`vendor/librqbit-upnp`** (`-upnp`), a fifth vendored crate, and
+to librqbit.
+
+The forwarder leased the listening port for TCP and nothing else: the SOAP
+request had `<NewProtocol>TCP</NewProtocol>` written into it. Behind a home
+router that left uTP (same port, UDP) and the DHT (its own UDP port)
+unreachable from outside even with UPnP on - only TCP peers could connect in.
+
+**`0039-upnp-forwards-udp-upnp.patch`**: a `PortProtocol` the mapping is sent
+with, and `UpnpPortForwarder::with_udp(ports)` to lease UDP ports alongside.
+`new` keeps upstream's meaning, its ports TCP. And the mappings are described
+as `NanoTorrent` rather than `rust UPnP`, which is the name a router's
+port-forwarding page lists them under.
+
+**`0039-upnp-forwards-udp.patch`**: the session hands the forwarder the
+listening port as UDP when the uTP listener is up, and the DHT's bound port
+when there is a DHT.
+
+The swarm lab's scenario U checks it against a gateway on its NAT router: the
+router is asked for TCP and UDP on the listening port, and a uTP-only peer
+outside connects in through the mapping.
+
+## 0040 - UPnP with IGDv2 routers
+
+Applies to **`vendor/librqbit-upnp`** (`-upnp`).
+
+The forwarder searched for `WANIPConnection:1` and then used only a service
+of exactly that type from the router's description. An IGDv2 router answers
+the search - UPnP has a device answer for any lower version of what it
+offers - but describes the service as `WANIPConnection:2`, so nothing was
+forwarded at all, by a router that would have.
+
+**`0040-upnp-igdv2-upnp.patch`**: either version is taken, and the request
+names the version the router listed (version 2 still has `AddPortMapping`,
+and some routers check the namespace).
+
+IGDv2 is also what offers `WANIPv6FirewallControl`, the UPnP way to open a
+router's IPv6 firewall. That is not in the engine: NanoTorrent asks for it in
+`src/bittorrent/portmap.rs`, beside PCP, with this crate's SSDP discovery.
+The swarm lab's scenario U has an `igdv2` router for both.
+
+## 0041 - speed limits under 16 KB/s
+
+The limiter is a `governor` token bucket holding one second's worth of bytes,
+and it was asked for a whole block at a time: 16 KiB to download one, the
+block plus its header to upload one. `governor` does not wait for a request
+bigger than the bucket - it refuses it at once (`InsufficientCapacity`), the
+peer task ended with that error, and the peer was dropped. So any download
+limit under 16 KB/s stopped downloading altogether, and any upload limit
+under about 16 KB/s stopped seeding - including the small "alternative"
+limits people set for when they need the line for something else.
+
+**`0041-rate-limits-below-one-block.patch`**: a request bigger than the
+bucket waits for its bytes a bucketful at a time, which keeps the rate what
+was set. Found by a test that wanted a slow peer at 1 KiB/s and got none;
+`session_live_tests` now checks a 4 KiB/s download from a seeder limited to
+4 KiB/s up.
+
+One floor remains: the engine drops a peer that has sent nothing for 10
+seconds - its only way of noticing a stalled one - and a block cannot be
+asked for until the limit has let 16 KiB through. Under about 2 KB/s that
+takes longer than 10 seconds, so the connection is dropped before the block
+is requested and the transfer still does not move.
+
+## 0042 - UPnP answers are untrusted
+
+Any host on the LAN can answer the SSDP search the UPnP forwarder sends every
+minute, and the client then fetched whatever description its `LOCATION`
+named and parsed it. Found in a security review, and reproduced:
+
+- The description is parsed by serde through `Device` -> `DeviceList` ->
+  `Device`, which recurses with no limit. About 1,500 levels of nesting
+  (30 KB) overflowed the stack, and a stack overflow aborts the whole
+  process - with port forwarding on by default, any machine on the network
+  could crash the client, again every minute.
+- The description and every SOAP reply were read whole, with no timeout.
+- `LOCATION` and the control URLs inside a description could name any
+  address, so an answer could aim this client's GETs and AddPortMapping
+  POSTs at any host; a description listing thousands of services started a
+  never-ending task for each.
+
+**`0042-upnp-untrusted-answers-upnp.patch`** (`vendor/librqbit-upnp`):
+every request has a 5-second timeout and reads at most 64 KiB; XML nested
+deeper than 32 is refused before serde sees it (real gateway descriptions
+nest about 10 deep); `LOCATION` must be the address that answered and a
+control URL the same host as its description; and at most 8 services are
+kept forwarded. NanoTorrent's own IPv6 firewall lookup (`portmap.rs`) goes
+through the same `discover_services` and applies the same host rule.
+`portmap::tests::a_hostile_upnp_answer_is_refused_not_obeyed` serves a
+2,000-deep description, a 200 KB one and a normal one; without the depth
+check the test process aborts.

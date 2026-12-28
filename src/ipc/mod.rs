@@ -52,6 +52,70 @@ const PORTABLE_PORTS: std::ops::Range<u16> = 37550..38550;
 const LOCK_FILE: &str = "instance.lock";
 const PORT_FILE: &str = "instance.port";
 
+/// The profile's hand-off secret, owner-only. Loopback is reachable by every
+/// account on the machine, and a headless copy adds what it is handed at
+/// once: without this, another user could start downloads in yours. A
+/// hand-off is taken only with the token, which only this account can read.
+const TOKEN_FILE: &str = "instance.token";
+
+/// The profile's token, made on first use and kept - so a copy that crashed
+/// leaves nothing stale, and a first and second copy starting together read
+/// the same one. `None` where the profile folder cannot hold it (read-only):
+/// then no hand-off is taken, and a second copy opens a window of its own.
+fn token(dir: &std::path::Path) -> Option<String> {
+    let path = dir.join(TOKEN_FILE);
+    let valid = |t: &str| t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit());
+    let fresh = || {
+        use rand::RngExt;
+        let mut raw = [0u8; 32];
+        rand::rng().fill(&mut raw[..]);
+        raw.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    };
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    loop {
+        if let Ok(text) = std::fs::read_to_string(&path)
+            && valid(text.trim())
+        {
+            return Some(text.trim().to_owned());
+        }
+        // Created new, so of two copies starting at once one writes it and
+        // the other reads it; the reader may catch it empty, hence the loop.
+        let mut open = std::fs::OpenOptions::new();
+        open.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+        match open.open(&path) {
+            Ok(mut file) => {
+                let t = fresh();
+                return file.write_all(t.as_bytes()).ok().map(|()| t);
+            }
+            Err(err) if err.kind() != std::io::ErrorKind::AlreadyExists => {
+                tracing::warn!("cannot create {} ({err}); a second copy cannot hand over", path.display());
+                return None;
+            }
+            Err(_) if std::time::Instant::now() >= until => {
+                // There, but not a token after a second: a crash mid-write.
+                let t = fresh();
+                return crate::core::utils::write_private(&path, t.as_bytes()).ok().map(|()| t);
+            }
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
+}
+
+/// What a second copy sends: its arguments, and the token proving it runs as
+/// the same user.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct HandOff {
+    token: String,
+    args: Vec<String>,
+}
+
+fn hand_off_payload(args: &[String], dir: &std::path::Path) -> Vec<u8> {
+    let token = token(dir).unwrap_or_default();
+    serde_json::to_vec(&HandOff { token, args: forwardable(args) }).unwrap_or_default()
+}
+
 /// A portable profile's lock file, open and NOT yet locked, and its folder.
 /// `None` for the ordinary profile, and for a portable folder that cannot
 /// hold one (read-only): those go by [`address`].
@@ -191,7 +255,7 @@ pub fn init(args: &[String], env: &Environment) -> anyhow::Result<Instance> {
             None => {}
         }
     }
-    init_on_port(args, address(env))
+    init_on_port(args, address(env), &env.get_application_data_path())
 }
 
 /// This copy holds the profile's lock: keep it until the process ends, and
@@ -204,6 +268,8 @@ fn primary_by_lock(lock: std::fs::File, dir: &std::path::Path) -> Instance {
     let _ = std::fs::remove_file(&port_file);
     let (tx, rx) = channel();
     let _ = LOCAL.set(tx.clone());
+    // Before the port is written: a second copy waits for that, then reads this.
+    let token = token(dir);
     match TcpListener::bind("127.0.0.1:0") {
         Ok(listener) => {
             let port = listener.local_addr().map(|a| a.port()).unwrap_or_default();
@@ -212,7 +278,7 @@ fn primary_by_lock(lock: std::fs::File, dir: &std::path::Path) -> Instance {
             if let Err(err) = std::fs::write(&part, port.to_string()).and_then(|()| std::fs::rename(&part, &port_file)) {
                 tracing::warn!("cannot write {} ({err}); a second copy cannot hand over", port_file.display());
             }
-            spawn_accept_loop(listener, tx);
+            spawn_accept_loop(listener, tx, token);
         }
         Err(err) => tracing::warn!("cannot listen on loopback ({err}); a second copy cannot hand over"),
     }
@@ -229,8 +295,7 @@ fn hand_off_by_lock(args: &[String], dir: &std::path::Path) -> anyhow::Result<In
         if let Some(port) = port
             && let Ok(mut stream) = TcpStream::connect(SocketAddr::from(([127, 0, 0, 1], port)))
         {
-            let payload = serde_json::to_vec(&forwardable(args)).unwrap_or_default();
-            stream.write_all(&payload)?;
+            stream.write_all(&hand_off_payload(args, dir))?;
             let _ = stream.shutdown(std::net::Shutdown::Write);
             return Ok(Instance::Secondary);
         }
@@ -244,20 +309,20 @@ fn hand_off_by_lock(args: &[String], dir: &std::path::Path) -> anyhow::Result<In
     }
 }
 
-fn spawn_accept_loop(listener: TcpListener, tx: Sender<Vec<String>>) {
+fn spawn_accept_loop(listener: TcpListener, tx: Sender<Vec<String>>, token: Option<String>) {
     std::thread::Builder::new()
         .name(String::from("pt-ipc"))
-        .spawn(move || accept_loop(listener, tx))
+        .spawn(move || accept_loop(listener, tx, token))
         .expect("failed to spawn IPC thread");
 }
 
 /// The single-instance check on a fixed port: binding it IS the lock.
-fn init_on_port(args: &[String], addr: SocketAddr) -> anyhow::Result<Instance> {
+fn init_on_port(args: &[String], addr: SocketAddr, dir: &std::path::Path) -> anyhow::Result<Instance> {
     match TcpListener::bind(addr) {
         Ok(listener) => {
             let (tx, rx) = channel();
             let _ = LOCAL.set(tx.clone());
-            spawn_accept_loop(listener, tx);
+            spawn_accept_loop(listener, tx, token(dir));
             Ok(Instance::Primary(rx))
         }
         // Nothing holds the port - the port itself is unusable. A sandbox
@@ -293,8 +358,7 @@ could not connect: {connect_err}"
                 )
             })?;
 
-            let payload = serde_json::to_vec(&forwardable(args)).unwrap_or_default();
-            stream.write_all(&payload).map_err(|err| {
+            stream.write_all(&hand_off_payload(args, dir)).map_err(|err| {
                 anyhow::anyhow!(
                     "Another program is using {addr} and refused NanoTorrent's hand-off.
 
@@ -334,19 +398,33 @@ fn forwardable(args: &[String]) -> Vec<String> {
 ///
 /// Runs on its own thread and never fails a connection loudly: a malformed
 /// payload is dropped rather than being allowed to take the listener down and
-/// silently end single-instance handling for the rest of the session.
-fn accept_loop(listener: TcpListener, tx: Sender<Vec<String>>) {
+/// silently end single-instance handling for the rest of the session. So is
+/// one without the profile's token - see [`TOKEN_FILE`].
+fn accept_loop(listener: TcpListener, tx: Sender<Vec<String>>, token: Option<String>) {
+    let Some(token) = token else {
+        return;
+    };
     for stream in listener.incoming().flatten() {
         // A hand-off is a few paths written at once. Bounded in time and size,
         // so one connection that never closes cannot stall every later one.
         let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
         let mut buf = Vec::new();
         if stream.take(1 << 20).read_to_end(&mut buf).is_ok()
-            && let Ok(args) = serde_json::from_slice::<Vec<String>>(&buf)
+            && let Ok(hand_off) = serde_json::from_slice::<HandOff>(&buf)
         {
-            let _ = tx.send(args);
+            if same_secret(&hand_off.token, &token) {
+                let _ = tx.send(hand_off.args);
+            } else {
+                tracing::warn!("a hand-off without this profile's token was refused");
+            }
         }
     }
+}
+
+/// Compared without stopping at the first difference, so how long a refusal
+/// takes says nothing about how much of a guess was right.
+fn same_secret(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 #[cfg(test)]
@@ -425,10 +503,21 @@ mod tests {
         assert!(another_instance_running(&env), "the primary does not hold its profile");
         let port: u16 = std::fs::read_to_string(dir.join(PORT_FILE)).unwrap().parse().unwrap();
 
-        // Not JSON: dropped, and the listener carries on.
-        let mut junk = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        junk.write_all(b"this is not an argument list").unwrap();
-        drop(junk);
+        // Not JSON, the old bare list, and a wrong token: each dropped, and
+        // the listener carries on.
+        let forged = |payload: &[u8]| {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            s.write_all(payload).unwrap();
+        };
+        forged(b"this is not an argument list");
+        forged(br#"["/tmp/evil.torrent"]"#);
+        forged(format!(r#"{{"token":"{}","args":["/tmp/evil.torrent"]}}"#, "0".repeat(64)).as_bytes());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.join(TOKEN_FILE)).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "the token is readable by other users");
+        }
 
         let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
         let args = vec![String::from("relative.torrent"), String::from(magnet)];
@@ -444,6 +533,27 @@ mod tests {
         drop(stranger);
         // The lock stays held for this test process's life; on Windows its
         // file cannot be deleted under it, and the folder is scratch anyway.
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The ordinary profile's route - a fixed port, no lock file - takes a
+    /// hand-off with the token and drops one without it, like a portable one.
+    #[test]
+    fn the_fixed_port_route_also_wants_the_token() {
+        let dir = crate::bittorrent::scratch_dir("ipc-port");
+        // The primary half as init_on_port sets it up, minus the in-process
+        // queue, which only one test in this process may claim.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = channel();
+        spawn_accept_loop(listener, tx, token(&dir));
+        let mut forged = TcpStream::connect(addr).unwrap();
+        forged.write_all(br#"{"token":"","args":["forged"]}"#).unwrap();
+        drop(forged);
+        let magnet = String::from("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567");
+        assert!(matches!(init_on_port(std::slice::from_ref(&magnet), addr, &dir), Ok(Instance::Secondary)));
+        let got = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("nothing arrived");
+        assert_eq!(got, [magnet], "the forged hand-off arrived");
         let _ = std::fs::remove_dir_all(dir);
     }
 

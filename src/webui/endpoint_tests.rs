@@ -36,6 +36,7 @@ fn state(live: &Live) -> web::Data<AppState> {
         cfg: Arc::new(Configuration::new(live.db.clone())),
         env: Arc::new(Environment::at(live.root.join("profile"))),
         stream_tokens: Arc::default(),
+        geoip: crate::core::geoip::GeoIp::new(),
     })
 }
 
@@ -369,6 +370,11 @@ fn the_qbittorrent_api_answers_every_action_over_a_real_session() {
         assert!(send(&app, q("torrents/categories")).await.1.is_object());
         assert!(send(&app, q("torrents/tags")).await.1.is_array());
         assert!(send(&app, q("sync/maindata?rid=0")).await.1["torrents"].is_object());
+        let (status, peers) = send(&app, q(&format!("sync/torrentPeers?hash={hash}&rid=4"))).await;
+        assert_eq!(status, StatusCode::OK, "{peers}");
+        assert_eq!((peers["rid"].as_u64(), peers["full_update"].as_bool()), (Some(5), Some(true)), "{peers}");
+        assert!(peers["peers"].is_object(), "{peers}");
+        assert_eq!(send(&app, q("sync/torrentPeers?hash=00")).await.0, StatusCode::NOT_FOUND);
 
         // Not a read, and not reachable as one: a GET of a write changes nothing.
         assert_eq!(send(&app, q(&format!("torrents/delete?hashes={hash}"))).await.0, StatusCode::METHOD_NOT_ALLOWED);

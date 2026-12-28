@@ -593,7 +593,7 @@ fn run() -> anyhow::Result<()> {
     // down at exit.
     // Handed to the UI below, which can stop and respawn it when the settings
     // change. In-flight requests are still cut when the process exits.
-    let web = match webui::spawn(session.clone(), cfg.clone(), env.clone()) {
+    let web = match webui::spawn(session.clone(), cfg.clone(), env.clone(), geoip.clone()) {
         Ok(handle) => handle,
         Err(err) if headless() => {
             return Err(err.context("the web interface is the only way into a headless run"));

@@ -190,6 +190,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "listen-port", key: "", section: "connection", kind: Kind::ListenPort },
     Setting { name: "dht", key: "libtorrent.enable_dht", section: "connection", kind: Kind::Bool },
     Setting { name: "lsd", key: "libtorrent.enable_lsd", section: "connection", kind: Kind::Bool },
+    Setting { name: "upnp", key: "libtorrent.enable_upnp", section: "connection", kind: Kind::Bool },
     Setting { name: "utp", key: "libtorrent.enable_utp", section: "connection", kind: Kind::Bool },
     Setting { name: "pex", key: "libtorrent.enable_pex", section: "connection", kind: Kind::Bool },
     Setting { name: "geoip", key: "geoip.enabled", section: "connection", kind: Kind::Bool },
@@ -514,13 +515,21 @@ fn one_of(s: &Setting, names: &[&str], value: &str) -> Result<()> {
     Ok(())
 }
 
+/// `on` / `off` and their usual spellings - for `--set` and `--webui`/`--plugins`
+/// alike. `None` for anything else.
+pub fn on_off(value: &str) -> Option<bool> {
+    match value {
+        "true" | "on" | "1" | "yes" => Some(true),
+        "false" | "off" | "0" | "no" => Some(false),
+        _ => None,
+    }
+}
+
 pub fn set(cfg: &Configuration, s: &Setting, value: &str, tr: &Translator) -> Result<()> {
     match &s.kind {
         Kind::Bool => {
-            let on = match value {
-                "true" | "on" | "1" | "yes" => true,
-                "false" | "off" | "0" | "no" => false,
-                _ => anyhow::bail!("{} takes true or false", s.name),
+            let Some(on) = on_off(value) else {
+                anyhow::bail!("{} takes true or false", s.name)
             };
             cfg.set(s.key, &on);
         }

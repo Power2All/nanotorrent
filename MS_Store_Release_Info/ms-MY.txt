@@ -30,18 +30,14 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versi 0.5.0
 
-Pemalam kini boleh ditulis dalam Lua serta Rhai, dan boleh melakukan lebih banyak perkara.
-
-- Baharu: pemalam Lua, dengan fungsi, kebenaran dan kelulusan yang sama seperti pemalam Rhai, dalam kotak pasir tanpa akses kepada fail atau sistem.
-- Baharu: pemalam boleh menambah enjin carian dalam tetingkap Carian baharu, item menu, lajur, baris bar status dan tab butiran; menyemak torrent sebelum ditambah; menamakan semula torrent, mengurus label dan menukar had kelajuan.
-- Baharu: pasang dan kemas kini pemalam dalam Keutamaan.
-- Baharu: nanotorrent --benchmark mengukur sepantas mana komputer ini boleh mengesahkan dan menyimpan muat turun.
-- Baharu: jika permulaan dengan pemapar GPU ranap, permulaan seterusnya menggunakan pemapar CPU.
-- Lebih selamat: torrent tidak lagi boleh menyimpan fail dalam AppData atau dalam folder NanoTorrent sendiri.
-- Pembaikan: label yang dipilih semasa menambah torrent boleh hilang sehingga dimulakan semula.
-- Pembaikan: semakan semula atau pemindahan boleh memaparkan notis "Ditambah" yang tidak sepatutnya.
+- Baharu: pemalam Lua di samping pemalam Rhai, dalam kotak pasir tanpa akses kepada fail atau sistem.
+- Baharu: pemalam boleh menambah enjin carian dalam tetingkap Carian baharu, item menu, lajur, baris bar status dan tab butiran, menyemak torrent sebelum ditambah, serta dipasang dan dikemas kini dalam Keutamaan.
 - Baharu: sokongan BitTorrent v2 yang lengkap; torrent hibrid dan v2 menemui rakan (peer) dari awal; benih web kembali selepas jeda.
-- Pembaikan: ungkapan nalar pemalam yang mengandungi \w tidak pernah sepadan dengan apa-apa.
+- Baharu: pemajuan port mempunyai suis, berfungsi dengan penghala UPnP, NAT-PMP dan PCP melalui IPv4 dan IPv6, serta turut membuka port uTP dan DHT.
+- Baharu: tab "Rakan" memaparkan klien, sambungan dan kemajuan setiap rakan.
+- Baharu: nanotorrent --benchmark mengukur sepantas mana komputer ini boleh mengesahkan dan menyimpan muat turun.
+- Lebih selamat: torrent tidak lagi boleh menyimpan fail dalam AppData atau dalam folder NanoTorrent sendiri, dan pemalam, antara muka web serta kod rangkaian diperkukuh daripada penyalahgunaan.
+- Pembaikan: ranap pada pemapar GPU kini beralih kepada pemapar CPU; label yang dipilih semasa menambah boleh hilang; semakan semula atau pemindahan boleh memaparkan notis "Ditambah" yang tidak sepatutnya; torrent dalam giliran kini dipaparkan sebagai "Dalam giliran"; had kelajuan di bawah 16 KB/s menghentikan pemindahan dan bukannya memperlahankannya; terjemahan yang salah dalam banyak bahasa telah dibetulkan.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Aplikasi Rust natif: pantas bermula dan ringan pada memori
 Tiada pengiklanan, tiada telemetri, tiada akaun, selamanya
 Pautan magnet dan fail .torrent
 DHT, pertukaran rakan, peringkat penjejak dan penjejak UDP
+Pemajuan port melalui UPnP, NAT-PMP dan PCP, atas IPv4 dan IPv6
 Penyulitan sambungan (MSE/PE), wajib jika dikehendaki
 Cipta torrent, termasuk BitTorrent v2 dan hibrid
 Sokongan proksi SOCKS dan HTTP

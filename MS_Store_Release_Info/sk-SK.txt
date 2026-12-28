@@ -30,18 +30,14 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verzia 0.5.0
 
-Pluginy sa teraz dajú písať nielen v Rhai, ale aj v Lua, a dokážu oveľa viac.
-
-- Novinka: pluginy v Lua s rovnakými funkciami, oprávneniami a schvaľovaním ako pluginy v Rhai, v izolovanom prostredí (sandbox) bez prístupu k súborom či systému.
-- Novinka: pluginy môžu pridať vyhľadávače v novom okne Hľadať, položky ponuky, stĺpec, údaj v stavovom riadku a kartu podrobností; kontrolovať torrenty pred pridaním; premenovať torrenty, spravovať štítky a meniť obmedzenia rýchlosti.
-- Novinka: inštalácia a aktualizácia pluginov v Nastaveniach.
-- Novinka: nanotorrent --benchmark zmeria, ako rýchlo dokáže tento počítač overovať a ukladať sťahované dáta.
-- Novinka: ak spustenie s GPU vykresľovačom spadne, ďalšie spustenie použije CPU vykresľovač.
-- Bezpečnejšie: torrent už nemôže ukladať súbory do AppData ani do vlastných priečinkov NanoTorrentu.
-- Opravené: štítok zvolený pri pridávaní torrentu mohol až do reštartu chýbať.
-- Opravené: opätovná kontrola alebo presun mohli zobraziť zbytočné upozornenie „Pridané“.
+- Novinka: pluginy v Lua popri pluginoch v Rhai, v izolovanom prostredí (sandbox) bez prístupu k súborom či systému.
+- Novinka: pluginy môžu pridať vyhľadávače v novom okne Hľadať, položky ponuky, stĺpec, údaj v stavovom riadku a kartu podrobností, kontrolovať torrenty pred pridaním a dajú sa inštalovať a aktualizovať v Nastaveniach.
 - Novinka: plná podpora BitTorrent v2; hybridné a v2 torrenty nájdu peerov hneď od začiatku; webové seedy sa po pozastavení vrátia.
-- Opravené: regulárne výrazy v pluginoch obsahujúce \w sa nikdy s ničím nezhodovali.
+- Novinka: presmerovanie portov má prepínač, funguje so smerovačmi UPnP, NAT-PMP a PCP cez IPv4 aj IPv6 a otvára aj porty uTP a DHT.
+- Novinka: karta Partneri zobrazuje klienta, pripojenie a priebeh každého peera.
+- Novinka: nanotorrent --benchmark zmeria, ako rýchlo dokáže tento počítač overovať a ukladať sťahované dáta.
+- Bezpečnejšie: torrent už nemôže ukladať súbory do AppData ani do vlastných priečinkov NanoTorrentu, a pluginy, webové rozhranie a sieťový kód sú lepšie chránené pred zneužitím.
+- Opravené: pád GPU vykresľovača teraz prepne na CPU vykresľovač; štítok zvolený pri pridávaní mohol chýbať; opätovná kontrola alebo presun mohli zobraziť zbytočné upozornenie „Pridané“; torrent v poradí sa teraz zobrazuje ako „V poradí“; limit rýchlosti pod 16 KB/s prenosy zastavoval namiesto toho, aby ich spomalil; chybné preklady v mnohých jazykoch sú opravené.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Natívna aplikácia v Ruste: rýchly štart a nízka spotreba pamäte
 Nikdy žiadna reklama, telemetria ani konto
 Odkazy magnet a súbory .torrent
 DHT, výmena partnerov, úrovne trackerov a UDP trackery
+Presmerovanie portov cez UPnP, NAT-PMP a PCP, cez IPv4 aj IPv6
 Šifrovanie spojení (MSE/PE), voliteľne vyžadované
 Vytváranie torrentov, vrátane BitTorrent v2 a hybridných
 Podpora proxy SOCKS a HTTP

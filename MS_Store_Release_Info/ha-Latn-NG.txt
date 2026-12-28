@@ -8,15 +8,15 @@ Store listings > ha-Latn-NG. The character limits shown are Microsoft's.
 
 --- DESCRIPTION (max 10,000 characters) ----------------------------------------
 
-NanoTorrent ƙaramin abokin harka na BitTorrent ne mai sauri wanda ba ya tsaya a hanyarka.
+NanoTorrent ƙaramar manhajar BitTorrent ce mai sauri wadda ba ta tsaya a hanyarka.
 
-Aikace-aikace ne na asali wanda aka rubuta da Rust, ba shafin yanar gizo a cikin taga ba. Yana tashi nan take kuma yana amfani da ɗan kaɗan daga cikin ƙwaƙwalwar da abokin harka na zamani na yau da kullum ke buƙata.
+Aikace-aikace ne na asali wanda aka rubuta da Rust, ba shafin yanar gizo a cikin taga ba. Yana tashi nan take kuma yana amfani da ɗan kaɗan daga cikin ƙwaƙwalwar da manhajar zamani ta yau da kullum ke buƙata.
 
 Babu asusu. Babu talla. Babu telemetry, babu bincike, babu rahoton karaya. Ba a tattara wani abu game da kai ko game da abin da kake saukarwa ba. NanoTorrent tushen buɗaɗɗe ne a ƙarƙashin Lasisin MIT, don haka wannan abu ne da za ka iya tabbatarwa, ba abin da dole ka amince da shi ba.
 
-Ƙara torrent daga fayiloli ko hanyoyin maganadisu, ka gan su a cikin jerin da za ka iya tsarawa, yi masu lakabi da tacewa, sannan ka buɗe allon bayanai na fayiloli, takwarori da masu bibiya. Ana tallafawa DHT, musayar takwarori, matakan masu bibiya da yawa, masu bibiya na UDP da torrent na sirri duka, kuma ana iya ɓoye haɗin gwiwa, tare da ƙin duk wanda ba a ɓoye ba idan kana so.
+Ƙara torrent daga fayiloli ko hanyoyin magnet, ka gan su a cikin jerin da za ka iya tsarawa, yi masu lakabi da tacewa, sannan ka buɗe allon bayanai na fayiloli, takwarori da masu bibiya. Ana tallafawa DHT, musayar takwarori, matakan masu bibiya da yawa, masu bibiya na UDP da torrent na sirri duka, kuma ana iya ɓoye haɗin gwiwa, tare da ƙin duk wanda ba a ɓoye ba idan kana so.
 
-Akwai hanyoyi fiye da ɗaya na tuƙa shi. Tagar kwamfutar tebur ita ce bayyananna. Fuskar yanar gizo ta zaɓi, wadda aka kashe ta tsoho kuma aka kare ta da kalmar sirri, tana ba ka damar sarrafa abokin harka mai gudana daga burauza a wata injina. Kuma kowane saiti yana samuwa daga layin umarni, wanda hakan ya sa NanoTorrent ya dace da rubuta rubutun umarni kuma yana iya aiki a injina ba tare da allo ba.
+Akwai hanyoyi fiye da ɗaya na tuƙa shi. Tagar kwamfutar tebur ita ce bayyananna. Fuskar yanar gizo ta zaɓi, wadda aka kashe ta tsoho kuma aka kare ta da kalmar sirri, tana ba ka damar sarrafa manhajar da ke gudana daga burauza a wata injina. Kuma kowane saiti yana samuwa daga layin umarni, wanda hakan ya sa NanoTorrent ya dace da rubuta rubutun umarni kuma yana iya aiki a injina ba tare da allo ba.
 
 Za ka iya ƙirƙirar torrent kuma, har da BitTorrent v2 da haɗaka.
 
@@ -30,26 +30,23 @@ NanoTorrent shi ne sigar Rust na PicoTorrent na Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Sigar 0.5.0
 
-Yanzu ana iya rubuta plugins da Lua, ban da Rhai, kuma suna iya yin abubuwa da yawa fiye da da.
-
-- Sabo: plugins na Lua, masu ayyuka, izini da amincewa iri ɗaya da na Rhai, a cikin keɓaɓɓen wuri da ba ya iya shiga fayiloli ko tsarin kwamfuta.
-- Sabo: plugins za su iya ƙara injunan bincike a cikin sabuwar taga ta Bincike, da abubuwan menu, ginshiƙi, layi a sandar matsayi da shafin bayanai; su duba torrents kafin a ƙara su; su sake sunan torrents, su sarrafa lakabobi kuma su canja iyakokin gudu.
-- Sabo: shigar da sabunta plugins a cikin Zaɓuɓɓuka.
+- Sabo: plugins na Lua tare da na Rhai, a cikin keɓaɓɓen wuri da ba ya iya shiga fayiloli ko tsarin kwamfuta.
+- Sabo: plugins za su iya ƙara injunan bincike a cikin sabuwar taga ta Bincike, da abubuwan menu, ginshiƙi, layi a sandar matsayi da shafin bayanai, su duba torrents kafin a ƙara su, kuma ana iya shigar da sabunta su a cikin Zaɓuɓɓuka.
+- Sabo: cikakken tallafin BitTorrent v2; torrent na haɗaka da v2 suna samun takwarori tun daga farko, kuma web seeds suna dawowa bayan dakatarwa.
+- Sabo: tura tashoshi (port forwarding) yana da maɓalli, yana aiki da na'urorin UPnP, NAT-PMP da PCP ta IPv4 da IPv6, kuma yana buɗe tashoshin uTP da DHT ma.
+- Sabo: shafin Takwarori yana nuna manhaja, haɗi da ci gaban kowane takwara.
 - Sabo: nanotorrent --benchmark yana auna saurin da wannan kwamfuta za ta iya tabbatarwa da adana abubuwan da aka sauke.
-- Sabo: idan farawa da mai zana hoto na GPU ya faɗi, farawa na gaba zai yi amfani da mai zana hoto na CPU.
-- Mafi aminci: torrent ba zai ƙara iya adana fayiloli a AppData ko a cikin manyan fayilolin NanoTorrent ba.
-- An gyara: lakabin da aka zaɓa yayin ƙara torrent zai iya ɓacewa har sai an sake farawa.
-- An gyara: sake dubawa ko motsawa zai iya nuna sanarwar "An ƙara" da ba ta dace ba.
-- Sabo: cikakken tallafin BitTorrent v2; torrents na hybrid da v2 suna samun peers tun daga farko; web seeds suna dawowa bayan dakatarwa.
-- An gyara: regular expressions na plugin masu ɗauke da \w ba su taɓa daidaita da komai ba.
+- Mafi aminci: torrent ba zai ƙara iya adana fayiloli a AppData ko a cikin manyan fayilolin NanoTorrent ba, kuma an ƙarfafa plugins, shafin yanar gizo (web interface) da lambar sadarwa don hana cin zarafi.
+- An gyara: idan mai zana hoto na GPU ya faɗi, yanzu ana komawa ga mai zana hoto na CPU; lakabin da aka zaɓa yayin ƙarawa zai iya ɓacewa; sake dubawa ko motsawa zai iya nuna sanarwar "An ƙara" da ba ta dace ba; torrent da ke jira yanzu yana nuna "A cikin jerin jira"; iyakar sauri ƙasa da 16 KB/s tana dakatar da canja wuri maimakon rage saurinsa; an gyara fassarori marasa kyau a harsuna da yawa.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
 
 Aikace-aikacen Rust na asali: yana tashi da sauri kuma mai sauƙi ga ƙwaƙwalwa
 Babu talla, babu telemetry, babu asusu, har abada
-Hanyoyin maganadisu da fayilolin .torrent
+Hanyoyin magnet da fayilolin .torrent
 DHT, musayar takwarori, matakan masu bibiya da masu bibiya na UDP
+Tura tashoshi ta UPnP, NAT-PMP da PCP, a kan IPv4 da IPv6
 Ɓoye haɗin gwiwa (MSE/PE), wajibi idan kana so
 Ƙirƙiri torrent, har da BitTorrent v2 da haɗaka
 Tallafin proxy na SOCKS da HTTP
@@ -66,8 +63,8 @@ Tushen buɗaɗɗe a ƙarƙashin Lasisin MIT
 
 torrent
 bittorrent
-abokin harkar torrent
-hanyar maganadisu
+manhajar torrent
+hanyar magnet
 p2p
 rabon fayil
 manajan saukarwa

@@ -30,18 +30,14 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Útgáfa 0.5.0
 
-Nú er hægt að skrifa viðbætur í Lua auk Rhai, og þær geta gert miklu meira.
-
-- Nýtt: Lua-viðbætur, með sömu föllum, heimildum og samþykki og Rhai-viðbætur, í einangruðu umhverfi (sandkassa) án aðgangs að skrám eða kerfinu.
-- Nýtt: viðbætur geta bætt við leitarvélum í nýjum Leit-glugga, valmyndaratriðum, dálki, línu í stöðustiku og flipa í Nánar; skoðað torrent áður en þeim er bætt við; endurnefnt torrent, stjórnað merkingum og breytt hraðahámörkum.
-- Nýtt: settu upp og uppfærðu viðbætur í Kjörstillingum.
+- Nýtt: Lua-viðbætur við hlið Rhai-viðbóta, í einangruðu umhverfi (sandkassa) án aðgangs að skrám eða kerfinu.
+- Nýtt: viðbætur geta bætt við leitarvélum í nýjum Leit-glugga, valmyndaratriðum, dálki, línu í stöðustiku og flipa í Nánar, skoðað torrent áður en þeim er bætt við, og þær má setja upp og uppfæra í Kjörstillingum.
+- Nýtt: fullur stuðningur við BitTorrent v2; blendings- og v2-torrent finna jafningja frá byrjun og web seed-tengingar koma aftur eftir hlé.
+- Nýtt: framsending gátta hefur rofa, virkar með UPnP-, NAT-PMP- og PCP-beinum yfir IPv4 og IPv6 og opnar líka uTP- og DHT-gáttirnar.
+- Nýtt: Jafningjar-flipinn sýnir biðlara, tengingu og framvindu hvers jafningja.
 - Nýtt: nanotorrent --benchmark mælir hversu hratt þessi tölva getur staðfest og vistað niðurhal.
-- Nýtt: ef ræsing með GPU-teiknaranum hrynur notar næsta ræsing CPU-teiknarann.
-- Öruggara: torrent getur ekki lengur vistað skrár í AppData eða í eigin möppum NanoTorrent.
-- Lagað: merking sem valin var þegar torrent var bætt við gat horfið þar til forritið var endurræst.
-- Lagað: endurathugun eða flutningur gat birt óþarfa "Bætt við"-tilkynningu.
-- Nýtt: fullur stuðningur við BitTorrent v2; blendings- og v2-torrent finna jafningja frá byrjun; web seed-tengingar koma aftur eftir hlé.
-- Lagað: reglulegar segðir í viðbótum sem innihéldu \w pössuðu aldrei við neitt.
+- Öruggara: torrent getur ekki lengur vistað skrár í AppData eða í eigin möppum NanoTorrent, og viðbætur, vefviðmótið og netkóðinn eru betur varin gegn misnotkun.
+- Lagað: ef GPU-teiknarinn hrynur er nú skipt yfir í CPU-teiknarann; merking sem valin var við viðbót gat horfið; endurathugun eða flutningur gat birt óþarfa "Bætt við"-tilkynningu; torrent í biðröð birtist nú sem „Í biðröð“; hraðatakmörk undir 16 KB/s stöðvuðu flutninga í stað þess að hægja á þeim; rangar þýðingar á mörgum tungumálum hafa verið lagfærðar.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Innbyggt Rust-forrit: fljótt að ræsa og létt á minni
 Engar auglýsingar, engin fjarmæling, enginn aðgangur, aldrei
 Magnet-tenglar og .torrent-skrár
 DHT, jafningjaskipti, rekjarasraðir og UDP-rekjarar
+Framsending gátta með UPnP, NAT-PMP og PCP, yfir IPv4 og IPv6
 Dulkóðun tenginga (MSE/PE), valfrjálst skylda
 Búðu til torrenta, þar á meðal BitTorrent v2 og blandaða
 Stuðningur við SOCKS- og HTTP-milliþjóna

@@ -1,0 +1,21 @@
+diff --git a/src/session.rs b/src/session.rs
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -1107,8 +1107,15 @@
+         let (mut reader, writer) = match self.incoming_transform.as_ref() {
+             None => (reader, writer),
+             Some(transform) => {
+-                let info_hashes: Vec<Id20> =
+-                    self.db.read().torrents.values().map(|t| t.info_hash()).collect();
++                // NanoTorrent patch 0038: and a hybrid's v2 hash too - a peer
++                // from its v2 swarm keys MSE on that, truncated.
++                let info_hashes: Vec<Id20> = self
++                    .db
++                    .read()
++                    .torrents
++                    .values()
++                    .flat_map(|t| std::iter::once(t.info_hash()).chain(t.secondary_info_hash()))
++                    .collect();
+                 let (r, w) = transform
+                     .transform(addr, info_hashes, Box::new(reader), writer)
+                     .await

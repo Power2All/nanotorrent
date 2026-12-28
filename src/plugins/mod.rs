@@ -506,22 +506,13 @@ impl Permission {
     ];
 
     /// The word used in a script's header and in the stored grant.
+    /// In declaration order, which is `ALL`'s order.
     pub fn tag(self) -> &'static str {
-        match self {
-            Permission::Read => "read",
-            Permission::Control => "control",
-            Permission::Add => "add",
-            Permission::Labels => "labels",
-            Permission::Storage => "storage",
-            Permission::Remove => "remove",
-            Permission::Notify => "notify",
-            Permission::Network => "network",
-            Permission::Data => "data",
-            Permission::Ui => "ui",
-            Permission::Speed => "speed",
-            Permission::Search => "search",
-            Permission::Execute => "execute",
-        }
+        const TAGS: [&str; 13] = [
+            "read", "control", "add", "labels", "storage", "remove", "notify", "network", "data", "ui", "speed",
+            "search", "execute",
+        ];
+        TAGS[self as usize]
     }
 
     pub fn parse(tag: &str) -> Option<Permission> {
@@ -987,7 +978,19 @@ fn run(
             Ok(Wake::Session(event)) => dispatch(&mut plugins, &tr, event),
             // The origin is in scope for the whole handler, which is what lets
             // `ui_show()` tell a click on this machine from one in a browser.
-            Ok(Wake::Ui(origin, event)) => {
+            Ok(Wake::Ui(origin, mut event)) => {
+                // A file's name from a browser is whatever it sent; the
+                // session says what that file is really called.
+                if origin == ui::Origin::Web
+                    && let ui::UiEvent::FileMenu { hash, index, name, .. } = &mut event
+                {
+                    *name = session
+                        .files(hash)
+                        .into_iter()
+                        .find(|f| f.index as i64 == *index)
+                        .map(|f| f.name)
+                        .unwrap_or_default();
+                }
                 if admitted(&plugins, origin, &event) {
                     ui::with_origin(origin, || deliver_ui(&mut plugins, event));
                 }
@@ -1072,7 +1075,7 @@ impl StateWatch {
     /// Whether to poll now. Nobody listening means no poll at all, and no
     /// deadline to wake the thread for.
     fn due(&mut self, now: Instant, plugins: &[Plugin]) -> bool {
-        if !plugins.iter().any(|p| p.handles("on_torrent_state", 4)) {
+        if !plugins.iter().any(|p| p.perms.contains(&Permission::Read) && p.handles("on_torrent_state", 4)) {
             *self = StateWatch::default();
             return false;
         }
@@ -1096,7 +1099,7 @@ impl StateWatch {
                 // A torrent that is new since the last poll was announced by
                 // `on_torrent_added`; it has no "old" to report.
                 if let Some(old) = last.get(hash).filter(|old| *old != state) {
-                    call_all(plugins, "on_torrent_state", &[json!(hash), json!(name), json!(old), json!(state)]);
+                    call_readers(plugins, "on_torrent_state", &[json!(hash), json!(name), json!(old), json!(state)]);
                 }
             }
         }
@@ -1360,7 +1363,43 @@ fn admitted(plugins: &[Plugin], origin: ui::Origin, event: &ui::UiEvent) -> bool
         tracing::warn!("plugin {name} can start programs; its settings and text input are not taken from the web interface");
         return false;
     }
+    // Nor an id it never drew: from a browser, a plugin that starts programs
+    // is only told of a row, a button or a menu item it is showing, so an id
+    // cannot be text typed into it by another route.
+    if origin == ui::Origin::Web
+        && let Some((name, id)) = clicked_id(event)
+        && plugins.iter().any(|p| p.name == *name && p.perms.contains(&Permission::Execute))
+        && !ui::snapshot(name).is_some_and(|u| drawn(&u, event, id))
+    {
+        tracing::warn!("plugin {name}: {id:?} is not something it shows; ignored from the web interface");
+        return false;
+    }
     true
+}
+
+/// The plugin and the id a click names, for the events that carry one.
+fn clicked_id(event: &ui::UiEvent) -> Option<(&String, &String)> {
+    use ui::UiEvent::{Button, FileMenu, Group, Menu, Row, TorrentMenu};
+    match event {
+        Row { plugin, id } | Group { plugin, id } | Button { plugin, id, .. } | Menu { plugin, id }
+        | FileMenu { plugin, id, .. } | TorrentMenu { plugin, id, .. } => Some((plugin, id)),
+        _ => None,
+    }
+}
+
+/// Is `id` one the plugin's window or menus are showing, for this kind of event?
+fn drawn(u: &ui::PluginUi, event: &ui::UiEvent, id: &str) -> bool {
+    use ui::UiEvent::{Button, FileMenu, Group, Menu, Row, TorrentMenu};
+    let pair = |items: &[(String, String)]| items.iter().any(|(i, _)| i == id);
+    match event {
+        Row { .. } => u.rows.iter().any(|r| r.id == id),
+        Group { .. } => u.groups.iter().any(|r| r.id == id),
+        Button { .. } => pair(&u.buttons),
+        Menu { .. } => pair(&u.menu_items),
+        FileMenu { .. } => pair(&u.file_menu),
+        TorrentMenu { .. } => pair(&u.torrent_menu),
+        _ => true,
+    }
 }
 
 fn deliver_ui(plugins: &mut [Plugin], event: ui::UiEvent) {
@@ -1408,7 +1447,17 @@ fn dispatch(plugins: &mut [Plugin], tr: &crate::ui::translator::Translator, even
         SessionEvent::TorrentDuplicate { hash, name } => ("on_torrent_duplicate", vec![json!(hash), json!(name)]),
         SessionEvent::Error(err) => ("on_error", vec![json!(err.text(tr))]),
     };
-    call_all(plugins, func, &args);
+    call_readers(plugins, func, &args);
+}
+
+/// Call a handler that tells of the user's torrents - their hashes, names,
+/// states, the errors about them - on the plugins allowed to see torrents.
+/// Without `read` a plugin was handed every added torrent's name anyway,
+/// and one with only `network` could send them on unasked.
+fn call_readers(plugins: &mut [Plugin], func: &str, args: &[Value]) {
+    for plugin in plugins.iter_mut().filter(|p| p.perms.contains(&Permission::Read)) {
+        call_one(plugin, func, args);
+    }
 }
 
 /// Call one handler on every plugin that defines it.
@@ -1489,11 +1538,10 @@ mod tests {
     use rhai::{Engine, Scope};
     use std::sync::Mutex;
 
-    /// A scratch plugin folder holding the given `(name, source)` scripts.
-    fn folder(tag: &str, scripts: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("nanotorrent-plugins-{tag}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+    /// A scratch plugin folder holding the given `(name, source)` scripts,
+    /// deleted when the test is done with it.
+    fn folder(tag: &str, scripts: &[(&str, &str)]) -> crate::bittorrent::ScratchDir {
+        let dir = crate::bittorrent::ScratchDir::new(&format!("plugins-{tag}"));
         for (name, source) in scripts {
             std::fs::write(dir.join(name), source).unwrap();
         }
@@ -1556,7 +1604,6 @@ mod tests {
             LIVE.fetch_add(1, Ordering::SeqCst);
             host.join().unwrap();
             assert!(given_up.elapsed() < Duration::from_secs(5), "{file} ran on for {:?}", given_up.elapsed());
-            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 
@@ -1575,7 +1622,11 @@ mod tests {
         let form = |plugin: &str, id: &str| UiEvent::Form { plugin: plugin.into(), id: id.into(), values: vec![("program".into(), "/bin/sh".into())] };
         let button = |plugin: &str, input: &str| UiEvent::Button { plugin: plugin.into(), id: "go".into(), input: input.into() };
         for name in ["web-runner", "web-plain"] {
-            ui::update(name, |u| u.form_id = String::from("settings"));
+            ui::update(name, |u| {
+                u.form_id = String::from("settings");
+                u.menu_items = vec![("play".into(), "Play".into())];
+                u.buttons = vec![("go".into(), "Go".into())];
+            });
         }
 
         for (i, (origin, event, admitted_)) in [
@@ -1584,6 +1635,11 @@ mod tests {
             (Origin::Web, button("web-runner", "rm -rf ~"), false),
             (Origin::Web, button("web-runner", ""), true),
             (Origin::Web, UiEvent::Menu { plugin: "web-runner".into(), id: "play".into() }, true),
+            // An id the plugin is not showing, from a browser.
+            (Origin::Web, UiEvent::Menu { plugin: "web-runner".into(), id: "rm -rf ~".into() }, false),
+            (Origin::Web, UiEvent::Row { plugin: "web-runner".into(), id: "/etc/passwd".into() }, false),
+            (Origin::Desktop, UiEvent::Row { plugin: "web-runner".into(), id: "anything".into() }, true),
+            (Origin::Web, UiEvent::Row { plugin: "web-plain".into(), id: "anything".into() }, true),
             (Origin::Desktop, form("web-runner", "settings"), true),
             (Origin::Web, form("web-plain", "settings"), true),
             (Origin::Web, form("web-plain", "other"), false),
@@ -1645,6 +1701,15 @@ mod tests {
         Configuration::new(db)
     }
 
+    /// Torrent events only reach plugins allowed to see torrents; these
+    /// tests are about dispatch, so their plugins are given `read`.
+    fn readers(mut plugins: Vec<Plugin>) -> Vec<Plugin> {
+        for p in &mut plugins {
+            p.perms.insert(Permission::Read);
+        }
+        plugins
+    }
+
     /// The buffer each test's scripts record into.
     fn recorder() -> Arc<Mutex<Vec<String>>> {
         Arc::new(Mutex::new(Vec::new()))
@@ -1682,7 +1747,7 @@ mod tests {
         assert_eq!(scripts.len(), 3, "every .rhai file is discovered");
 
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &test_cfg(), &scripts);
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &scripts));
         assert_eq!(plugins.len(), 3, "every script compiles and loads");
 
         dispatch(
@@ -1701,7 +1766,13 @@ mod tests {
              the on_error-only plugin was not called"
         );
 
-        let _ = std::fs::remove_dir_all(&dir);
+        // The same plugins without `read` hear of no torrent at all.
+        for p in &mut plugins {
+            p.perms.remove(&Permission::Read);
+        }
+        seen.lock().unwrap().clear();
+        dispatch(&mut plugins, &en(), SessionEvent::TorrentCompleted { hash: "abc".into(), name: "Ubuntu".into() });
+        assert!(seen.lock().unwrap().is_empty(), "a plugin without `read` was told of a torrent");
     }
 
     /// A syntax error is one plugin's problem, not the host's.
@@ -1717,7 +1788,7 @@ mod tests {
 
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
         assert_eq!(plugins.len(), 1, "only the valid script loads");
 
         dispatch(
@@ -1727,7 +1798,6 @@ mod tests {
         );
         assert_eq!(*seen.lock().unwrap(), vec!["ok"]);
 
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Arity is part of the match: a handler taking the wrong number of
@@ -1741,7 +1811,7 @@ mod tests {
 
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
 
         dispatch(
             &mut plugins,
@@ -1753,7 +1823,6 @@ mod tests {
         );
 
         assert!(seen.lock().unwrap().is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The documented example has to stay valid Rhai and keep defining the
@@ -1804,7 +1873,7 @@ mod tests {
         let seen = recorder();
         let scripts = discover(&dir).unwrap();
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &test_cfg(), &scripts);
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &scripts));
 
         deliver_ui(
             &mut plugins,
@@ -1833,7 +1902,6 @@ mod tests {
         );
         assert_eq!(seen.lock().unwrap().len(), 1, "nothing else ran");
 
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The player example is the first thing anyone will copy for "run a
@@ -2065,6 +2133,10 @@ mod tests {
                 "{p:?} description key is not a perm_ key"
             );
         }
+        // Each tag is its own variant's name: `tag` looks them up by position.
+        for p in Permission::ALL {
+            assert_eq!(p.tag(), format!("{p:?}").to_lowercase(), "{p:?}");
+        }
         // Tags are unique, or two permissions would grant each other.
         let tags: BTreeSet<&str> = Permission::ALL.iter().map(|p| p.tag()).collect();
         assert_eq!(tags.len(), Permission::ALL.len(), "two permissions share a tag");
@@ -2285,8 +2357,8 @@ fn f() {}")]);
     /// A fresh profile gets both examples, switched off.
     #[test]
     fn a_new_profile_is_given_every_example() {
-        let dir = std::env::temp_dir().join("nanotorrent-plugins-seed-new");
-        let _ = std::fs::remove_dir_all(&dir);
+        let scratch = crate::bittorrent::ScratchDir::new("plugins-seed-new");
+        let dir = scratch.join("plugins");
         let cfg = test_cfg();
 
         seed_examples(&dir, &cfg);
@@ -2325,9 +2397,7 @@ fn f() {}")]);
     /// is missing" rule would have withheld the new plugin forever.
     #[test]
     fn an_existing_profile_is_given_only_what_is_new() {
-        let dir = std::env::temp_dir().join("nanotorrent-plugins-seed-upgrade");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::bittorrent::ScratchDir::new("plugins-seed-upgrade");
         // As an older version left it, and edited since.
         std::fs::write(dir.join("example.rhai"), "// mine now").unwrap();
         let cfg = test_cfg();
@@ -2346,8 +2416,8 @@ fn f() {}")]);
     /// folder-exists check was really protecting.
     #[test]
     fn a_deleted_example_is_not_written_back() {
-        let dir = std::env::temp_dir().join("nanotorrent-plugins-seed-deleted");
-        let _ = std::fs::remove_dir_all(&dir);
+        let scratch = crate::bittorrent::ScratchDir::new("plugins-seed-deleted");
+        let dir = scratch.join("plugins");
         let cfg = test_cfg();
 
         seed_examples(&dir, &cfg);
@@ -2379,7 +2449,7 @@ fn f() {}")]);
 
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
         assert_eq!(plugins.len(), 4, "both languages load");
 
         dispatch(
@@ -2391,7 +2461,6 @@ fn f() {}")]);
             },
         );
         assert_eq!(*seen.lock().unwrap(), vec!["lua:Ubuntu", "rhai:Ubuntu", "lazy"]);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A form's values arrive as a map, and a file-menu index as a number,
@@ -2415,7 +2484,7 @@ fn f() {}")]);
         );
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
 
         for plugin in ["lp", "rp"] {
             deliver_ui(
@@ -2441,7 +2510,6 @@ fn f() {}")]);
             *seen.lock().unwrap(),
             vec!["cfg=/data/5", "integer3", "cfg=/data/5", "i643"]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Re-adding a torrent is its own event, not a second `added`.
@@ -2457,7 +2525,7 @@ fn f() {}")]);
         );
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
         dispatch(
             &mut plugins,
             &en(),
@@ -2467,7 +2535,6 @@ fn f() {}")]);
             },
         );
         assert_eq!(*seen.lock().unwrap(), vec!["again:Ubuntu"]);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// One name is one plugin. `x.lua` and `x.rhai` would share a grant, a
@@ -2485,7 +2552,7 @@ fn f() {}")]);
         let cfg = test_cfg();
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_| recording(log2.clone()), &cfg, &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &cfg, &discover(&dir).unwrap()));
         assert_eq!(plugins.len(), 1);
         call_all(&mut plugins, "on_session_start", &[]);
         assert_eq!(*seen.lock().unwrap(), vec!["lua"], "x.lua sorts first and wins");
@@ -2498,7 +2565,6 @@ fn f() {}")]);
             "{:?}",
             found[1].error
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A Lua header is read the same way, with either comment style, and the
@@ -2516,7 +2582,6 @@ fn f() {}")]);
         assert!(load(|_| Vec::new(), &cfg, &scripts).is_empty(), "held until approved");
         grant(&cfg, "wants", &BTreeSet::from([Permission::Read]));
         assert_eq!(load(|_| Vec::new(), &cfg, &scripts).len(), 1);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The grant a plugin's API is built from is exactly what it declared and
@@ -2540,7 +2605,6 @@ fn f() {}")]);
             *asked.borrow(),
             vec![("g".to_owned(), BTreeSet::from([Permission::Read, Permission::Notify]))]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// `tick_every` from the top level, or from any handler, sets that one
@@ -2571,7 +2635,6 @@ fn f() {}")]);
         assert_eq!(every["fast"], 10, "set from the top level");
         assert_eq!(every["slow"], api::TICK_MIN.as_secs(), "set from a handler, and floored");
         assert_eq!(every["plain"], TICK.as_secs(), "the default otherwise");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The shipped Lua example compiles, defines what the docs say, and asks
@@ -2659,7 +2722,6 @@ fn f() {}")]);
         free.set(100 * 1024 * 1024 * 1024);
         call_all(&mut plugins, "on_tick", &[]);
         assert_eq!(*resumed.borrow(), vec!["a"]);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The search-engine example asks a Torznab server what the window asked
@@ -2746,7 +2808,6 @@ fn f() {}")]);
                   "seeds": -1, "leechers": -1, "desc_link": "" },
             ])
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Every host function is in the plugin documentation's reference, so a

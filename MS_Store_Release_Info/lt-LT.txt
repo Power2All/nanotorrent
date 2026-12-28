@@ -22,7 +22,7 @@ Taip pat galite kurti savo torrentus, įskaitant BitTorrent v2 ir hibridinius.
 
 Dalyvių šalių vėliavos imamos iš duomenų bazės, laikomos jūsų kompiuteryje. Joks adresas niekada neieškomas tinkle.
 
-Prieinama 76 kalba, su šviesia ir tamsia tema, kurios seka Windows.
+Prieinama 76 kalbomis, su šviesia ir tamsia tema, kurios seka Windows.
 
 NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 
@@ -30,18 +30,14 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versija 0.5.0
 
-Papildinius dabar galima rašyti ne tik Rhai, bet ir Lua kalba, ir jie gali daug daugiau.
-
-- Nauja: Lua papildiniai su tomis pačiomis funkcijomis, leidimais ir patvirtinimu kaip Rhai papildiniai, izoliuotoje aplinkoje (smėliadėžėje) be prieigos prie failų ar sistemos.
-- Nauja: papildiniai gali pridėti paieškos variklių naujame lange „Paieška“, taip pat meniu punktų, stulpelį, būsenos juostos eilutę ir išsamios informacijos kortelę; patikrinti torrentus prieš juos pridedant; pervadinti torrentus, tvarkyti etiketes ir keisti greičio ribas.
-- Nauja: papildinių diegimas ir naujinimas Parametruose.
-- Nauja: nanotorrent --benchmark išmatuoja, kaip greitai šis kompiuteris gali tikrinti ir įrašyti atsiuntimus.
-- Nauja: jei paleidimas su GPU atvaizdavimo varikliu nulūžta, kitas paleidimas naudoja CPU atvaizdavimo variklį.
-- Saugiau: torrentas nebegali įrašyti failų į AppData ar į paties NanoTorrent aplankus.
-- Pataisymai: etiketė, pasirinkta pridedant torrentą, galėjo dingti iki paleidimo iš naujo.
-- Pataisymai: pakartotinis tikrinimas ar perkėlimas galėjo parodyti nereikalingą pranešimą „Pridėta“.
+- Nauja: Lua papildiniai šalia Rhai papildinių, izoliuotoje aplinkoje be prieigos prie failų ar sistemos.
+- Nauja: papildiniai gali pridėti paieškos variklių naujame lange „Paieška“, taip pat meniu punktų, stulpelį, būsenos juostos eilutę ir išsamios informacijos kortelę, patikrinti torrentus prieš juos pridedant, o juos galima įdiegti ir naujinti Parametruose.
 - Nauja: visiškas BitTorrent v2 palaikymas; hibridiniai ir v2 torrentai randa partnerių nuo pat pradžių; žiniatinklio šaltiniai (web seeds) grįžta po pristabdymo.
-- Pataisymai: papildinių reguliarieji reiškiniai su \w niekada nieko nerasdavo.
+- Nauja: prievadų peradresavimas turi jungiklį, veikia su UPnP, NAT-PMP ir PCP maršrutizatoriais per IPv4 ir IPv6 bei taip pat atveria uTP ir DHT prievadus.
+- Nauja: kortelė „Porininkai“ rodo kiekvieno partnerio klientą, ryšį ir eigą.
+- Nauja: nanotorrent --benchmark išmatuoja, kaip greitai šis kompiuteris gali tikrinti ir įrašyti atsiuntimus.
+- Saugiau: torrentas nebegali įrašyti failų į AppData ar į paties NanoTorrent aplankus, o papildiniai, žiniatinklio sąsaja ir tinklo kodas sustiprinti prieš piktnaudžiavimą.
+- Pataisymai: nulūžus GPU atvaizdavimo varikliui, dabar naudojamas CPU atvaizdavimo variklis; pridedant pasirinkta etiketė galėjo dingti; pakartotinis tikrinimas ar perkėlimas galėjo parodyti nereikalingą pranešimą „Pridėta“; eilėje esantis torrentas dabar rodomas kaip „Eilėje“; mažesnis nei 16 KB/s greičio apribojimas sustabdydavo perdavimus, užuot juos sulėtinęs; pataisyti klaidingi vertimai daugelyje kalbų.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Savoji Rust programa: greitas paleidimas ir mažai atminties
 Niekada jokių reklamų, telemetrijos ar paskyrų
 Magnetinės nuorodos ir .torrent failai
 DHT, dalyvių mainai, sekiklių lygiai ir UDP sekikliai
+Prievadų peradresavimas per UPnP, NAT-PMP ir PCP, per IPv4 ir IPv6
 Ryšių šifravimas (MSE/PE), pageidaujant privalomas
 Torrentų kūrimas, įskaitant BitTorrent v2 ir hibridinius
 SOCKS ir HTTP tarpinio serverio palaikymas
@@ -58,7 +55,7 @@ Pilna komandų eilutė scenarijams ir mašinoms be ekrano
 Žymos ir filtrai padeda tvarkyti ilgą sąrašą
 Dalyvių šalių vėliavos nustatomos jūsų kompiuteryje
 Šviesi ir tamsi tema, kurios seka Windows
-Prieinama 76 kalba
+Prieinama 76 kalbomis
 Atvirasis kodas su MIT licencija
 
 

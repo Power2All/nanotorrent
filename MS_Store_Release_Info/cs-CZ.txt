@@ -20,7 +20,7 @@ Ovládat jej lze více způsoby. Okno na ploše je ten zřejmý. Volitelné webo
 
 Můžete také vytvářet vlastní torrenty, včetně BitTorrent v2 a hybridních.
 
-Vlajky zemí protějšků pocházejí z databáze uložené ve vašem počítači. Žádná adresa se nikdy nedotazuje po síti.
+Vlajky zemí protějšků pocházejí z databáze uložené ve vašem počítači. Žádná adresa se nikdy nevyhledává přes síť.
 
 K dispozici ve 76 jazycích, se světlým a tmavým motivem, které následují Windows.
 
@@ -30,18 +30,14 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verze 0.5.0
 
-Pluginy lze nyní psát nejen v Rhai, ale také v Lua, a umí mnohem víc.
-
-- Novinka: pluginy v Lua se stejnými funkcemi, oprávněními i schvalováním jako ty v Rhai, v sandboxu bez přístupu k souborům a systému.
-- Novinka: pluginy mohou přidat vyhledávače v novém okně hledání, položky nabídky, sloupec, údaj ve stavovém řádku a kartu podrobností; kontrolovat torrenty před přidáním; přejmenovat torrenty, spravovat štítky a měnit omezení rychlosti.
-- Novinka: instalace a aktualizace pluginů v Nastavení.
+- Novinka: pluginy v Lua vedle pluginů v Rhai, v sandboxu bez přístupu k souborům a systému.
+- Novinka: pluginy mohou přidat vyhledávače v novém okně hledání, položky nabídky, sloupec, údaj ve stavovém řádku a kartu podrobností, kontrolovat torrenty před přidáním a instalují se i aktualizují v Nastavení.
+- Novinka: úplná podpora BitTorrent v2; hybridní a v2 torrenty nacházejí peery hned od začátku a webové seedy se po pozastavení vrátí.
+- Novinka: přesměrování portů má přepínač, funguje se směrovači UPnP, NAT-PMP a PCP přes IPv4 i IPv6 a otevírá také porty uTP a DHT.
+- Novinka: karta Protějšky ukazuje klienta, připojení a průběh každého protějšku.
 - Novinka: nanotorrent --benchmark měří, jak rychle tento počítač dokáže ověřovat a ukládat stahovaná data.
-- Novinka: pokud spuštění s vykreslováním na GPU spadne, příští spuštění použije vykreslování na CPU.
-- Bezpečnější: torrent už nemůže ukládat soubory do AppData ani do vlastních složek aplikace NanoTorrent.
-- Opraveno: štítek zvolený při přidávání torrentu mohl až do restartu zmizet.
-- Opraveno: opětovná kontrola nebo přesun mohly zobrazit zbytečné oznámení „Přidáno“.
-- Novinka: úplná podpora BitTorrent v2; hybridní a v2 torrenty nacházejí peery hned od začátku; webové seedy se po pozastavení vrátí.
-- Opraveno: regulární výrazy v pluginech obsahující \w nikdy nic nenašly.
+- Bezpečnější: torrent už nemůže ukládat soubory do AppData ani do vlastních složek aplikace NanoTorrent a pluginy, webové rozhraní a síťový kód jsou lépe chráněny proti zneužití.
+- Opraveno: při pádu vykreslování na GPU se nyní přejde na vykreslování na CPU; štítek zvolený při přidávání mohl zmizet; opětovná kontrola nebo přesun mohly zobrazit zbytečné oznámení „Přidáno“; torrent ve frontě se nyní zobrazuje jako „Ve frontě“; omezení rychlosti pod 16 KB/s přenosy zastavovalo, místo aby je zpomalilo; opraveny chybné překlady v mnoha jazycích.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,10 +46,11 @@ Nativní aplikace v Rustu: rychlý start a nízká spotřeba paměti
 Nikdy žádná reklama, telemetrie ani účet
 Odkazy magnet a soubory .torrent
 DHT, výměna protějšků, úrovně trackerů a UDP trackery
+Přesměrování portů přes UPnP, NAT-PMP a PCP, po IPv4 i IPv6
 Šifrování spojení (MSE/PE), volitelně vyžadované
 Vytváření torrentů, včetně BitTorrent v2 a hybridních
 Podpora proxy SOCKS a HTTP
-Volitelné webové rozhraní chráněné heslem
+Volitelné webové rozhraní chráněné heslem pro vzdálené ovládání
 Plnohodnotná příkazová řádka pro skripty a stroje bez obrazovky
 Štítky a filtry udrží pořádek i v dlouhém seznamu
 Vlajky zemí protějšků se určují ve vašem počítači

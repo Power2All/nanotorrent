@@ -150,6 +150,9 @@ fn piece_layer_matches_root(
 
 // ---------------------------------------------------- BEP 52 hash exchange ---
 
+/// The most pieces a v2 torrent may have: libtorrent's default `max_pieces`.
+const MAX_PIECES: u64 = 0x20_0000;
+
 /// The BEP's own ceiling on one request: "Length SHOULD NOT be greater than
 /// 512." A file with more piece-layer nodes than this needs several requests.
 const MAX_HASHES_PER_REQUEST: usize = 512;
@@ -528,6 +531,18 @@ pub struct V2Info {
 }
 
 impl V2Info {
+    /// The one file, when this is a single-file torrent as BEP 52 has it -
+    /// and libtorrent reads it: one file at the root of the file tree,
+    /// written straight into the save folder under its own name, whatever
+    /// `name` says (`name` is advisory in v2). A hybrid goes by its v1 half's
+    /// form instead, as libtorrent does, so it never is one here.
+    pub fn single_file(&self) -> Option<&V2File> {
+        match self.files.as_slice() {
+            [only] if !self.has_v1 && only.components.len() == 1 => Some(only),
+            _ => None,
+        }
+    }
+
     /// The 20-byte info hash a v2-only torrent uses on the wire.
     ///
     /// BEP 52 truncates the SHA-256 info hash to 20 bytes for the BEP 3
@@ -582,6 +597,17 @@ pub fn parse_info_dict(info_bytes: &[u8]) -> Result<Option<V2Info>, String> {
     walk_file_tree(tree, &mut path, &mut files)?;
     if files.is_empty() {
         return Err("v2 file tree contains no files".into());
+    }
+    // A magnet's info dict arrives from a peer, and the piece-layer plan, the
+    // hashes received and the hash tree all grow with the piece count: a file
+    // "of" 2^62 bytes meant a plan of 2^39 requests - a hang, then an abort,
+    // again on every restart. libtorrent refuses past the same count.
+    let pieces = files
+        .iter()
+        .map(|f| f.length.div_ceil(piece_length as u64))
+        .fold(0u64, u64::saturating_add);
+    if pieces > MAX_PIECES {
+        return Err(format!("v2 torrent has {pieces} pieces, more than the {MAX_PIECES} allowed"));
     }
 
     Ok(Some(V2Info {
@@ -813,6 +839,11 @@ struct MagnetInner {
     received: HashMap<[u8; 32], std::collections::BTreeMap<u32, Vec<[u8; 32]>>>,
     /// `pieces root` -> how many runs were asked for.
     expected: HashMap<[u8; 32], usize>,
+    /// Every request we sent. The engine hands over any `hashes` message a
+    /// peer sends, asked for or not; only answers to these are kept, else a
+    /// peer could add runs nobody planned - forged one-hash runs verify
+    /// trivially - and the magnet would never count as complete.
+    asked: Vec<librqbit_peer_protocol::HashRequest>,
     /// Complete, once every layer has arrived and verified.
     meta: Option<V2Meta>,
     /// The verified piece layers, by `pieces root`, for the stored `.torrent`.
@@ -885,6 +916,7 @@ impl librqbit::MetadataInterceptor for V2Magnet {
                 continue; // fits in one piece: its pieces root IS the hash
             }
             inner.expected.insert(root, plans.len());
+            inner.asked.extend(plans.iter().copied());
             out.extend(plans);
         }
         tracing::debug!(files = info.files.len(), requests = out.len(), "v2 magnet: planned");
@@ -897,10 +929,19 @@ impl librqbit::MetadataInterceptor for V2Magnet {
         request: &librqbit_peer_protocol::HashRequest,
         hashes: &[[u8; 32]],
     ) -> anyhow::Result<bool> {
+        let mut inner = self.lock()?;
+        if !inner.asked.contains(request) {
+            tracing::debug!(?request, "v2 magnet: ignoring hashes nobody asked for");
+            return Ok(false);
+        }
+        // The run, then exactly the uncles from its own root up to the
+        // file's root: a run from a lower layer with a longer proof would
+        // verify too, and then fail to assemble.
         let want = request.length as usize;
-        if hashes.len() < want {
+        let uncles = (request.proof_layers + 1).saturating_sub(request.length.ilog2()) as usize;
+        if hashes.len() != want + uncles {
             anyhow::bail!(
-                "peer sent {} hashes, fewer than the {want} requested",
+                "peer sent {} hashes for a request of {want} plus {uncles} proof hashes",
                 hashes.len()
             );
         }
@@ -912,7 +953,6 @@ impl librqbit::MetadataInterceptor for V2Magnet {
             anyhow::bail!("peer sent hashes that do not match the file's pieces root");
         }
 
-        let mut inner = self.lock()?;
         inner
             .received
             .entry(request.pieces_root)
@@ -980,17 +1020,34 @@ impl librqbit::HashProvider for V2Magnet {
 /// entry added. Unchanged when there are no layers: a torrent whose files all
 /// fit in one piece has none.
 fn with_piece_layers(torrent: &[u8], layers: &HashMap<[u8; 32], Vec<[u8; 32]>>) -> Vec<u8> {
-    let Some((b'e', body)) = torrent.split_last() else {
-        return torrent.to_vec();
-    };
     if layers.is_empty() {
         return torrent.to_vec();
     }
-    let layers = layers
-        .iter()
-        .map(|(root, hashes)| (root.to_vec(), Ben::Bytes(hashes.as_flattened().to_vec())))
-        .collect();
-    [body, b"12:piece layers", &Ben::Dict(layers).to_bytes(), b"e"].concat()
+    let layers = Ben::Dict(
+        layers
+            .iter()
+            .map(|(root, hashes)| (root.to_vec(), Ben::Bytes(hashes.as_flattened().to_vec())))
+            .collect(),
+    )
+    .to_bytes();
+    // Every other entry copied byte for byte - the info dict above all, whose
+    // bytes are the info hash - and the new one at its sorted place.
+    let mut entries: Vec<(&[u8], &[u8])> = bencode::entries(torrent).collect();
+    let end = entries.last().map_or(1, |(_, v)| v.as_ptr() as usize - torrent.as_ptr() as usize + v.len());
+    if end + 1 != torrent.len() {
+        return torrent.to_vec(); // not a dict we read to the end: left alone
+    }
+    entries.retain(|(k, _)| *k != b"piece layers");
+    entries.push((b"piece layers", &layers));
+    entries.sort_by(|a, b| a.0.cmp(b.0));
+    let mut out = b"d".to_vec();
+    for (k, v) in entries {
+        out.extend_from_slice(format!("{}:", k.len()).as_bytes());
+        out.extend_from_slice(k);
+        out.extend_from_slice(v);
+    }
+    out.push(b'e');
+    out
 }
 
 impl librqbit::PieceVerifier for V2Magnet {
@@ -1020,14 +1077,15 @@ impl librqbit::PieceVerifier for V2Magnet {
 ///   patch 0034) and believed only once they hash to each file's `pieces
 ///   root`. Not over the metadata exchange the way [`V2Magnet`] fetches them:
 ///   there a peer that cannot answer would hold the magnet up, and most of a
-///   hybrid's swarm is v1 clients. Fetched again after a restart - the stored
-///   `.torrent` is the engine's, which has no room for them.
+///   hybrid's swarm is v1 clients. Once in, the session finishes the job
+///   ([`take_layered`]): the pieces it already had are checked against v2,
+///   and the layers go into the stored `.torrent`, so no restart, recheck or
+///   move fetches them again.
 /// - **Checking** every piece against both halves once the layers are in. A
 ///   hybrid whose v1 and v2 hashes describe different data would hand v2
 ///   peers data that fails their check; a piece that passes one half and not
 ///   the other marks the torrent ([`take_inconsistent`]) for the session to
-///   pause with an error, as libtorrent does. Pieces verified before the
-///   layers arrived were checked against v1 only.
+///   pause with an error, as libtorrent does.
 #[derive(Debug)]
 pub struct Hybrid {
     /// The v1 info hash, which is what the engine knows the torrent by.
@@ -1069,6 +1127,12 @@ impl Hybrid {
             plans,
             asked: Default::default(),
         }
+    }
+
+    /// Which torrent this is: its address, which is what
+    /// [`owner_of`] finds through the engine's handle.
+    fn owner(&self) -> usize {
+        self as *const Self as usize
     }
 
     /// The layers are in: pieces are checked against both halves.
@@ -1125,7 +1189,21 @@ impl librqbit::HashProvider for Hybrid {
             return;
         }
         match MetadataInterceptor::on_hashes(&self.v2, request, hashes) {
-            Ok(true) => tracing::info!("hybrid {}: piece layers fetched; checking v1 and v2 from now on", self.id),
+            Ok(true) => {
+                tracing::info!("hybrid {}: piece layers fetched; checking v1 and v2 from now on", self.id);
+                if let Ok(inner) = self.v2.lock()
+                    && let Some(meta) = inner.meta.clone()
+                    && let Ok(mut all) = LAYERED.lock()
+                {
+                    all.push(Layered {
+                        id: self.id.clone(),
+                        owner: self.owner(),
+                        v1: self.v1.clone(),
+                        meta,
+                        layers: inner.layers.clone(),
+                    });
+                }
+            }
             Ok(false) => {}
             Err(e) => tracing::debug!("hybrid {}: a peer's hashes were refused: {e:#}", self.id),
         }
@@ -1143,6 +1221,7 @@ impl librqbit::PieceVerifier for Hybrid {
             v1_expected: *self.v1.get(piece_index as usize)?,
             v2: V2PieceHasher::new(piece),
             id: self.id.clone(),
+            owner: self.owner(),
             piece: piece_index,
         }))
     }
@@ -1155,6 +1234,7 @@ struct HybridHasher {
     v1_expected: [u8; 20],
     v2: V2PieceHasher,
     id: String,
+    owner: usize,
     piece: u32,
 }
 
@@ -1165,7 +1245,7 @@ impl librqbit::PieceHasher for HybridHasher {
     }
 
     fn verify(self: Box<Self>) -> bool {
-        let HybridHasher { v1, v1_expected, v2, id, piece } = *self;
+        let HybridHasher { v1, v1_expected, v2, id, owner, piece } = *self;
         let v1_ok = v1.finish() == v1_expected;
         let v2_ok = librqbit::PieceHasher::verify(Box::new(v2));
         if v1_ok != v2_ok {
@@ -1174,32 +1254,139 @@ impl librqbit::PieceHasher for HybridHasher {
                 if v1_ok { 1 } else { 2 },
                 if v1_ok { 2 } else { 1 },
             );
-            mark_inconsistent(&id);
+            mark_inconsistent(Inconsistent { id, owner });
         }
         v1_ok && v2_ok
     }
 }
 
-/// Hybrids caught with halves that disagree, by v1 info hash, until the
-/// session that has them takes them.
-static INCONSISTENT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// The [`Hybrid`] a torrent's handle has, as [`Hybrid::owner`] gives it -
+/// which torrent in which session, where the info hash would only say which
+/// torrent. `None` for one without a hash provider.
+fn owner_of(handle: &librqbit::ManagedTorrent) -> Option<usize> {
+    handle.hash_provider().map(|p| std::sync::Arc::as_ptr(p) as *const () as usize)
+}
 
-pub(crate) fn mark_inconsistent(id: &str) {
+/// A hybrid caught with halves that disagree, until the session that has it
+/// takes it ([`take_inconsistent`]).
+pub struct Inconsistent {
+    /// The v1 info hash.
+    pub id: String,
+    owner: usize,
+}
+
+impl Inconsistent {
+    pub fn is_of(&self, handle: &librqbit::ManagedTorrent) -> bool {
+        owner_of(handle) == Some(self.owner)
+    }
+}
+
+static INCONSISTENT: std::sync::Mutex<Vec<Inconsistent>> = std::sync::Mutex::new(Vec::new());
+
+/// Once per torrent: each later piece that disagrees would say it again.
+pub(crate) fn mark_inconsistent(bad: Inconsistent) {
     if let Ok(mut all) = INCONSISTENT.lock()
-        && !all.iter().any(|h| h == id)
+        && !all.iter().any(|b| b.owner == bad.owner)
     {
-        all.push(id.to_string());
+        all.push(bad);
     }
 }
 
 /// The hybrids whose two halves disagreed since the last call, out of those
-/// `ours` says belong to the caller - several sessions run at once in tests,
-/// and one must not take another's.
-pub fn take_inconsistent(ours: impl Fn(&str) -> bool) -> Vec<String> {
-    let Ok(mut all) = INCONSISTENT.lock() else { return Vec::new() };
-    let (mine, rest): (Vec<String>, Vec<String>) = all.drain(..).partition(|h| ours(h));
+/// `ours` says belong to the caller.
+pub fn take_inconsistent(ours: impl Fn(&Inconsistent) -> bool) -> Vec<Inconsistent> {
+    take_ours(&INCONSISTENT, ours)
+}
+
+/// What `ours` claims of `list`, the rest left for the others: several
+/// sessions run at once in tests, and one must not take another's.
+fn take_ours<T>(list: &std::sync::Mutex<Vec<T>>, ours: impl Fn(&T) -> bool) -> Vec<T> {
+    let Ok(mut all) = list.lock() else { return Vec::new() };
+    let (mine, rest): (Vec<T>, Vec<T>) = all.drain(..).partition(|t| ours(t));
     *all = rest;
     mine
+}
+
+/// A hybrid whose `piece layers` just came in from peers, until the session
+/// that has it takes it ([`take_layered`]) and [`finish_layered`]s it.
+pub struct Layered {
+    /// The v1 info hash.
+    pub id: String,
+    owner: usize,
+    v1: Vec<[u8; 20]>,
+    meta: V2Meta,
+    layers: HashMap<[u8; 32], Vec<[u8; 32]>>,
+}
+
+static LAYERED: std::sync::Mutex<Vec<Layered>> = std::sync::Mutex::new(Vec::new());
+
+pub fn take_layered(ours: impl Fn(&Layered) -> bool) -> Vec<Layered> {
+    take_ours(&LAYERED, ours)
+}
+
+impl Layered {
+    pub fn is_of(&self, handle: &librqbit::ManagedTorrent) -> bool {
+        owner_of(handle) == Some(self.owner)
+    }
+
+    /// Whether a whole piece, as the engine reads it (padding as zeros),
+    /// passes its v1 hash and its v2 one.
+    fn passes(&self, index: u32, piece: &[u8]) -> (bool, bool) {
+        let v1 = self.v1.get(index as usize).is_some_and(|h| sha1(piece) == *h);
+        let v2 = self.meta.layout.pieces.get(index as usize).is_some_and(|p| {
+            let mut hasher = V2PieceHasher::new(p);
+            librqbit::PieceHasher::update(&mut hasher, piece);
+            librqbit::PieceHasher::verify(Box::new(hasher))
+        });
+        (v1, v2)
+    }
+}
+
+/// The rest of a hybrid's layers arriving. The pieces it had by then were
+/// checked against v1 only, so each is read back and checked against v2 as
+/// well - once per torrent, since the layers are then kept in its stored
+/// `.torrent` (on the handle for re-adds, in persistence for restarts) and
+/// every later piece is checked against both as it comes. Only then: a quit
+/// halfway through leaves the layers to be fetched, and the check run, again.
+///
+/// Halves that disagree are marked for the session to pause, as a piece
+/// caught live would be. A piece that fails both went bad on the disk, which
+/// is a recheck's business, not this one's. Put back for the next call if the
+/// torrent is not running or a read fails.
+pub async fn finish_layered(rq: &librqbit::Session, handle: &std::sync::Arc<librqbit::ManagedTorrent>, done: Layered) {
+    let requeue = |done: Layered| {
+        if let Ok(mut all) = LAYERED.lock() {
+            all.push(done);
+        }
+    };
+    let Some(live) = handle.live() else { return requeue(done) };
+    let had: Vec<u32> = handle
+        .with_chunk_tracker(|c| c.get_have_pieces().as_slice().iter_ones().map(|i| i as u32).collect())
+        .unwrap_or_default();
+    for index in had {
+        match live.read_had_piece(index).await {
+            Ok(Some(piece)) => {
+                if let (true, false) = done.passes(index, &piece) {
+                    tracing::warn!(
+                        "hybrid {}: piece {index}, had before the layers came, passes its v1 hash and fails its v2 one",
+                        done.id
+                    );
+                    return mark_inconsistent(Inconsistent { id: done.id, owner: done.owner });
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                tracing::debug!("hybrid {}: reading piece {index} back: {e:#}", done.id);
+                return requeue(done);
+            }
+        }
+    }
+    let Some(meta) = handle.metadata.load_full() else { return requeue(done) };
+    let bytes = with_piece_layers(&meta.torrent_bytes, &done.layers);
+    match rq.replace_torrent_bytes(handle, bytes.into()).await {
+        Ok(()) => tracing::info!("hybrid {}: piece layers kept", done.id),
+        Err(e) => tracing::warn!("hybrid {}: keeping its piece layers: {e:#}", done.id),
+    }
 }
 
 /// A hybrid's v1 piece hashes, once its two halves are shown to describe the
@@ -1332,9 +1519,17 @@ fn synthetic_v1_info_ben(meta: &V2Meta) -> super::torrent_create::Ben {
         }
     }
 
+    // A single-file torrent takes the v1 single-file form, named after its
+    // file, so the engine writes it straight into the save folder as that
+    // file; anything else is a directory named after the torrent, even with
+    // one file in it (engine patch 0036 goes by the form).
+    let (shape, name) = match meta.info.single_file() {
+        Some(only) => ((b"length".to_vec(), Ben::Int(only.length as i64)), &only.components[0]),
+        None => ((b"files".to_vec(), Ben::List(files)), &meta.info.name),
+    };
     Ben::Dict(vec![
-        (b"files".to_vec(), Ben::List(files)),
-        (b"name".to_vec(), Ben::s(&meta.info.name)),
+        shape,
+        (b"name".to_vec(), Ben::s(name)),
         (
             b"piece length".to_vec(),
             Ben::Int(meta.info.piece_length as i64),
@@ -2516,7 +2711,7 @@ mod tests {
         bad[5] ^= 1;
         assert!(!passes(&*verifier, 0, &bad), "a corrupt piece passed");
         let id = librqbit::Id20::new(sha1(&full.info.info_bytes)).as_string();
-        assert!(take_inconsistent(|h| h == id).is_empty(), "bad data taken for disagreeing halves");
+        assert!(taken(&id).is_empty(), "bad data taken for disagreeing halves");
     }
 
     /// A hybrid `.torrent` that carries its layers checks both halves from the
@@ -2567,17 +2762,46 @@ mod tests {
         let id = librqbit::Id20::new(sha1(&info)).as_string();
 
         assert!(!passes(&*verifier, 0, &stream_a[..pl]), "v1's data passed");
-        assert_eq!(take_inconsistent(|h| h == id), vec![id.clone()], "v1's data: not caught");
+        assert_eq!(taken(&id), vec![id.clone()], "v1's data: not caught");
         assert!(!passes(&*verifier, 0, &stream_b[..pl]), "v2's data passed");
-        assert_eq!(take_inconsistent(|h| h == id), vec![id.clone()], "v2's data: not caught");
+        assert_eq!(taken(&id), vec![id.clone()], "v2's data: not caught");
         // Caught once until taken, however many pieces show it.
         assert!(!passes(&*verifier, 1, &stream_a[pl..]));
         assert!(!passes(&*verifier, 0, &stream_a[..pl]));
-        assert_eq!(take_inconsistent(|h| h == id).len(), 1);
+        assert_eq!(taken(&id).len(), 1);
         // Another session's hybrid is left for that session.
         assert!(!passes(&*verifier, 0, &stream_b[..pl]));
         assert!(take_inconsistent(|_| false).is_empty());
-        assert_eq!(take_inconsistent(|h| h == id), vec![id]);
+        assert_eq!(taken(&id), vec![id]);
+    }
+
+    /// Layers added to a stored .torrent go where bencode puts them, before
+    /// a `url-list`; every other entry - the info dict above all, whose bytes
+    /// are the info hash - comes through byte for byte; old layers are
+    /// replaced, and anything that is not a dict read to its end is left alone.
+    #[test]
+    fn layers_go_into_a_stored_torrent_at_their_place() {
+        let info = b"d6:lengthi1e4:name1:x12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae";
+        let torrent = [b"d8:announce3:abc4:info".as_slice(), info, b"8:url-list3:uvwe"].concat();
+        let layers = HashMap::from([([7u8; 32], vec![[1u8; 32], [2u8; 32]])]);
+        let out = with_piece_layers(&torrent, &layers);
+        let keys: Vec<&[u8]> = bencode::entries(&out).map(|(k, _)| k).collect();
+        assert_eq!(keys, [b"announce".as_slice(), b"info", b"piece layers", b"url-list"]);
+        assert_eq!(bencode::dict_get(&out, b"info"), Some(info.as_slice()));
+        let got = bencode::dict_get(bencode::dict_get(&out, b"piece layers").unwrap(), &[7u8; 32]);
+        assert_eq!(got.and_then(bencode::string), Some([[1u8; 32], [2u8; 32]].as_flattened()));
+
+        let fewer = HashMap::from([([7u8; 32], vec![[3u8; 32]])]);
+        let again = with_piece_layers(&out, &fewer);
+        assert_eq!(bencode::entries(&again).count(), 4, "the old layers were not replaced");
+        assert_eq!(again, with_piece_layers(&torrent, &fewer));
+
+        assert_eq!(with_piece_layers(&torrent[..torrent.len() - 3], &layers), &torrent[..torrent.len() - 3]);
+    }
+
+    /// The disagreeing hybrids marked under `id` since the last call.
+    fn taken(id: &str) -> Vec<String> {
+        take_inconsistent(|b| b.id == id).into_iter().map(|b| b.id).collect()
     }
 
     /// Also fix 3, before a byte is read: a hybrid whose halves list
@@ -2828,6 +3052,22 @@ mod tests {
 
     /// A peer that answers with hashes for data of its own choosing must be
     /// caught - `piece layers` is not covered by the info hash.
+    /// A magnet's info dict comes from a peer. One claiming a file of 2^62
+    /// bytes in 16 KiB pieces would have planned 2^39 hash requests - a hang
+    /// and then an abort - before anything else looked at it.
+    #[test]
+    fn a_v2_info_dict_with_absurdly_many_pieces_is_refused() {
+        let dict = |length: u64| {
+            let mut d = format!("d9:file treed7:big.bind0:d6:lengthi{length}e11:pieces root32:").into_bytes();
+            d.extend_from_slice(&[7u8; 32]);
+            d.extend_from_slice(b"eee12:meta versioni2e4:name3:big12:piece lengthi16384ee");
+            d
+        };
+        let err = parse_info_dict(&dict(1 << 62)).expect_err("2^48 pieces were accepted");
+        assert!(err.contains("pieces"), "{err}");
+        assert!(parse_info_dict(&dict(1 << 30)).unwrap().is_some(), "a 1 GiB file was refused");
+    }
+
     #[test]
     fn a_magnet_rejects_forged_hashes() {
         use librqbit::MetadataInterceptor;
@@ -2857,6 +3097,24 @@ mod tests {
 
         // Too few hashes must also be refused rather than read past the end.
         assert!(magnet.on_hashes(r, &[]).is_err());
+
+        // Hashes nobody asked for: a one-hash "run" whose only hash is the
+        // file's root verifies with no proof at all. Kept, it would be a run
+        // the magnet never planned, and the magnet could never complete.
+        let root = r.pieces_root;
+        let unasked = librqbit_peer_protocol::HashRequest { length: 1, index: 7, proof_layers: 0, ..*r };
+        assert!(!magnet.on_hashes(&unasked, &[root]).unwrap(), "an unrequested run completed the magnet");
+        // A real run with one proof hash too many is refused too.
+        let (base, mut proof) = answer(&tree, r);
+        proof.push(root);
+        assert!(magnet.on_hashes(r, &[base, proof].concat()).is_err(), "an over-long proof was accepted");
+        // And the genuine answers still complete it.
+        let mut done = false;
+        for r in &requests {
+            let (base, proof) = answer(&tree, r);
+            done = magnet.on_hashes(r, &[base, proof].concat()).unwrap();
+        }
+        assert!(done, "the genuine answers no longer complete the magnet");
     }
 
     /// The bytes handed to the engine for a v2-only torrent carry the file's
@@ -3093,11 +3351,11 @@ mod tests {
     /// The same, multi-file - which is the case where the layout could go
     /// wrong.
     ///
-    /// librqbit only inserts the torrent name as a containing directory when
-    /// the info dict lists two or more files (`get_default_subfolder_for_torrent`
-    /// returns None below that). Our synthetic dict always uses the multi-file
-    /// *form*, so a single-file v2 torrent gets no subfolder - correct - and a
-    /// genuinely multi-file one does. This pins the second half of that.
+    /// The engine inserts the torrent name as a containing directory when the
+    /// info dict has the multi-file form (patch 0036). Our synthetic dict
+    /// takes the single-file form only for BEP 52's single-file torrent - one
+    /// file at the root - so that one gets no subfolder and anything with a
+    /// directory does. This pins the second half of that.
     #[tokio::test]
     async fn a_multi_file_v2_torrent_lands_in_the_right_places() {
         let dir = scratch_dir("v2-engine-v2-multi");

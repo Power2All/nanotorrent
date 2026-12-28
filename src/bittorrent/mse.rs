@@ -62,7 +62,7 @@ fn dh_keypair() -> (BigUint, [u8; DH_LEN]) {
 }
 
 /// SHA1 over the concatenation of `parts`.
-fn sha1(parts: &[&[u8]]) -> [u8; 20] {
+pub(crate) fn sha1(parts: &[&[u8]]) -> [u8; 20] {
     let mut h = Sha1::new();
     for p in parts {
         h.update(p);
@@ -556,6 +556,12 @@ pub struct IncomingMseTransform {
 /// incoming connection is treated as an MSE DH public key.
 const BT_PSTR: &[u8; 20] = b"\x13BitTorrent protocol";
 
+/// How long an incoming peer gets to finish its handshake - plaintext or MSE.
+/// The engine stops accepting once 256 incoming handshakes are pending, and
+/// it waits on this transform with no deadline of its own: without one, 256
+/// connections that send nothing shut every incoming peer out until restart.
+const INCOMING_HANDSHAKE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(20);
+
 impl IncomingStreamTransform for IncomingMseTransform {
     fn transform(
         &self,
@@ -571,7 +577,7 @@ impl IncomingStreamTransform for IncomingMseTransform {
         }
 
         let require = self.require;
-        Box::pin(async move {
+        let handshake = async move {
             // Peek the first 20 bytes to tell plaintext from encrypted.
             let mut head = [0u8; 20];
             read.read_exact(&mut head)
@@ -606,6 +612,11 @@ impl IncomingStreamTransform for IncomingMseTransform {
             let r: BoxAsyncRead = Box::new(std::io::Cursor::new(ia).chain(read));
             let w: BoxAsyncWrite = Box::new(EncryptedWrite::new(write, enc));
             Ok((r, w))
+        };
+        Box::pin(async move {
+            tokio::time::timeout(INCOMING_HANDSHAKE_DEADLINE, handshake)
+                .await
+                .context("incoming handshake took too long")?
         })
     }
 }
@@ -795,6 +806,25 @@ mod tests {
             let mut rest = [0u8; 2];
             cursor.read_exact(&mut rest).await.unwrap();
             assert_eq!(rest, [0x99, 0x98]);
+        });
+    }
+
+    /// An incoming connection that never sends its handshake is given up on,
+    /// so idle connections cannot fill the engine's 256 pending slots and
+    /// shut every other incoming peer out.
+    #[test]
+    fn an_incoming_peer_that_says_nothing_is_dropped() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build().unwrap();
+        rt.block_on(async {
+            let (a, b) = tokio::io::duplex(4096);
+            let (br, bw) = tokio::io::split(b);
+            let _silent = a;
+            let addr: SocketAddr = "127.0.0.1:1".parse().unwrap();
+            let got = IncomingMseTransform { require: false }
+                .transform(addr, vec![], Box::new(br), Box::new(bw))
+                .await;
+            let err = got.err().expect("a silent peer was waited on forever");
+            assert!(format!("{err:#}").contains("took too long"), "{err:#}");
         });
     }
 

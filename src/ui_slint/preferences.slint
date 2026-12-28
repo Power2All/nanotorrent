@@ -352,6 +352,7 @@ export component PreferencesDialog inherits Dialog {
     in-out property <string> listen-port;
     in-out property <bool> enable-dht;
     in-out property <bool> enable-lsd;
+    in-out property <bool> enable-upnp;
     in-out property <bool> enable-utp;
     in-out property <bool> enable-pex;
     in-out property <bool> enable-geoip;
@@ -898,6 +899,7 @@ export component PreferencesDialog inherits Dialog {
 
                 CheckBox { text: L.s(L.revision, "enable_dht"); checked <=> root.enable-dht; }
                 CheckBox { text: L.s(L.revision, "enable_lsd"); checked <=> root.enable-lsd; }
+                CheckBox { text: L.s(L.revision, "enable_upnp"); checked <=> root.enable-upnp; }
                 CheckBox { text: L.s(L.revision, "enable_utp"); checked <=> root.enable-utp; }
                 CheckBox { text: L.s(L.revision, "enable_pex"); checked <=> root.enable-pex; }
                 CheckBox { text: L.s(L.revision, "resolve_peer_countries"); checked <=> root.enable-geoip; }

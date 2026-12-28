@@ -30,18 +30,14 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versie 0.5.0
 
-Plug-ins kunnen nu naast Rhai ook in Lua worden geschreven, en kunnen veel meer.
-
-- Nieuw: Lua-plug-ins, met dezelfde functies, machtigingen en goedkeuring als Rhai-plug-ins, in een sandbox zonder toegang tot bestanden of het systeem.
-- Nieuw: plug-ins kunnen zoekmachines toevoegen in een nieuw Zoeken-venster, en menu-items, een kolom, een regel in de statusbalk en een detailtabblad; torrents controleren voordat ze worden toegevoegd; torrents hernoemen, labels beheren en de snelheidslimieten wijzigen.
-- Nieuw: plug-ins installeren en bijwerken via Voorkeuren.
-- Nieuw: nanotorrent --benchmark meet hoe snel deze computer downloads kan controleren en opslaan.
-- Nieuw: als opstarten met de GPU-renderer crasht, gebruikt de volgende start de CPU-renderer.
-- Veiliger: een torrent kan geen bestanden meer opslaan in AppData of in de eigen mappen van NanoTorrent.
-- Opgelost: een label dat bij het toevoegen van een torrent was gekozen, kon tot een herstart verdwijnen.
-- Opgelost: opnieuw controleren of verplaatsen kon een onterechte melding "Toegevoegd" tonen.
+- Nieuw: Lua-plug-ins naast Rhai-plug-ins, in een sandbox zonder toegang tot bestanden of het systeem.
+- Nieuw: plug-ins kunnen zoekmachines toevoegen in een nieuw Zoeken-venster, en menu-items, een kolom, een regel in de statusbalk en een detailtabblad, en torrents controleren voordat ze worden toegevoegd; installeren en bijwerken gaat via Voorkeuren.
 - Nieuw: volledige ondersteuning voor BitTorrent v2; hybride en v2-torrents vinden vanaf het begin peers; webseeds komen terug na een pauze.
-- Opgelost: reguliere expressies in plug-ins met \w kwamen nooit ergens mee overeen.
+- Nieuw: port forwarding heeft een schakelaar, werkt met UPnP-, NAT-PMP- en PCP-routers via IPv4 en IPv6 en opent ook de uTP- en DHT-poorten.
+- Nieuw: het tabblad "Peers" toont per peer de client, de verbinding en de voortgang.
+- Nieuw: nanotorrent --benchmark meet hoe snel deze computer downloads kan controleren en opslaan.
+- Veiliger: een torrent kan geen bestanden meer opslaan in AppData of in de eigen mappen van NanoTorrent, en plug-ins, de webinterface en de netwerkcode zijn beter beschermd tegen misbruik.
+- Opgelost: bij een crash van de GPU-renderer wordt nu teruggevallen op de CPU-renderer; een bij het toevoegen gekozen label kon verdwijnen; opnieuw controleren of verplaatsen kon een onterechte melding "Toegevoegd" tonen; een torrent in de wachtrij staat nu als "In wachtrij"; een snelheidslimiet onder 16 KB/s stopte overdrachten in plaats van ze te vertragen; foute vertalingen in veel talen zijn verbeterd.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Native Rust-toepassing: snel opgestart en zuinig met geheugen
 Nooit advertenties, telemetrie of een account
 Magnetlinks en .torrent-bestanden
 DHT, peer exchange, trackerniveaus en UDP-trackers
+Port forwarding via UPnP, NAT-PMP en PCP, over IPv4 en IPv6
 Verbindingsversleuteling (MSE/PE), desgewenst verplicht
 Torrents maken, inclusief BitTorrent v2 en hybride
 Ondersteuning voor SOCKS- en HTTP-proxy

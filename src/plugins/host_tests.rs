@@ -86,7 +86,7 @@ fn a_running_host_hears_what_the_session_does() {
     let live = Live::start("plugin-host-events");
     let session = live.session.clone().unwrap();
     let gate = format!(
-        "-- permissions: add, ui\n{SEEN}{}",
+        "-- permissions: read, add, ui\n{SEEN}{}",
         r#"
 note("loaded")
 tick_every(5)

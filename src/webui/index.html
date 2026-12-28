@@ -213,6 +213,7 @@ th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--
 th { background: var(--panel); font-weight: 600; position: sticky; top: 0; }
 tr:last-child td { border-bottom: 0; }
 td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hscroll { overflow-x: auto; }
 /* max-width, not width: the name takes what is left after every other column
    has had what it needs, and stops growing before it pushes them off. */
 td.name { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -934,6 +935,7 @@ th .arrow { opacity: .75; font-size: .8em; }
     <div class="tabs" id="tdet-tabs" role="tablist">
       <button type="button" role="tab" data-pane="tdet-p-files" aria-selected="true">{{files}}</button>
       <button type="button" role="tab" data-pane="tdet-p-trackers" aria-selected="false">{{trackers}}</button>
+      <button type="button" role="tab" data-pane="tdet-p-peers" aria-selected="false" id="tdet-peertab">{{peers}}</button>
       <button type="button" role="tab" data-pane="tdet-p-tags" aria-selected="false">{{tags}}</button>
       <button type="button" role="tab" data-pane="tdet-p-limits" aria-selected="false">{{share_limits}}</button>
       <button type="button" role="tab" data-pane="tdet-p-plugins" aria-selected="false" id="tdet-plugtab" hidden>{{plugins}}</button>
@@ -941,6 +943,10 @@ th .arrow { opacity: .75; font-size: .8em; }
     <div class="dlg-body">
       <div class="pane on" id="tdet-p-files">
         <div id="tdet-files"></div>
+      </div>
+
+      <div class="pane" id="tdet-p-peers">
+        <div class="hscroll"><table id="tdet-peers"></table></div>
       </div>
 
       <div class="pane" id="tdet-p-trackers">
@@ -1063,7 +1069,11 @@ const STATE_ICONS = {
 STATE_ICONS.downloading_metadata = STATE_ICONS.downloading;
 let stateColors = true;
 
-function stateKey(t) { return t.error ? "error" : t.state; }
+// Queued wears its paused counterpart's colour and icon, as on the desktop.
+function stateKey(t) {
+  if (t.error) return "error";
+  return { downloading_queued: "downloading_paused", uploading_queued: "uploading_paused" }[t.state] || t.state;
+}
 
 // "#A371F7", "a371f7", "0xa371f7", "#fff" or "rgb(163, 113, 247)" as
 // "#a371f7"; null for anything else. The same as cli::pasted_color.
@@ -1114,6 +1124,8 @@ function stateText(t) {
     downloading_metadata: T.state_downloading_metadata,
     uploading: T.state_uploading,
     uploading_paused: T.state_uploading_paused,
+    downloading_queued: T.state_queued,
+    uploading_queued: T.state_queued,
     // The engine's one state with no key of its own - the desktop shows it
     // with the same caption.
     checking_files: T.state_downloading_checking,
@@ -2996,6 +3008,54 @@ async function drawPluginDetails() {
   }
 }
 $("tdet-plugtab").addEventListener("click", drawPluginDetails);
+
+// --- peers -------------------------------------------------------------------
+// Who the torrent is connected to changes by the second, so the tab polls - but
+// only while it is the open tab of an open dialog; it stops itself otherwise.
+
+let peerTimer = null;
+const CONNECTION = { tcp: "TCP", utp: "\u03bcTP", socks: "SOCKS" };
+
+function stopPeers() {
+  clearInterval(peerTimer);
+  peerTimer = null;
+}
+
+async function drawPeers() {
+  const hash = detHash;
+  if (!hash || !$("tdet").open || !$("tdet-p-peers").classList.contains("on")) return stopPeers();
+  let rows;
+  try { rows = await api("GET", `/api/torrents/${hash}/peers`); } catch (e) { return; }
+  if (hash !== detHash) return;
+  const table = $("tdet-peers");
+  table.textContent = "";
+  const head = elem("tr");
+  for (const caption of [T.address, T.country, T.peer_client, T.connection, T.progress, T.downloaded, T.uploaded]) {
+    head.append(elem("th", { textContent: caption }));
+  }
+  table.append(head);
+  if (!rows.length) {
+    const tr = elem("tr");
+    tr.append(elem("td", { textContent: T.nothing_to_show, colSpan: 7 }));
+    table.append(tr);
+  }
+  for (const p of rows) {
+    const tr = elem("tr");
+    // All of it from the peer or the network: textContent, never HTML.
+    for (const [text, cls] of [
+      [p.addr, ""], [p.country, ""], [p.client, ""], [CONNECTION[p.connection] || p.connection, ""],
+      [(p.progress * 100).toFixed(1) + "%", "num"], [bytes(p.fetched_bytes), "num"], [bytes(p.uploaded_bytes), "num"],
+    ]) {
+      tr.append(elem("td", { textContent: text, className: cls }));
+    }
+    table.append(tr);
+  }
+}
+$("tdet-peertab").addEventListener("click", () => {
+  stopPeers();
+  // After the tab handler has switched panes, which drawPeers checks.
+  setTimeout(() => { drawPeers(); peerTimer = setInterval(drawPeers, 2000); });
+});
 
 async function drawDetails() {
   if (!detHash) return;

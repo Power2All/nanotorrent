@@ -30,18 +30,14 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versi 0.5.0
 
-Plugin kini dapat ditulis dalam Lua selain Rhai, dan dapat melakukan jauh lebih banyak.
-
-- Baru: plugin Lua, dengan fungsi, izin, dan persetujuan yang sama seperti plugin Rhai, di dalam sandbox tanpa akses ke file atau sistem.
-- Baru: plugin dapat menambahkan mesin pencari di jendela Pencarian baru, item menu, kolom, baris bilah status, dan tab detail; memeriksa torrent sebelum ditambahkan; mengganti nama torrent, mengelola label, dan mengubah batas kecepatan.
-- Baru: pasang dan perbarui plugin di Preferensi.
+- Baru: plugin Lua di samping plugin Rhai, di dalam sandbox tanpa akses ke file atau sistem.
+- Baru: plugin dapat menambahkan mesin pencari di jendela Pencarian baru, item menu, kolom, baris bilah status, dan tab detail, memeriksa torrent sebelum ditambahkan, serta dipasang dan diperbarui di Preferensi.
+- Baru: dukungan penuh BitTorrent v2; torrent hybrid dan v2 menemukan peer sejak awal, dan web seed kembali setelah dijeda.
+- Baru: penerusan porta kini punya sakelar, bekerja dengan router UPnP, NAT-PMP, dan PCP lewat IPv4 dan IPv6, serta membuka porta uTP dan DHT juga.
+- Baru: tab Rekan menampilkan klien, koneksi, dan progres setiap peer.
 - Baru: nanotorrent --benchmark mengukur seberapa cepat komputer ini dapat memverifikasi dan menyimpan unduhan.
-- Baru: jika aplikasi crash saat dimulai dengan perender GPU, saat dimulai berikutnya perender CPU yang dipakai.
-- Lebih aman: torrent tidak lagi dapat menyimpan file di AppData atau di folder milik NanoTorrent sendiri.
-- Diperbaiki: label yang dipilih saat menambahkan torrent bisa hilang sampai aplikasi dimulai ulang.
-- Diperbaiki: pemeriksaan ulang atau pemindahan bisa memunculkan pemberitahuan "Ditambahkan" yang keliru.
-- Baru: dukungan penuh BitTorrent v2; torrent hybrid dan v2 menemukan peer sejak awal; web seed kembali setelah dijeda.
-- Diperbaiki: ekspresi reguler plugin yang berisi \w tidak pernah cocok dengan apa pun.
+- Lebih aman: torrent tidak lagi dapat menyimpan file di AppData atau di folder milik NanoTorrent sendiri, dan plugin, antarmuka web, serta kode jaringan diperkuat terhadap penyalahgunaan.
+- Diperbaiki: crash pada perender GPU kini beralih ke perender CPU; label yang dipilih saat menambahkan bisa hilang; pemeriksaan ulang atau pemindahan bisa memunculkan pemberitahuan "Ditambahkan" yang keliru; torrent yang mengantre kini ditampilkan sebagai "Dalam antrean"; batas kecepatan di bawah 16 KB/s menghentikan transfer alih-alih memperlambatnya; terjemahan yang keliru di banyak bahasa telah diperbaiki.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -50,6 +46,7 @@ Aplikasi asli Rust: cepat terbuka dan hemat memori
 Tidak pernah ada iklan, telemetri, atau akun
 Tautan magnet dan berkas .torrent
 DHT, pertukaran rekan, tingkat pelacak, dan pelacak UDP
+Penerusan porta melalui UPnP, NAT-PMP, dan PCP, lewat IPv4 dan IPv6
 Enkripsi koneksi (MSE/PE), bisa diwajibkan
 Membuat torrent, termasuk BitTorrent v2 dan hibrida
 Dukungan proksi SOCKS dan HTTP
