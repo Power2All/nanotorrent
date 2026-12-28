@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Hrvatski (Hrvatska) - Partner Center: Croatian (Croatia) (hr-HR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -14,29 +14,30 @@ Riječ je o izvornoj aplikaciji napisanoj u Rustu, a ne o web stranici u prozoru
 
 Bez računa. Bez oglasa. Bez telemetrije, bez analitike, bez izvješća o rušenju. Ne prikuplja se ništa o vama ni o onome što preuzimate. NanoTorrent je otvorenog koda pod licencijom MIT, pa se to može provjeriti, a ne samo uzeti na vjeru.
 
-Dodajte torrente iz datoteka ili magnet poveznica, pratite ih u popisu koji možete razvrstavati, označavati i filtrirati te otvorite ploču s pojedinostima za datoteke, sudionike i pratitelje. Podržani su DHT, razmjena sudionika, više razina pratitelja, UDP pratitelji i privatni torrenti, a veze se mogu šifrirati, po želji uz odbijanje svega nešifriranog.
+Dodajte torrente iz datoteka ili magnet poveznica, pratite ih u popisu koji možete razvrstavati, označavati i filtrirati te otvorite ploču s pojedinostima za datoteke, peerove i trackere. Podržani su DHT, razmjena peerova, više razina trackera, UDP trackeri i privatni torrenti, a veze se mogu šifrirati, po želji uz odbijanje svega nešifriranog.
 
 Postoji više načina upravljanja. Prozor na radnoj površini je očiti. Neobavezno web sučelje, prema zadanome isključeno i zaštićeno lozinkom, omogućuje upravljanje pokrenutim klijentom iz preglednika na drugom računalu. A svaka je postavka dostupna iz naredbenog retka, što NanoTorrent čini pogodnim za skripte i za računalo bez zaslona.
 
 Možete i sami stvarati torrente, uključujući BitTorrent v2 i hibridne.
 
-Zastave država sudionika dolaze iz baze podataka pohranjene na vašem računalu. Nijedna se adresa nikada ne provjerava preko mreže.
+Zastave država peerova dolaze iz baze podataka pohranjene na vašem računalu. Nijedna se adresa nikada ne provjerava preko mreže.
 
-Dostupno na 76 jeziku, sa svijetlom i tamnom temom koje prate Windows.
+Dostupno na 76 jezika, sa svijetlom i tamnom temom koje prate Windows.
 
 NanoTorrent je prijenos PicoTorrenta Viktora Elofssona na Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzija 0.4.10
+Verzija 0.5.0
 
-Hitni popravak i ažuriranje pogona za preuzimanje.
-
-- Ispravljeno: torrent samo za BitTorrent v2 mogao se nakon ponovnog pokretanja, ponovne provjere ili premještanja vratiti kao drugi torrent, na 0%. Torrente kojima se to već dogodilo potrebno je ponovno dodati. Hibridni torrenti sada ostaju i u svom v2 roju.
-- Ispravljeno: klijenti temeljeni na libtorrentu sada mogu od NanoTorrenta dobiti hasheve dijelova v2 torrenta, a magnet linkovi samo za v2 razrješavaju se preko tih klijenata. Torrent dodan v2 magnet linkom zadržava svoje hasheve, pa nakon ponovnog pokretanja nastavlja dijeliti.
-- Novo: .torrent datoteke mogu se ispustiti na prozor.
-- Novo: boje za trake napretka i odabrani redak te obrub ili sjena za tekst u odabranom retku, kako bi boje stanja ostale čitljive.
-- Ažurirano: pogon za preuzimanje i ostale komponente.
+- Novo: Lua dodaci uz Rhai dodatke, u izoliranom okruženju (sandboxu) bez pristupa datotekama ili sustavu.
+- Novo: dodaci mogu dodati tražilice u novom prozoru Pretraživanje, stavke izbornika, stupac, redak u traci stanja i karticu s pojedinostima, provjeriti torrente prije dodavanja te se instalirati i ažurirati u Postavkama.
+- Novo: potpuna podrška za BitTorrent v2; hibridni i v2 torrenti pronalaze peerove od početka, a web seedovi se vraćaju nakon pauze.
+- Novo: prosljeđivanje portova ima prekidač, radi s UPnP, NAT-PMP i PCP usmjerivačima preko IPv4 i IPv6 te otvara i uTP i DHT portove.
+- Novo: kartica Peerovi prikazuje klijent, vezu i napredak svakog peera.
+- Novo: nanotorrent --benchmark mjeri koliko brzo ovo računalo može provjeravati i spremati preuzimanja.
+- Sigurnije: torrent više ne može spremati datoteke u AppData ni u vlastite mape NanoTorrenta, a dodaci, web-sučelje i mrežni kod bolje su zaštićeni od zlouporabe.
+- Ispravljeno: pad GPU iscrtavača sada prelazi na CPU iscrtavač; oznaka odabrana pri dodavanju mogla je nestati; ponovna provjera ili premještanje moglo je prikazati suvišnu obavijest "Dodano"; torrent u redu čekanja sada se prikazuje kao „U redu čekanja”; ograničenje brzine ispod 16 KB/s zaustavljalo je prijenose umjesto da ih uspori; ispravljeni su pogrešni prijevodi na mnogim jezicima.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -44,16 +45,17 @@ Hitni popravak i ažuriranje pogona za preuzimanje.
 Izvorna aplikacija u Rustu: brzo se pokreće i štedi memoriju
 Nikad oglasa, telemetrije ni računa
 Magnet poveznice i .torrent datoteke
-DHT, razmjena sudionika, razine pratitelja i UDP pratitelji
+DHT, razmjena peerova, razine trackera i UDP trackeri
+Prosljeđivanje portova putem UPnP-a, NAT-PMP-a i PCP-a, preko IPv4 i IPv6
 Šifriranje veza (MSE/PE), po želji obvezno
 Stvaranje torrenta, uključujući BitTorrent v2 i hibridne
 Podrška za SOCKS i HTTP proxy
-Neobavezno web sučelje zaštićeno lozinkom
+Neobavezno web sučelje zaštićeno lozinkom za daljinsko upravljanje
 Potpuni naredbeni redak za skripte i računala bez zaslona
 Oznake i filtri drže dug popis urednim
-Zastave sudionika utvrđuju se na vašem računalu
+Zastave država peerova utvrđuju se na vašem računalu
 Svijetla i tamna tema koje prate Windows
-Dostupno na 76 jeziku
+Dostupno na 76 jezika
 Otvoreni kod pod licencijom MIT
 
 

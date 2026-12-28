@@ -246,14 +246,16 @@ fn parse_cmp(tokens: &[Token], pos: &mut usize) -> Result<Expr, String> {
 
 /// The name `status = "..."` matches against.
 ///
-/// Deliberately coarser than [`State`]: the eight internal states collapse to
-/// the six a person would think to type. Fetching metadata reads as
-/// downloading, which is what it is for.
+/// Deliberately coarser than [`State`]: the ten internal states collapse to
+/// the seven a person would think to type. Fetching metadata reads as
+/// downloading, which is what it is for; waiting for a queue slot is
+/// "queued", not "paused" - the queue starts it again by itself.
 fn status_name(state: State) -> &'static str {
     match state {
         State::Downloading | State::DownloadingMetadata => "downloading",
         State::Uploading => "uploading",
         State::DownloadingPaused | State::UploadingPaused => "paused",
+        State::DownloadingQueued | State::UploadingQueued => "queued",
         State::CheckingFiles => "checking",
         State::Error => "error",
         State::Unknown => "unknown",
@@ -345,6 +347,9 @@ mod tests {
         s.state = State::UploadingPaused;
         assert!(matches(r#"status = "paused""#, &s));
         assert!(matches(r#"status != "downloading""#, &s));
+        s.state = State::UploadingQueued;
+        assert!(matches(r#"status = "queued""#, &s));
+        assert!(!matches(r#"status = "paused""#, &s));
     }
 
     #[test]

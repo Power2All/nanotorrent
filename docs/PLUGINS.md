@@ -1,8 +1,14 @@
 # Plugins
 
 NanoTorrent runs plugins written in [Rhai](https://rhai.rs) — a small, pure-Rust
-scripting language. A plugin is one `.rhai` file that defines handler functions;
-NanoTorrent calls them when things happen to your torrents.
+scripting language — or in [Lua](https://www.lua.org) 5.4. A plugin is one
+`.rhai` or `.lua` file that defines handler functions; NanoTorrent calls them
+when things happen to your torrents.
+
+The two languages are equals. Every function below exists in both, takes the
+same arguments, answers the same way, and is gated by the same permission —
+they are written once and handed to each language. Pick the one you would
+rather write; [Lua plugins](#lua-plugins) covers what reads differently.
 
 A worked example ships with NanoTorrent: the first time it runs it writes
 [`example.rhai`](plugins/example.rhai) into your plugins folder, **switched
@@ -14,7 +20,7 @@ Two switches, both off by default.
 
 1. **The host.** `nanotorrent --plugins on`, or Preferences ▸ Plugins ▸
    *Enable plugins*. Nothing runs until this is on.
-2. **Each plugin.** Preferences ▸ Plugins lists every `.rhai` file found and
+2. **Each plugin.** Preferences ▸ Plugins lists every `.rhai` and `.lua` file found and
    turns them on and off individually. A plugin switched off is never compiled
    or run at all.
 
@@ -25,8 +31,8 @@ whatever it was keeping in its top-level scope, exactly as a restart would have
 made it. Anything it must keep belongs in `data_set`.
 
 NanoTorrent places its own examples in that folder — `example.rhai`,
-`rss.rhai` and `player.rhai` (with its `player_translations.json`) — switched
-off and unapproved. Each is offered
+`rss.rhai`, `player.rhai` and, in Lua, [`diskguard.lua`](plugins/diskguard.lua)
+and the search engine [`torznab.lua`](plugins/torznab.lua), each with its `_translations.json` — switched off and unapproved. Each is offered
 once, by name, so a new example added in a later version reaches a profile that
 already has the folder, and one you delete stays deleted.
 
@@ -34,7 +40,7 @@ already has the folder, and one you delete stays deleted.
 arriving in the folder is not consent to anything. Nothing in it runs until you
 tick it and approve that list yourself.
 
-Drop your own `.rhai` files in beside them:
+Drop your own `.rhai` or `.lua` files in beside them:
 
 | Platform | Folder |
 |---|---|
@@ -64,6 +70,12 @@ Every plugin declares what it may reach, on one line, before any of it runs:
 //! permissions: read, control, notify
 ```
 
+or, in Lua:
+
+```lua
+-- permissions: read, control, notify
+```
+
 NanoTorrent reads that line **from the source text, without executing the
 script** — the whole point is knowing what a script wants before any of it
 runs. Only the leading comment block is scanned, so a `permissions:` line
@@ -71,17 +83,32 @@ further down, or inside a string, cannot quietly widen the request.
 
 | Permission | Grants |
 |---|---|
-| `read` | `torrents`, `torrent`, `exists`, `session_rates` |
-| `control` | `pause`, `resume`, `recheck` |
-| `add` | `add_magnet` |
-| `labels` | `set_label`, `clear_label` |
-| `storage` | `move_storage` |
+| `read` | `torrents`, `torrent`, `exists`, `files`, `peers`, `trackers`, `share_limits`, `magnet_uri`, `stream_url`, `dht_nodes`, `listen_port`, `session_rates`, `labels`, `free_space`, `piece_map`, `speed_limits` |
+| `control` | `pause`, `resume`, `recheck`, `reannounce`, `queue_move`, `set_file_priority`, `set_share_limits`, `rename` |
+| `add` | `add_magnet`, `add_torrent_file`; and being asked first about every add, with `on_torrent_adding` |
+| `labels` | `set_label`, `clear_label`, `create_label`, `delete_label` |
+| `storage` | `move_storage`, `set_location`, `rename_folder` |
 | `remove` | `remove` — **including deleting the downloaded files** |
 | `notify` | `notify` |
-| `network` | `http_get`, and `add_torrent_url` together with `add` |
+| `network` | `http_get`, `resolve_magnet`; `add_torrent_url` together with `add`; tracker editing together with `control` |
 | `data` | `data_get`, `data_set`, `data_remove`, `data_keys` |
-| `ui` | `ui_window`, `ui_rows`, `ui_groups`, `ui_buttons`, `ui_input`, `ui_status`, `ui_form`, `ui_form_close`, `ui_menu`, `ui_file_menu`, `ui_configurable`, `ui_icon`, `ui_show` |
+| `ui` | `ui_window`, `ui_rows`, `ui_groups`, `ui_buttons`, `ui_input`, `ui_status`, `ui_form`, `ui_form_close`, `ui_menu`, `ui_file_menu`, `ui_torrent_menu`, `ui_status_bar`, `ui_details_tab`, `ui_details`, `ui_column`, `ui_column_values`, `ui_configurable`, `ui_show` |
+| `speed` | `set_speed_limits`, `set_alt_speed_limits`, `set_alt_speed` |
+| `search` | `search_engine`, `search_results` — a search engine in the Search window; fetching a site also needs `network` |
 | `execute` | `run`, `open` — **start programs on this computer, as you** |
+
+A folder is reach over the machine too: `add` with a `save_path`, and the
+`storage` moves, decide where a torrent's files go, and the torrent decides
+what they are called. So there are places no torrent's files go, whoever
+picked the folder — a plugin, the web interface or you: NanoTorrent's
+plugins, session and language folders; any file directly in its profile
+folder or beside the program; the hidden entries of your home folder
+(`.config`, `.local`, `.ssh`, `.bashrc`, …) and `~/bin`; `~/Library` on
+macOS; and `%APPDATA%`, `%LOCALAPPDATA%` and the PowerShell profile folders
+on Windows. The temporary and cache folders are allowed, unless one is set to
+the home folder or above it. A torrent aimed at one of those fails to add or to move, and
+says which folder it was. Everywhere else your account can write still
+takes them, so `add` and `storage` are still worth reading the plugin for.
 
 `network` is the one that changes what the others mean. A plugin holding
 `read` and `network` together can send everything it can see to anyone, and
@@ -91,7 +118,7 @@ asking one line at a time — the combination is the decision, not the parts.
 
 `execute` is the largest thing on the list and reads last in the prompt for
 that reason. A plugin holding it is limited by what your account can do and by
-nothing else: the other ten permissions describe reach over *torrents*, and
+nothing else: the other twelve permissions describe reach over *torrents*, and
 this one describes reach over the *machine*. There is no sandbox behind it, no
 allow-list of programs, and no way for the host to tell a media player from
 anything else. Grant it to scripts you have read, and read what changed when
@@ -104,14 +131,16 @@ before the process starts. Nothing is shelled out: the program and each
 argument are passed separately, so a filename out of a torrent cannot become a
 second command however it is spelled.
 
-`log` needs no permission. A script that declares nothing gets `log` and
-nothing else, and needs no approval — there is nothing to consent to.
+`log`, `t`, `now`, `os`, `tick_every`, `ui_icon` and the parsing and
+`regex_*` helpers need no permission. A script that declares nothing gets
+those and nothing else, and needs no approval — there is nothing to consent to.
 
 ### How it is enforced
 
-Each plugin gets **its own Rhai engine**, holding only the functions it was
-granted. A function you did not ask for is not registered, so calling it fails
-with *"function not found"* rather than being refused at runtime. There is no
+Each plugin gets **its own Rhai engine or Lua state**, holding only the
+functions it was granted. A function you did not ask for is not registered, so
+calling it fails — *"function not found"* in Rhai, *"attempt to call a nil
+value"* in Lua — rather than being refused at runtime. There is no
 way to probe for what sits behind a permission you do not hold, and no shared
 engine that could leak one plugin's grant to another.
 
@@ -126,6 +155,10 @@ until the user approves it in Preferences ▸ Plugins. The log says so:
 ```
 WARN plugin tidy-up is waiting for approval of: read, storage, remove
 ```
+
+*Approve* grants the set the row showed you, and only if the file still asks
+for exactly that: one changed since the list was drawn — edited, or updated
+from the web interface — is shown again with its new set instead.
 
 Consent is stored as **the set you asked for**, not a yes/no flag. Edit the
 header to want more and the stored grant no longer matches, so the plugin is
@@ -147,22 +180,51 @@ Define any of these. All are optional; a plugin that defines none does nothing.
 | `on_torrent_added(hash, name)` | A torrent appears in the session |
 | `on_torrent_completed(hash, name)` | A torrent finishes downloading |
 | `on_torrent_removed(hash, name)` | A torrent leaves the session |
+| `on_torrent_duplicate(hash, name)` | Something already in the session was added again |
+| `on_torrent_state(hash, name, old, new)` | A torrent's `state` changed — see below |
 | `on_error(message)` | Background work failed |
-| `on_tick()` | Once a minute, for as long as the session runs |
+| `on_tick()` | Once a minute, or as often as `tick_every` asked |
 | `on_ui_open()` | Your window appeared on screen |
 | `on_ui_row(id)` | A row in your window's main list was clicked |
 | `on_ui_group(id)` | A row in the upper list was clicked |
 | `on_ui_button(id, input)` | A button was pressed; `input` is the text field |
 | `on_ui_menu(id)` | An item in your menu-bar dropdown was chosen |
 | `on_file_menu(id, hash, index, name)` | One of your items was used on a file |
+| `on_torrent_menu(id, hashes)` | One of your items was used on torrents in the list; `hashes` is every one selected |
+| `on_details(hash)` | The details panel's Plugins tab is showing this torrent — answer with `ui_details` |
+| `on_torrent_adding(info)` | A torrent is about to be added — its answer decides; needs `add`, see [Deciding about an add](#deciding-about-an-add) |
+| `on_search(query, category)` | Someone searched — see [Search engines](#search-engines) |
+| `on_search_download(link)` | One of your results was chosen; optional |
 | `on_ui_form(form_id, values)` | A form was saved; `values` is field id to value |
 | `on_ui_form_cancel(form_id)` | A form was dismissed without saving |
 | `on_ui_configure()` | Configure was pressed on your Preferences row |
 
+The torrent handlers - `on_torrent_added`, `_completed`, `_removed`,
+`_duplicate`, `_state` - and `on_error` are only called on a plugin with the
+`read` permission: they tell it which torrents you have, and that is what
+`read` asks you to allow.
+
 `on_tick` fires on a wall-clock deadline, so a busy session does not starve it.
-One minute is fixed: a plugin that wants an hour counts sixty ticks, which is
-cheaper than a scheduler nobody asked for. Nothing else fires it, so a plugin
+Once a minute unless the plugin calls `tick_every(seconds)` — from its top
+level or any handler — which sets that plugin's own interval, anywhere from 5
+seconds to a day. Each plugin has its own timer, so one that ticks every five
+seconds does not make the others tick faster. Nothing else fires it, so a plugin
 that wants to poll something should do it here rather than in a loop.
+
+`on_torrent_state` hands over the old and new values of a torrent's `state`
+field (`Downloading`, `DownloadingPaused`, `Uploading`, `UploadingPaused`,
+`DownloadingQueued`, `UploadingQueued`, `CheckingFiles`, `DownloadingMetadata`,
+`Error`). The two queued states are a torrent the queue limits paused, which
+the queue starts again by itself; paused is the user's. The session has no event for
+that, so the host compares states every five seconds — **only** while some
+plugin defines the handler; nobody listening costs nothing. A torrent new since
+the last look was announced by `on_torrent_added` and has no old state to
+report, and the first look after a (re)load only records.
+
+`on_torrent_duplicate` is a re-add of something the session already holds — a
+magnet clicked twice, a feed that republished an item. It is its own event
+rather than a second `on_torrent_added`, which would have a plugin count the
+same torrent twice.
 
 Lifecycle events are detected by the session itself, not by the UI, so they
 fire the same way whether you added the torrent from the window, the web
@@ -245,13 +307,17 @@ retry rather than ignoring the result.
 | `exists(hash)` | `bool` |
 | `session_rates()` | `#{ download: int, upload: int }`, bytes/sec |
 | `files(hash)` | Array of `#{ index, name, length, progress, priority }` |
-| `peers(hash)` | Array of `#{ addr, state, fetched_bytes, pieces }` |
+| `peers(hash)` | Array of `#{ addr, state, fetched_bytes, pieces, uploaded_bytes, connection, client, progress }` - `connection` is `"tcp"`, `"utp"` or `"socks"`, `client` what the peer calls itself, both empty until known; `progress` how much of the torrent the peer has, 0 to 1 |
 | `trackers(hash)` | Array of `#{ url, tier }` |
 | `share_limits(hash)` | `#{ ratio, seed_minutes }` — `()` where there is no override |
 | `magnet_uri(hash)` | A magnet link for a torrent already added, or `""` |
 | `dht_nodes()` | Routing table size, `0` when DHT is off |
 | `listen_port()` | The port peers are told to reach, `0` if not listening |
 | `stream_url(hash, index)` | A URL a media player can open for one file, or `""` |
+| `labels()` | Array of `#{ id, name }` — every label there is |
+| `free_space(hash)` | Free bytes on the disk the torrent saves to, or `()` if that cannot be told |
+| `piece_map(hash, columns)` | `#{ have, inflight }`: `columns` numbers 0–255 each, as the details bar draws it (1–4096 columns) |
+| `speed_limits()` | `#{ download, upload, alt_download, alt_upload, alt_speed, alt_active }`, KB/s, `0` is unlimited |
 
 `trackers()` gives URLs and tiers, not the Trackers tab's status column: that
 column is translated, and a plugin branching on it would work in English and
@@ -268,6 +334,12 @@ finishes.
 It returns `""` when the web interface is switched off, because then there is
 nothing listening to stream from — check for that rather than handing a player
 a URL into a closed port.
+
+`free_space` answering `()` means *do not know*, not *full*: a plugin that
+pauses everything because a disk could not be asked is worse than the disk
+filling. `speed_limits` reports what is in force; `alt_speed` is the manual
+switch and `alt_active` whether the alternative limits apply right now, which
+the schedule can also make true.
 
 Each torrent map has: `hash`, `name`, `save_path`, `label`, `progress` (0.0–1.0),
 `ratio`, `paused`, `error`, `size`, `remaining`, `downloaded`, `uploaded`,
@@ -286,6 +358,8 @@ same torrent the same way.
 | `queue_move(hash, where)` | `"top"`, `"up"`, `"down"`, `"bottom"`; `false` for anything else | `control` |
 | `set_file_priority(hash, index, priority)` | 0 skips the file, 1 is normal, higher is sooner | `control` |
 | `set_share_limits(hash, ratio, minutes)` | Either may be `()` to clear that half | `control` |
+| `rename(hash, name)` | The name shown in the list; nothing on disk changes | `control` |
+| `rename_folder(hash, name)` | `bool` — renames the torrent's folder on disk; `false` (with the reason in the log) for a single-file torrent or a taken name | `storage` |
 | `set_location(hash, folder)` | Where it will live, without moving what is there | `storage` |
 | `add_tracker(hash, url, tier)` | `bool` — the URL is validated as in the UI | `control` **and** `network` |
 | `edit_tracker(hash, from, to)` | `bool` | `control` **and** `network` |
@@ -295,6 +369,11 @@ same torrent the same way.
 | `remove(hash, delete_files)` | Remove, optionally deleting files | `remove` |
 | `move_storage(hash, folder)` | Move the download | `storage` |
 | `set_label(hash, id)` / `clear_label(hash)` | Labels | `labels` |
+| `create_label(name)` | The label's id — an existing label of that name is returned, not duplicated | `labels` |
+| `delete_label(id)` | Delete it, clearing it from every torrent that has it | `labels` |
+| `set_speed_limits(down, up)` | The global limits, KB/s, `0` for unlimited | `speed` |
+| `set_alt_speed_limits(down, up)` | The alternative ("turtle") limits, KB/s | `speed` |
+| `set_alt_speed(on)` | The turtle switch | `speed` |
 | `add_magnet(uri)` / `add_magnet(uri, save_path)` | Add a magnet link | `add` |
 | `notify(title, body)` | Desktop notification | `notify` |
 | `log(message)` | Write to the NanoTorrent log | — |
@@ -306,6 +385,12 @@ is your address and what you are downloading going somewhere new. A plugin
 holding only `control` can stop and start a torrent; it cannot redirect where
 that torrent tells the world about itself.
 
+`speed` is the one permission that writes a setting, and only these: the
+transfer limits the turtle button and the Speed tab already let anyone at the
+keyboard change. Rates are clamped to 0–10,000,000 KB/s and take effect within
+a second. A plugin can slow things down at night or when a game starts; it
+cannot touch anything else in Preferences.
+
 `add_torrent_file` is the other half of `http_get`. `add_torrent_url` fetches
 for you, which is no use when the file is behind a header, a cookie or a POST —
 fetch it yourself, then hand over the bytes.
@@ -315,6 +400,7 @@ fetch it yourself, then hand over the bytes.
 | Function | Returns | Needs |
 |---|---|---|
 | `http_get(url)` | `#{ ok, status, body, error }` | `network` |
+| `resolve_magnet(uri)` | `#{ name, size, files: [#{ index, path, size }] }`, or `()` | `network` |
 | `add_torrent_url(url)` | `bool` — fetches and adds it | `network` + `add` |
 | `add_torrent_url(url, save_path)` | The same, into a folder | `network` + `add` |
 | `add_torrent_url(url, #{ save_path, label, paused })` | The same, with options | `network` + `add` |
@@ -324,6 +410,12 @@ the network permission cannot be turned into a filesystem read. A response is
 capped at 4 MB and 30 seconds. An unreachable server is not an error that kills
 your handler — it comes back as `ok: false` with `error` set, because a plugin
 polling the internet on a timer will meet one sooner or later.
+
+`resolve_magnet` finds out what a magnet link is — its name, size and files —
+without adding it, by fetching the metadata from the swarm the way the Add
+dialog's preview does. That is why it is `network`: asking the swarm tells the
+swarm. It waits at most 30 seconds, and `()` means no peer sent the metadata in
+time. Like `http_get`, the wait holds up the other plugins, not the client.
 
 `add_torrent_url` takes a magnet link as-is and fetches anything else as a
 `.torrent`, which is what feeds actually contain.
@@ -400,11 +492,13 @@ a setting. It saves the option ids (`system`, `vlc`, `mpv`, `custom`) and shows
 A dropdown whose translated label IS the stored value silently forgets itself
 the day somebody switches language.
 
-**Telling the time** — no permission
+**Telling the time, and where you are** — no permission
 
 | Function | Returns |
 |---|---|
 | `now()` | Seconds since the Unix epoch |
+| `tick_every(seconds)` | Sets how often your `on_tick` runs (5 s to a day); returns what it was set to |
+| `os()` | `"windows"`, `"macos"` or `"linux"` (the BSDs count as `"linux"`) |
 
 A clock reveals nothing a script could not already infer from how often it is
 ticked, and without one "ignore this for a week" cannot be written at all.
@@ -415,11 +509,19 @@ ticked, and without one "ignore this for a week" cannot be written at all.
 |---|---|
 | `parse_json(text)` | Maps, arrays and scalars, or `()` if it will not parse |
 | `parse_xml(text)` | `#{ tag, attrs, text, children }`, or `()` |
+| `regex_match(pattern, text)` | `bool` |
+| `regex_find(pattern, text)` | The first match, or `""` |
+| `regex_captures(pattern, text)` | The whole match then each group, `""` for one that did not take part; `[]` for no match |
 
 Neither needs a permission: they are arithmetic on a string you already hold.
 `parse_xml` is not a full document model — no namespaces, no comments — but it
 is enough to walk an RSS or Atom feed, which is the job it exists for. Entities
 and CDATA are decoded, and each element's text is trimmed.
+
+The `regex_*` functions use an engine with no backtracking, so matching time is
+linear in the text whatever the pattern — `(a+)+$` simply runs. A pattern that
+does not compile logs why and counts as no match. In Lua they are the safe
+choice over `string.find` and friends; see [Lua plugins](#lua-plugins).
 
 **A window of your own** — needs `ui`
 
@@ -434,10 +536,16 @@ and CDATA are decoded, and each element's text is trimmed.
 | `ui_show()` | Put the window on screen now |
 | `ui_menu(title, [#{ id, label }])` | Your own dropdown in the menu bar |
 | `ui_file_menu([#{ id, label }])` | Your items on a file's context menu |
+| `ui_torrent_menu([#{ id, label }])` | Your items on the torrent list's context menu |
+| `ui_status_bar(text)` | A short line in the main window's status bar; `""` takes it away |
+| `ui_details_tab(title)` | A section of yours on the details panel's Plugins tab; `""` takes it away |
+| `ui_details(hash, [#{ label, value }])` | What that section says about one torrent |
+| `ui_column(title)` | A column of yours in the torrent list; `""` takes it away |
+| `ui_column_values(#{ hash: text })` | Each torrent's text in it, replacing the last lot |
 | `ui_form(form_id, title, [#{ id, label, kind, value, options, hint }])` | A form, in place of the lists |
 | `ui_form_close()` | Put the lists back |
 | `ui_configurable(true)` | Ask for a Configure button in Preferences |
-| `ui_icon(path)` | Your own icon, as SVG path data on a 16×16 grid |
+| `ui_icon(path)` | Your own icon, as SVG path data on a 16×16 grid — no permission needed |
 
 Declaring a window is what lists it in the menu; `ui_show` is separate so a
 plugin can prepare one at load without a window appearing unasked. Clicks come
@@ -557,6 +665,41 @@ at 20 items for the same reason — the bar is shared with the application's own
 menus, and a dropdown taller than the screen covers the client rather than
 extending it. Items past the cap are dropped with a line in the log.
 
+### More of the main window
+
+Four more places, all text and all yours only by name — none takes a layout,
+a colour or a control:
+
+**`ui_torrent_menu(items)`** adds items to the torrent list's right-click menu,
+under NanoTorrent's own and labelled with your name like the file menu's. The
+click is `on_torrent_menu(id, hashes)` with **every selected torrent**, so
+"send these three to my NAS" is one call. The web interface offers the same
+items on a row's right-click.
+
+**`ui_status_bar(text)`** puts one short line in the status bar after the
+client's own readings, and in the web interface's header. Line breaks become
+spaces and it is cut at 120 characters: the bar is shared.
+
+**`ui_details_tab(title)`** gives the details panel a *Plugins* tab — it only
+exists while some plugin has a section there — with a heading of yours on it.
+Whenever the tab shows a torrent you get `on_details(hash)`, and answer with
+`ui_details(hash, [#{ label, value }])` (up to 50 lines). The hash is part of
+the answer so a late one for the torrent before is not shown under this one.
+
+```lua
+ui_details_tab("Disk guard")
+function on_details(hash)
+  local t = torrent(hash)
+  if t then ui_details(hash, { { label = "Free here", value = tostring(free_space(hash)) } }) end
+end
+```
+
+**`ui_column(title)`** adds a column to the torrent list, and
+`ui_column_values(#{ hash: text })` fills it — the whole column each time, so a
+torrent you leave out shows blank rather than stale. It can be moved, sized and
+sorted like the others. Several plugins with a column share one, captioned
+*Plugins*, with their texts joined.
+
 A plugin can have a menu and no window, a window and no menu, or neither. They
 are separate declarations. A plugin with file-menu items needs no window at
 all — `docs/plugins/player.rhai` has one only because its settings form has to
@@ -586,12 +729,157 @@ author only makes once.
 These are the same verbs the web API exposes, deliberately: a plugin cannot
 reach anything an authenticated web client could not.
 
+## Deciding about an add
+
+`on_torrent_adding(info)` is asked about **every** torrent before the engine
+sees it — from the Add dialog, the web interface, a watched folder, a magnet
+link handed to a second instance, or another plugin. Not torrents imported from
+another client: those arrive with their data already on disk. It needs `add`: deciding
+where a torrent goes is adding it.
+
+`info` is `#{ name, hash, size, files, magnet, save_path, label, paused }`:
+`files` is up to 1,000 `#{ path, size }`, `hash` is `()` for a v2-only
+torrent, `size` is `0` and `files` empty for a magnet, and `magnet` is `()`
+for a `.torrent`. Answer with:
+
+- nothing (or `()`/`nil`) — no change;
+- `false` — refuse it;
+- a map, of any of `reject` (`true`, or the reason as text), `save_path`,
+  `label` (an existing label's name; `""` for none) and `paused`.
+
+```lua
+-- permissions: add
+function on_torrent_adding(t)
+  for _, f in ipairs(t.files) do
+    if f.path:lower():find("%.exe$") then return { reject = "has a program in it" } end
+  end
+  if t.name:find("S%d%dE%d%d") then return { save_path = t.save_path .. "/TV", label = "TV" } end
+end
+```
+
+Plugins are asked in load order, each seeing the torrent as the ones before
+left it; the first refusal ends it, and is shown to whoever added it as an
+error naming your plugin. The add waits up to ten seconds for the answer and
+then goes ahead as it was — so a plugin cannot swallow torrents by hanging —
+and nothing waits at all while no plugin defines the handler. That makes it a
+filter, not a wall: plugins share one thread, so another plugin busy for ten
+seconds, or a burst of adds a slow handler cannot keep up with, lets adds
+through unasked. A rule that must never be broken belongs in the client's own
+settings, not in a plugin.
+
+## Search engines
+
+A plugin with `search` (and `network`, to reach a site) can be an engine in
+the Search window — *View ▸ Search…* on the desktop, the magnifier in the web
+interface. Both appear once some plugin has called `search_engine`.
+
+```lua
+-- permissions: search, network
+search_engine("Example", { "movies", "tv" })
+
+function on_search(query, category)
+  for page = 1, 3 do
+    local r = http_get("https://example.org/api?q=" .. query .. "&page=" .. page)
+    if not r.ok then return end
+    local rows = {}
+    for _, item in ipairs(parse_json(r.body).items or {}) do
+      rows[#rows + 1] = { name = item.title, link = item.magnet, size = item.size,
+                          seeds = item.seeders, leechers = item.leechers,
+                          desc_link = item.url, pub_date = item.added }
+    end
+    if not search_results(rows) then return end   -- the search was stopped
+  end
+end
+```
+
+| Function | |
+|---|---|
+| `search_engine(title)` / `search_engine(title, categories)` | Offer an engine. Categories are qBittorrent's: `all`, `anime`, `books`, `games`, `movies`, `music`, `pictures`, `software`, `tv`; `all` is always there and unknown ones are dropped |
+| `search_results([#{ name, link, size, seeds, leechers, desc_link, pub_date }])` | Add rows to the search you are running. `name` and `link` are required; `size` is bytes or text such as `"1.4 GB"`; `pub_date` is seconds since 1970, shown as the *Published* date. `false` when you are not in a search or it was stopped — stop fetching then |
+
+`on_search(query, category)` runs on the plugin thread, one engine after
+another, and may call `search_results` as often as the site has pages; rows
+appear in the window as they arrive. A search keeps up to 5,000 results.
+
+`link` is a magnet link or a `.torrent` URL. Choosing a result adds it — unless
+your plugin defines `on_search_download(link)`, which is then called instead,
+for a site where getting the file takes a login or a page to scrape. `desc_link`
+is opened in the browser, and only if it is an `http` or `https` address.
+
+## Lua plugins
+
+A `.lua` file is a plugin exactly as a `.rhai` file is: the same folder, the
+same handlers, the same functions, the same permissions and approval. The
+shipped [`diskguard.lua`](plugins/diskguard.lua) is the one to copy — it pauses
+downloads when the disk is nearly full, using `free_space`, `tick_every`, a
+form and `data_*`.
+
+```lua
+-- permissions: read, notify
+
+local done = 0   -- top-level state: visible to handlers AND to helpers
+
+local function announce(name)
+    notify(t("done_title"), t("done_body", name, tostring(done)))
+end
+
+function on_torrent_completed(hash, name)
+    done = done + 1
+    announce(name)
+end
+```
+
+What reads differently from the Rhai tables above:
+
+| Rhai | Lua |
+|---|---|
+| `#{ id: "x", label: "X" }` | `{ id = "x", label = "X" }` |
+| `[1, 2, 3]` — counts from 0 | `{ 1, 2, 3 }` — counts from 1 |
+| `()` | `nil` |
+| `a + "text"` | `a .. "text"` |
+| `fn on_tick() { }` | `function on_tick() end` |
+
+- **Handlers are global functions**, found by name. Lua has no fixed arity, so
+  a handler that ignores its arguments is still called. `local function` is a
+  helper, not a handler.
+- **Top-level `local`s are visible everywhere in the file**, helpers included —
+  the Rhai rule that only handlers can see the scope does not apply.
+- **Missing arguments are `nil`.** `remove(hash)` and `remove(hash, nil)` are
+  the same call; too *many* arguments is an error naming the function.
+- **`print` writes to the log**, as `log` does.
+- An empty table is an empty list as far as the host is concerned, so
+  `ui_rows({})` clears the rows.
+- Numbers keep their kind: integers arrive as integers (`math.type(x) ==
+  "integer"`), and a whole-number float is accepted wherever a host function
+  wants an integer.
+
+**What the sandbox holds.** `table`, `string`, `utf8`, `math` and `coroutine`,
+and the base library without `load`, `loadfile`, `dofile` and
+`collectgarbage`. There is no `io`, `os`, `package` or `debug`, and no
+`string.dump`: no way to the file system, to other processes or to bytecode.
+`require` is NanoTorrent's own and reads only `lib/` (see
+[Distributing a plugin](#distributing-a-plugin)). The instruction budget counts
+Lua instructions, so it cannot see inside one C call or into a finalizer,
+where Lua turns its hooks off; the ways into a call that would never end are
+closed instead — a metatable with `__gc` is refused, and so are `string.rep`
+past the memory limit and `table.move` over more than ten million slots. Each plugin has its own Lua state, so one plugin cannot see or change
+another's globals.
+
+**Use `regex_*` on text you did not write.** Lua's own patterns
+(`string.find`, `match`, `gmatch`, `gsub`) run inside one C call that the
+instruction budget cannot interrupt, and some patterns backtrack — a hostile
+title against a careless pattern can stall the plugin thread for a long time.
+It cannot stall the client (plugins have their own thread), but it stops every
+plugin until it finishes or the [watchdog](#limits) switches it off. The `regex_*` functions are linear-time whatever the
+pattern, so use them for feed titles, file names and anything else a stranger
+chose; keep Lua patterns for your own fixed strings.
+
 ## Distributing a plugin
 
 **As source. There is no compiled form.** Rhai has no serialised-AST or
-bytecode format to ship — `compile_file` takes source text and nothing else —
-so a plugin is exactly one `.rhai` file that someone copies into their plugins
-folder.
+bytecode format to ship, and Lua bytecode is refused — a `.lua` file is loaded
+as text only — so a plugin is exactly one `.rhai` or `.lua` file that someone
+copies into their plugins folder.
 
 For this design that is the right way round rather than a limitation. The
 permission header is only trustworthy because it is read from the same text
@@ -601,21 +889,62 @@ and let people see what they are approving.
 
 Practical notes:
 
-- One file, one plugin. There is no import or module system, so keep it
-  self-contained.
+- One file, one plugin — but code can be shared. Put it in the `lib` folder
+  inside the plugins folder: `lib/util.rhai` is `import "util" as util;` in
+  Rhai, `lib/util.lua` is `local util = require("util")` in Lua. The name is a
+  bare word (letters, digits, `_`, `-`), so `lib` is all a script can reach —
+  not a path, not the plugins themselves. A library runs inside the plugin
+  that loaded it, with that plugin's permissions and limits; Lua runs it once
+  per plugin and keeps what it returned. Files in `lib` are never loaded as
+  plugins.
 - The **file name is the plugin's identity** — it is what is shown in
   Preferences, what the log lines say, and the key the approval is stored
   under. Renaming a plugin re-asks for approval. Pick something specific:
-  `example.rhai`, `rss.rhai` and `player.rhai` are already taken by the
-  shipped ones.
+  `example`, `rss`, `player`, `diskguard` and `torznab` are already taken by the shipped
+  ones. A `.rhai` and a `.lua` with the same name are one name: the first
+  alphabetically (the `.lua`) loads, and Preferences shows the other with an
+  error saying why.
 - Put the permission line where a reader will see it, and say in a comment why
   you need each one. It is the first thing anyone installing your plugin reads.
 
+### Installing and updating
+
+Preferences ▸ Plugins installs a plugin from a file or from a URL, and the web
+interface's Plugins dialog does the same. A `name_translations.json` beside it
+comes too. Installing is copying after checks — a bare name, `.rhai` or
+`.lua`, at most 1 MB, UTF-8, and it compiles — and grants nothing: a plugin
+that asks for permissions waits for approval as one copied in by hand does. One
+installed from the **web interface** waits for approval on the desktop even if
+it asks for nothing, since someone other than the person at the machine chose
+it. An install never replaces a plugin that is already there, because the
+approval stored for that name would carry over to code nobody approved.
+
+Replacing is what updates are for. Two more header lines make them work:
+
+```lua
+-- permissions: read, network
+-- version: 1.2.0
+-- update: https://example.org/plugins/myplugin.lua
+```
+
+Code is fetched over `https://` only — an install URL or an `update:`
+address on plain `http://` is refused, since anyone on the way could swap
+it. *Check for updates* fetches each plugin's `update` address and installs the
+copy there if its `version` is higher (dotted numbers, compared as numbers:
+1.10 is newer than 1.9). An update that asks for different permissions is held
+until they are approved again, like any edit to the header.
+
 ## Limits
 
-Every handler call runs under a ceiling: 500,000 Rhai operations, 64 call
+Every Rhai handler call runs under a ceiling: 500,000 Rhai operations, 64 call
 levels, 64 expression depth (32 inside a function), 50,000-element arrays and
-maps, and strings of twice the 4 MB HTTP ceiling.
+maps, and strings of twice the 4 MB HTTP ceiling. Each Rhai plugin may hold
+64 MB in all - what its scope keeps and what its closures capture included -
+and a call that would go past it stops with "the plugin holds more than 64 MB".
+
+Every Lua call — the top level included — may run 10 million VM instructions,
+and each plugin's Lua state may hold 64 MB. Lua's own nesting limits apply as
+they are.
 
 That last pair is deliberately one number and not two. `http_get` hands the
 response body back as a string, so the string ceiling has to be able to hold a
@@ -623,11 +952,22 @@ whole response with room to build something from it — otherwise a fetch inside
 the documented limit produces a value the engine refuses to hold, and every
 feed above the smaller number fails with an error its author cannot act on. A script that loops
 forever is killed at the limit and the error is logged — it cannot hang the
-client.
+client. In Lua, catching that error does not buy more time: `pcall`, `xpcall`
+and `coroutine.resume` hand it straight back.
 
 Plugins run on their own thread, so a slow one delays other plugins but never
 the UI, the session or a web request. Handlers are called in alphabetical order
 by filename.
+
+**The watchdog.** Some waits no budget can see: a host call such as `http_get`
+waiting on a server, a Lua pattern backtracking inside one C call. A handler
+(or a top level) still running after **60 seconds** is given up on: that plugin
+is switched off, the window says why, and the other plugins start again on a
+fresh thread, as after a reload. The stuck call cannot be killed - it is left
+to finish unseen, and the plugin's code does nothing more when it does. Switch
+the plugin back on in Preferences to try again. Sixty seconds is two HTTP
+timeouts; a handler that needs more fetches than that should spread them over
+ticks.
 
 ## When something goes wrong
 
@@ -661,7 +1001,7 @@ against them was that no prompt makes "execute arbitrary programs" a decision
 anybody can sensibly consent to. What changed is not that argument — it is who
 is being asked. A permission shown in plain language, held until approved, held
 again when the script edits its own header, and logged on every use is the same
-consent the other ten permissions rest on. Refusing it did not make plugins
+consent the other twelve permissions rest on. Refusing it did not make plugins
 safer; it made the useful ones impossible and pushed people to run the scripts
 outside NanoTorrent, where nothing is declared, approved or logged at all.
 
@@ -672,11 +1012,11 @@ turns into a general read of your disk.
 Four things the web interface can do that a plugin still cannot, each for a
 reason rather than an oversight:
 
-- **Change application settings.** A plugin that could write settings could
-  move the save path or switch off the network kill switch, which is privilege
-  escalation wearing a convenience hat. Reading them is not offered either,
-  because the settings include the proxy host and the web interface's own
-  configuration.
+- **Change application settings** — beyond the transfer limits, under `speed`.
+  A plugin that could write settings could move the save path or switch off
+  the network kill switch, which is privilege escalation wearing a convenience
+  hat. Reading them is not offered either, because the settings include the
+  proxy host and the web interface's own configuration.
 - **Create a torrent.** Creating one means hashing a path on disk, which is an
   indirect read of the file system this API deliberately closes.
 - **Read file contents.** `stream_url` hands a *player* a URL; the bytes go
@@ -688,17 +1028,24 @@ reason rather than an oversight:
   cannot draw something that passes for part of the client asking for a
   password.
 
-Beyond the file-menu items, a plugin's window is the one described above and
-nothing else — it cannot add to the main window, the toolbar or the rest of the
-details panel. What a plugin changes in the session still shows up in both
+Beyond its window, a plugin can add text to the places listed in
+[More of the main window](#more-of-the-main-window) and engines to the Search
+window, and nothing else — it cannot add to the toolbar, change the client's
+own controls or draw anywhere in a shape of its own. What a plugin changes in the session still shows up in both
 surfaces, because both read the same session — a torrent a plugin pauses reads
 as paused everywhere.
 
-Plugin windows are desktop-only. A headless run has nowhere to put one, so
-the `ui_*` calls do nothing there; everything else in a plugin works the same.
+A headless run has no desktop window, so a plugin's window, menus and the
+rest appear in the web interface only; everything else in a plugin works the
+same.
 
-File-menu items are the exception: the web interface draws them, so on a
-headless build they are the plugin's only way in — and a click in a browser
-runs `execute` on the *server*. That is the same trust as installing the plugin
-there in the first place, and the web interface is authenticated, but it is
-worth knowing before granting `execute` on a machine you log into remotely.
+A click in a browser on a plugin holding `execute` runs it on the *server*.
+That is the same trust as installing the plugin there in the first place, and
+the web interface is authenticated, but it is worth knowing before granting
+`execute` on a machine you log into remotely. What a browser cannot do is
+**type** into such a plugin: its settings form, its Configure button and text
+from its input field are taken from the desktop only, because that is where a
+program and its arguments come from — otherwise the web password would choose
+what `execute` runs. Its menu items and plain buttons still work from the
+browser. And for every plugin, a form's values are taken only for the form
+that is open.

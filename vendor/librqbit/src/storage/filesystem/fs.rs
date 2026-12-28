@@ -76,6 +76,23 @@ impl FilesystemStorage {
     }
 }
 
+/// NanoTorrent patch 0032: what the embedding program says about a path a
+/// torrent's file is about to be opened, created or deleted at - `Err` with
+/// the reason to refuse it. Set once; none set means every path is fine.
+///
+/// The output folder is chosen by whoever adds or moves the torrent, and the
+/// file names inside it by whoever made the torrent. Between them they can
+/// name any path the account can write - a startup folder, a shell profile,
+/// the program's own plugin folder. Which of those matter is the program's
+/// business, not the engine's, so the engine only asks.
+static WRITE_GUARD: std::sync::OnceLock<fn(&Path) -> Result<(), String>> = std::sync::OnceLock::new();
+
+/// NanoTorrent patch 0032: install the check [`safe_join`] asks. The first
+/// call wins; later ones are ignored.
+pub fn set_write_guard(check: fn(&Path) -> Result<(), String>) {
+    let _ = WRITE_GUARD.set(check);
+}
+
 /// NanoTorrent addition: join a torrent-supplied relative path onto the output
 /// folder, refusing anything that would not stay underneath it.
 ///
@@ -101,7 +118,13 @@ fn safe_join(base: &Path, relative: &Path) -> anyhow::Result<PathBuf> {
             )
         }
     }
-    Ok(base.join(relative))
+    let joined = base.join(relative);
+    // NanoTorrent patch 0032: and the program's own list of places no
+    // torrent writes to, wherever the output folder points.
+    if let Some(check) = WRITE_GUARD.get() {
+        check(&joined).map_err(|why| anyhow::anyhow!("refusing to use torrent path {relative:?}: {why}"))?;
+    }
+    Ok(joined)
 }
 
 #[cfg(test)]

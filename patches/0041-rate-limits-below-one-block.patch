@@ -1,0 +1,24 @@
+diff --git a/src/limits.rs b/src/limits.rs
+--- a/src/limits.rs
++++ b/src/limits.rs
+@@ -34,7 +34,19 @@
+     async fn acquire(&self, size: NonZeroU32) -> crate::Result<()> {
+         let lim = self.limiter.load().clone();
+         if let Some(rl) = lim.as_ref() {
+-            rl.until_n_ready(size).await?;
++            // NanoTorrent patch 0041: the bucket holds one second's worth, and
++            // governor refuses outright a request bigger than the bucket - so
++            // under 16 KiB/s every block failed and its peer was dropped, and
++            // a low limit stopped the transfer instead of slowing it. Such a
++            // request waits for its bytes a bucketful at a time.
++            if let Err(governor::InsufficientCapacity(most)) = rl.until_n_ready(size).await {
++                let most = NonZeroU32::new(most).unwrap_or(NonZeroU32::MIN);
++                let mut left = size.get();
++                while let Some(step) = NonZeroU32::new(left.min(most.get())) {
++                    rl.until_n_ready(step).await?;
++                    left -= step.get();
++                }
++            }
+         }
+         Ok(())
+     }

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Nederlands (Nederland) - Partner Center: Dutch (Netherlands) (nl-NL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versie 0.4.10
+Versie 0.5.0
 
-Een snelle reparatie en een update van de downloadengine.
-
-- Opgelost: een torrent die alleen BitTorrent v2 is, kon na een herstart, een hercontrole of een verplaatsing terugkomen als een andere torrent, op 0%. Torrents waarbij dit al is gebeurd, moeten opnieuw worden toegevoegd. Hybride torrents blijven nu ook in hun v2-zwerm.
-- Opgelost: clients op basis van libtorrent kunnen nu de stukhashes van een v2-torrent van NanoTorrent krijgen, en magnetlinks voor alleen v2 kunnen nu worden opgehaald bij clients op basis van libtorrent. Een torrent die via een v2-magnetlink is toegevoegd, behoudt zijn hashes en blijft dus na een herstart seeden.
-- Nieuw: .torrent-bestanden kunnen op het venster worden neergezet.
-- Nieuw: kleuren voor de voortgangsbalken en de geselecteerde rij, en een omlijning of schaduw voor de tekst op een geselecteerde rij, zodat de statuskleuren leesbaar blijven.
-- Bijgewerkt: de downloadengine en andere onderdelen.
+- Nieuw: Lua-plug-ins naast Rhai-plug-ins, in een sandbox zonder toegang tot bestanden of het systeem.
+- Nieuw: plug-ins kunnen zoekmachines toevoegen in een nieuw Zoeken-venster, en menu-items, een kolom, een regel in de statusbalk en een detailtabblad, en torrents controleren voordat ze worden toegevoegd; installeren en bijwerken gaat via Voorkeuren.
+- Nieuw: volledige ondersteuning voor BitTorrent v2; hybride en v2-torrents vinden vanaf het begin peers; webseeds komen terug na een pauze.
+- Nieuw: port forwarding heeft een schakelaar, werkt met UPnP-, NAT-PMP- en PCP-routers via IPv4 en IPv6 en opent ook de uTP- en DHT-poorten.
+- Nieuw: het tabblad "Peers" toont per peer de client, de verbinding en de voortgang.
+- Nieuw: nanotorrent --benchmark meet hoe snel deze computer downloads kan controleren en opslaan.
+- Veiliger: een torrent kan geen bestanden meer opslaan in AppData of in de eigen mappen van NanoTorrent, en plug-ins, de webinterface en de netwerkcode zijn beter beschermd tegen misbruik.
+- Opgelost: bij een crash van de GPU-renderer wordt nu teruggevallen op de CPU-renderer; een bij het toevoegen gekozen label kon verdwijnen; opnieuw controleren of verplaatsen kon een onterechte melding "Toegevoegd" tonen; een torrent in de wachtrij staat nu als "In wachtrij"; een snelheidslimiet onder 16 KB/s stopte overdrachten in plaats van ze te vertragen; foute vertalingen in veel talen zijn verbeterd.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Native Rust-toepassing: snel opgestart en zuinig met geheugen
 Nooit advertenties, telemetrie of een account
 Magnetlinks en .torrent-bestanden
 DHT, peer exchange, trackerniveaus en UDP-trackers
+Port forwarding via UPnP, NAT-PMP en PCP, over IPv4 en IPv6
 Verbindingsversleuteling (MSE/PE), desgewenst verplicht
 Torrents maken, inclusief BitTorrent v2 en hybride
 Ondersteuning voor SOCKS- en HTTP-proxy

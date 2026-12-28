@@ -148,6 +148,7 @@ pub fn help_text(tr: &Translator) -> String {
             "{}\n",
             "{}",
             "\n{}",
+            "\n{}",
         ),
         buildinfo::version(),
         tr.i18n("cli_tagline"),
@@ -167,7 +168,8 @@ pub fn help_text(tr: &Translator) -> String {
         cli::usage(tr),
         cli::settings_help(tr),
         webui::cli::usage(tr),
-        core::dbcli::usage(tr)
+        core::dbcli::usage(tr),
+        core::benchmark::usage(tr)
     )
 }
 
@@ -411,7 +413,7 @@ fn run() -> anyhow::Result<()> {
     // one handled it. dbcli comes before anything else opens the database: its
     // flags rewrite the file, and doing that under a live connection is the one
     // thing they must not do.
-    for handle in [webui::cli::handle, core::dbcli::handle, cli::handle] {
+    for handle in [webui::cli::handle, core::dbcli::handle, cli::handle, core::benchmark::handle] {
         match handle(&args) {
             Ok(true) => return Ok(()),
             Ok(false) => {}
@@ -567,6 +569,8 @@ fn run() -> anyhow::Result<()> {
     // language while the picker claimed English was selected.
     let translator = load_translator(&env, &cfg);
 
+    // Before the session opens a single torrent's files.
+    core::writeguard::install(&env);
     let session = Arc::new(bittorrent::session::Session::new(&env, db.clone(), &cfg)?);
 
     // The watched folder and moving finished downloads. Started here rather
@@ -589,7 +593,7 @@ fn run() -> anyhow::Result<()> {
     // down at exit.
     // Handed to the UI below, which can stop and respawn it when the settings
     // change. In-flight requests are still cut when the process exits.
-    let web = match webui::spawn(session.clone(), cfg.clone(), env.clone()) {
+    let web = match webui::spawn(session.clone(), cfg.clone(), env.clone(), geoip.clone()) {
         Ok(handle) => handle,
         Err(err) if headless() => {
             return Err(err.context("the web interface is the only way into a headless run"));
@@ -958,6 +962,43 @@ mod tests {
         let (spec, rest) = take(&["a.torrent"]);
         assert!(spec.unwrap().is_none());
         assert_eq!(rest, ["a.torrent"]);
+    }
+
+    /// A value flag at the very end takes nothing with it - the empty value
+    /// is then refused by whoever reads it - and its value is lower-cased and
+    /// trimmed, so `--renderer " GPU"` means gpu.
+    #[test]
+    fn a_flag_value_is_taken_trimmed_and_lowercased() {
+        let mut args: Vec<String> = ["a.torrent", "--renderer"].iter().map(|a| a.to_string()).collect();
+        assert_eq!(take_flag_value(&mut args, "--renderer").as_deref(), Some(""));
+        assert_eq!(args, ["a.torrent"]);
+
+        let mut args: Vec<String> = ["--renderer", " GPU", "b.torrent"].iter().map(|a| a.to_string()).collect();
+        assert_eq!(take_flag_value(&mut args, "--renderer").as_deref(), Some("gpu"));
+        assert_eq!(args, ["b.torrent"]);
+
+        // A flag that only starts the same is not this flag.
+        let mut args: Vec<String> = vec![String::from("--renderers=cpu")];
+        assert_eq!(take_flag_value(&mut args, "--renderer"), None);
+        assert_eq!(args.len(), 1);
+    }
+
+    /// `--help` is one text for the terminal and Help > Command line alike,
+    /// so it has to carry every section - each module's own usage included.
+    #[test]
+    fn the_help_text_carries_every_section() {
+        let tr = Translator::load(std::path::Path::new("does-not-exist"), DEFAULT_LOCALE);
+        let help = help_text(&tr);
+        assert!(help.starts_with(&format!("NanoTorrent {} - ", buildinfo::version())));
+        for part in [
+            cli::usage(&tr),
+            cli::settings_help(&tr),
+            webui::cli::usage(&tr),
+            core::dbcli::usage(&tr),
+            core::benchmark::usage(&tr),
+        ] {
+            assert!(help.contains(part.trim_end()), "missing:\n{part}");
+        }
     }
 
     /// debug and trace raise NanoTorrent alone: the engine at debug would

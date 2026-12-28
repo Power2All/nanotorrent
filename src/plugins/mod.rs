@@ -1,27 +1,37 @@
-// Plugin host: Rhai scripts that react to torrent lifecycle events and drive
-// the session back.
+// Plugin host: Rhai and Lua scripts that react to torrent lifecycle events and
+// drive the session back.
 //
-// Rhai rather than Lua. The deciding constraint is this crate's own: Lua means
-// a C build and a hand-rolled sandbox (strip os/io/package/debug, add a debug
-// hook to bound runaway scripts), where Rhai is pure Rust and takes its limits
-// as constructor arguments. Plugins are untrusted code running on a machine
-// whose whole job is ingesting files from strangers, so "sandbox by default"
-// is worth more here than "a language people already know" - especially with no
-// installed base of scripts to stay compatible with.
+// Two languages, one host API. Rhai is pure Rust and takes its limits as
+// constructor arguments; Lua is the language people already know, run as a
+// vendored Lua 5.4 inside a sandbox built by hand in `lua_host`. Either way a
+// plugin is untrusted code on a machine whose whole job is ingesting files from
+// strangers, so both get the same walls: only the functions its permissions
+// grant, a budget per call, and nothing that reaches the filesystem. The
+// functions themselves are written once, in `api`, and handed to each language
+// by its adapter - a function added there exists in both.
 //
-// The host owns a dedicated OS thread. rhai::Engine and the compiled ASTs never
-// leave it, so nothing here needs Rhai's `sync` feature, and a plugin that
-// blocks or spins cannot stall the session, the UI or a web request.
+// The host owns a dedicated OS thread. The engines and the compiled scripts
+// never leave it, so nothing here needs to be Send, and a plugin that blocks or
+// spins cannot stall the session, the UI or a web request.
 
 mod api;
+pub mod install;
+mod lua_host;
+pub mod libs;
+mod rhai_host;
+pub mod search;
 pub mod strings;
 pub mod ui;
 
-use std::collections::BTreeSet;
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
-use rhai::{AST, Engine, Scope};
+use serde_json::{Value, json};
 
 use crate::bittorrent::session::{Session, SessionEvent};
 use crate::core::configuration::Configuration;
@@ -36,35 +46,67 @@ pub const ENABLED_KEY: &str = "plugins.enabled";
 /// newly dropped-in script should not need a third one.
 pub const DISABLED_KEY: &str = "plugins.disabled";
 
-/// Ceiling on a single handler call, in Rhai operations. A script that loops
-/// forever dies here instead of pinning a core.
-const MAX_OPERATIONS: u64 = 500_000;
+/// How often `on_tick` fires unless the plugin asks otherwise with
+/// `tick_every`.
+const TICK: Duration = Duration::from_secs(60);
 
-/// How often `on_tick` fires. One fixed interval rather than a per-plugin one:
-/// a plugin that wants an hour counts sixty ticks, which is a line of Rhai,
-/// where a configurable interval is a header field, a parser and a scheduler.
-const TICK: std::time::Duration = std::time::Duration::from_secs(60);
+/// How often torrent states are compared for `on_torrent_state` - and only
+/// while some plugin defines it. The session has no state-change event of its
+/// own, so this is a poll; five seconds is quick enough to notice a torrent
+/// stalling into an error and slow enough to cost nothing.
+const STATE_POLL: Duration = Duration::from_secs(5);
+
+/// The file types the host loads, by extension.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Language {
+    Rhai,
+    Lua,
+}
+
+impl Language {
+    fn of(path: &Path) -> Option<Language> {
+        let ext = path.extension()?.to_str()?;
+        if ext.eq_ignore_ascii_case("rhai") {
+            Some(Language::Rhai)
+        } else if ext.eq_ignore_ascii_case("lua") {
+            Some(Language::Lua)
+        } else {
+            None
+        }
+    }
+}
+
+/// A compiled plugin, in whichever language it was written.
+enum Script {
+    // Boxed: an engine is several times the size of a Lua handle.
+    Rhai(Box<rhai_host::RhaiScript>),
+    Lua(lua_host::LuaScript),
+}
 
 /// One loaded script.
 struct Plugin {
     name: String,
-    /// This plugin's own engine, holding only the host functions it was
-    /// granted. One engine per plugin rather than one for the host: the set of
-    /// registered functions is what enforces the permission, so sharing an
-    /// engine would share the widest grant with every script.
-    engine: Engine,
-    ast: AST,
-    /// Per-plugin state, so a script can keep values between events without
-    /// globals shared with other plugins.
-    scope: Scope<'static>,
+    script: Script,
+    /// What it was granted - for the hooks that need a permission to be
+    /// offered at all, such as `on_torrent_adding`.
+    perms: BTreeSet<Permission>,
+    /// Where `tick_every` leaves its request. Read after every handler, so a
+    /// plugin can set its interval from `on_session_start`.
+    tick_request: Rc<Cell<Option<Duration>>>,
+    /// This plugin's tick interval, and when it is next due.
+    every: Duration,
+    next_tick: Instant,
 }
 
 impl Plugin {
-    /// True when the script defines a handler with this name and arity.
+    /// True when the script defines a handler with this name taking `params`
+    /// arguments. Rhai matches the arity; Lua has none to match, so any global
+    /// function by that name will do.
     fn handles(&self, func: &str, params: usize) -> bool {
-        self.ast
-            .iter_functions()
-            .any(|f| f.name == func && f.params.len() == params)
+        match &self.script {
+            Script::Rhai(s) => s.handles(func, params),
+            Script::Lua(s) => s.handles(func),
+        }
     }
 }
 
@@ -76,6 +118,175 @@ impl Plugin {
 /// everything that opens a dialog.
 static CONTROL: std::sync::Mutex<Option<std::sync::mpsc::Sender<Wake>>> =
     std::sync::Mutex::new(None);
+
+/// How long one handler may run before the watchdog gives up on it: two HTTP
+/// timeouts, so a fetch that times out leaves room to handle the failure.
+const STALL: Duration = Duration::from_secs(60);
+
+/// `STALL`, or the shorter one a test asked for: the watchdog is tested by
+/// letting it fire, and a minute per run is not a test anyone keeps.
+fn stall() -> Duration {
+    #[cfg(test)]
+    if let ms @ 1.. = testing::STALL_MS.load(Ordering::SeqCst) {
+        return Duration::from_millis(ms);
+    }
+    STALL
+}
+
+/// Shared by every test that starts a real plugin host, or that reads back
+/// what it put in the process-wide registries a host clears when it starts,
+/// reloads or stops (window surfaces, search engines) - or that moves `LIVE`,
+/// which a running host takes as having been given up on.
+#[cfg(test)]
+pub(crate) mod testing {
+    use std::sync::atomic::AtomicU64;
+    use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+
+    static HOSTS: RwLock<()> = RwLock::new(());
+
+    /// For a test whose registry entries a host must not clear under it.
+    /// Taken by many at once.
+    pub(crate) fn shared() -> RwLockReadGuard<'static, ()> {
+        HOSTS.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// For a test that runs a host, or moves `LIVE`. Alone.
+    pub(crate) fn exclusive() -> RwLockWriteGuard<'static, ()> {
+        HOSTS.write().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The watchdog's limit in milliseconds while a test wants it short; 0
+    /// is `STALL`.
+    pub(crate) static STALL_MS: AtomicU64 = AtomicU64::new(0);
+
+    /// Whether a host is running, or starting.
+    pub(crate) fn running() -> bool {
+        super::CONTROL.lock().is_ok_and(|c| c.is_some())
+    }
+
+    /// A real plugin host on `session`, alone in the process, with plugins
+    /// switched on - and switched off again, and waited for, when dropped, so
+    /// a failing test does not leave a host behind for the next one.
+    pub(crate) struct Host {
+        pub(crate) session: Arc<Session>,
+        pub(crate) cfg: Arc<Configuration>,
+        pub(crate) env: Arc<Environment>,
+        _alone: RwLockWriteGuard<'static, ()>,
+    }
+
+    impl Host {
+        pub(crate) fn start(session: Arc<Session>, cfg: Arc<Configuration>, env: Arc<Environment>) -> Host {
+            let alone = exclusive();
+            assert!(!running(), "a host outlived its test");
+            // From a clean slate: what earlier tests drew is not this host's.
+            super::ui::clear_surfaces();
+            super::search::clear();
+            cfg.set(super::ENABLED_KEY, &true);
+            super::reload(session.clone(), cfg.clone(), env.clone());
+            Host { session, cfg, env, _alone: alone }
+        }
+
+        /// What Preferences does after a change: reload to match the settings.
+        pub(crate) fn reload(&self) {
+            super::reload(self.session.clone(), self.cfg.clone(), self.env.clone());
+        }
+    }
+
+    impl Drop for Host {
+        fn drop(&mut self) {
+            self.cfg.set(super::ENABLED_KEY, &false);
+            self.reload();
+            let until = Instant::now() + Duration::from_secs(30);
+            while running() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            STALL_MS.store(0, Ordering::SeqCst);
+            if !std::thread::panicking() {
+                assert!(!running(), "the plugin host did not stop");
+            }
+        }
+    }
+
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+
+    use crate::bittorrent::session::Session;
+    use crate::core::configuration::Configuration;
+    use crate::core::environment::Environment;
+}
+
+
+/// Which host is the live one. A host the watchdog gave up on finds out here
+/// at its next step, and leaves without touching what its replacement owns.
+static LIVE: AtomicU64 = AtomicU64::new(0);
+
+/// The handler running now - plugin, since when, on which host.
+static BUSY: std::sync::Mutex<Option<(String, Instant, u64)>> = std::sync::Mutex::new(None);
+
+thread_local! {
+    /// The host this thread is, if it is one.
+    static HOST: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+/// True on a host thread the watchdog has given up on. The Lua hook, Rhai's
+/// progress callback and every host function check it, so a script that does
+/// come back stops at its next step rather than carrying on beside its
+/// replacement.
+pub(super) fn abandoned() -> bool {
+    HOST.get().is_some_and(|host| host != LIVE.load(Ordering::SeqCst))
+}
+
+/// Run one plugin's code where the watchdog can see it.
+fn watched<T>(name: &str, f: impl FnOnce() -> T) -> T {
+    let Some(host) = HOST.get() else { return f() };
+    if let Ok(mut busy) = BUSY.lock() {
+        *busy = Some((name.to_owned(), Instant::now(), host));
+    }
+    let out = f();
+    if let Ok(mut busy) = BUSY.lock()
+        && busy.as_ref().is_some_and(|b| b.2 == host)
+    {
+        *busy = None;
+    }
+    out
+}
+
+/// Give up on host `host` once one of its handlers has run past `STALL`:
+/// switch that plugin off and start the others again on a fresh thread.
+///
+/// A thread cannot be killed, and Lua cannot be interrupted inside one C
+/// call: a pattern that backtracks for an hour runs for that hour. So the stuck
+/// thread is left to finish unseen, and acts on nothing when it does (see
+/// `abandoned`). What it holds, up to 64 MB per Lua plugin, is freed only
+/// then.
+fn watchdog(host: u64, done: std::sync::mpsc::Receiver<()>, session: Arc<Session>, cfg: Arc<Configuration>, env: Arc<Environment>) {
+    while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = done.recv_timeout(Duration::from_secs(1)) {
+        let stuck = BUSY
+            .lock()
+            .ok()
+            .and_then(|b| b.clone())
+            .filter(|(_, since, h)| *h == host && since.elapsed() > stall());
+        let Some((name, ..)) = stuck else { continue };
+        if LIVE.compare_exchange(host, host + 1, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+            return;
+        }
+        set_enabled(&cfg, &name, false);
+        session.set_adding_hook(None);
+        search::set_sink(None);
+        search::clear();
+        ui::clear();
+        if let Ok(mut slot) = CONTROL.lock() {
+            *slot = None;
+        }
+        session.report(crate::bittorrent::session::SessionError::new(
+            "error_plugin_stalled",
+            [ui::display_name(&name), stall().as_secs().to_string()],
+        ));
+        reload(session, cfg, env);
+        return;
+    }
+}
 
 /// Start, stop or reload the plugin host to match the settings: at startup,
 /// and on any change to them without restarting NanoTorrent.
@@ -135,6 +346,13 @@ fn start(session: Arc<Session>, cfg: Arc<Configuration>, env: Arc<Environment>) 
         });
     }
 
+    {
+        let tx = wake_tx.clone();
+        search::set_sink(Some(Box::new(move |job| {
+            let _ = tx.send(Wake::Search(job));
+        })));
+    }
+
     let relay_tx = wake_tx.clone();
     let relay = std::thread::Builder::new()
         .name("plugin-events".into())
@@ -155,17 +373,34 @@ fn start(session: Arc<Session>, cfg: Arc<Configuration>, env: Arc<Environment>) 
     }
 
     let dir = plugin_dir(&env);
-    let env = Arc::clone(&env);
+    let adding_tx = wake_tx.clone();
+    let host = LIVE.fetch_add(1, Ordering::SeqCst) + 1;
+    // Dropped when the host returns, which is what ends its watchdog.
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    let watch = (session.clone(), cfg.clone(), env.clone());
     match std::thread::Builder::new()
         .name("plugins".into())
-        .spawn(move || run(session, cfg, env, dir, wake_rx))
-    {
+        // Reserved, not committed: a Rhai value nested deep enough recurses
+        // once per level when it is dropped, and at the default 2 MB that
+        // was tens of thousands of levels - one plugin aborting the process.
+        .stack_size(256 << 20)
+        .spawn(move || {
+            let _done = done_tx;
+            HOST.set(Some(host));
+            run(session, cfg, env, dir, wake_rx, adding_tx)
+        }) {
         Ok(_) => *slot = Some(wake_tx),
-        Err(err) => tracing::error!("could not start the plugin host: {err}"),
+        Err(err) => return tracing::error!("could not start the plugin host: {err}"),
+    }
+    let spawned = std::thread::Builder::new()
+        .name("plugin-watchdog".into())
+        .spawn(move || watchdog(host, done_rx, watch.0, watch.1, watch.2));
+    if let Err(err) = spawned {
+        tracing::error!("could not start the plugin watchdog: {err}");
     }
 }
 
-/// The `.rhai` files that should be loaded right now: present on disk, and not
+/// The plugin files that should be loaded right now: present on disk, and not
 /// individually switched off.
 ///
 /// Switched-off plugins never reach an engine at all - not compiled, not run -
@@ -181,7 +416,7 @@ fn enabled_scripts(dir: &Path, cfg: &Configuration) -> Vec<PathBuf> {
     }
 }
 
-/// Where plugins live: `<app data>/plugins/*.rhai`.
+/// Where plugins live: `<app data>/plugins/*.rhai` and `*.lua`.
 pub fn plugin_dir(env: &Environment) -> PathBuf {
     env.get_application_data_path().join("plugins")
 }
@@ -190,26 +425,26 @@ pub fn plugin_dir(env: &Environment) -> PathBuf {
 ///
 /// Coarse on purpose. A list of sixteen function names is not a decision
 /// anyone can meaningfully make; "may delete your downloaded files" is. Each
-/// one gates a group of host functions in `api::register`, and a function
+/// one gates a group of host functions in `api::host_functions`, and a function
 /// whose permission was not granted is never registered - a script calling it
-/// gets "function not found", so the failure is closed rather than silent.
+/// fails at the call site, so the failure is closed rather than silent.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Permission {
-    /// torrents, torrent, exists, session_rates
+    /// torrents, torrent, files, peers, trackers, labels, free_space, ...
     Read,
-    /// pause, resume, recheck
+    /// pause, resume, recheck, rename, ...
     Control,
-    /// add_magnet
+    /// add_magnet, add_torrent_file
     Add,
-    /// set_label, clear_label
+    /// set_label, clear_label, create_label, delete_label
     Labels,
-    /// move_storage
+    /// move_storage, set_location, rename_folder
     Storage,
     /// remove - including deleting the downloaded files
     Remove,
     /// notify
     Notify,
-    /// http_get, add_torrent_url
+    /// http_get, resolve_magnet, add_torrent_url
     ///
     /// The one that changes what the others mean: a plugin holding `read` and
     /// `network` together can send everything it can see to anyone. Nothing
@@ -226,7 +461,17 @@ pub enum Permission {
     /// so a plugin cannot put up something that looks like NanoTorrent asking
     /// for a password.
     Ui,
-    /// run
+    /// set_speed_limits, set_alt_speed_limits, set_alt_speed
+    ///
+    /// The one slice of the settings a plugin may write: the transfer limits,
+    /// which the turtle button already lets anyone at the keyboard change.
+    Speed,
+    /// search_engine, search_results
+    ///
+    /// Offer a search engine in the Search window. On its own it reaches
+    /// nothing - fetching a site's results also takes `network`.
+    Search,
+    /// run, open
     ///
     /// The one that is not like the others. Every permission above bounds what
     /// a script may do to the session; this one hands over the account. A
@@ -241,7 +486,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Permission; 11] = [
+    pub const ALL: [Permission; 13] = [
         Permission::Read,
         Permission::Control,
         Permission::Add,
@@ -252,6 +497,8 @@ impl Permission {
         Permission::Network,
         Permission::Data,
         Permission::Ui,
+        Permission::Speed,
+        Permission::Search,
         // Last on purpose: the approval prompt lists these in order, and the
         // one that matters most should be the one still on screen when someone
         // reaches for the button.
@@ -259,20 +506,13 @@ impl Permission {
     ];
 
     /// The word used in a script's header and in the stored grant.
+    /// In declaration order, which is `ALL`'s order.
     pub fn tag(self) -> &'static str {
-        match self {
-            Permission::Read => "read",
-            Permission::Control => "control",
-            Permission::Add => "add",
-            Permission::Labels => "labels",
-            Permission::Storage => "storage",
-            Permission::Remove => "remove",
-            Permission::Notify => "notify",
-            Permission::Network => "network",
-            Permission::Data => "data",
-            Permission::Ui => "ui",
-            Permission::Execute => "execute",
-        }
+        const TAGS: [&str; 13] = [
+            "read", "control", "add", "labels", "storage", "remove", "notify", "network", "data", "ui", "speed",
+            "search", "execute",
+        ];
+        TAGS[self as usize]
     }
 
     pub fn parse(tag: &str) -> Option<Permission> {
@@ -290,13 +530,18 @@ impl Permission {
 
 /// What a script asks for, read from its header WITHOUT running it.
 ///
-///     //! permissions: read, control, remove
+///     //! permissions: read, control, remove      (Rhai)
+///     -- permissions: read, control, remove       (Lua)
 ///
-/// Parsed from the source text rather than from the compiled AST, because
-/// evaluating a Rhai constant means executing the script - and the whole point
-/// is to know what it wants before any of it runs. Only the leading comment
-/// block is scanned, so a `permissions:` line further down (or inside a
-/// string) cannot quietly widen the request.
+/// Parsed from the source text rather than from the compiled script, because
+/// evaluating a constant means executing the script - and the whole point is
+/// to know what it wants before any of it runs. Only the leading comment block
+/// is scanned, so a `permissions:` line further down (or inside a string)
+/// cannot quietly widen the request.
+///
+/// Either comment style is read from either language: the header is not code,
+/// and refusing a Lua file because its first line used `//` would only teach
+/// people that the header is fragile.
 ///
 /// No header means no permissions: a plugin that declares nothing gets `log`
 /// and nothing else. Fail closed.
@@ -304,21 +549,7 @@ pub fn declared(source: &str) -> (BTreeSet<Permission>, Vec<String>) {
     let mut want = BTreeSet::new();
     let mut unknown = Vec::new();
 
-    for line in source.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let Some(comment) = trimmed.strip_prefix("//") else {
-            break; // first real code line ends the header
-        };
-        let comment = comment.trim_start_matches(['/', '!']).trim();
-        let Some(rest) = comment
-            .strip_prefix("permissions:")
-            .or_else(|| comment.strip_prefix("permissions :"))
-        else {
-            continue;
-        };
+    for (_, rest) in install::header_lines(source).filter(|(k, _)| *k == "permissions") {
         for tag in rest.split(',').map(str::trim).filter(|t| !t.is_empty()) {
             match Permission::parse(tag) {
                 Some(p) => {
@@ -336,10 +567,9 @@ pub fn declared(source: &str) -> (BTreeSet<Permission>, Vec<String>) {
 /// What the user has approved, per plugin.
 pub const GRANTS_KEY: &str = "plugins.grants";
 
-fn grants(cfg: &Configuration) -> std::collections::BTreeMap<String, BTreeSet<Permission>> {
+fn grants(cfg: &Configuration) -> BTreeMap<String, BTreeSet<Permission>> {
     let raw = cfg.get_string(GRANTS_KEY).unwrap_or_default();
-    let parsed: std::collections::BTreeMap<String, Vec<String>> =
-        serde_json::from_str(&raw).unwrap_or_default();
+    let parsed: BTreeMap<String, Vec<String>> = serde_json::from_str(&raw).unwrap_or_default();
     parsed
         .into_iter()
         .map(|(name, tags)| {
@@ -361,6 +591,7 @@ pub fn grant(cfg: &Configuration, name: &str, perms: &BTreeSet<Permission>) {
     edit_grants(cfg, |all| {
         all.insert(name.to_owned(), perms.clone());
     });
+    set_held(cfg, name, false);
 }
 
 /// Withdraw consent, so the plugin is held until it is approved again.
@@ -368,16 +599,32 @@ pub fn revoke(cfg: &Configuration, name: &str) {
     edit_grants(cfg, |all| {
         all.remove(name);
     });
+    set_held(cfg, name, false);
+}
+
+/// Plugins installed from the web interface and not yet approved here. Held
+/// even when they ask for nothing: the person at this machine has not seen
+/// them, and someone else chose them.
+const HELD_KEY: &str = "plugins.held";
+
+fn held(cfg: &Configuration) -> BTreeSet<String> {
+    line_set(cfg.get_persistent(HELD_KEY))
+}
+
+/// Hold `name` until it is approved, or release it.
+fn set_held(cfg: &Configuration, name: &str, on: bool) {
+    let mut all = held(cfg);
+    let changed = if on { all.insert(name.to_owned()) } else { all.remove(name) };
+    if changed {
+        cfg.set_persistent(HELD_KEY, &all.into_iter().collect::<Vec<_>>().join("\n"));
+    }
 }
 
 /// Read the stored grants, change them, and write them back as tag lists.
-fn edit_grants(
-    cfg: &Configuration,
-    edit: impl FnOnce(&mut std::collections::BTreeMap<String, BTreeSet<Permission>>),
-) {
+fn edit_grants(cfg: &Configuration, edit: impl FnOnce(&mut BTreeMap<String, BTreeSet<Permission>>)) {
     let mut all = grants(cfg);
     edit(&mut all);
-    let tags: std::collections::BTreeMap<&str, Vec<&str>> = all
+    let tags: BTreeMap<&str, Vec<&str>> = all
         .iter()
         .map(|(name, perms)| (name.as_str(), perms.iter().map(|p| p.tag()).collect()))
         .collect();
@@ -391,6 +638,10 @@ fn edit_grants(
 /// with the same name and the same declared permissions would inherit the old
 /// consent and run without asking. Dropping the grant when the file goes
 /// closes that.
+///
+/// ponytail: keyed by name, not by file, so swapping `x.rhai` for an `x.lua`
+/// asking for the same set keeps the approval. Same folder, same name, same
+/// permissions - the case above is a file nobody chose; this one is.
 pub fn prune_grants(env: &Environment, cfg: &Configuration) {
     let present: BTreeSet<String> = discover(&plugin_dir(env))
         .unwrap_or_default()
@@ -398,7 +649,7 @@ pub fn prune_grants(env: &Environment, cfg: &Configuration) {
         .map(|p| stem(p))
         .collect();
 
-    for name in grants(cfg).into_keys() {
+    for name in grants(cfg).into_keys().chain(held(cfg)) {
         if !present.contains(&name) {
             tracing::info!("plugin {name} is gone; forgetting its approval");
             revoke(cfg, &name);
@@ -406,14 +657,12 @@ pub fn prune_grants(env: &Environment, cfg: &Configuration) {
     }
 }
 
-/// Put the documented example in the plugin folder the first time NanoTorrent
-/// runs, switched off.
+/// Put the documented examples in the plugin folder, switched off - each one
+/// once, so a deleted example stays deleted.
 ///
-/// Only when the folder does not exist at all: deleting the example must not
-/// bring it back on the next start, and an existing folder is someone's own
-/// and is left alone. Switched off explicitly rather than relying on the
-/// master switch, so it shows unticked in Preferences and stays that way if
-/// plugins are later turned on.
+/// Switched off explicitly rather than relying on the master switch, so each
+/// shows unticked in Preferences and stays that way if plugins are later
+/// turned on.
 pub fn seed_examples(dir: &Path, cfg: &Configuration) {
     let mut offered = seeded(cfg);
 
@@ -424,11 +673,7 @@ pub fn seed_examples(dir: &Path, cfg: &Configuration) {
         offered.insert(String::from("example"));
     }
 
-    let pending: Vec<(&str, &str, &str)> = EXAMPLES
-        .iter()
-        .filter(|(name, _, _)| !offered.contains(*name))
-        .copied()
-        .collect();
+    let pending: Vec<&Example> = EXAMPLES.iter().filter(|e| !offered.contains(e.name)).collect();
     if pending.is_empty() {
         return;
     }
@@ -438,18 +683,18 @@ pub fn seed_examples(dir: &Path, cfg: &Configuration) {
         return;
     }
 
-    for (name, source, catalogue) in pending {
-        let path = dir.join(format!("{name}.rhai"));
+    for example in pending {
+        let path = dir.join(format!("{}.{}", example.name, example.extension));
         // Recorded as offered either way: a file already there is someone
         // else's, possibly edited, and must not be overwritten.
-        offered.insert(name.to_owned());
+        offered.insert(example.name.to_owned());
         if path.exists() {
             continue;
         }
-        match std::fs::write(&path, source) {
+        match std::fs::write(&path, example.script) {
             Ok(()) => {
-                set_enabled(cfg, name, false);
-                tracing::info!("wrote the {name} plugin to {} (switched off)", path.display());
+                set_enabled(cfg, example.name, false);
+                tracing::info!("wrote the {} plugin to {} (switched off)", example.name, path.display());
             }
             Err(err) => {
                 tracing::warn!("could not write {}: {err}", path.display());
@@ -461,7 +706,7 @@ pub fn seed_examples(dir: &Path, cfg: &Configuration) {
         // no script is litter, and `t()` falls back to its keys anyway if this
         // fails.
         let json = strings::catalogue_path(&path);
-        if let Err(err) = std::fs::write(&json, catalogue) {
+        if let Err(err) = std::fs::write(&json, example.catalogue) {
             tracing::warn!("could not write {}: {err}", json.display());
         }
     }
@@ -472,37 +717,62 @@ pub fn seed_examples(dir: &Path, cfg: &Configuration) {
     );
 }
 
+/// One shipped example: its name, its file type, the script, and the
+/// translations that go beside it.
+struct Example {
+    name: &'static str,
+    extension: &'static str,
+    script: &'static str,
+    catalogue: &'static str,
+}
+
 /// The examples this build ships, embedded so they travel with the binary
 /// rather than needing the installer to place files.
 ///
 /// One that only watches, one that does something with every subsystem the
 /// host has - the second is the answer to "what can a plugin actually do?",
-/// which the first does not really show - and one that is a feature people ask
-/// for rather than a demonstration.
+/// which the first does not really show - one that is a feature people ask for
+/// rather than a demonstration, and one in Lua, so the second language has
+/// something to copy too.
 ///
-/// All three arrive switched OFF. `player` asks for `execute`, which nobody
-/// should get by having installed NanoTorrent.
-/// Name, script, and the translations that go beside it.
+/// All arrive switched OFF. `player` asks for `execute`, which nobody should
+/// get by having installed NanoTorrent.
 ///
-/// Every one carries one. None of them has an English string left inline, which
-/// is the example worth setting: a plugin that shows a person any text at all
-/// should be translatable, and the way to do that is a file next to the script.
-const EXAMPLES: &[(&str, &str, &str)] = &[
-    (
-        "example",
-        include_str!("../../docs/plugins/example.rhai"),
-        include_str!("../../docs/plugins/example_translations.json"),
-    ),
-    (
-        "rss",
-        include_str!("../../docs/plugins/rss.rhai"),
-        include_str!("../../docs/plugins/rss_translations.json"),
-    ),
-    (
-        "player",
-        include_str!("../../docs/plugins/player.rhai"),
-        include_str!("../../docs/plugins/player_translations.json"),
-    ),
+/// Every one carries its translations. None of them has an English string left
+/// inline, which is the example worth setting: a plugin that shows a person any
+/// text at all should be translatable, and the way to do that is a file next to
+/// the script.
+const EXAMPLES: &[Example] = &[
+    Example {
+        name: "example",
+        extension: "rhai",
+        script: include_str!("../../docs/plugins/example.rhai"),
+        catalogue: include_str!("../../docs/plugins/example_translations.json"),
+    },
+    Example {
+        name: "rss",
+        extension: "rhai",
+        script: include_str!("../../docs/plugins/rss.rhai"),
+        catalogue: include_str!("../../docs/plugins/rss_translations.json"),
+    },
+    Example {
+        name: "player",
+        extension: "rhai",
+        script: include_str!("../../docs/plugins/player.rhai"),
+        catalogue: include_str!("../../docs/plugins/player_translations.json"),
+    },
+    Example {
+        name: "diskguard",
+        extension: "lua",
+        script: include_str!("../../docs/plugins/diskguard.lua"),
+        catalogue: include_str!("../../docs/plugins/diskguard_translations.json"),
+    },
+    Example {
+        name: "torznab",
+        extension: "lua",
+        script: include_str!("../../docs/plugins/torznab.lua"),
+        catalogue: include_str!("../../docs/plugins/torznab_translations.json"),
+    },
 ];
 
 /// Which examples have already been offered, so a new one added in a later
@@ -565,8 +835,7 @@ pub fn set_enabled(cfg: &Configuration, name: &str, on: bool) {
         off.insert(name.to_owned());
     }
     // BTreeSet, so the stored order is stable and the setting does not churn.
-    cfg.set(DISABLED_KEY, &off.into_iter().collect::<Vec<_>>().join("
-"));
+    cfg.set(DISABLED_KEY, &off.into_iter().collect::<Vec<_>>().join("\n"));
 }
 
 /// One plugin as the Preferences tab sees it.
@@ -580,11 +849,21 @@ pub struct PluginInfo {
     pub error: Option<String>,
     /// What its header asks for.
     pub requested: BTreeSet<Permission>,
-    /// True when the user has approved exactly this set. A script edited to
-    /// ask for something different lands back here as false.
+    /// True when it may run: it asks for nothing or the user approved
+    /// exactly this set, and it is not held. A script edited to ask for
+    /// something different lands back here as false.
     pub granted: bool,
     /// Permission words in the header that are not permissions.
     pub unknown: Vec<String>,
+    /// Its `version:` header line.
+    pub version: Option<String>,
+}
+
+/// Why a file is not loaded when another plugin already has its name. One
+/// name is one plugin: grants, switches, stored data and windows are all
+/// keyed by it, so two files sharing one would share all of those.
+fn name_taken(name: &str) -> String {
+    format!("another plugin is already called {name}; rename one of the two files")
 }
 
 /// Every plugin on disk, with its switch and whether it compiles.
@@ -596,22 +875,31 @@ pub struct PluginInfo {
 pub fn scan(dir: &Path, cfg: &Configuration) -> Vec<PluginInfo> {
     let off = disabled(cfg);
     let approved = grants(cfg);
-    let scripts = discover(dir).unwrap_or_default();
+    let held = held(cfg);
+    let mut seen = BTreeSet::new();
 
-    // A bare engine: Rhai resolves function names at call time, not compile
-    // time, so the host API is not needed to check syntax.
-    let engine = Engine::new();
-
-    scripts
+    discover(dir)
+        .unwrap_or_default()
         .iter()
         .map(|path| {
             let name = stem(path);
             let source = std::fs::read_to_string(path).unwrap_or_default();
             let (requested, unknown) = declared(&source);
+            let error = if !seen.insert(name.clone()) {
+                Some(name_taken(&name))
+            } else {
+                match Language::of(path) {
+                    Some(Language::Rhai) => rhai_host::RhaiScript::check(path),
+                    Some(Language::Lua) => lua_host::LuaScript::check(path, &source),
+                    None => None,
+                }
+            };
             PluginInfo {
                 enabled: !off.contains(&name),
-                error: engine.compile_file(path.clone()).err().map(|e| e.to_string()),
-                granted: approved.get(&name).is_some_and(|g| *g == requested),
+                error,
+                version: install::header(&source, "version"),
+                granted: !held.contains(&name)
+                    && (requested.is_empty() || approved.get(&name).is_some_and(|g| *g == requested)),
                 requested,
                 unknown,
                 name,
@@ -620,7 +908,7 @@ pub fn scan(dir: &Path, cfg: &Configuration) -> Vec<PluginInfo> {
         .collect()
 }
 
-/// Every `.rhai` file in the plugin folder, in a stable order.
+/// Every `.rhai` and `.lua` file in the plugin folder, in a stable order.
 ///
 /// A missing folder is not an error - it is the normal state for anyone who
 /// has never written a plugin.
@@ -631,10 +919,11 @@ fn discover(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(dir)?
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("rhai")))
+        .filter(|p| Language::of(p).is_some())
         .collect();
     // Load order decides which plugin sees an event first; alphabetical is at
-    // least predictable, where read_dir order is not.
+    // least predictable, where read_dir order is not. It also decides which of
+    // two same-named files wins: `x.lua` sorts before `x.rhai`.
     found.sort();
     Ok(found)
 }
@@ -646,65 +935,116 @@ fn run(
     env: Arc<Environment>,
     dir: PathBuf,
     wake_rx: std::sync::mpsc::Receiver<Wake>,
+    wake_tx: std::sync::mpsc::Sender<Wake>,
 ) {
-    // A Rhai engine with the limits a plugin runs under, plus the host API.
-    let engines = |name: &str, perms: &BTreeSet<Permission>, strings: strings::Strings| {
-        let mut engine = Engine::new();
-        apply_limits(&mut engine);
-        api::register(&mut engine, session.clone(), cfg.clone(), name, perms, strings);
-        engine
-    };
+    let make_api = |grant: &api::Grant| api::host_functions(&session, &cfg, grant);
 
-    let mut plugins = load(engines, &cfg, &enabled_scripts(&dir, &cfg));
+    install::sweep(&dir);
+    let mut plugins = load(make_api, &cfg, &enabled_scripts(&dir, &cfg));
+    sync_adding_hook(&session, &plugins, &wake_tx);
     let mut tr = crate::load_translator(&env, &cfg);
+    let mut states = StateWatch::default();
     tracing::info!("plugin host running with {} plugin(s)", plugins.len());
 
-    call_all(&mut plugins, "on_session_start", ());
+    call_all(&mut plugins, "on_session_start", &[]);
 
-    // A deadline rather than `recv_timeout`'s idle period: a busy session
+    // Deadlines rather than `recv_timeout`'s idle period: a busy session
     // delivers an event every few seconds, and a plain timeout would mean the
     // tick never fires on exactly the machines that have most to poll for.
-    let mut next_tick = std::time::Instant::now() + TICK;
     loop {
-        let now = std::time::Instant::now();
-        if now >= next_tick {
-            next_tick = now + TICK;
-            call_all(&mut plugins, "on_tick", ());
+        // Given up on while a handler ran: everything below belongs to the
+        // host that replaced this one now.
+        if abandoned() {
+            return;
         }
-        match wake_rx.recv_timeout(next_tick.saturating_duration_since(std::time::Instant::now())) {
+        let now = Instant::now();
+        for plugin in plugins.iter_mut() {
+            if now >= plugin.next_tick {
+                plugin.next_tick = now + plugin.every;
+                call_one(plugin, "on_tick", &[]);
+            }
+        }
+        if states.due(now, &plugins) {
+            states.poll(&session, &mut plugins);
+        }
+
+        let wake_at = plugins
+            .iter()
+            .map(|p| p.next_tick)
+            .chain(states.next)
+            .min()
+            .unwrap_or(now + TICK);
+        match wake_rx.recv_timeout(wake_at.saturating_duration_since(Instant::now())) {
             Ok(Wake::Session(event)) => dispatch(&mut plugins, &tr, event),
             // The origin is in scope for the whole handler, which is what lets
             // `ui_show()` tell a click on this machine from one in a browser.
-            Ok(Wake::Ui(origin, event)) => {
-                ui::with_origin(origin, || deliver_ui(&mut plugins, event));
+            Ok(Wake::Ui(origin, mut event)) => {
+                // A file's name from a browser is whatever it sent; the
+                // session says what that file is really called.
+                if origin == ui::Origin::Web
+                    && let ui::UiEvent::FileMenu { hash, index, name, .. } = &mut event
+                {
+                    *name = session
+                        .files(hash)
+                        .into_iter()
+                        .find(|f| f.index as i64 == *index)
+                        .map(|f| f.name)
+                        .unwrap_or_default();
+                }
+                if admitted(&plugins, origin, &event) {
+                    ui::with_origin(origin, || deliver_ui(&mut plugins, event));
+                }
+            }
+            Ok(Wake::Adding(info, reply)) => drop(reply.send(decide_adding(&mut plugins, info))),
+            Ok(Wake::Search(search::Job::Run(id))) => {
+                // One engine per wake, then back in the queue: a slow site
+                // must not hold up every other plugin's events until the last
+                // engine is done.
+                if run_search_engine(&mut plugins, id) {
+                    let _ = wake_tx.send(Wake::Search(search::Job::Run(id)));
+                }
+            }
+            Ok(Wake::Search(search::Job::Download { engine, link })) => {
+                search_download(&mut plugins, &session, &cfg, &engine, &link);
             }
             // The settings changed. Stop what is running, forget what it drew,
             // and load whatever the configuration now says - the same sequence
             // a restart would have performed, without the restart.
             Ok(Wake::Reload) => {
-                call_all(&mut plugins, "on_session_stop", ());
+                call_all(&mut plugins, "on_session_stop", &[]);
                 ui::clear_surfaces();
-                plugins = load(engines, &cfg, &enabled_scripts(&dir, &cfg));
+                search::clear();
+                plugins = load(make_api, &cfg, &enabled_scripts(&dir, &cfg));
+                sync_adding_hook(&session, &plugins, &wake_tx);
                 // The language is a setting, so a reload is also when it may
                 // have changed.
                 tr = crate::load_translator(&env, &cfg);
+                states = StateWatch::default();
                 tracing::info!("plugins reloaded: {} running", plugins.len());
-                call_all(&mut plugins, "on_session_start", ());
-                // A reload is not a tick. Without this, one landing just
-                // before the deadline fires `on_tick` at a plugin that has
-                // been alive for a millisecond.
-                next_tick = std::time::Instant::now() + TICK;
+                // A reload is not a tick: `load` starts every plugin's timer
+                // from now, so none fires at a plugin that has been alive for a
+                // millisecond.
+                call_all(&mut plugins, "on_session_start", &[]);
             }
             Ok(Wake::Stop) => break,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
+    // Adds stop waiting for a host that is going: one already queued is
+    // answered "as it was" when its sender is dropped with this channel.
+    session.set_adding_hook(None);
+    search::set_sink(None);
+    search::clear();
+
     // Best effort only: the process does not join this thread, so a shutdown
     // fast enough can cut the handler off. Documented as such rather than
     // plumbed into main's exit path - a plugin should not be saving anything it
     // cannot lose here.
-    call_all(&mut plugins, "on_session_stop", ());
+    call_all(&mut plugins, "on_session_stop", &[]);
+    if abandoned() {
+        return;
+    }
 
     // After the last handler, not before: a menu for a plugin nobody is
     // listening to is a dead click, and clearing first would let a plugin put
@@ -719,49 +1059,71 @@ fn run(
     tracing::info!("plugin host stopped");
 }
 
-/// Bound the damage a bad script can do. These are why this is Rhai: with Lua
-/// every one of them would be a hand-written debug hook.
-///
-/// Every limit is set explicitly, including the two that only restate Rhai's
-/// release defaults. Rhai halves several of them under `debug_assertions`
-/// (function expression depth 32 becomes 16, call stack 64 becomes 8), so
-/// leaving them alone means a plugin that compiles for a release build failing
-/// to parse in a debug one - which is a difference nobody would think to look
-/// for and which no test in a debug build could ever catch.
-fn apply_limits(engine: &mut Engine) {
-    engine.set_max_operations(MAX_OPERATIONS);
-    engine.set_max_call_levels(64);
-    engine.set_max_expr_depths(64, 32);
+/// What `on_torrent_state` compares against: each torrent's state at the last
+/// poll.
+#[derive(Default)]
+struct StateWatch {
+    /// `None` until the first poll, which records without reporting - a
+    /// plugin starting up is not told every torrent "changed" into the state
+    /// it was already in.
+    last: Option<BTreeMap<String, String>>,
+    /// When the next poll is due, while some plugin is listening.
+    next: Option<Instant>,
+}
 
-    // Twice what one HTTP response may be, NOT an independent number. A
-    // plugin holds a fetched body in a string and then builds something out of
-    // it, so the ceiling has to leave room for both. It was 64 KB against a
-    // 4 MB fetch limit, which meant any feed larger than 64 KB died with
-    // "Length of string too large" - a limit the plugin author cannot see,
-    // cannot raise, and did nothing to deserve.
-    engine.set_max_string_size(2 * api::HTTP_LIMIT);
+impl StateWatch {
+    /// Whether to poll now. Nobody listening means no poll at all, and no
+    /// deadline to wake the thread for.
+    fn due(&mut self, now: Instant, plugins: &[Plugin]) -> bool {
+        if !plugins.iter().any(|p| p.perms.contains(&Permission::Read) && p.handles("on_torrent_state", 4)) {
+            *self = StateWatch::default();
+            return false;
+        }
+        match self.next {
+            Some(at) if now < at => false,
+            _ => {
+                self.next = Some(now + STATE_POLL);
+                true
+            }
+        }
+    }
 
-    // Items in one feed, elements in one JSON array. Deliberately not tied to
-    // the byte limits: this bounds how much a script can build, and a feed
-    // with ten thousand entries is pathological rather than large.
-    engine.set_max_array_size(50_000);
-    engine.set_max_map_size(50_000);
+    fn poll(&mut self, session: &Session, plugins: &mut [Plugin]) {
+        let now: BTreeMap<String, (String, String)> = session
+            .torrents(&session.label_names())
+            .into_iter()
+            .map(|t| (t.info_hash.clone(), (t.name.clone(), format!("{:?}", t.state))))
+            .collect();
+        if let Some(last) = &self.last {
+            for (hash, (name, state)) in &now {
+                // A torrent that is new since the last poll was announced by
+                // `on_torrent_added`; it has no "old" to report.
+                if let Some(old) = last.get(hash).filter(|old| *old != state) {
+                    call_readers(plugins, "on_torrent_state", &[json!(hash), json!(name), json!(old), json!(state)]);
+                }
+            }
+        }
+        self.last = Some(now.into_iter().map(|(hash, (_, state))| (hash, state)).collect());
+    }
 }
 
 /// Compile each script and run its top level once, so it can set up state.
 ///
 /// A script that fails to compile is dropped with a log line rather than
 /// taking the host down with it.
-fn load(
-    make_engine: impl Fn(&str, &BTreeSet<Permission>, strings::Strings) -> Engine,
-    cfg: &Configuration,
-    scripts: &[PathBuf],
-) -> Vec<Plugin> {
+fn load(make_api: impl Fn(&api::Grant) -> Vec<api::HostFn>, cfg: &Configuration, scripts: &[PathBuf]) -> Vec<Plugin> {
     let mut loaded = Vec::new();
+    let mut seen = BTreeSet::new();
     let approved = grants(cfg);
+    let held = held(cfg);
 
     for path in scripts {
         let name = stem(path);
+        let Some(language) = Language::of(path) else { continue };
+        if !seen.insert(name.clone()) {
+            tracing::error!("plugin {}: {}", path.display(), name_taken(&name));
+            continue;
+        }
 
         // Read before anything is compiled or run: what a script asks for has
         // to be known before any of it executes.
@@ -780,9 +1142,13 @@ fn load(
         // Consent is to a specific set. A script edited to ask for more (or
         // less) no longer matches what was approved, and waits again.
         match approved.get(&name) {
+            _ if held.contains(&name) => {
+                tracing::warn!("plugin {name} was installed from the web interface and is waiting for approval");
+                continue;
+            }
             // Nothing to consent to: with no permissions the only host
-            // function it has is `log`. Prompting for that would train people
-            // to click through the prompts that matter.
+            // functions it has are `log` and friends. Prompting for that would
+            // train people to click through the prompts that matter.
             _ if wants.is_empty() => {}
             Some(granted) if *granted == wants => {}
             _ => {
@@ -805,29 +1171,39 @@ fn load(
             tracing::info!("plugin {name} asks for a window, but this run has none");
         }
 
-        // Read here rather than in `api::register`, which never sees a path.
         // A plugin with no `.json` beside it gets an empty catalogue and `t()`
         // answers with its keys - see `strings`.
-        let catalogue = strings::Strings::load(path, Arc::new(cfg.clone()));
-        let engine = make_engine(&name, &wants, catalogue);
-        let ast = match engine.compile_file(path.clone()) {
-            Ok(ast) => ast,
+        let grant = api::Grant {
+            name: name.clone(),
+            perms: wants.clone(),
+            strings: strings::Strings::load(path, Arc::new(cfg.clone())),
+            tick: Rc::new(Cell::new(None)),
+        };
+        let fns = make_api(&grant);
+        let script = watched(&name, || match language {
+            Language::Rhai => rhai_host::RhaiScript::load(path, &fns).map(|s| Script::Rhai(Box::new(s))),
+            Language::Lua => lua_host::LuaScript::load(path, &source, &fns).map(Script::Lua),
+        });
+        let script = match script {
+            Ok(script) => script,
             Err(err) => {
                 tracing::error!("plugin {name}: {err}");
                 continue;
             }
         };
 
-        // Top-level statements run once here. Anything a handler needs later
-        // has to live in this scope.
-        let mut scope = Scope::new();
-        if let Err(err) = engine.run_ast_with_scope(&mut scope, &ast) {
-            tracing::error!("plugin {name} failed on load: {err}");
-            continue;
-        }
-
         tracing::info!("loaded plugin {name} with: {}", tags(&wants));
-        loaded.push(Plugin { name, engine, ast, scope });
+        let mut plugin = Plugin {
+            name,
+            script,
+            perms: wants,
+            tick_request: grant.tick,
+            every: TICK,
+            next_tick: Instant::now() + TICK,
+        };
+        // The top level may already have called `tick_every`.
+        take_tick_request(&mut plugin);
+        loaded.push(plugin);
     }
 
     loaded
@@ -843,23 +1219,195 @@ enum Wake {
     /// latter is sent by the relay rather than inferred from a closed channel
     /// - see the comment where it is sent.
     Stop,
+    /// A torrent is about to be added: what the plugins with
+    /// `on_torrent_adding` make of it goes back through the reply.
+    Adding(Value, crate::bittorrent::session::AddingReply),
+    /// Run the next engine of a search, or hand a result to its engine.
+    Search(search::Job),
+}
+
+/// Run the next engine search `id` is waiting on. True when there may be
+/// another one after it.
+fn run_search_engine(plugins: &mut [Plugin], id: u64) -> bool {
+    let Some((engine, query, category)) = search::next_for(id) else {
+        return false;
+    };
+    if let Some(plugin) = plugins.iter_mut().find(|p| p.name == engine) {
+        search::as_current(id, &engine, || {
+            call_one(plugin, "on_search", &[json!(query), json!(category)]);
+        });
+    }
+    search::finished(id, &engine);
+    true
+}
+
+/// A search result was picked. The engine that found it may know better how
+/// to fetch it (a login, a cookie, a page to scrape the link from) and says
+/// so by defining `on_search_download(link)`; otherwise it is added like any
+/// link, magnet or .torrent URL.
+fn search_download(plugins: &mut [Plugin], session: &Arc<Session>, cfg: &Configuration, engine: &str, link: &str) {
+    if let Some(plugin) = plugins.iter_mut().find(|p| p.name == engine && p.handles("on_search_download", 1)) {
+        call_one(plugin, "on_search_download", &[json!(link)]);
+        return;
+    }
+    let client = match crate::core::http::client(cfg) {
+        Ok(client) => client,
+        Err(err) => return tracing::error!("search: no HTTP client to fetch {link} with: {err}"),
+    };
+    // The fetch blocks, and this thread is every plugin's - and the one
+    // adds wait on for `on_torrent_adding`. A thread of its own instead.
+    let (session, link) = (session.clone(), link.to_owned());
+    let spawned = std::thread::Builder::new().name("plugin-search-add".into()).spawn(move || {
+        api::add_url(&session.handle(), &client, &session, &link, api::AddOptions::default());
+    });
+    if let Err(err) = spawned {
+        tracing::error!("search: could not start the download: {err}");
+    }
+}
+
+/// Whether a plugin gets asked about adds: it has the handler, and the `add`
+/// permission - deciding where a torrent goes is adding it.
+fn wants_adding(plugin: &Plugin) -> bool {
+    plugin.perms.contains(&Permission::Add) && plugin.handles("on_torrent_adding", 1)
+}
+
+/// Have the session ask before each add while some plugin wants to be asked,
+/// and not otherwise - an add nobody wants a say in should not wait on this
+/// thread.
+fn sync_adding_hook(session: &Arc<Session>, plugins: &[Plugin], tx: &std::sync::mpsc::Sender<Wake>) {
+    if !plugins.iter().any(wants_adding) {
+        session.set_adding_hook(None);
+        return;
+    }
+    let tx = tx.clone();
+    session.set_adding_hook(Some(Arc::new(move |info, reply| {
+        // A host that has stopped drops the message, and the reply with it:
+        // the add then goes ahead as it was, on its timeout.
+        let _ = tx.send(Wake::Adding(info, reply));
+    })));
+}
+
+/// Ask every plugin that wants to be asked about a torrent being added, in
+/// load order, each seeing the torrent as the ones before it left it.
+///
+/// A handler answers with nothing (no change), `false` (refuse it), or a map
+/// of `reject` (true, or the reason), `save_path`, `label` and `paused`.
+fn decide_adding(plugins: &mut [Plugin], mut info: Value) -> crate::bittorrent::session::AddingDecision {
+    let mut decision = crate::bittorrent::session::AddingDecision::default();
+    for plugin in plugins.iter_mut().filter(|p| wants_adding(p)) {
+        let answer = call_value(plugin, "on_torrent_adding", std::slice::from_ref(&info));
+        let refused_by = || ui::display_name(&plugin.name);
+        let map = match answer {
+            Some(Value::Bool(false)) => {
+                decision.reject = Some(refused_by());
+                return decision;
+            }
+            Some(Value::Object(map)) => map,
+            _ => continue,
+        };
+        match map.get("reject") {
+            Some(Value::Bool(true)) => decision.reject = Some(refused_by()),
+            Some(Value::String(reason)) if !reason.trim().is_empty() => {
+                decision.reject = Some(format!("{}: {}", refused_by(), reason.trim()));
+            }
+            _ => {}
+        }
+        if decision.reject.is_some() {
+            return decision;
+        }
+        if let Some(Value::String(path)) = map.get("save_path") {
+            decision.save_path = Some(path.clone());
+            info["save_path"] = json!(path);
+        }
+        if let Some(Value::String(label)) = map.get("label") {
+            decision.label = Some(label.clone());
+            info["label"] = json!(label);
+        }
+        if let Some(Value::Bool(paused)) = map.get("paused") {
+            decision.paused = Some(*paused);
+            info["paused"] = json!(paused);
+        }
+    }
+    decision
 }
 
 /// Hand a window click to the plugin that drew the window, and only that one.
 ///
 /// Addressed by name rather than broadcast: two plugins with a `on_ui_row`
 /// handler must not both see a click on one of them.
+/// Whether this event may reach its plugin at all.
+///
+/// A form's values only for the form that is open - not one a request made up
+/// for a form the plugin may never have shown. And from a browser, no text
+/// into a plugin that can start programs: its settings form and its input
+/// field are where the program and its arguments come from (`player.rhai`'s
+/// custom player is one), so the web password would otherwise choose what
+/// `execute` runs. Its menu items and buttons still work from the browser.
+fn admitted(plugins: &[Plugin], origin: ui::Origin, event: &ui::UiEvent) -> bool {
+    use ui::UiEvent::{Button, Configure, Form};
+    if let Form { plugin, id, .. } = event
+        && ui::snapshot(plugin).is_none_or(|u| u.form_id.is_empty() || u.form_id != *id)
+    {
+        tracing::warn!("plugin {plugin}: values for form {id:?}, which is not open, were ignored");
+        return false;
+    }
+    let texted = match event {
+        Form { plugin, .. } | Configure { plugin } => Some(plugin),
+        Button { plugin, input, .. } if !input.is_empty() => Some(plugin),
+        _ => None,
+    };
+    if origin == ui::Origin::Web
+        && let Some(name) = texted
+        && plugins.iter().any(|p| p.name == *name && p.perms.contains(&Permission::Execute))
+    {
+        tracing::warn!("plugin {name} can start programs; its settings and text input are not taken from the web interface");
+        return false;
+    }
+    // Nor an id it never drew: from a browser, a plugin that starts programs
+    // is only told of a row, a button or a menu item it is showing, so an id
+    // cannot be text typed into it by another route.
+    if origin == ui::Origin::Web
+        && let Some((name, id)) = clicked_id(event)
+        && plugins.iter().any(|p| p.name == *name && p.perms.contains(&Permission::Execute))
+        && !ui::snapshot(name).is_some_and(|u| drawn(&u, event, id))
+    {
+        tracing::warn!("plugin {name}: {id:?} is not something it shows; ignored from the web interface");
+        return false;
+    }
+    true
+}
+
+/// The plugin and the id a click names, for the events that carry one.
+fn clicked_id(event: &ui::UiEvent) -> Option<(&String, &String)> {
+    use ui::UiEvent::{Button, FileMenu, Group, Menu, Row, TorrentMenu};
+    match event {
+        Row { plugin, id } | Group { plugin, id } | Button { plugin, id, .. } | Menu { plugin, id }
+        | FileMenu { plugin, id, .. } | TorrentMenu { plugin, id, .. } => Some((plugin, id)),
+        _ => None,
+    }
+}
+
+/// Is `id` one the plugin's window or menus are showing, for this kind of event?
+fn drawn(u: &ui::PluginUi, event: &ui::UiEvent, id: &str) -> bool {
+    use ui::UiEvent::{Button, FileMenu, Group, Menu, Row, TorrentMenu};
+    let pair = |items: &[(String, String)]| items.iter().any(|(i, _)| i == id);
+    match event {
+        Row { .. } => u.rows.iter().any(|r| r.id == id),
+        Group { .. } => u.groups.iter().any(|r| r.id == id),
+        Button { .. } => pair(&u.buttons),
+        Menu { .. } => pair(&u.menu_items),
+        FileMenu { .. } => pair(&u.file_menu),
+        TorrentMenu { .. } => pair(&u.torrent_menu),
+        _ => true,
+    }
+}
+
 fn deliver_ui(plugins: &mut [Plugin], event: ui::UiEvent) {
-    use rhai::Dynamic;
-    // Every handler takes its arguments as values in order; the file menu's
-    // index is a number and a form's values are a map, and `Dynamic::from` is
-    // what a tuple of arguments would have done with each of them anyway.
-    let s = Dynamic::from::<String>;
-    let (name, func, args): (String, &str, Vec<Dynamic>) = match event {
-        ui::UiEvent::Row { plugin, id } => (plugin, "on_ui_row", vec![s(id)]),
-        ui::UiEvent::Group { plugin, id } => (plugin, "on_ui_group", vec![s(id)]),
-        ui::UiEvent::Button { plugin, id, input } => (plugin, "on_ui_button", vec![s(id), s(input)]),
-        ui::UiEvent::Menu { plugin, id } => (plugin, "on_ui_menu", vec![s(id)]),
+    let (name, func, args): (String, &str, Vec<Value>) = match event {
+        ui::UiEvent::Row { plugin, id } => (plugin, "on_ui_row", vec![json!(id)]),
+        ui::UiEvent::Group { plugin, id } => (plugin, "on_ui_group", vec![json!(id)]),
+        ui::UiEvent::Button { plugin, id, input } => (plugin, "on_ui_button", vec![json!(id), json!(input)]),
+        ui::UiEvent::Menu { plugin, id } => (plugin, "on_ui_menu", vec![json!(id)]),
         ui::UiEvent::FileMenu {
             plugin,
             id,
@@ -869,44 +1417,46 @@ fn deliver_ui(plugins: &mut [Plugin], event: ui::UiEvent) {
         } => (
             plugin,
             "on_file_menu",
-            vec![s(id), s(hash), Dynamic::from(index), s(name)],
+            vec![json!(id), json!(hash), json!(index), json!(name)],
         ),
-        ui::UiEvent::FormCancelled { plugin, id } => (plugin, "on_ui_form_cancel", vec![s(id)]),
+        ui::UiEvent::FormCancelled { plugin, id } => (plugin, "on_ui_form_cancel", vec![json!(id)]),
         ui::UiEvent::Configure { plugin } => (plugin, "on_ui_configure", Vec::new()),
         ui::UiEvent::Opened { plugin } => (plugin, "on_ui_open", Vec::new()),
+        ui::UiEvent::TorrentMenu { plugin, id, hashes } => (plugin, "on_torrent_menu", vec![json!(id), json!(hashes)]),
+        ui::UiEvent::Details { plugin, hash } => (plugin, "on_details", vec![json!(hash)]),
         ui::UiEvent::Form { plugin, id, values } => {
-            let map: rhai::Map = values
-                .into_iter()
-                .map(|(k, v)| (k.into(), Dynamic::from(v)))
-                .collect();
-            (plugin, "on_ui_form", vec![s(id), Dynamic::from(map)])
+            let map: serde_json::Map<String, Value> = values.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
+            (plugin, "on_ui_form", vec![json!(id), Value::Object(map)])
         }
     };
 
     if let Some(plugin) = plugins.iter_mut().find(|p| p.name == name) {
-        let arity = args.len();
-        call_one(plugin, func, arity, args);
+        call_one(plugin, func, &args);
     }
 }
 
 /// Map an event onto the handler name and arguments a script would define.
 fn dispatch(plugins: &mut [Plugin], tr: &crate::ui::translator::Translator, event: SessionEvent) {
-    match event {
-        SessionEvent::TorrentAdded { hash, name } => {
-            call_all(plugins, "on_torrent_added", (hash, name))
-        }
-        SessionEvent::TorrentCompleted { hash, name } => {
-            call_all(plugins, "on_torrent_completed", (hash, name))
-        }
-        SessionEvent::TorrentRemoved { hash, name } => {
-            call_all(plugins, "on_torrent_removed", (hash, name))
-        }
-        SessionEvent::Error(err) => call_all(plugins, "on_error", (err.text(tr),)),
-        // Re-adding something already held is not an add. No hook for it: no
-        // plugin has asked, and a script that wants it can compare against
-        // torrents(). Left explicit rather than a catch-all so a new event
-        // fails the build here instead of being silently swallowed.
-        SessionEvent::TorrentDuplicate { .. } => {}
+    let (func, args) = match event {
+        SessionEvent::TorrentAdded { hash, name } => ("on_torrent_added", vec![json!(hash), json!(name)]),
+        SessionEvent::TorrentCompleted { hash, name } => ("on_torrent_completed", vec![json!(hash), json!(name)]),
+        SessionEvent::TorrentRemoved { hash, name } => ("on_torrent_removed", vec![json!(hash), json!(name)]),
+        // Something already held, added again - from a feed that republished
+        // it, a magnet clicked twice. Its own hook rather than `added`, which
+        // would have a plugin count the same torrent twice.
+        SessionEvent::TorrentDuplicate { hash, name } => ("on_torrent_duplicate", vec![json!(hash), json!(name)]),
+        SessionEvent::Error(err) => ("on_error", vec![json!(err.text(tr))]),
+    };
+    call_readers(plugins, func, &args);
+}
+
+/// Call a handler that tells of the user's torrents - their hashes, names,
+/// states, the errors about them - on the plugins allowed to see torrents.
+/// Without `read` a plugin was handed every added torrent's name anyway,
+/// and one with only `network` could send them on unasked.
+fn call_readers(plugins: &mut [Plugin], func: &str, args: &[Value]) {
+    for plugin in plugins.iter_mut().filter(|p| p.perms.contains(&Permission::Read)) {
+        call_one(plugin, func, args);
     }
 }
 
@@ -914,69 +1464,250 @@ fn dispatch(plugins: &mut [Plugin], tr: &crate::ui::translator::Translator, even
 ///
 /// Errors are logged per plugin and never propagate: one broken script must
 /// not stop the next one from seeing the event.
-fn call_all<A: rhai::FuncArgs + Clone>(plugins: &mut [Plugin], func: &str, args: A) {
-    let arity = {
-        let mut probe = Vec::new();
-        args.clone().parse(&mut probe);
-        probe.len()
-    };
-
+fn call_all(plugins: &mut [Plugin], func: &str, args: &[Value]) {
     for plugin in plugins.iter_mut() {
-        call_one(plugin, func, arity, args.clone());
+        call_one(plugin, func, args);
     }
 }
 
-/// Call `func` on one plugin if it defines it with `arity` parameters, and
+/// Call `func` on one plugin if it defines it for this many arguments, and
 /// report a failure rather than propagate it.
-fn call_one(plugin: &mut Plugin, func: &str, arity: usize, args: impl rhai::FuncArgs) {
-    if !plugin.handles(func, arity) {
+fn call_one(plugin: &mut Plugin, func: &str, args: &[Value]) {
+    if abandoned() || !plugin.handles(func, args.len()) {
         return;
     }
-    let result = plugin
-        .engine
-        .call_fn::<rhai::Dynamic>(&mut plugin.scope, &plugin.ast, func, args);
+    let result = watched(&plugin.name, || match &mut plugin.script {
+        Script::Rhai(s) => s.call(func, args),
+        Script::Lua(s) => s.call(func, args),
+    });
+    if abandoned() {
+        return;
+    }
     if let Err(err) = result {
         tracing::error!("plugin {}: {func} failed: {err}", plugin.name);
         // A plugin whose `on_tick` dies every minute would otherwise sit
         // there looking busy - the window is where someone is looking.
-        ui::report_failure(&plugin.name, func, &err.to_string());
+        ui::report_failure(&plugin.name, func, &err);
+    }
+    take_tick_request(plugin);
+}
+
+/// Like [`call_one`], but hands back what the handler returned - for the
+/// hooks whose answer is the point. `None` when it has no such handler or it
+/// failed (reported as `call_one` does).
+fn call_value(plugin: &mut Plugin, func: &str, args: &[Value]) -> Option<Value> {
+    if abandoned() || !plugin.handles(func, args.len()) {
+        return None;
+    }
+    let result = watched(&plugin.name, || match &mut plugin.script {
+        Script::Rhai(s) => s.eval(func, args),
+        Script::Lua(s) => s.eval(func, args),
+    });
+    if abandoned() {
+        return None;
+    }
+    take_tick_request(plugin);
+    result
+        .map_err(|err| {
+            tracing::error!("plugin {}: {func} failed: {err}", plugin.name);
+            ui::report_failure(&plugin.name, func, &err);
+        })
+        .ok()
+}
+
+/// Apply a `tick_every` the plugin made since the last look: the new interval
+/// counts from now, so shortening it takes effect at once rather than after
+/// whatever was left of the old one.
+fn take_tick_request(plugin: &mut Plugin) {
+    if let Some(every) = plugin.tick_request.take() {
+        plugin.every = every.max(api::TICK_MIN);
+        plugin.next_tick = Instant::now() + plugin.every;
     }
 }
 
+#[cfg(test)]
+#[path = "every_function_tests.rs"]
+mod every_function_tests;
+#[cfg(test)]
+#[path = "host_tests.rs"]
+mod host_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rhai::{Engine, Scope};
     use std::sync::Mutex;
 
-    /// A scratch plugin folder holding the given `(name, source)` scripts.
-    fn folder(tag: &str, scripts: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("nanotorrent-plugins-{tag}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+    /// A scratch plugin folder holding the given `(name, source)` scripts,
+    /// deleted when the test is done with it.
+    fn folder(tag: &str, scripts: &[(&str, &str)]) -> crate::bittorrent::ScratchDir {
+        let dir = crate::bittorrent::ScratchDir::new(&format!("plugins-{tag}"));
         for (name, source) in scripts {
             std::fs::write(dir.join(name), source).unwrap();
         }
         dir
     }
 
-    /// An engine that records what a script asked it to, instead of touching a
-    /// real session. The dispatch machinery is what is under test here, not
-    /// the API surface.
-    fn recording_engine_shared(log: Arc<Mutex<Vec<String>>>) -> Engine {
-        let mut engine = Engine::new();
-        let sink = log.clone();
-        engine.register_fn("record", move |what: &str| {
-            sink.lock().unwrap().push(what.to_string());
-        });
-        engine
+    /// A host API of one function, `record`, that writes down what a script
+    /// asked it to instead of touching a real session. The dispatch machinery
+    /// is what is under test here, not the API surface - and because it is a
+    /// `HostFn`, the same recorder serves both languages.
+    fn recording(log: Arc<Mutex<Vec<String>>>) -> Vec<api::HostFn> {
+        vec![api::HostFn::new("record", 1..=1, move |a| {
+            log.lock().unwrap().push(a.text(0)?);
+            Ok(Value::Null)
+        })]
+    }
+
+    /// A plugin compiled from source without running its top level, for the
+    /// tests that only ask which handlers a script defines.
+    fn compiled(name: &str, script: Script) -> Plugin {
+        Plugin {
+            name: name.into(),
+            script,
+            perms: Permission::ALL.into_iter().collect(),
+            tick_request: Rc::new(Cell::new(None)),
+            every: TICK,
+            next_tick: Instant::now() + TICK,
+        }
+    }
+
+    /// A host the watchdog gave up on stops at its next step, in either
+    /// language, instead of running on to its budget - minutes, for a loop
+    /// that waits on the network - beside the host that replaced it.
+    #[test]
+    fn a_host_given_up_on_stops_at_its_next_step() {
+        let _hosts = testing::exclusive();
+        for (file, source) in [
+            ("spin.lua", "function on_tick() while true do nap() end end"),
+            ("spin.rhai", "fn on_tick() { loop { nap(); } }"),
+        ] {
+            let dir = folder(&format!("abandoned-{file}"), &[(file, source)]);
+            let path = dir.join(file);
+            let (tx, rx) = std::sync::mpsc::channel::<()>();
+            let host = std::thread::spawn(move || {
+                HOST.set(Some(LIVE.load(Ordering::SeqCst)));
+                let nap = move |_: &api::Grant| {
+                    let tx = tx.clone();
+                    vec![api::HostFn::new("nap", 0..=0, move |_| {
+                        let _ = tx.send(());
+                        std::thread::sleep(Duration::from_millis(5));
+                        Ok(Value::Null)
+                    })]
+                };
+                let mut plugins = load(nap, &test_cfg(), &[path]);
+                assert_eq!(plugins.len(), 1, "{file}");
+                call_one(&mut plugins[0], "on_tick", &[]);
+            });
+            rx.recv().unwrap();
+            let given_up = Instant::now();
+            LIVE.fetch_add(1, Ordering::SeqCst);
+            host.join().unwrap();
+            assert!(given_up.elapsed() < Duration::from_secs(5), "{file} ran on for {:?}", given_up.elapsed());
+        }
+    }
+
+    /// A browser cannot type into a plugin that starts programs, and nobody
+    /// can fill in a form that is not open; clicks still get through.
+    #[test]
+    fn the_web_does_not_choose_what_execute_runs() {
+        let _hosts = testing::shared();
+        use ui::{Origin, UiEvent};
+        let script = || Script::Rhai(Box::new(rhai_host::RhaiScript::compile_only("").unwrap()));
+        let mut runner = compiled("web-runner", script());
+        runner.perms = BTreeSet::from([Permission::Ui, Permission::Execute]);
+        let mut plain = compiled("web-plain", script());
+        plain.perms = BTreeSet::from([Permission::Ui]);
+        let plugins = vec![runner, plain];
+        let form = |plugin: &str, id: &str| UiEvent::Form { plugin: plugin.into(), id: id.into(), values: vec![("program".into(), "/bin/sh".into())] };
+        let button = |plugin: &str, input: &str| UiEvent::Button { plugin: plugin.into(), id: "go".into(), input: input.into() };
+        for name in ["web-runner", "web-plain"] {
+            ui::update(name, |u| {
+                u.form_id = String::from("settings");
+                u.menu_items = vec![("play".into(), "Play".into())];
+                u.buttons = vec![("go".into(), "Go".into())];
+            });
+        }
+
+        for (i, (origin, event, admitted_)) in [
+            (Origin::Web, form("web-runner", "settings"), false),
+            (Origin::Web, UiEvent::Configure { plugin: "web-runner".into() }, false),
+            (Origin::Web, button("web-runner", "rm -rf ~"), false),
+            (Origin::Web, button("web-runner", ""), true),
+            (Origin::Web, UiEvent::Menu { plugin: "web-runner".into(), id: "play".into() }, true),
+            // An id the plugin is not showing, from a browser.
+            (Origin::Web, UiEvent::Menu { plugin: "web-runner".into(), id: "rm -rf ~".into() }, false),
+            (Origin::Web, UiEvent::Row { plugin: "web-runner".into(), id: "/etc/passwd".into() }, false),
+            (Origin::Desktop, UiEvent::Row { plugin: "web-runner".into(), id: "anything".into() }, true),
+            (Origin::Web, UiEvent::Row { plugin: "web-plain".into(), id: "anything".into() }, true),
+            (Origin::Desktop, form("web-runner", "settings"), true),
+            (Origin::Web, form("web-plain", "settings"), true),
+            (Origin::Web, form("web-plain", "other"), false),
+            (Origin::Desktop, form("web-plain", "other"), false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(admitted(&plugins, origin, &event), admitted_, "case {i}, from {origin:?}");
+        }
+        for name in ["web-runner", "web-plain"] {
+            ui::update(name, |u| u.form_id.clear());
+        }
+    }
+
+    /// Plugins asked about an add each see it as the ones before them left
+    /// it; one without the `add` permission is not asked; a refusal ends it.
+    #[test]
+    fn plugins_decide_about_an_add_in_order() {
+        let dir = folder("adding", &[
+            // Loaded first (a < b < c): moves it and labels it.
+            ("a.rhai", "//! permissions: add\nfn on_torrent_adding(t) { #{ save_path: t.save_path + \"/films\", label: \"Films\" } }"),
+            // Sees a's folder, and pauses only what is going there.
+            ("b.lua", "-- permissions: add\nfunction on_torrent_adding(t) if t.save_path:find('films') then return { paused = true } end end"),
+            // No `add`, so never asked - or it would refuse everything.
+            ("c.lua", "-- permissions: read\nfunction on_torrent_adding(t) return false end"),
+        ]);
+        let cfg = test_cfg();
+        for (name, perms) in [("a", vec![Permission::Add]), ("b", vec![Permission::Add]), ("c", vec![Permission::Read])] {
+            grant(&cfg, name, &perms.into_iter().collect());
+        }
+        let mut plugins = load(|_| Vec::new(), &cfg, &discover(&dir).unwrap());
+        assert_eq!(plugins.len(), 3);
+        let info = json!({ "name": "Film", "save_path": "/dl", "label": "", "paused": false });
+        let d = decide_adding(&mut plugins, info.clone());
+        assert_eq!(d.save_path.as_deref(), Some("/dl/films"));
+        assert_eq!(d.label.as_deref(), Some("Films"));
+        assert_eq!(d.paused, Some(true));
+        assert_eq!(d.reject, None);
+
+        let dir = folder("adding-refused", &[
+            ("a.lua", "-- permissions: add\nfunction on_torrent_adding(t) return { reject = 'no ISOs' } end"),
+            ("b.lua", "-- permissions: add\nfunction on_torrent_adding(t) return { label = 'never' } end"),
+        ]);
+        for name in ["a", "b"] {
+            grant(&cfg, name, &[Permission::Add].into_iter().collect());
+        }
+        let mut plugins = load(|_| Vec::new(), &cfg, &discover(&dir).unwrap());
+        let d = decide_adding(&mut plugins, info);
+        // Named as the window names it.
+        assert_eq!(d.reject.as_deref(), Some("A: no ISOs"));
+        assert_eq!(d.label, None, "a refusal is the end of it");
     }
 
     /// A Configuration on an in-memory database, for load()'s consent check.
-    fn test_cfg() -> Configuration {
+    pub(super) fn test_cfg() -> Configuration {
         let db = Arc::new(crate::core::database::Database::open_in_memory().unwrap());
         db.migrate().unwrap();
         Configuration::new(db)
+    }
+
+    /// Torrent events only reach plugins allowed to see torrents; these
+    /// tests are about dispatch, so their plugins are given `read`.
+    fn readers(mut plugins: Vec<Plugin>) -> Vec<Plugin> {
+        for p in &mut plugins {
+            p.perms.insert(Permission::Read);
+        }
+        plugins
     }
 
     /// The buffer each test's scripts record into.
@@ -1016,7 +1747,7 @@ mod tests {
         assert_eq!(scripts.len(), 3, "every .rhai file is discovered");
 
         let log2 = seen.clone();
-        let mut plugins = load(|_, _, _| recording_engine_shared(log2.clone()), &test_cfg(), &scripts);
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &scripts));
         assert_eq!(plugins.len(), 3, "every script compiles and loads");
 
         dispatch(
@@ -1035,7 +1766,13 @@ mod tests {
              the on_error-only plugin was not called"
         );
 
-        let _ = std::fs::remove_dir_all(&dir);
+        // The same plugins without `read` hear of no torrent at all.
+        for p in &mut plugins {
+            p.perms.remove(&Permission::Read);
+        }
+        seen.lock().unwrap().clear();
+        dispatch(&mut plugins, &en(), SessionEvent::TorrentCompleted { hash: "abc".into(), name: "Ubuntu".into() });
+        assert!(seen.lock().unwrap().is_empty(), "a plugin without `read` was told of a torrent");
     }
 
     /// A syntax error is one plugin's problem, not the host's.
@@ -1051,7 +1788,7 @@ mod tests {
 
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_, _, _| recording_engine_shared(log2.clone()), &test_cfg(), &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
         assert_eq!(plugins.len(), 1, "only the valid script loads");
 
         dispatch(
@@ -1061,7 +1798,6 @@ mod tests {
         );
         assert_eq!(*seen.lock().unwrap(), vec!["ok"]);
 
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Arity is part of the match: a handler taking the wrong number of
@@ -1075,7 +1811,7 @@ mod tests {
 
         let seen = recorder();
         let log2 = seen.clone();
-        let mut plugins = load(|_, _, _| recording_engine_shared(log2.clone()), &test_cfg(), &discover(&dir).unwrap());
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
 
         dispatch(
             &mut plugins,
@@ -1087,7 +1823,6 @@ mod tests {
         );
 
         assert!(seen.lock().unwrap().is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The documented example has to stay valid Rhai and keep defining the
@@ -1096,17 +1831,10 @@ mod tests {
     #[test]
     fn the_documented_example_compiles_and_defines_its_handlers() {
         let source = include_str!("../../docs/plugins/example.rhai");
-        let engine = Engine::new();
-        let ast = engine
-            .compile(source)
-            .expect("docs/plugins/example.rhai must compile");
-
-        let plugin = Plugin {
-            name: "example".into(),
-            engine: Engine::new(),
-            ast,
-            scope: Scope::new(),
-        };
+        let plugin = compiled(
+            "example",
+            Script::Rhai(Box::new(rhai_host::RhaiScript::compile_only(source).expect("docs/plugins/example.rhai must compile"))),
+        );
 
         for (handler, arity) in [
             ("on_session_start", 0),
@@ -1145,7 +1873,7 @@ mod tests {
         let seen = recorder();
         let scripts = discover(&dir).unwrap();
         let log2 = seen.clone();
-        let mut plugins = load(|_, _, _| recording_engine_shared(log2.clone()), &test_cfg(), &scripts);
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &scripts));
 
         deliver_ui(
             &mut plugins,
@@ -1174,7 +1902,6 @@ mod tests {
         );
         assert_eq!(seen.lock().unwrap().len(), 1, "nothing else ran");
 
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The player example is the first thing anyone will copy for "run a
@@ -1183,17 +1910,10 @@ mod tests {
     #[test]
     fn the_player_example_compiles_and_handles_the_file_menu() {
         let source = include_str!("../../docs/plugins/player.rhai");
-        let engine = Engine::new();
-        let ast = engine
-            .compile(source)
-            .expect("docs/plugins/player.rhai must compile");
-
-        let plugin = Plugin {
-            name: "player".into(),
-            engine: Engine::new(),
-            ast,
-            scope: Scope::new(),
-        };
+        let plugin = compiled(
+            "player",
+            Script::Rhai(Box::new(rhai_host::RhaiScript::compile_only(source).expect("docs/plugins/player.rhai must compile"))),
+        );
 
         for (handler, arity) in [
             ("on_session_start", 0),
@@ -1235,7 +1955,7 @@ mod tests {
         use std::collections::BTreeSet;
 
         // (name, script, catalogue, keys the scan cannot see whole)
-        let shipped: [(&str, &str, &str, &[&str]); 3] = [
+        let shipped: [(&str, &str, &str, &[&str]); 5] = [
             (
                 "example",
                 include_str!("../../docs/plugins/example.rhai"),
@@ -1259,6 +1979,18 @@ mod tests {
                 // `t("player_" + id)`, which the scan cannot see, and a list
                 // written out by hand would let a newly added player ship with
                 // no string at all - visible only as a raw key in the dropdown.
+                &[],
+            ),
+            (
+                "diskguard",
+                include_str!("../../docs/plugins/diskguard.lua"),
+                include_str!("../../docs/plugins/diskguard_translations.json"),
+                &[],
+            ),
+            (
+                "torznab",
+                include_str!("../../docs/plugins/torznab.lua"),
+                include_str!("../../docs/plugins/torznab_translations.json"),
                 &[],
             ),
         ];
@@ -1401,6 +2133,10 @@ mod tests {
                 "{p:?} description key is not a perm_ key"
             );
         }
+        // Each tag is its own variant's name: `tag` looks them up by position.
+        for p in Permission::ALL {
+            assert_eq!(p.tag(), format!("{p:?}").to_lowercase(), "{p:?}");
+        }
         // Tags are unique, or two permissions would grant each other.
         let tags: BTreeSet<&str> = Permission::ALL.iter().map(|p| p.tag()).collect();
         assert_eq!(tags.len(), Permission::ALL.len(), "two permissions share a tag");
@@ -1453,7 +2189,7 @@ fn on_session_start() { }"),
         let cfg = test_cfg();
         let scripts = discover(&dir).unwrap();
         let load_now = |cfg: &Configuration| {
-            load(|_, _, _| Engine::new(), cfg, &scripts)
+            load(|_| Vec::new(), cfg, &scripts)
                 .into_iter()
                 .map(|p| p.name)
                 .collect::<Vec<_>>()
@@ -1546,6 +2282,30 @@ fn f() {}")]);
         );
     }
 
+    /// The start-up sweep itself, over a real profile: approvals and web
+    /// holds for plugins no longer on disk are forgotten, so a later file of
+    /// that name starts from nothing; one still there keeps both.
+    #[test]
+    fn start_up_forgets_approvals_and_holds_for_plugins_that_are_gone() {
+        let root = std::env::temp_dir().join(format!("nanotorrent-plugins-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let env = Environment::at(root.clone());
+        let dir = plugin_dir(&env);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("keeper.lua"), "-- permissions: read").unwrap();
+        std::fs::write(dir.join("waiting.lua"), "").unwrap();
+        let cfg = test_cfg();
+        grant(&cfg, "keeper", &BTreeSet::from([Permission::Read]));
+        grant(&cfg, "gone", &BTreeSet::from([Permission::Remove]));
+        set_held(&cfg, "waiting", true);
+        set_held(&cfg, "ghost", true);
+
+        prune_grants(&env, &cfg);
+        assert_eq!(grants(&cfg).into_keys().collect::<Vec<_>>(), ["keeper"]);
+        assert_eq!(held(&cfg).into_iter().collect::<Vec<_>>(), ["waiting"], "a hold outlived its file");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// What a reload will pick up: whatever is on disk right now, minus the
     /// plugins that are switched off.
     ///
@@ -1597,16 +2357,39 @@ fn f() {}")]);
     /// A fresh profile gets both examples, switched off.
     #[test]
     fn a_new_profile_is_given_every_example() {
-        let dir = std::env::temp_dir().join("nanotorrent-plugins-seed-new");
-        let _ = std::fs::remove_dir_all(&dir);
+        let scratch = crate::bittorrent::ScratchDir::new("plugins-seed-new");
+        let dir = scratch.join("plugins");
         let cfg = test_cfg();
 
         seed_examples(&dir, &cfg);
 
-        for name in ["example", "rss"] {
-            assert!(dir.join(format!("{name}.rhai")).exists(), "{name} should be written");
+        for file in ["example.rhai", "rss.rhai", "player.rhai", "diskguard.lua", "torznab.lua"] {
+            assert!(dir.join(file).exists(), "{file} should be written");
+            let name = file.split('.').next().unwrap();
             assert!(disabled(&cfg).contains(name), "{name} should be switched off");
         }
+    }
+
+    /// A plugin folder that cannot be made this time - its parent is a file -
+    /// offers nothing and records nothing, so the examples arrive on the first
+    /// start that can write them rather than never.
+    #[test]
+    fn examples_wait_for_a_folder_that_can_be_made() {
+        let root = std::env::temp_dir().join(format!("nanotorrent-plugins-seed-blocked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("profile"), "a file where the folder goes").unwrap();
+        let dir = root.join("profile").join("plugins");
+        let cfg = test_cfg();
+
+        seed_examples(&dir, &cfg);
+        assert!(seeded(&cfg).is_empty(), "offered what could not be written");
+
+        std::fs::remove_file(root.join("profile")).unwrap();
+        seed_examples(&dir, &cfg);
+        assert!(dir.join("example.rhai").is_file() && dir.join("torznab.lua").is_file());
+        assert_eq!(seeded(&cfg).len(), EXAMPLES.len());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The case this exists for: upgrading from a version that only shipped
@@ -1614,9 +2397,7 @@ fn f() {}")]);
     /// is missing" rule would have withheld the new plugin forever.
     #[test]
     fn an_existing_profile_is_given_only_what_is_new() {
-        let dir = std::env::temp_dir().join("nanotorrent-plugins-seed-upgrade");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::bittorrent::ScratchDir::new("plugins-seed-upgrade");
         // As an older version left it, and edited since.
         std::fs::write(dir.join("example.rhai"), "// mine now").unwrap();
         let cfg = test_cfg();
@@ -1635,8 +2416,8 @@ fn f() {}")]);
     /// folder-exists check was really protecting.
     #[test]
     fn a_deleted_example_is_not_written_back() {
-        let dir = std::env::temp_dir().join("nanotorrent-plugins-seed-deleted");
-        let _ = std::fs::remove_dir_all(&dir);
+        let scratch = crate::bittorrent::ScratchDir::new("plugins-seed-deleted");
+        let dir = scratch.join("plugins");
         let cfg = test_cfg();
 
         seed_examples(&dir, &cfg);
@@ -1647,5 +2428,402 @@ fn f() {}")]);
             !dir.join("rss.rhai").exists(),
             "an example the user removed must stay removed"
         );
+    }
+
+    /// The dispatch test again, in Lua: the same events reach the same
+    /// handlers, a throwing plugin does not stop the next, and the two
+    /// languages load side by side in one host.
+    #[test]
+    fn lua_plugins_are_dispatched_like_rhai_ones() {
+        let dir = folder(
+            "dispatch-lua",
+            &[
+                ("a_broken.lua", "function on_torrent_completed(hash, name) error('boom') end"),
+                ("b_good.lua", "function on_torrent_completed(hash, name) record('lua:' .. name) end"),
+                ("c_rhai.rhai", r#"fn on_torrent_completed(hash, name) { record("rhai:" + name); }"#),
+                // Lua has no arity to match: a handler that ignores its
+                // arguments is still that handler.
+                ("d_lazy.lua", "function on_torrent_completed() record('lazy') end"),
+            ],
+        );
+
+        let seen = recorder();
+        let log2 = seen.clone();
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
+        assert_eq!(plugins.len(), 4, "both languages load");
+
+        dispatch(
+            &mut plugins,
+            &en(),
+            SessionEvent::TorrentCompleted {
+                hash: "abc".into(),
+                name: "Ubuntu".into(),
+            },
+        );
+        assert_eq!(*seen.lock().unwrap(), vec!["lua:Ubuntu", "rhai:Ubuntu", "lazy"]);
+    }
+
+    /// A form's values arrive as a map, and a file-menu index as a number,
+    /// in both languages.
+    #[test]
+    fn ui_events_carry_the_same_values_to_both_languages() {
+        let dir = folder(
+            "ui-both",
+            &[
+                (
+                    "lp.lua",
+                    "function on_ui_form(id, v) record(id .. '=' .. v.folder .. '/' .. v.limit) end
+                     function on_file_menu(id, hash, index, name) record(math.type(index) .. index) end",
+                ),
+                (
+                    "rp.rhai",
+                    r#"fn on_ui_form(id, v) { record(id + "=" + v.folder + "/" + v.limit); }
+                       fn on_file_menu(id, hash, index, name) { record(type_of(index) + index); }"#,
+                ),
+            ],
+        );
+        let seen = recorder();
+        let log2 = seen.clone();
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
+
+        for plugin in ["lp", "rp"] {
+            deliver_ui(
+                &mut plugins,
+                ui::UiEvent::Form {
+                    plugin: plugin.into(),
+                    id: "cfg".into(),
+                    values: vec![("folder".into(), "/data".into()), ("limit".into(), "5".into())],
+                },
+            );
+            deliver_ui(
+                &mut plugins,
+                ui::UiEvent::FileMenu {
+                    plugin: plugin.into(),
+                    id: "x".into(),
+                    hash: "h".into(),
+                    index: 3,
+                    name: "n".into(),
+                },
+            );
+        }
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec!["cfg=/data/5", "integer3", "cfg=/data/5", "i643"]
+        );
+    }
+
+    /// Re-adding a torrent is its own event, not a second `added`.
+    #[test]
+    fn a_duplicate_add_has_its_own_hook() {
+        let dir = folder(
+            "duplicate",
+            &[(
+                "d.lua",
+                "function on_torrent_added(h, n) record('added') end
+                 function on_torrent_duplicate(h, n) record('again:' .. n) end",
+            )],
+        );
+        let seen = recorder();
+        let log2 = seen.clone();
+        let mut plugins = readers(load(|_| recording(log2.clone()), &test_cfg(), &discover(&dir).unwrap()));
+        dispatch(
+            &mut plugins,
+            &en(),
+            SessionEvent::TorrentDuplicate {
+                hash: "abc".into(),
+                name: "Ubuntu".into(),
+            },
+        );
+        assert_eq!(*seen.lock().unwrap(), vec!["again:Ubuntu"]);
+    }
+
+    /// One name is one plugin. `x.lua` and `x.rhai` would share a grant, a
+    /// switch, a data store and a window, so only the first loads and the
+    /// second says why.
+    #[test]
+    fn two_files_with_one_name_load_once() {
+        let dir = folder(
+            "samename",
+            &[
+                ("x.lua", "function on_session_start() record('lua') end"),
+                ("x.rhai", r#"fn on_session_start() { record("rhai"); }"#),
+            ],
+        );
+        let cfg = test_cfg();
+        let seen = recorder();
+        let log2 = seen.clone();
+        let mut plugins = readers(load(|_| recording(log2.clone()), &cfg, &discover(&dir).unwrap()));
+        assert_eq!(plugins.len(), 1);
+        call_all(&mut plugins, "on_session_start", &[]);
+        assert_eq!(*seen.lock().unwrap(), vec!["lua"], "x.lua sorts first and wins");
+
+        let found = scan(&dir, &cfg);
+        assert_eq!(found.len(), 2, "both files are listed, so the clash is visible");
+        assert!(found[0].error.is_none());
+        assert!(
+            found[1].error.as_deref().is_some_and(|e| e.contains("already called x")),
+            "{:?}",
+            found[1].error
+        );
+    }
+
+    /// A Lua header is read the same way, with either comment style, and the
+    /// same consent gate applies to it.
+    #[test]
+    fn lua_headers_declare_permissions() {
+        let (want, unknown) = declared("-- permissions: read, speed\n--- a note\nfunction f() end");
+        assert_eq!(want, BTreeSet::from([Permission::Read, Permission::Speed]));
+        assert!(unknown.is_empty());
+        assert!(declared("local s = '-- permissions: remove'").0.is_empty(), "code ends the header");
+
+        let dir = folder("lua-perms", &[("wants.lua", "-- permissions: read\nfunction on_session_start() end")]);
+        let cfg = test_cfg();
+        let scripts = discover(&dir).unwrap();
+        assert!(load(|_| Vec::new(), &cfg, &scripts).is_empty(), "held until approved");
+        grant(&cfg, "wants", &BTreeSet::from([Permission::Read]));
+        assert_eq!(load(|_| Vec::new(), &cfg, &scripts).len(), 1);
+    }
+
+    /// The grant a plugin's API is built from is exactly what it declared and
+    /// was approved for - which is what decides which functions it gets.
+    #[test]
+    fn the_api_is_built_from_the_approved_grant() {
+        let dir = folder("grant-shape", &[("g.lua", "-- permissions: read, notify\nfunction f() end")]);
+        let cfg = test_cfg();
+        grant(&cfg, "g", &BTreeSet::from([Permission::Read, Permission::Notify]));
+        let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let seen = asked.clone();
+        load(
+            move |g| {
+                seen.borrow_mut().push((g.name.clone(), g.perms.clone()));
+                Vec::new()
+            },
+            &cfg,
+            &discover(&dir).unwrap(),
+        );
+        assert_eq!(
+            *asked.borrow(),
+            vec![("g".to_owned(), BTreeSet::from([Permission::Read, Permission::Notify]))]
+        );
+    }
+
+    /// `tick_every` from the top level, or from any handler, sets that one
+    /// plugin's interval - bounded below, so a timer cannot become a busy loop.
+    #[test]
+    fn tick_every_sets_one_plugins_interval() {
+        let dir = folder(
+            "tick",
+            &[
+                ("fast.lua", "tick_every(10)"),
+                ("slow.rhai", "fn on_session_start() { tick_every(1); }"),
+                ("plain.lua", ""),
+            ],
+        );
+        // The plumbing, not the clamp in `api`: a stand-in `tick_every` that
+        // writes the request cell the way the real one does.
+        let make = |g: &api::Grant| {
+            let tick = g.tick.clone();
+            vec![api::HostFn::new("tick_every", 1..=1, move |a| {
+                tick.set(Some(Duration::from_secs(a.int(0)? as u64)));
+                Ok(Value::Null)
+            })]
+        };
+        let mut plugins = load(make, &test_cfg(), &discover(&dir).unwrap());
+        call_all(&mut plugins, "on_session_start", &[]);
+
+        let every: BTreeMap<&str, u64> = plugins.iter().map(|p| (p.name.as_str(), p.every.as_secs())).collect();
+        assert_eq!(every["fast"], 10, "set from the top level");
+        assert_eq!(every["slow"], api::TICK_MIN.as_secs(), "set from a handler, and floored");
+        assert_eq!(every["plain"], TICK.as_secs(), "the default otherwise");
+    }
+
+    /// The shipped Lua example compiles, defines what the docs say, and asks
+    /// for exactly what it uses.
+    #[test]
+    fn the_lua_example_compiles_and_declares_its_needs() {
+        let source = include_str!("../../docs/plugins/diskguard.lua");
+        assert_eq!(lua_host::LuaScript::check(Path::new("diskguard.lua"), source), None);
+
+        let (asked, unknown) = declared(source);
+        assert!(unknown.is_empty());
+        assert_eq!(
+            asked,
+            BTreeSet::from([
+                Permission::Read,
+                Permission::Control,
+                Permission::Notify,
+                Permission::Data,
+                Permission::Ui,
+            ])
+        );
+
+        // Loaded for real, against stand-ins that answer the way a session
+        // would, it pauses what is downloading when space runs low and
+        // remembers what it paused.
+        let dir = folder("diskguard", &[("diskguard.lua", source)]);
+        let cfg = test_cfg();
+        grant(&cfg, "diskguard", &asked);
+        let paused = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let resumed = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let free = Rc::new(Cell::new(100_i64 * 1024 * 1024));
+        let store = Rc::new(std::cell::RefCell::new(BTreeMap::<String, String>::new()));
+        let make = {
+            let (paused, resumed, free, store) = (paused.clone(), resumed.clone(), free.clone(), store.clone());
+            move |_: &api::Grant| {
+                let (p, r, f) = (paused.clone(), resumed.clone(), free.clone());
+                let (s1, s2) = (store.clone(), store.clone());
+                let none = |name: &'static str, n| api::HostFn::new(name, n, |_| Ok(Value::Null));
+                vec![
+                    api::HostFn::new("torrents", 0..=0, |_| {
+                        Ok(json!([
+                            { "hash": "a", "name": "A", "paused": false, "remaining": 5 },
+                            { "hash": "b", "name": "B", "paused": false, "remaining": 0 },
+                            { "hash": "c", "name": "C", "paused": true, "remaining": 5 },
+                        ]))
+                    }),
+                    api::HostFn::new("free_space", 1..=1, move |_| Ok(json!(f.get()))),
+                    api::HostFn::new("pause", 1..=1, move |a| {
+                        p.borrow_mut().push(a.str(0)?.to_owned());
+                        Ok(json!(true))
+                    }),
+                    api::HostFn::new("resume", 1..=1, move |a| {
+                        r.borrow_mut().push(a.str(0)?.to_owned());
+                        Ok(json!(true))
+                    }),
+                    api::HostFn::new("data_get", 1..=1, move |a| Ok(json!(s1.borrow().get(a.str(0)?)))),
+                    api::HostFn::new("data_set", 2..=2, move |a| {
+                        s2.borrow_mut().insert(a.str(0)?.to_owned(), a.text(1)?);
+                        Ok(json!(true))
+                    }),
+                    api::HostFn::new("t", 1..=3, |a| Ok(json!(a.str(0)?))),
+                    none("tick_every", 1..=1),
+                    none("notify", 2..=2),
+                    none("log", 1..=1),
+                    none("ui_window", 1..=1),
+                    none("ui_status", 1..=1),
+                    none("ui_icon", 1..=1),
+                    none("ui_configurable", 1..=1),
+                    none("ui_form", 3..=3),
+                    none("ui_form_close", 0..=0),
+                    none("ui_show", 0..=0),
+                ]
+            }
+        };
+        let mut plugins = load(make, &cfg, &discover(&dir).unwrap());
+        assert_eq!(plugins.len(), 1, "the example loads against the API it declares");
+        call_all(&mut plugins, "on_session_start", &[]);
+
+        // 100 MB free, below the default floor: the one torrent still
+        // downloading is paused, the finished and the already-paused are not.
+        call_all(&mut plugins, "on_tick", &[]);
+        assert_eq!(*paused.borrow(), vec!["a"]);
+
+        // Space comes back: what it paused is resumed, and nothing else.
+        free.set(100 * 1024 * 1024 * 1024);
+        call_all(&mut plugins, "on_tick", &[]);
+        assert_eq!(*resumed.borrow(), vec!["a"]);
+    }
+
+    /// The search-engine example asks a Torznab server what the window asked
+    /// it, and hands back a row per item that has something to download.
+    #[test]
+    fn the_torznab_example_searches() {
+        let source = include_str!("../../docs/plugins/torznab.lua");
+        let (asked, unknown) = declared(source);
+        assert!(unknown.is_empty());
+        assert_eq!(
+            asked,
+            BTreeSet::from([Permission::Network, Permission::Data, Permission::Ui, Permission::Search])
+        );
+        const FEED: &str = r#"<?xml version="1.0"?>
+<rss xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel><title>x</title>
+<item><title>Ubuntu 24.04</title><link>http://torznab.invalid/dl/1</link><comments>https://site.invalid/t/1</comments>
+  <size>6000000000</size><torznab:attr name="seeders" value="40"/><torznab:attr name="peers" value="45"/>
+  <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:aa"/></item>
+<item><title>Fedora</title><link>http://torznab.invalid/dl/2</link></item>
+<item><title>Nothing to fetch</title></item>
+</channel></rss>"#;
+
+        let dir = folder("torznab", &[("torznab.lua", source)]);
+        let cfg = test_cfg();
+        grant(&cfg, "torznab", &asked);
+        let fetched = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+        let engine = Rc::new(std::cell::RefCell::new(Value::Null));
+        let rows = Rc::new(std::cell::RefCell::new(Value::Null));
+        let make = {
+            let (fetched, engine, rows) = (fetched.clone(), engine.clone(), rows.clone());
+            move |_: &api::Grant| {
+                let (f, e, r) = (fetched.clone(), engine.clone(), rows.clone());
+                let none = |name: &'static str, n| api::HostFn::new(name, n, |_| Ok(Value::Null));
+                vec![
+                    api::HostFn::new("data_get", 1..=1, |a| {
+                        Ok(match a.str(0)? {
+                            "url" => json!("http://torznab.invalid/api"),
+                            "apikey" => json!("k&y"),
+                            _ => Value::Null,
+                        })
+                    }),
+                    api::HostFn::new("http_get", 1..=1, move |a| {
+                        f.borrow_mut().push(a.str(0)?.to_owned());
+                        Ok(json!({ "ok": true, "status": 200, "body": FEED, "error": "" }))
+                    }),
+                    api::HostFn::new("parse_xml", 1..=1, |a| Ok(api::xml_value(a.str(0)?).unwrap_or(Value::Null))),
+                    api::HostFn::new("search_engine", 2..=2, move |a| {
+                        *e.borrow_mut() = json!([a.str(0)?, a.list(1)?.len()]);
+                        Ok(Value::Null)
+                    }),
+                    api::HostFn::new("search_results", 1..=1, move |a| {
+                        *r.borrow_mut() = Value::Array(a.list(0)?.to_vec());
+                        Ok(json!(true))
+                    }),
+                    api::HostFn::new("t", 1..=3, |a| Ok(json!(a.str(0)?))),
+                    none("data_set", 2..=2),
+                    none("log", 1..=1),
+                    none("ui_window", 1..=1),
+                    none("ui_status", 1..=1),
+                    none("ui_icon", 1..=1),
+                    none("ui_configurable", 1..=1),
+                    none("ui_form", 3..=3),
+                    none("ui_form_close", 0..=0),
+                    none("ui_show", 0..=0),
+                ]
+            }
+        };
+        let mut plugins = load(make, &cfg, &discover(&dir).unwrap());
+        assert_eq!(plugins.len(), 1, "the example loads against the API it declares");
+        call_all(&mut plugins, "on_session_start", &[]);
+        assert_eq!(*engine.borrow(), json!(["title", 7]), "every category but pictures");
+
+        call_all(&mut plugins, "on_search", &[json!("ubuntu 24.04"), json!("tv")]);
+        assert_eq!(
+            *fetched.borrow(),
+            vec!["http://torznab.invalid/api?t=search&q=ubuntu%2024.04&apikey=k%26y&cat=5000"]
+        );
+        assert_eq!(
+            *rows.borrow(),
+            json!([
+                { "name": "Ubuntu 24.04", "link": "magnet:?xt=urn:btih:aa", "size": 6_000_000_000_i64,
+                  "seeds": 40, "leechers": 5, "desc_link": "https://site.invalid/t/1" },
+                { "name": "Fedora", "link": "http://torznab.invalid/dl/2", "size": -1,
+                  "seeds": -1, "leechers": -1, "desc_link": "" },
+            ])
+        );
+    }
+
+    /// Every host function is in the plugin documentation's reference, so a
+    /// function added to the API cannot ship undocumented.
+    #[test]
+    fn every_host_function_is_documented() {
+        let api = include_str!("api.rs");
+        let docs = include_str!("../../docs/PLUGINS.md");
+        let mut missing = Vec::new();
+        for (at, _) in api.match_indices("HostFn::new(\"") {
+            let tail = &api[at + 13..];
+            let name = &tail[..tail.find('"').unwrap()];
+            if !docs.contains(&format!("`{name}(")) {
+                missing.push(name.to_owned());
+            }
+        }
+        assert!(missing.is_empty(), "docs/PLUGINS.md does not mention {missing:?}");
     }
 }

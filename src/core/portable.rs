@@ -140,6 +140,17 @@ impl Staged {
             std::process::id()
         ));
         let _ = std::fs::remove_file(&database);
+        // The temp folder is shared on Linux and macOS, and this is the whole
+        // settings database - decrypted, for an encrypted profile. Created
+        // new (so a file or link someone else put there first is refused) and
+        // owner-only, before either branch below writes into it.
+        let mut open = std::fs::OpenOptions::new();
+        open.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+        let mut file = open
+            .open(&database)
+            .with_context(|| format!("creating {}", database.display()))?;
         let staged = Staged {
             source: source.to_path_buf(),
             database,
@@ -151,9 +162,10 @@ impl Staged {
             let sealed =
                 std::fs::read(&from).with_context(|| format!("reading {}", from.display()))?;
             let plain = dbkey::unseal(&key, &sealed)?;
-            std::fs::write(&staged.database, plain)
+            std::io::Write::write_all(&mut file, &plain)
                 .with_context(|| format!("writing {}", staged.database.display()))?;
         } else {
+            drop(file); // VACUUM INTO fills the empty file itself
             // Read-only, and a copy made BY SQLite rather than of the file's
             // bytes: another NanoTorrent may have this database open, and
             // VACUUM INTO reads one consistent snapshot of it where a file copy
@@ -253,6 +265,15 @@ mod tests {
         crate::bittorrent::scratch_dir(&format!("portable-{name}"))
     }
 
+    /// One staging at a time: the staged copy's name is per process, as there
+    /// is only ever one in a real run, so two tests staging at once would
+    /// remove each other's.
+    static STAGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn staging() -> std::sync::MutexGuard<'static, ()> {
+        STAGING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     /// The marker is written where Environment looks for it, and a folder that
     /// cannot take it is reported as that - naming the folder - rather than
     /// being left to fail somewhere later.
@@ -306,10 +327,96 @@ mod tests {
         let _ = std::fs::remove_dir_all(&to);
     }
 
+    /// An encrypted profile is staged in the clear - its key is bound to this
+    /// account on Windows, so a copy that stayed sealed would open nowhere
+    /// else - and one whose key is gone is refused before anyone is asked.
+    #[test]
+    fn an_encrypted_profile_stages_in_the_clear_or_not_at_all() {
+        let _turn = staging();
+        let from = scratch("sealed");
+        let env = Environment::at(from.clone());
+        {
+            let db = crate::core::database::Database::open(&env).unwrap();
+            db.migrate().unwrap();
+            crate::core::configuration::Configuration::new(std::sync::Arc::new(db))
+                .set("locale_name", &"fr-FR");
+        }
+        crate::core::database::Database::open(&env)
+            .unwrap()
+            .set_encryption(&env, true)
+            .unwrap();
+        assert!(crate::core::database::file_is_sealed(&from.join(DATABASE_FILE)));
+
+        let staged = Staged::new(&from).expect("staging an encrypted profile");
+        assert_eq!(staged.locale().as_deref(), Some("fr-FR"));
+        let head = std::fs::read(&staged.database).unwrap();
+        assert!(head.starts_with(b"SQLite format 3\0"), "the staged copy is still sealed");
+        // The clear copy sits in the shared temp folder: owner-only.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&staged.database).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "the decrypted copy is readable by others");
+        }
+        drop(staged);
+
+        std::fs::remove_file(from.join(dbkey::KEY_FILE)).unwrap();
+        let err = Staged::new(&from).err().expect("staged without its key").to_string();
+        assert!(err.contains("key file is missing"), "{err}");
+        let _ = std::fs::remove_dir_all(&from);
+    }
+
+    /// Installing puts the profile's files in the portable folder and the
+    /// database last, and reports how many files it wrote.
+    #[test]
+    fn installing_copies_the_profile_and_its_database() {
+        let _turn = staging();
+        let from = scratch("install-from");
+        let to = scratch("install-to");
+        {
+            let conn = rusqlite::Connection::open(from.join(DATABASE_FILE)).unwrap();
+            conn.execute_batch("CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT, default_value TEXT);")
+                .unwrap();
+        }
+        std::fs::create_dir_all(from.join("session")).unwrap();
+        std::fs::write(from.join("session").join("session.json"), "{}").unwrap();
+        std::fs::write(from.join("dht.json"), "{}").unwrap();
+
+        let staged = Staged::new(&from).unwrap();
+        assert_eq!(staged.source(), from.as_path());
+        assert_eq!(staged.locale(), None, "no language set reads as English");
+        let env = Environment::at(to.clone());
+        assert_eq!(staged.install(&env).unwrap(), 3);
+        assert!(to.join("session").join("session.json").exists());
+        assert!(to.join("dht.json").exists());
+        let copied = rusqlite::Connection::open(to.join(DATABASE_FILE)).unwrap();
+        let tables: i64 = copied
+            .query_row("SELECT count(*) FROM sqlite_master WHERE name = 'setting'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(tables, 1, "the database did not come across");
+
+        // With a database of its own, the copy is no longer offered one.
+        assert_eq!(copy_candidate(&env), None);
+        let _ = std::fs::remove_dir_all(&from);
+        let _ = std::fs::remove_dir_all(&to);
+    }
+
+    /// A profile that is not a database at all is refused at staging, so it
+    /// is never offered.
+    #[test]
+    fn a_profile_that_is_not_a_database_is_not_staged() {
+        let _turn = staging();
+        let from = scratch("junk");
+        std::fs::write(from.join(DATABASE_FILE), b"definitely not SQLite, just text").unwrap();
+        assert!(Staged::new(&from).is_err());
+        let _ = std::fs::remove_dir_all(&from);
+    }
+
     /// A plain profile is staged by SQLite into a real database, and its
     /// language read back out of it - the setting is stored as JSON.
     #[test]
     fn a_plain_profile_stages_with_its_language() {
+        let _turn = staging();
         let from = scratch("stage");
         {
             let conn = rusqlite::Connection::open(from.join(DATABASE_FILE)).unwrap();

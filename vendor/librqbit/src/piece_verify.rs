@@ -74,6 +74,39 @@ pub trait HashProvider: Send + Sync + std::fmt::Debug {
         &self,
         request: &peer_binary_protocol::HashRequest,
     ) -> Option<Vec<[u8; 32]>>;
+
+    /// NanoTorrent patch 0034. For a request [`Self::hashes_for`] turned down
+    /// because only the data can answer it - the 16 KiB leaf layer, below the
+    /// `piece layers` a `.torrent` carries - the one piece whose bytes do. The
+    /// engine reads that piece, if it has it, and asks
+    /// [`Self::hashes_from_piece`]. `None`: nothing to read, reject.
+    fn piece_for(&self, _request: &peer_binary_protocol::HashRequest) -> Option<u32> {
+        None
+    }
+
+    /// The answer to `request` from `piece`, the bytes of the piece
+    /// [`Self::piece_for`] named, as the engine stores them (padding included).
+    /// `None` rejects - also when those bytes are not the piece they should be.
+    fn hashes_from_piece(
+        &self,
+        _request: &peer_binary_protocol::HashRequest,
+        _piece: &[u8],
+    ) -> Option<Vec<[u8; 32]>> {
+        None
+    }
+
+    /// NanoTorrent patch 0034. Hash requests to send a live peer that speaks
+    /// v2 - a hybrid added without its `piece layers` (every hybrid magnet)
+    /// fetches them this way. Asked once per such peer; whatever is returned
+    /// is taken as asked, so an implementation hands out each request to a few
+    /// peers at a time rather than to all of them.
+    fn wanted(&self) -> Vec<peer_binary_protocol::HashRequest> {
+        Vec::new()
+    }
+
+    /// A live peer's `hashes` answer. Unchecked: the implementation verifies
+    /// it against the file's `pieces root` before believing any of it.
+    fn on_hashes(&self, _request: &peer_binary_protocol::HashRequest, _hashes: &[[u8; 32]]) {}
 }
 
 /// Accumulates one piece's bytes and answers whether they are correct.

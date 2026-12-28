@@ -111,6 +111,40 @@ pub struct PluginUi {
     #[serde(skip)]
     pub file_menu: Vec<(String, String)>,
 
+    // ---- its items on the torrent list's context menu ------------------
+    /// `(id, label)` pairs offered when torrents are right-clicked in the
+    /// list. The click hands back every selected torrent, not just one.
+    #[serde(skip)]
+    pub torrent_menu: Vec<(String, String)>,
+
+    // ---- a line of its own in the status bar ---------------------------
+    /// Short text shown in the main window's status bar, after the client's
+    /// own figures. Empty shows nothing.
+    #[serde(skip)]
+    pub status_bar: String,
+
+    // ---- a section in the details panel --------------------------------
+    /// The heading of the plugin's section on the details panel's Plugins
+    /// tab. Empty means it has none, and the tab only exists while some
+    /// plugin has one.
+    #[serde(skip)]
+    pub details_title: String,
+    /// Which torrent `details_rows` describe. Rows for any other torrent are
+    /// not shown: they are an answer to a question nobody is asking now.
+    #[serde(skip)]
+    pub details_hash: String,
+    /// `(label, value)` lines.
+    #[serde(skip)]
+    pub details_rows: Vec<(String, String)>,
+
+    // ---- a column in the torrent list ------------------------------------
+    /// The caption of the plugin's column. Empty means it has none.
+    #[serde(skip)]
+    pub column_title: String,
+    /// Info hash to the text in the plugin's column for that torrent.
+    #[serde(skip)]
+    pub column_values: BTreeMap<String, String>,
+
     /// The plugin's own icon, as SVG path data on a 16x16 grid.
     ///
     /// One string drives both front ends - Slint's `Path { commands: }` and the
@@ -223,6 +257,17 @@ pub enum UiEvent {
     /// Its window was opened. The plugin's chance to fill it before it is
     /// looked at.
     Opened { plugin: String },
+    /// One of the plugin's items on the torrent list's context menu, with
+    /// every torrent it was used on.
+    #[serde(rename = "torrentmenu")]
+    TorrentMenu {
+        plugin: String,
+        id: String,
+        hashes: Vec<String>,
+    },
+    /// The details panel is showing this torrent and the plugin has a
+    /// section there: its chance to fill it in with `ui_details`.
+    Details { plugin: String, hash: String },
 }
 
 /// The callbacks out of this module, held as `Arc` so they can be lifted out
@@ -384,21 +429,123 @@ pub fn display_name(plugin: &str) -> String {
     }
 }
 
-/// Every plugin's file-menu items, flattened into `(plugin, id, label)`.
+/// One plugin's item on a context menu NanoTorrent draws.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct MenuItem {
+    /// Who gets the click.
+    pub plugin: String,
+    /// The plugin's name as it should be read - here rather than in each
+    /// surface, so both spell it the same way.
+    pub title: String,
+    pub id: String,
+    pub label: String,
+}
+
+/// Every plugin's file-menu items, flattened.
 ///
 /// Ordered by plugin name - the registry is a BTreeMap - so the menu does not
 /// reshuffle itself between right-clicks: a menu whose items move is a menu
 /// that gets misclicked.
-pub fn file_menu_items() -> Vec<(String, String, String)> {
+pub fn file_menu_items() -> Vec<MenuItem> {
+    flat_items(|ui| &ui.file_menu)
+}
+
+/// Every plugin's items on the torrent list's context menu, in plugin-name
+/// order like the file menu.
+pub fn torrent_menu_items() -> Vec<MenuItem> {
+    flat_items(|ui| &ui.torrent_menu)
+}
+
+fn flat_items(pick: fn(&PluginUi) -> &Vec<(String, String)>) -> Vec<MenuItem> {
     let reg = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     reg.plugins
         .iter()
         .flat_map(|(plugin, ui)| {
-            ui.file_menu
-                .iter()
-                .map(move |(id, label)| (plugin.clone(), id.clone(), label.clone()))
+            pick(ui).iter().map(move |(id, label)| MenuItem {
+                plugin: plugin.clone(),
+                title: display_name(plugin),
+                id: id.clone(),
+                label: label.clone(),
+            })
         })
         .collect()
+}
+
+/// What plugins put in the status bar, empty ones left out, as one line.
+pub fn status_bar_text() -> String {
+    let reg = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    reg.plugins
+        .values()
+        .filter(|ui| !ui.status_bar.is_empty())
+        .map(|ui| ui.status_bar.as_str())
+        .collect::<Vec<_>>()
+        .join("  \u{b7}  ")
+}
+
+/// One plugin's section on the details panel.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct DetailsSection {
+    pub plugin: String,
+    pub title: String,
+    /// Empty until the plugin has answered for this torrent.
+    pub rows: Vec<(String, String)>,
+}
+
+/// Every plugin's section on the details panel, for one torrent.
+pub fn details_sections(hash: &str) -> Vec<DetailsSection> {
+    let reg = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    reg.plugins
+        .iter()
+        .filter(|(_, ui)| !ui.details_title.is_empty())
+        .map(|(plugin, ui)| DetailsSection {
+            plugin: plugin.clone(),
+            title: ui.details_title.clone(),
+            rows: if ui.details_hash == hash { ui.details_rows.clone() } else { Vec::new() },
+        })
+        .collect()
+}
+
+/// The plugins' column in the torrent list, if any plugin declared one:
+/// its caption and each torrent's text.
+///
+/// One column, however many plugins: with one, it carries that plugin's
+/// caption; with several, `None` for the caption - the front end names it -
+/// and each torrent's texts joined in plugin-name order.
+pub fn column() -> Option<(Option<String>, BTreeMap<String, String>)> {
+    let reg = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    let declared: Vec<&PluginUi> = reg.plugins.values().filter(|ui| !ui.column_title.is_empty()).collect();
+    match declared.as_slice() {
+        [] => None,
+        [one] => Some((Some(one.column_title.clone()), one.column_values.clone())),
+        many => {
+            let mut values: BTreeMap<String, String> = BTreeMap::new();
+            for ui in many {
+                for (hash, text) in &ui.column_values {
+                    let cell = values.entry(hash.clone()).or_default();
+                    if !cell.is_empty() {
+                        cell.push_str(" \u{b7} ");
+                    }
+                    cell.push_str(text);
+                }
+            }
+            Some((None, values))
+        }
+    }
+}
+
+/// Ask every plugin with a details section to fill it in for this torrent.
+pub fn request_details(hash: &str, origin: Origin) {
+    let wanting: Vec<String> = {
+        let reg = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+        reg.plugins
+            .iter()
+            .filter(|(_, ui)| !ui.details_title.is_empty())
+            .map(|(plugin, _)| plugin.clone())
+            .collect()
+    };
+    for plugin in wanting {
+        post_from(origin, UiEvent::Details { plugin, hash: hash.to_owned() });
+    }
 }
 
 /// The items in one plugin's dropdown, as `(id, label)`.
@@ -503,6 +650,7 @@ mod tests {
     /// name rather than a blank dropdown when it has not set one.
     #[test]
     fn a_menu_without_a_title_is_listed_by_its_plugin_name() {
+        let _hosts = super::super::testing::shared();
         update("menu-titled", |ui| {
             ui.menu_title = String::from("Feeds");
             ui.menu_items = vec![item("go", "Open")];
@@ -528,6 +676,7 @@ mod tests {
     /// nothing to open, so the bar must not grow a dead dropdown.
     #[test]
     fn a_menu_with_no_items_is_not_listed() {
+        let _hosts = super::super::testing::shared();
         update("empty-menu", |ui| ui.menu_title = String::from("Nothing"));
         assert!(!menus().iter().any(|(name, _)| name == "empty-menu"));
 
@@ -540,6 +689,7 @@ mod tests {
     /// it. There is no arrangement of calls that puts two titles in the bar.
     #[test]
     fn declaring_a_menu_twice_replaces_it() {
+        let _hosts = super::super::testing::shared();
         update("twice", |ui| {
             ui.menu_title = String::from("First");
             ui.menu_items = vec![item("a", "A")];
@@ -567,6 +717,7 @@ mod tests {
     /// has nothing for the browser to draw.
     #[test]
     fn only_plugins_with_a_window_are_listed() {
+        let _hosts = super::super::testing::shared();
         update("web-has-window", |ui| {
             ui.title = String::from("Has one");
             ui.configurable = true;
@@ -596,6 +747,7 @@ mod tests {
     /// the UI thread must never hold a reference into the registry to draw.
     #[test]
     fn surfaces_are_per_plugin() {
+        let _hosts = super::super::testing::shared();
         update("iso-a", |ui| ui.status = String::from("first"));
         update("iso-b", |ui| {
             ui.status = String::from("second");
@@ -623,6 +775,7 @@ mod tests {
     /// counter it alone owns.
     #[test]
     fn a_web_click_does_not_open_a_window_on_the_desktop() {
+        let _hosts = super::super::testing::shared();
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         static OPENED: AtomicUsize = AtomicUsize::new(0);
@@ -650,6 +803,7 @@ mod tests {
     /// what `ui_show` and the menu both key off.
     #[test]
     fn a_window_exists_only_once_it_is_named() {
+        let _hosts = super::super::testing::shared();
         update("win-none", |ui| ui.rows.push(Row::default()));
         assert!(!snapshot("win-none").unwrap().has_window());
 
@@ -665,6 +819,11 @@ mod tests {
         for kind in ["opened", "configure"] {
             assert!(parse(&format!(r#"{{"kind":"{kind}","plugin":"p"}}"#)).is_ok(), "{kind}");
         }
+        assert!(matches!(
+            parse(r#"{"kind":"torrentmenu","plugin":"p","id":"x","hashes":["a","b"]}"#),
+            Ok(UiEvent::TorrentMenu { hashes, .. }) if hashes.len() == 2
+        ));
+        assert!(parse(r#"{"kind":"details","plugin":"p","hash":"h"}"#).is_ok());
         for kind in ["row", "group", "button", "menu", "form", "formcancel"] {
             assert!(parse(&format!(r#"{{"kind":"{kind}","plugin":"p","id":"x"}}"#)).is_ok(), "{kind}");
         }

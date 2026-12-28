@@ -239,21 +239,21 @@ impl Credentials {
     /// account's, can never match what was remembered for this one. The salt
     /// is random per run and never stored.
     fn fingerprint(&self, username: &str, password: &str) -> [u8; 32] {
-        use sha2::Digest;
+        use librqbit_sha1_wrapper::ISha256;
         static SALT: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
         let salt = SALT.get_or_init(|| {
             let mut salt = [0u8; 32];
             rand::fill(&mut salt[..]);
             salt
         });
-        let mut h = sha2::Sha256::new();
+        let mut h = librqbit_sha1_wrapper::Sha256::new();
         h.update(salt);
         // Length-prefixed, so no two different sets of parts hash the same.
         for part in [&self.username, &self.password_hash, username, password] {
-            h.update((part.len() as u64).to_le_bytes());
+            h.update(&(part.len() as u64).to_le_bytes());
             h.update(part.as_bytes());
         }
-        h.finalize().into()
+        h.finish()
     }
 }
 
@@ -472,6 +472,21 @@ pub(super) fn login(
 ///
 /// Applied to the whole app rather than per-route, so a route added later is
 /// protected by default instead of by remembering to say so.
+/// Who a failed login counts against. IPv4 by address, an IPv4-mapped IPv6
+/// address as the IPv4 it is, and IPv6 by its /64: a host on the network
+/// hands itself as many addresses inside its /64 as it likes (SLAAC, privacy
+/// addresses), and keyed per address each one got its own five guesses.
+pub(super) fn lockout_key(peer: Option<std::net::SocketAddr>) -> String {
+    match peer.map(|a| a.ip().to_canonical()) {
+        None => String::from("unknown"),
+        Some(std::net::IpAddr::V6(ip)) => {
+            let s = ip.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+        Some(ip) => ip.to_string(),
+    }
+}
+
 pub async fn require_auth<B>(
     req: ServiceRequest,
     next: Next<B>,
@@ -539,9 +554,7 @@ where
     //
     // .ip() and not the SocketAddr: the port differs on every connection, so
     // keying on the pair would also be a counter that never counts past one.
-    let who = req
-        .peer_addr()
-        .map_or_else(|| String::from("unknown"), |a| a.ip().to_string());
+    let who = lockout_key(req.peer_addr());
 
     // Checked BEFORE the password is verified: an Argon2 hash per attempt is
     // the expensive part, so a locked-out address must not be able to make the
@@ -561,12 +574,18 @@ where
     let attempted = header.is_some();
     let supplied = header.and_then(parse_basic);
 
-    match supplied {
-        Some((user, pass)) if creds.verify(&user, &pass) => {
+    // Argon2 costs ~20 ms and ~19 MiB: on the blocking pool, not on one of
+    // the two async workers every other request (and event stream) needs.
+    let ok = match supplied {
+        Some((user, pass)) => web::block(move || creds.verify(&user, &pass)).await.unwrap_or(false),
+        None => false,
+    };
+    match ok {
+        true => {
             attempts.record_success(&who);
             next.call(req).await.map(|res| res.map_into_boxed_body())
         }
-        _ => {
+        false => {
             if attempted {
                 attempts.record_failure(&who);
             }
@@ -579,6 +598,19 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every address of one IPv6 /64 shares one lockout counter, and an
+    /// IPv4-mapped address counts as its IPv4 - else each new address a host
+    /// gives itself would be five fresh guesses.
+    #[test]
+    fn a_lockout_counts_per_ipv4_address_and_per_ipv6_64() {
+        let key = |a: &str| lockout_key(Some(a.parse().unwrap()));
+        assert_eq!(key("192.168.1.9:5000"), "192.168.1.9");
+        assert_eq!(key("[::ffff:192.168.1.9]:5000"), "192.168.1.9");
+        assert_eq!(key("[2001:db8:1:2:aaaa::1]:5000"), key("[2001:db8:1:2:bbbb:cccc:dddd:eeee]:6000"));
+        assert_ne!(key("[2001:db8:1:2::1]:5000"), key("[2001:db8:1:3::1]:5000"));
+        assert_eq!(lockout_key(None), "unknown");
+    }
 
     /// HTTP/2 carries the host as the `:authority` pseudo-header and sends no
     /// `Host` header at all - and actix serves h2 to any modern browser as soon

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Afrikaans (Suid-Afrika) - Partner Center: Afrikaans (South Africa) (af-ZA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -24,19 +24,20 @@ Die landvlae van eweknieë kom uit 'n databasis wat op jou eie rekenaar gehou wo
 
 Beskikbaar in 76 tale, met ligte en donker temas wat Windows volg.
 
-NanoTorrent is 'n Rust-oordrag van PicoTorrent deur Viktor Elofsson.
+NanoTorrent is 'n Rust-weergawe van PicoTorrent deur Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Weergawe 0.4.10
+Weergawe 0.5.0
 
-'n Dringende regstelling en 'n bywerking van die aflaai-enjin.
-
-- Reggestel: 'n torrent wat net BitTorrent v2 is, kon ná 'n herbegin, 'n hertoets of 'n skuif as 'n ander torrent terugkom, op 0%. Torrents waarmee dit reeds gebeur het, moet weer bygevoeg word. Hibriede torrents bly nou ook in hul v2-swerm.
-- Reggestel: kliënte gebaseer op libtorrent kan nou 'n v2-torrent se stukkontrolewaardes van NanoTorrent kry, en magneetskakels wat net v2 is, kan nou ook vanaf sulke kliënte opgelos word. 'n Torrent wat via 'n v2-magneetskakel bygevoeg is, behou sy kontrolewaardes en saai dus ná 'n herbegin.
-- Nuut: .torrent-lêers kan na die venster gesleep en daar gelos word.
-- Nuut: kleure vir die vorderingsbalke en die gekose ry, en 'n omlyning of skaduwee vir die teks op 'n gekose ry, sodat die toestandkleure leesbaar bly.
-- Bygewerk: die aflaai-enjin en ander komponente.
+- Nuut: Lua-inproppe naas Rhai-inproppe, in 'n afgeslote omgewing sonder toegang tot lêers of die stelsel.
+- Nuut: inproppe kan soekenjins in 'n nuwe Soek-venster byvoeg, asook kieslysitems, 'n kolom, 'n statusbalkreël en 'n besonderhede-oortjie; torrents nagaan voordat hulle bygevoeg word; en in Voorkeure geïnstalleer en bygewerk word.
+- Nuut: volledige BitTorrent v2-ondersteuning; hibriede en v2-torrents vind eweknieë van die begin af, en websaaiers kom terug ná 'n pouse.
+- Nuut: poortaanstuur het 'n skakelaar, werk met UPnP-, NAT-PMP- en PCP-roeteerders oor IPv4 en IPv6, en maak ook die uTP- en DHT-poorte oop.
+- Nuut: die Eweknieë-oortjie wys elke eweknie se kliënt, verbinding en vordering.
+- Nuut: nanotorrent --benchmark meet hoe vinnig hierdie rekenaar aflaaie kan kontroleer en stoor.
+- Veiliger: 'n torrent kan nie meer lêers in AppData of in NanoTorrent se eie vouers stoor nie, en inproppe, die webkoppelvlak en die netwerkkode is teen misbruik versterk.
+- Reggestel: 'n ineenstorting met die GPU-weergawer val nou terug na die CPU-weergawer; 'n etiket wat by byvoeging gekies is, kon verdwyn; 'n herkontrole of skuif kon 'n onverwagte "Bygevoeg"-kennisgewing wys; 'n torrent in die ry wys nou as "In die ry"; 'n spoedlimiet onder 16 KB/s het oordragte gestop in plaas daarvan om hulle te vertraag; verkeerde vertalings in baie tale is reggestel.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Inheemse Rust-toepassing: begin vinnig en spaar geheue
 Nooit advertensies, telemetrie of 'n rekening nie
 Magneetskakels en .torrent-lêers
 DHT, eweknie-uitruiling, spoordervlakke en UDP-spoorders
+Poortaanstuur via UPnP, NAT-PMP en PCP, oor IPv4 en IPv6
 Verbindingsenkripsie (MSE/PE), op versoek verpligtend
 Skep torrents, insluitend BitTorrent v2 en hibriede
 Ondersteuning vir SOCKS- en HTTP-instaanbediener

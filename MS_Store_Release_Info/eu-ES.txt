@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.10 bertsioa
+0.5.0 bertsioa
 
-Premiazko zuzenketa bat eta deskarga-motorraren eguneratze bat.
-
-- Zuzenduta: BitTorrent v2 soilik zen torrent bat, berrabiarazi, berriro egiaztatu edo lekuz aldatu ondoren, beste torrent bat bezala itzul zitekeen, 0%-an. Dagoeneko hori gertatu zaien torrentak berriro gehitu behar dira. Torrent hibridoak ere beren v2 erlauntzan geratzen dira orain.
-- Zuzenduta: libtorrent-en oinarritutako bezeroek orain v2 torrent baten zatien laburpenak lor ditzakete NanoTorrent-etik, eta v2 soilik diren magnet estekak bezero horien bidez ebatz daitezke orain. v2 magnet esteka baten bidez gehitutako torrent batek bere laburpenak gordetzen ditu, eta, beraz, berrabiarazi ondoren ere partekatzen jarraitzen du.
-- Berria: .torrent fitxategiak leihora arrastatu eta jaregin daitezke.
-- Berria: koloreak aurrerapen-barrentzat eta hautatutako errenkadarentzat, eta ingerada edo itzala hautatutako errenkadako testuarentzat, egoera-koloreak irakurgarri egon daitezen.
-- Eguneratuta: deskarga-motorra eta beste osagai batzuk.
+- Berria: Lua pluginak Rhai pluginen ondoan, fitxategietara edo sistemara sarbiderik ez duen ingurune isolatu batean.
+- Berria: pluginek bilatzaileak gehi ditzakete Bilatu leiho berrian, baita menu-elementuak, zutabe bat, egoera-barrako lerro bat eta xehetasun-fitxa bat ere; torrentak gehitu aurretik egiaztatu; eta Hobespenetan instalatu eta eguneratzen dira.
+- Berria: BitTorrent v2 euskarri osoa; torrent hibridoek eta v2koek hasieratik aurkitzen dituzte kideak, eta web-haziak pausaren ondoren itzultzen dira.
+- Berria: ataka-birbideratzeak etengailu bat du, UPnP, NAT-PMP eta PCP bideratzaileekin dabil IPv4 eta IPv6 bidez, eta uTP eta DHT atakak ere irekitzen ditu.
+- Berria: Kideak fitxak kide bakoitzaren bezeroa, konexioa eta aurrerapena erakusten ditu.
+- Berria: nanotorrent --benchmark-ek neurtzen du zein azkar egiaztatu eta gorde ditzakeen ordenagailu honek deskargak.
+- Seguruagoa: torrent batek ezin ditu jada fitxategiak gorde AppData karpetan edo NanoTorrent-en beraren karpetetan, eta pluginak, web-interfazea eta sare-kodea erasoen aurka gogortu dira.
+- Zuzenduta: GPU errendatzailea kraskatzean CPUkoa erabiltzen da orain; gehitzean aukeratutako etiketa desager zitekeen; berregiaztatzean edo lekuz aldatzean «Gehituta» jakinarazpen okerra ager zitekeen; ilaran dagoen torrent bat orain «Ilaran» gisa ageri da; 16 KB/s-tik beherako abiadura-mugak transferentziak gelditzen zituen, moteldu beharrean; hizkuntza askotako itzulpen okerrak zuzendu dira.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Rust aplikazio natiboa: azkar abiarazten da eta memoria gutxi darabil
 Iragarkirik ez, telemetriarik ez, konturik ez, inoiz
 Magnet estekak eta .torrent fitxategiak
 DHT, kideen trukea, aztarnari mailak eta UDP aztarnariak
+Atakak birbideratzea UPnP, NAT-PMP eta PCP bidez, IPv4 eta IPv6 bidez
 Konexioen zifratzea (MSE/PE), nahi izanez gero derrigorrezkoa
 Sortu torrentak, BitTorrent v2 eta hibridoak barne
 SOCKS eta HTTP proxy euskarria

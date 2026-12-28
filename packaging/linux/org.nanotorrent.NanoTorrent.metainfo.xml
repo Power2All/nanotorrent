@@ -99,6 +99,22 @@
   </screenshots>
 
   <releases>
+    <release version="0.5.0" date="2026-12-25">
+      <description>
+        <p>Plugins can now be written in Lua as well as Rhai, with the same functions, permissions and approval, in a sandbox with no access to files or the system.</p>
+        <p>Plugins can read labels, free disk space, the piece map and the speed limits, rename a torrent or its folder, create and delete labels, look up a magnet link without adding it, and choose how often they run. A new speed permission lets a plugin change the speed limits and nothing else, and plugins can react when a torrent's state changes or when a torrent already in the list is added again.</p>
+        <p>An example plugin pauses downloads when the disk is nearly full. Plugin regular expressions containing \w now match.</p>
+        <p>Plugins can be search engines in a new Search window, add items to the torrent menu, a column to the torrent list, a line to the status bar and a tab to the details panel, and check each torrent before it is added. An example search plugin for Jackett and Prowlarr is included. Plugins can share code, and can be installed and updated from Preferences or the web interface.</p>
+        <p>No torrent can be saved where programs and settings live, such as the plugins folder, hidden folders in your home folder or startup folders, whoever chose the folder.</p>
+        <p>A plugin that stops responding for a minute is switched off, and the other plugins carry on. A plugin installed from the web interface waits for approval on the desktop.</p>
+        <p>Fixed: a label or file priorities chosen when adding a torrent could be lost until a restart.</p>
+        <p>A new command, nanotorrent --benchmark, measures how fast this computer can verify and save downloads.</p>
+        <p>BitTorrent v2 support is complete: other v2 clients can ask for the hashes of any part of a piece, a hybrid torrent added from a magnet link gets its v2 hashes from its peers, and hybrid torrents are checked against both their v1 and v2 hashes. Hybrid and v2 torrents find peers from the start, and web seeds come back after a pause.</p>
+        <p>If starting on the GPU renderer crashes, the next start uses the CPU renderer. Fixed: on GNOME the first Add magnet came up empty, and a recheck or a move could show a stray "Added" notice.</p>
+        <p>Port forwarding has a switch in Preferences, forwards the ports for uTP and the DHT too, works with routers that use NAT-PMP, PCP or UPnP IGDv2, and opens the router's IPv6 firewall as well. Peer exchange now reaches qBittorrent and other libtorrent clients. The Peers tab shows each peer's client, connection, progress and upload, the web page has a Peers tab, and the qBittorrent-compatible API lists a torrent's peers. Fixed: a speed limit under 16 KB/s stopped transfers instead of slowing them, a torrent waiting for a queue slot showed as stopped, and a torrent made from a folder with one file in it was saved without its folder.</p>
+        <p>Security: plugins, the web interface and the network code were hardened after a review. A router answer on the local network can no longer crash the client, plugins only see torrents with the read permission and are held to their memory limit in Rhai too, and handing a torrent to the running copy takes a secret only your account can read.</p>
+      </description>
+    </release>
     <release version="0.4.10" date="2026-12-23">
       <description>
         <p>A hotfix and download engine update.</p>

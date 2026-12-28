@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.4.10
+Versi 0.5.0
 
-Pembaikan segera dan kemas kini enjin muat turun.
-
-- Pembaikan: torrent BitTorrent v2 sahaja boleh kembali selepas dimulakan semula, disemak semula atau dialihkan sebagai torrent lain, pada 0%. Torrent yang sudah mengalami masalah ini perlu ditambah semula. Torrent hibrid kini juga kekal dalam kawanan v2 mereka.
-- Pembaikan: klien berasaskan libtorrent kini boleh mendapatkan cincangan cebisan torrent v2 daripada NanoTorrent, dan pautan magnet khusus v2 kini boleh dibuka daripada klien berasaskan libtorrent. Torrent yang ditambah melalui pautan magnet v2 menyimpan cincangannya, jadi ia terus menyemai selepas dimulakan semula.
-- Baharu: fail .torrent boleh diseret dan dilepaskan ke dalam tetingkap.
-- Baharu: warna untuk bar kemajuan dan baris yang dipilih, serta garis luar atau bayang untuk teks pada baris yang dipilih, supaya warna keadaan kekal mudah dibaca.
-- Dikemas kini: enjin muat turun dan komponen lain.
+- Baharu: pemalam Lua di samping pemalam Rhai, dalam kotak pasir tanpa akses kepada fail atau sistem.
+- Baharu: pemalam boleh menambah enjin carian dalam tetingkap Carian baharu, item menu, lajur, baris bar status dan tab butiran, menyemak torrent sebelum ditambah, serta dipasang dan dikemas kini dalam Keutamaan.
+- Baharu: sokongan BitTorrent v2 yang lengkap; torrent hibrid dan v2 menemui rakan (peer) dari awal; benih web kembali selepas jeda.
+- Baharu: pemajuan port mempunyai suis, berfungsi dengan penghala UPnP, NAT-PMP dan PCP melalui IPv4 dan IPv6, serta turut membuka port uTP dan DHT.
+- Baharu: tab "Rakan" memaparkan klien, sambungan dan kemajuan setiap rakan.
+- Baharu: nanotorrent --benchmark mengukur sepantas mana komputer ini boleh mengesahkan dan menyimpan muat turun.
+- Lebih selamat: torrent tidak lagi boleh menyimpan fail dalam AppData atau dalam folder NanoTorrent sendiri, dan pemalam, antara muka web serta kod rangkaian diperkukuh daripada penyalahgunaan.
+- Pembaikan: ranap pada pemapar GPU kini beralih kepada pemapar CPU; label yang dipilih semasa menambah boleh hilang; semakan semula atau pemindahan boleh memaparkan notis "Ditambah" yang tidak sepatutnya; torrent dalam giliran kini dipaparkan sebagai "Dalam giliran"; had kelajuan di bawah 16 KB/s menghentikan pemindahan dan bukannya memperlahankannya; terjemahan yang salah dalam banyak bahasa telah dibetulkan.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Aplikasi Rust natif: pantas bermula dan ringan pada memori
 Tiada pengiklanan, tiada telemetri, tiada akaun, selamanya
 Pautan magnet dan fail .torrent
 DHT, pertukaran rakan, peringkat penjejak dan penjejak UDP
+Pemajuan port melalui UPnP, NAT-PMP dan PCP, atas IPv4 dan IPv6
 Penyulitan sambungan (MSE/PE), wajib jika dikehendaki
 Cipta torrent, termasuk BitTorrent v2 dan hibrid
 Sokongan proksi SOCKS dan HTTP

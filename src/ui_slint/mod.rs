@@ -51,7 +51,11 @@ use crate::ui::translator::Translator;
 slint::include_modules!();
 
 #[cfg(test)]
+mod behaviour;
+#[cfg(test)]
 mod shots;
+#[cfg(test)]
+mod desktop_clipboard;
 
 /// Matches the .desktop file name that packaging installs, which is how
 /// Wayland compositors find the window icon. See docs/BUILDING.md.
@@ -68,6 +72,7 @@ mod flags;
 mod macos_open;
 mod modal;
 mod pluginwindow;
+mod searchwindow;
 #[cfg(target_os = "linux")]
 mod wayland_icon;
 
@@ -143,6 +148,50 @@ fn select_default_renderer(cfg: Option<&crate::core::configuration::Configuratio
 /// unset when SLINT_BACKEND chose. Preferences compares a new choice with it.
 static RUNNING_RENDERER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
+/// Says a start on the GPU renderer is under way. A driver that crashes on the
+/// first frame takes the process with it before any window can say so - seen
+/// in a Windows VM whose Direct3D 12 is vkd3d-proton, 0xC0000005 - and "gpu"
+/// is a saved choice, so every start after would die the same way. Written
+/// before the first window; gone a few seconds after the main window is first
+/// shown (see [`gpu_trial_shown`]), or once the program has ended normally.
+/// Still there at the next start, it means the last one died on the GPU, and
+/// [`gpu_fallback`] puts the CPU renderer back.
+const GPU_TRIAL: &str = "renderer-gpu.trial";
+
+/// This run's [`GPU_TRIAL`] file, while there is one.
+static GPU_TRIAL_FILE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// The main window is up: a driver that cannot draw it has crashed by the time
+/// this fires, so the trial has passed. Not a rendering notifier - Skia calls
+/// those only for surfaces that expose their graphics API, and its wgpu surface,
+/// the one "gpu" means on Windows, does not. Called on every show; harmless twice.
+fn gpu_trial_shown() {
+    if let Some(path) = GPU_TRIAL_FILE.get().cloned() {
+        slint::Timer::single_shot(std::time::Duration::from_secs(3), move || {
+            let _ = std::fs::remove_file(&path);
+        });
+    }
+}
+
+/// Back to the CPU renderer if the last start on the GPU never drew a frame.
+fn gpu_fallback(cfg: &crate::core::configuration::Configuration, profile: &std::path::Path) {
+    let trial = profile.join(GPU_TRIAL);
+    if std::fs::remove_file(&trial).is_ok() && cfg.get_string("ui.renderer").as_deref() == Some("gpu") {
+        tracing::warn!("the last start on the GPU renderer never drew a frame; using the CPU renderer");
+        cfg.set("ui.renderer", &String::from("cpu"));
+    }
+}
+
+/// The [`GPU_TRIAL`] file for this run, removed when dropped - an ordinary
+/// return or a panic, never a crash, which is the point.
+struct GpuTrial(std::path::PathBuf);
+
+impl Drop for GpuTrial {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 /// Set when the user asked to restart; main.rs starts the new copy after this
 /// one has shut down.
 pub static RESTART: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -184,6 +233,12 @@ struct Ui {
     /// tick can tell "same torrent, new numbers" from "a different torrent was
     /// selected" - only the second needs the loading veil.
     detail_hash: RefCell<Option<String>>,
+    /// The plugins' column as last shown: `None` before the first look,
+    /// `Some(None)` while no plugin has one, otherwise its caption.
+    plugin_column: RefCell<Option<Option<String>>>,
+    /// The torrent the plugins were last asked to describe on the Plugins
+    /// tab, so they are asked once per torrent rather than once a second.
+    plugin_details_asked: RefCell<String>,
     /// Folders shut in the details Files tab, by full path.
     ///
     /// Here rather than in the model because that list is rebuilt from the
@@ -306,7 +361,7 @@ impl Ui {
 fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
     let paused = matches!(
         status.state,
-        State::DownloadingPaused | State::UploadingPaused
+        State::DownloadingPaused | State::UploadingPaused | State::DownloadingQueued | State::UploadingQueued
     );
     let dash = || SharedString::from("-");
 
@@ -355,8 +410,16 @@ fn to_row(status: &TorrentStatus, tr: &Translator, selected: bool) -> Row {
         // Totals, not rates: kept across restarts, so never dashed.
         downloaded: utils::to_human_file_size(status.all_time_download).into(),
         uploaded: utils::to_human_file_size(status.all_time_upload).into(),
+        // Filled in by `refresh`, which holds the plugins' column.
+        plugin: SharedString::new(),
         selected,
-        state: status.state as i32,
+        // Queued wears its paused counterpart's colour and icon: the colour
+        // table stops at 7, and 8 and 9 are the bars' and the selection's.
+        state: match status.state {
+            State::DownloadingQueued => State::DownloadingPaused,
+            State::UploadingQueued => State::UploadingPaused,
+            s => s,
+        } as i32,
     }
 }
 
@@ -377,7 +440,15 @@ fn window_title() -> String {
 pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     // The theme before the first window, so it is created in it.
     modal::remember_theme(&theme_id(&ctx.cfg));
+    gpu_fallback(&ctx.cfg, &ctx.env.get_application_data_path());
     select_default_renderer(Some(&ctx.cfg));
+    // Held to the end of `run`: dropped there, it removes the file.
+    let _gpu_trial = (RUNNING_RENDERER.get().map(String::as_str) == Some("gpu")).then(|| {
+        let path = ctx.env.get_application_data_path().join(GPU_TRIAL);
+        let _ = std::fs::write(&path, "");
+        let _ = GPU_TRIAL_FILE.set(path.clone());
+        GpuTrial(path)
+    });
 	let window = MainWindow::new().map_err(|e| {
         // winit's own words for a missing display server are "neither
         // WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY is set", which names
@@ -443,6 +514,8 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         active_label: RefCell::new(None),
         rows: RefCell::new(Vec::new()),
         detail_hash: RefCell::new(None),
+        plugin_column: RefCell::new(None),
+        plugin_details_asked: RefCell::new(String::new()),
         rates: RefCell::new(std::collections::VecDeque::with_capacity(SPARK_SAMPLES)),
         ipc: ctx.ipc,
         // Subscribed before the first refresh tick, so a torrent that finishes
@@ -651,11 +724,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         );
     }
 
-    // Not under test: the scratch profile's "off" would delete the real
-    // user's login item.
-    if !cfg!(test) {
-        crate::core::autostart::sync(&ui.cfg);
-    }
+    crate::core::autostart::sync(&ui.cfg);
     if !crate::RESET_WINDOW_FLAG.load(std::sync::atomic::Ordering::Relaxed) {
         restore_geometry(&window, &ui.cfg);
     }
@@ -675,6 +744,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         window
             .show()
             .map_err(|e| anyhow::anyhow!("failed to show the Slint window: {e}"))?;
+        gpu_trial_shown();
         modal::theme_title_bar(&window, &theme_id(&ui.cfg));
         if matches!(startup.as_str(), "minimized" | "tray") {
             modal::once_created(window.as_weak(), |w| {
@@ -721,18 +791,8 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         });
     }
 
-    // Start listening to the Wayland clipboard now rather than when Add magnet
-    // first reads it: the compositor sends what is on it when the client gets
-    // focus, and a listener made at that moment can ask before it has heard.
-    {
-        let u = ui.clone();
-        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
-            let _ = with_clipboard(&u, |_| Ok(()));
-        });
-    }
-
     #[cfg(test)]
-    shots::attach(&window, &ui);
+    shots::attach(&window, &ui, &model);
 
     let result = slint::run_event_loop_until_quit()
         .map_err(|e| anyhow::anyhow!("Slint event loop failed: {e}"));
@@ -986,6 +1046,9 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         // speeds.
         ("downloaded", 110.0),
         ("uploaded", 110.0),
+        // The plugins' column: shown only while a plugin has declared one,
+        // and captioned with that plugin's title when there is just one.
+        ("plugins", 140.0),
     ],
     &[
         ("name", 260.0),
@@ -999,6 +1062,12 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("status", 130.0),
         ("downloaded", 120.0),
         ("pieces", 80.0),
+        // Added after the rest, so saved widths - keyed by position - still
+        // mean the same columns.
+        ("peer_client", 160.0),
+        ("connection", 90.0),
+        ("progress", 80.0),
+        ("uploaded", 110.0),
     ],
     &[
         ("url", 300.0),
@@ -1009,6 +1078,17 @@ const COLUMNS: [&[(&str, f32)]; 4] = [
         ("next_announce", 130.0),
     ],
 ];
+
+/// How a peer's transport reads in the Peers tab: the engine's "tcp", "utp"
+/// and "socks", as they are written elsewhere.
+fn peer_connection(kind: &str) -> &str {
+    match kind {
+        "tcp" => "TCP",
+        "utp" => "\u{3bc}TP",
+        "socks" => "SOCKS",
+        other => other,
+    }
+}
 
 /// Every list whose columns can be sized, in the order the markup sends.
 ///
@@ -1079,7 +1159,11 @@ const COLUMN_ORDER_KEY: &str = "ui.torrent_columns";
 /// The torrent list's columns as they first appear: the ids in `COLUMNS`
 /// order, except Downloaded and Uploaded (16, 17), which came later and sit
 /// by the speeds.
-const DEFAULT_ORDER: [i32; 18] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 9, 10, 11, 12, 13, 14, 15];
+const DEFAULT_ORDER: [i32; 19] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 9, 10, 11, 12, 13, 14, 15, 18];
+
+/// The plugins' column, which is in the order only while some plugin has
+/// declared one.
+const PLUGIN_COLUMN: i32 = 18;
 
 /// The saved column order, made whole: unknown or repeated ids dropped, and
 /// any column it does not mention - a newer build's - put after the column it
@@ -1196,16 +1280,32 @@ fn drop_target(widths: &[f32], order: &[i32], col: i32, x: f32) -> (usize, f32) 
 }
 
 /// Show and remember a new column order for the torrent list.
-fn set_column_order(window: &MainWindow, ui: &Ui, order: Vec<i32>) {
+fn set_column_order(window: &MainWindow, ui: &Ui, mut order: Vec<i32>) {
+    // Moved while the plugins' column was hidden: the order on screen had no
+    // place for it, so it keeps the one it had.
+    if !order.contains(&PLUGIN_COLUMN) {
+        let saved = column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), &DEFAULT_ORDER);
+        let at = saved.iter().position(|&c| c == PLUGIN_COLUMN).unwrap_or(order.len());
+        order.insert(at.min(order.len()), PLUGIN_COLUMN);
+    }
     let text = order.iter().map(i32::to_string).collect::<Vec<_>>().join(",");
     ui.cfg.set_persistent(COLUMN_ORDER_KEY, &text);
-    window.global::<Cols>().set_order(ModelRc::new(VecModel::from(order)));
+    show_column_order(window, order);
+}
+
+/// Put an order on screen: without the plugins' column unless a plugin has
+/// declared one, and with the total width the scrollbar reads to match.
+fn show_column_order(window: &MainWindow, order: Vec<i32>) {
+    let shown = crate::plugins::ui::column().is_some();
+    let order: Vec<i32> = order.into_iter().filter(|&c| shown || c != PLUGIN_COLUMN).collect();
+    let cols = window.global::<Cols>();
+    let widths: Vec<f32> = cols.get_w().iter().collect();
+    cols.set_total(order.iter().filter_map(|&c| widths.get(c as usize)).sum());
+    cols.set_order(ModelRc::new(VecModel::from(order)));
 }
 
 /// Push every list's columns into `Cols` and `DCols`.
 fn apply_columns(window: &MainWindow, ui: &Rc<Ui>) {
-    let order = column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), &DEFAULT_ORDER);
-    window.global::<Cols>().set_order(ModelRc::new(VecModel::from(order)));
     let d = window.global::<DCols>();
     for (list, name) in RESIZABLE_LISTS.iter().enumerate() {
         let (widths, titles, _) = columns(&ui.tr.borrow(), list, &ui.cfg.get_column_widths(name));
@@ -1218,6 +1318,39 @@ fn apply_columns(window: &MainWindow, ui: &Rc<Ui>) {
             _ => d.set_trackers_titles(titles),
         }
     }
+    // After the widths, which the order's total is summed from.
+    show_column_order(window, column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), &DEFAULT_ORDER));
+    // The language may have changed the generic caption; the plugin's own
+    // is put back on the next tick.
+    *ui.plugin_column.borrow_mut() = None;
+}
+
+/// Show, hide and caption the plugins' column to match what plugins have
+/// declared, and hand back each torrent's text in it.
+///
+/// Cheap when nothing changed, which is every tick but the one after a plugin
+/// declares or drops its column: the caption is compared with the one last
+/// shown before anything is written.
+fn sync_plugin_column(window: &MainWindow, ui: &Rc<Ui>) -> std::collections::BTreeMap<String, String> {
+    let (caption, values) = match crate::plugins::ui::column() {
+        Some((title, values)) => (Some(title.unwrap_or_else(|| ui.tr.borrow().i18n("plugins"))), values),
+        None => (None, Default::default()),
+    };
+    if ui.plugin_column.borrow().as_ref() != Some(&caption) {
+        let cols = window.global::<Cols>();
+        if let Some(text) = &caption {
+            let titles: Vec<SharedString> = cols
+                .get_titles()
+                .iter()
+                .enumerate()
+                .map(|(i, t)| if i as i32 == PLUGIN_COLUMN { SharedString::from(text.as_str()) } else { t })
+                .collect();
+            cols.set_titles(ModelRc::new(VecModel::from(titles)));
+        }
+        show_column_order(window, column_order(ui.cfg.get_persistent(COLUMN_ORDER_KEY).as_deref(), &DEFAULT_ORDER));
+        *ui.plugin_column.borrow_mut() = Some(caption);
+    }
+    values
 }
 
 /// The strings each list is currently showing, one Vec per row.
@@ -1248,6 +1381,9 @@ fn visible_cells(window: &MainWindow, list: usize) -> Vec<Vec<String>> {
                 r.added.to_string(),
                 r.completed.to_string(),
                 r.label.to_string(),
+                r.downloaded.to_string(),
+                r.uploaded.to_string(),
+                r.plugin.to_string(),
             ]
         }),
         1 => collect(window.get_detail_files(), |f| {
@@ -1267,6 +1403,10 @@ fn visible_cells(window: &MainWindow, list: usize) -> Vec<Vec<String>> {
                 p.status.to_string(),
                 p.downloaded.to_string(),
                 p.pieces.to_string(),
+                p.client.to_string(),
+                p.connection.to_string(),
+                p.progress.to_string(),
+                p.uploaded.to_string(),
             ]
         }),
         3 => collect(window.get_detail_trackers(), |t| {
@@ -1303,9 +1443,12 @@ fn put_widths(window: &MainWindow, list: usize, widths: &[f32]) {
     let d = window.global::<DCols>();
     match list {
         0 => {
+            // Only the columns on screen: the plugins' column keeps a width
+            // while it is hidden, and counting it would leave blank room.
             let c = window.global::<Cols>();
+            let shown: f32 = c.get_order().iter().filter_map(|i| widths.get(i as usize)).sum();
             c.set_w(model);
-            c.set_total(total);
+            c.set_total(shown);
         }
         1 => {
             d.set_files(model);
@@ -1428,6 +1571,20 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
+thread_local! {
+    /// The clipboard everywhere else, also made once and kept. On X11 a copy
+    /// is not handed to the server: the program that copied serves it to
+    /// whoever pastes, for as long as it holds the selection. A context made
+    /// per call took that ownership with it when it was dropped at the end of
+    /// the copy, so Copy magnet / Copy hash put nothing on the clipboard - on
+    /// an X11 session, an AppImage run there, and XWayland - unless a
+    /// clipboard manager happened to rescue it. Someone else copying still
+    /// takes the selection over; holding it only means ours survives until
+    /// then. Windows and macOS keep the data themselves, so there it costs
+    /// nothing either way.
+    static SYSTEM_CLIPBOARD: RefCell<Option<copypasta::ClipboardContext>> = const { RefCell::new(None) };
+}
+
 /// Run `f` against the system clipboard.
 ///
 /// On Wayland it is read natively. The X11 one is not a fallback there: KWin
@@ -1435,47 +1592,120 @@ thread_local! {
 /// a native Wayland window reading it got a stale copy - a magnet link copied
 /// in the browser never reached the Add magnet box.
 ///
-/// Elsewhere, a fresh context per call rather than one held open: X11 hands
-/// the selection to whoever asked last, and keeping a provider alive there
-/// means owning it for the process lifetime, which a one-shot copy does not want.
+/// `window` is any window of ours that is up: its Wayland connection is the
+/// one the clipboard listens on, and the window that is up is not always the
+/// main one - Add magnet can be opened from the tray with the main window
+/// hidden, and then the dialog is the only window there is.
+///
+/// Elsewhere, one context for the life of the process - see
+/// [`SYSTEM_CLIPBOARD`].
 fn with_clipboard<R>(
-    ui: &Ui,
+    window: &slint::Window,
     f: impl FnOnce(&mut dyn copypasta::ClipboardProvider) -> ClipResult<R>,
 ) -> ClipResult<R> {
+    if let Some(mut clip) = test_clipboard() {
+        return f(&mut clip);
+    }
     #[cfg(all(unix, not(target_os = "macos")))]
-    if let Some(display) = wayland_display(ui) {
-        return WAYLAND_CLIPBOARD.with_borrow_mut(|clip| {
-            // SAFETY: the main window's wl_display is the backend's one
-            // connection, open until the process exits.
-            let clip = clip.get_or_insert_with(|| {
-                Box::leak(Box::new(unsafe {
-                    copypasta::wayland_clipboard::create_clipboards_from_external(display).1
-                }))
-            });
-            f(&mut **clip)
-        });
+    {
+        // Made once, from whichever window is up first, then used whatever
+        // window is asking: every window shares the one connection.
+        if WAYLAND_CLIPBOARD.with_borrow(Option::is_none) {
+            match display_of(window) {
+                Display::Wayland(display) => WAYLAND_CLIPBOARD.with_borrow_mut(|clip| {
+                    // SAFETY: the window's wl_display is the backend's one
+                    // connection, shared by every window and open until the
+                    // process exits.
+                    *clip = Some(Box::leak(Box::new(unsafe {
+                        copypasta::wayland_clipboard::create_clipboards_from_external(display).1
+                    })));
+                }),
+                // Not the X11 clipboard instead: on a Wayland session that is
+                // XWayland's copy, which can be an old one - and an old magnet
+                // link in the Add magnet box is worse than an empty box.
+                // Add magnet asks again a moment later.
+                Display::NotYet => return Err("the window is not up yet".into()),
+                Display::Other => {}
+            }
+        }
+        if WAYLAND_CLIPBOARD.with_borrow(Option::is_some) {
+            return WAYLAND_CLIPBOARD.with_borrow_mut(|clip| f(&mut **clip.as_mut().unwrap()));
+        }
     }
     #[cfg(not(all(unix, not(target_os = "macos"))))]
-    let _ = ui;
-    f(&mut copypasta::ClipboardContext::new()?)
+    let _ = window;
+    SYSTEM_CLIPBOARD.with_borrow_mut(|clip| {
+        let clip = match clip {
+            Some(clip) => clip,
+            None => clip.insert(copypasta::ClipboardContext::new()?),
+        };
+        f(clip)
+    })
 }
 
-/// The main window's wl_display, when it is on Wayland and has been shown.
+/// The clipboard tests use: a test run must neither read the developer's
+/// clipboard (Add magnet does, to pre-fill links) nor overwrite it (Copy hash).
+/// Shared by every test thread, like the real one.
+#[cfg(test)]
+pub(crate) static CLIPBOARD: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+#[cfg(test)]
+struct TestClipboard;
+
+#[cfg(test)]
+impl copypasta::ClipboardProvider for TestClipboard {
+    fn get_contents(&mut self) -> ClipResult<String> {
+        Ok(CLIPBOARD.lock().unwrap().clone())
+    }
+    fn set_contents(&mut self, text: String) -> ClipResult<()> {
+        *CLIPBOARD.lock().unwrap() = text;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Set by the tests that are about the desktop's own clipboard - run on a
+    /// display of their own, never the developer's - to get the real one.
+    pub(crate) static REAL_CLIPBOARD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn test_clipboard() -> Option<TestClipboard> {
+    (!REAL_CLIPBOARD.get()).then_some(TestClipboard)
+}
+
+#[cfg(not(test))]
+fn test_clipboard() -> Option<copypasta::nop_clipboard::NopClipboardContext> {
+    None
+}
+
+/// What kind of display a window is on.
 #[cfg(all(unix, not(target_os = "macos")))]
-fn wayland_display(ui: &Ui) -> Option<*mut std::ffi::c_void> {
+enum Display {
+    /// Wayland, and its wl_display.
+    Wayland(*mut std::ffi::c_void),
+    /// X11, or anything else that is not Wayland.
+    Other,
+    /// No answer yet: the window has not been made on the display.
+    NotYet,
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn display_of(window: &slint::Window) -> Display {
     use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 
-    let window = ui.main.borrow().as_ref()?.upgrade()?;
-    let handle = window.window().window_handle();
-    match handle.display_handle().ok()?.as_raw() {
-        RawDisplayHandle::Wayland(wayland) => Some(wayland.display.as_ptr()),
-        _ => None,
+    let handle = window.window_handle();
+    match handle.display_handle().map(|h| h.as_raw()) {
+        Ok(RawDisplayHandle::Wayland(wayland)) => Display::Wayland(wayland.display.as_ptr()),
+        Ok(_) => Display::Other,
+        Err(_) => Display::NotYet,
     }
 }
 
 /// Put text on the system clipboard.
 fn copy_to_clipboard(window: &MainWindow, ui: &Rc<Ui>, text: String) {
-    let result = with_clipboard(ui, |clip| clip.set_contents(text));
+    let result = with_clipboard(window.window(), |clip| clip.set_contents(text));
     match result {
         // Confirming here rather than at each call site: the clipboard gives
         // no visible feedback of its own, so a copy that says nothing looks
@@ -1693,6 +1923,7 @@ fn restore(window: &MainWindow) {
         tracing::error!("cannot show the window: {err}");
         return;
     }
+    gpu_trial_shown();
     window.window().set_minimized(false);
     // The first show of a window started in the tray: no title bar to theme
     // before now.
@@ -1716,7 +1947,9 @@ fn accept_dropped_files(window: &MainWindow, ui: &Rc<Ui>) {
     use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
     let dropped: Rc<RefCell<Vec<String>>> = Rc::default();
     let ui = ui.clone();
-    window.window().on_winit_window_event(move |_, event| {
+    window.window().on_winit_window_event(move |window, event| {
+        // Here because a window has one filter; see listen_to_clipboard.
+        listen_to_clipboard(window);
         if let WindowEvent::DroppedFile(path) = event {
             if dropped.borrow().is_empty() {
                 let (dropped, ui) = (dropped.clone(), ui.clone());
@@ -1869,8 +2102,18 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
         rows.retain(|r| r.label_id == Some(label_id));
     }
 
+    let plugin_column = sync_plugin_column(window, ui);
     if let Some((column, ascending)) = *ui.sort.borrow() {
         sort_rows(&mut rows, column, ascending);
+        // The plugins' column holds nothing the session knows, so it sorts
+        // here, by its text, with the name still breaking ties.
+        if column == PLUGIN_COLUMN as usize {
+            let text = |h: &str| plugin_column.get(h).map(|t| t.to_lowercase()).unwrap_or_default();
+            rows.sort_by(|a, b| {
+                let ord = text(&a.info_hash).cmp(&text(&b.info_hash));
+                if ascending { ord } else { ord.reverse() }
+            });
+        }
     }
 
     // Drop selections for torrents that are gone, or the count in the status
@@ -1893,8 +2136,38 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     let selected = ui.selected.borrow().clone();
     let mapped: Vec<Row> = rows
         .iter()
-        .map(|r| to_row(r, &ui.tr.borrow(), selected.contains(&r.info_hash)))
+        .map(|r| {
+            let mut row = to_row(r, &ui.tr.borrow(), selected.contains(&r.info_hash));
+            if let Some(text) = plugin_column.get(&r.info_hash) {
+                row.plugin = text.as_str().into();
+            }
+            row
+        })
         .collect();
+
+    // The rest of what plugins put in the main window: their items on the
+    // torrent menu, their status-bar text, and whether the details panel
+    // has a Plugins tab. Each compared before it is written.
+    let torrent_menu = menu_rows(crate::plugins::ui::torrent_menu_items());
+    if list_changed(&window.get_torrent_menu_items(), &torrent_menu) {
+        window.set_torrent_menu_items(ModelRc::new(VecModel::from(torrent_menu)));
+    }
+    let status = crate::plugins::ui::status_bar_text();
+    if window.get_plugin_status() != status.as_str() {
+        window.set_plugin_status(status.into());
+    }
+    let searchable = !crate::plugins::search::engines().is_empty();
+    if window.get_search_available() != searchable {
+        window.set_search_available(searchable);
+    }
+    let details_shown = !crate::plugins::ui::details_sections("").is_empty();
+    if window.get_plugin_details_shown() != details_shown {
+        window.set_plugin_details_shown(details_shown);
+        // The tab went away under whoever was looking at it.
+        if !details_shown && window.get_current_tab() == 4 {
+            window.set_current_tab(0);
+        }
+    }
 
     // Write only the rows that actually differ.
     //
@@ -2356,7 +2629,35 @@ fn refresh_detail_tab(window: &MainWindow, ui: &Rc<Ui>, hash: &str) {
         return;
     }
 
+    if window.get_current_tab() != 4 {
+        // Leaving the tab: coming back asks again.
+        ui.plugin_details_asked.borrow_mut().clear();
+    }
     match window.get_current_tab() {
+        4 => {
+            if *ui.plugin_details_asked.borrow() != hash {
+                *ui.plugin_details_asked.borrow_mut() = hash.to_owned();
+                crate::plugins::ui::request_details(hash, crate::plugins::ui::Origin::Desktop);
+            }
+            let lines: Vec<PluginDetailLine> = crate::plugins::ui::details_sections(hash)
+                .into_iter()
+                .flat_map(|section| {
+                    let heading = PluginDetailLine {
+                        heading: true,
+                        label: section.title.into(),
+                        value: SharedString::new(),
+                    };
+                    std::iter::once(heading).chain(section.rows.into_iter().map(|(label, value)| PluginDetailLine {
+                        heading: false,
+                        label: label.into(),
+                        value: value.into(),
+                    }))
+                })
+                .collect();
+            if list_changed(&window.get_plugin_details(), &lines) {
+                window.set_plugin_details(ModelRc::new(VecModel::from(lines)));
+            }
+        }
         1 => {
             let files = ui.session.files(hash);
             // One read for the whole list rather than one per row.
@@ -2439,15 +2740,7 @@ fn refresh_detail_tab(window: &MainWindow, ui: &Rc<Ui>, hash: &str) {
             // usual case - no plugins, or none that add anything here - and
             // compared before it is set so a menu nobody changed does not
             // repaint the tab.
-            let menu: Vec<PluginFileMenuItem> = crate::plugins::ui::file_menu_items()
-                .into_iter()
-                .map(|(plugin, id, label)| PluginFileMenuItem {
-                    title: SharedString::from(crate::plugins::ui::display_name(&plugin)),
-                    plugin: SharedString::from(plugin),
-                    id: SharedString::from(id),
-                    label: SharedString::from(label),
-                })
-                .collect();
+            let menu = menu_rows(crate::plugins::ui::file_menu_items());
             if list_changed(&window.get_file_menu_items(), &menu) {
                 window.set_file_menu_items(ModelRc::new(VecModel::from(menu)));
             }
@@ -2468,6 +2761,10 @@ fn refresh_detail_tab(window: &MainWindow, ui: &Rc<Ui>, hash: &str) {
                         status: p.state.as_str().into(),
                         downloaded: utils::to_human_file_size(p.fetched_bytes as i64).into(),
                         pieces: p.pieces.to_string().into(),
+                        client: p.client.as_str().into(),
+                        connection: peer_connection(&p.connection).into(),
+                        progress: format!("{:.1}%", p.progress * 100.0).into(),
+                        uploaded: utils::to_human_file_size(p.uploaded_bytes as i64).into(),
                     }
                 })
                 .collect();
@@ -3218,7 +3515,7 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
                 if let Some(start) = start.filter(|p| std::path::Path::new(p).is_dir()) {
                     picker = picker.set_directory(start);
                 }
-                let Some(dir) = picker.pick_folder() else {
+                let Some(dir) = ask(picker, |p| p.pick_folder()) else {
                     return;
                 };
                 let dir = dir.to_string_lossy().into_owned();
@@ -3417,6 +3714,10 @@ fn open_add_magnet(ui: &Rc<Ui>) {
     // not stack dialogs.
     if let Some(existing) = ui.magnet_dialog.borrow().as_ref() {
         let _ = existing.show();
+        // Copied something since it was opened? Only into an empty box.
+        if existing.get_links().trim().is_empty() {
+            prefill_magnets_soon(existing);
+        }
         return;
     }
 
@@ -3447,18 +3748,95 @@ fn open_add_magnet(ui: &Rc<Ui>) {
 
     dialog.on_cancelled(closer(&dialog, ui));
 
-    // A magnet link on the clipboard is almost always why this was opened.
-    {
-        let copied = with_clipboard(ui, |clip| clip.get_contents())
-            .inspect_err(|err| tracing::debug!("cannot read the clipboard: {err}"))
-            .unwrap_or_default();
-        let links = crate::ui::torrentfile::clipboard_magnets(&copied);
-        if !links.is_empty() {
-            dialog.set_links(links.join("\n").into());
-        }
-    }
-
+    let weak = dialog.as_weak();
     present(ui, &ui.magnet_dialog, dialog);
+    if let Some(dialog) = weak.upgrade() {
+        prefill_magnets_soon(&dialog);
+    }
+}
+
+/// A magnet link on the clipboard is almost always why Add magnet was opened:
+/// put it in the box - now, and again over the next second and a half.
+///
+/// Read through the dialog's own window: on Wayland the clipboard is read
+/// through a window that is up, and with the main window in the tray the
+/// dialog is the only one.
+///
+/// On Linux, read more than once because of Wayland, where the first read often cannot
+/// succeed. A window just shown is not on the display yet. A program is told
+/// what is on the clipboard only when one of its windows gets keyboard focus,
+/// which comes a moment later - opened from the tray, or with the browser the
+/// link was copied in still in front. And a clipboard listener made at that
+/// moment cannot ask until the compositor has told it which keyboard is
+/// ours. Each later read replaces what the one before put in the box, unless
+/// the box has been typed in since; one that finds nothing keeps it.
+fn prefill_magnets_soon(dialog: &AddMagnetDialog) {
+    let filled = prefill_magnets(dialog);
+    // Only where it helps: Windows and macOS tell a program what is on the
+    // clipboard whenever it asks, and recent macOS may ask the user before
+    // each read a program makes on its own.
+    if cfg!(all(unix, not(target_os = "macos"))) {
+        read_magnets_again(dialog.as_weak(), filled, &[250, 500, 750]);
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        use slint::winit_030::{EventResult, WinitWindowAccessor};
+        // With the main window in the tray, this is the first window up.
+        // (One filter per window: a reopen replaces it with the same.)
+        dialog.window().on_winit_window_event(|window, _| {
+            listen_to_clipboard(window);
+            EventResult::Propagate
+        });
+    }
+}
+
+/// Listen to the Wayland clipboard from the first event `window` gets, which
+/// is before it has focus. GNOME tells a program what is on the clipboard when
+/// focus comes to it from another program, and a listener made after that
+/// hears nothing until the next time - so a first Add magnet, which made it
+/// on its first read, came up empty. (KWin tells a late listener too.)
+fn listen_to_clipboard(window: &slint::Window) {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if WAYLAND_CLIPBOARD.with_borrow(Option::is_none) && matches!(display_of(window), Display::Wayland(_)) {
+        let _ = with_clipboard(window, |_| Ok(()));
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    let _ = window;
+}
+
+/// The later reads of [`prefill_magnets_soon`], `waits` apart.
+fn read_magnets_again(weak: slint::Weak<AddMagnetDialog>, filled: SharedString, waits: &'static [u64]) {
+    let Some((&wait, rest)) = waits.split_first() else {
+        return;
+    };
+    slint::Timer::single_shot(std::time::Duration::from_millis(wait), move || {
+        let Some(dialog) = weak.upgrade() else { return };
+        if dialog.get_links() != filled {
+            return; // typed in, or accepted
+        }
+        dialog.set_links(SharedString::new());
+        let mut now = prefill_magnets(&dialog);
+        if now.is_empty() {
+            dialog.set_links(filled.clone());
+            now = filled;
+        }
+        read_magnets_again(weak, now, rest);
+    });
+}
+
+/// Fill the box from the clipboard's magnet links, if it has any; returns what
+/// the box holds afterwards.
+fn prefill_magnets(dialog: &AddMagnetDialog) -> SharedString {
+    let copied = with_clipboard(dialog.window(), |clip| clip.get_contents())
+        .inspect_err(|err| tracing::debug!("cannot read the clipboard: {err}"))
+        .unwrap_or_default();
+    let links = crate::ui::torrentfile::clipboard_magnets(&copied);
+    // What the macOS run of .github/workflows/visual.yml looks for.
+    tracing::debug!("add magnet: {} link(s) on the clipboard", links.len());
+    if !links.is_empty() {
+        dialog.set_links(links.join("\n").into());
+    }
+    dialog.get_links()
 }
 
 /// File > Add torrent: pick one or more `.torrent` files, then run them
@@ -3468,11 +3846,10 @@ fn open_add_magnet(ui: &Rc<Ui>) {
 /// while open, which is what a modal file dialog is supposed to do.
 fn pick_and_queue_torrents(ui: &Rc<Ui>) {
     let tr = ui.tr.borrow();
-    let Some(paths) = rfd::FileDialog::new()
+    let picker = rfd::FileDialog::new()
         .add_filter(tr.i18n("torrent_file_s"), &["torrent"])
-        .set_title(tr.i18n("add_torrent_s"))
-        .pick_files()
-    else {
+        .set_title(tr.i18n("add_torrent_s"));
+    let Some(paths) = ask(picker, |p| p.pick_files()) else {
         return; // cancelled
     };
 
@@ -4205,6 +4582,8 @@ fn apply_language(window: &MainWindow, ui: &Rc<Ui>) {
         l.set_revision(l.get_revision().wrapping_add(1));
     }
 
+    searchwindow::retranslate();
+
     // Plugin windows are held by their own module, keyed by plugin name, so
     // they are not in the dialog list. Re-handing it the lookup bumps them.
     pluginwindow::set_translator({
@@ -4370,6 +4749,7 @@ fn apply_web(d: &PreferencesDialog, ui: &Rc<Ui>) -> bool {
         ui.session.clone(),
         ui.cfg.clone(),
         ui.env.clone(),
+        ui.geoip.clone(),
     ) {
         Ok(handle) => {
             *ui.web.borrow_mut() = handle;
@@ -4751,6 +5131,30 @@ fn whole_limit(logical: f32, scale: f32) -> f32 {
 /// registering a handler from inside that same handler is a panic in Slint
 /// ("Callback Handler set while called") - which is exactly what Approve did
 /// until it was split.
+/// Plugin menu items as the window's model holds them.
+fn menu_rows(items: Vec<crate::plugins::ui::MenuItem>) -> Vec<PluginFileMenuItem> {
+    items
+        .into_iter()
+        .map(|m| PluginFileMenuItem {
+            plugin: m.plugin.into(),
+            title: m.title.into(),
+            id: m.id.into(),
+            label: m.label.into(),
+        })
+        .collect()
+}
+
+/// What a plugin asks for, as the Plugins tab shows it.
+///
+/// Descriptions, not tags: "remove" is not a decision anyone can make,
+/// "Remove torrents and delete their files" is. A typo in the header is shown
+/// rather than hidden: it means the script expects access it will not get.
+fn permissions_text(tr: &crate::ui::translator::Translator, p: &crate::plugins::PluginInfo) -> String {
+    let mut what: Vec<String> = p.requested.iter().map(|perm| tr.i18n(&perm.describe_key())).collect();
+    what.extend(p.unknown.iter().map(|u| format!("? {u}")));
+    what.join(", ")
+}
+
 fn refresh_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
     let dir = crate::plugins::plugin_dir(&ui.env);
     let tr = ui.tr.borrow();
@@ -4759,19 +5163,9 @@ fn refresh_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
         .into_iter()
         .map(|p| {
             let window = windows.iter().find(|w| w.name == p.name);
-            // Descriptions, not tags: "remove" is not a decision anyone can
-            // make, "Remove torrents and delete their files" is.
-            let mut what: Vec<String> = p
-                .requested
-                .iter()
-                .map(|perm| tr.i18n(&perm.describe_key()))
-                .collect();
-            // A typo in the header is shown rather than hidden: it means the
-            // script expects access it will not get.
-            what.extend(p.unknown.iter().map(|u| format!("? {u}")));
             PluginRow {
-                needs_approval: !p.granted && !p.requested.is_empty(),
-                permissions: SharedString::from(what.join(", ")),
+                needs_approval: !p.granted,
+                permissions: SharedString::from(permissions_text(&tr, &p)),
                 // Asked of the running host, not of the file: a plugin only
                 // says it needs configuring once it has loaded and said so, so
                 // this is false for one that is ticked but awaiting approval.
@@ -4785,6 +5179,7 @@ fn refresh_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
                 name: SharedString::from(p.name),
                 enabled: p.enabled,
                 error: SharedString::from(p.error.unwrap_or_default()),
+                version: SharedString::from(p.version.unwrap_or_default()),
             }
         })
         .collect();
@@ -4819,16 +5214,20 @@ fn wire_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
         d.on_approve_plugin(move |index| {
             let Some(dd) = weak.upgrade() else { return };
             let Some(row) = dd.get_plugins().row_data(index as usize) else { return };
-            // Approve exactly what the script asks for TODAY, re-read from
-            // disk rather than trusting the row: the file may have changed
-            // since the dialog was opened.
+            // Approve what the person was shown, and only if that is still
+            // what the script asks for. Re-read from disk, because the file
+            // may have changed since the row was drawn - an edit, or an
+            // update fetched from the web interface - and granting the new
+            // set would approve permissions nobody saw. Changed: show the new
+            // set instead, for a second look.
             let name = row.name.to_string();
-            let requested = crate::plugins::scan(&dir2, &u.cfg)
-                .into_iter()
-                .find(|p| p.name == name)
-                .map(|p| p.requested)
-                .unwrap_or_default();
-            crate::plugins::grant(&u.cfg, &name, &requested);
+            let Some(now) = crate::plugins::scan(&dir2, &u.cfg).into_iter().find(|p| p.name == name) else {
+                return refresh_plugins(&dd, &u);
+            };
+            if permissions_text(&u.tr.borrow(), &now) != row.permissions.as_str() {
+                return refresh_plugins(&dd, &u);
+            }
+            crate::plugins::grant(&u.cfg, &name, &now.requested);
             // Approval is stored immediately rather than on Ok, so the host is
             // told immediately too - otherwise approving a plugin would look
             // like nothing had happened until the next start.
@@ -4865,6 +5264,68 @@ fn wire_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
         });
     }
 
+    // Installing and updating. The file is read and checked here; anything
+    // fetched is fetched on a thread of its own, and the list and the
+    // sentence under it are put back on the UI thread when it is done.
+    {
+        let (weak, u, dir) = (d.as_weak(), ui.clone(), dir.clone());
+        d.on_install_plugin_file(move || {
+            let Some(dd) = weak.upgrade() else { return };
+            let picker = rfd::FileDialog::new()
+                .set_title(u.tr.borrow().i18n("plugins_install_file"))
+                .add_filter("Rhai, Lua", &["rhai", "lua"]);
+            let picked = ask(picker, |p| p.pick_file());
+            let Some(file) = picked else { return };
+            let result = crate::plugins::install::install_file(&u.cfg, &dir, &file);
+            installed(&dd, &u, result);
+        });
+    }
+    {
+        let (weak, u, dir) = (d.as_weak(), ui.clone(), dir.clone());
+        d.on_install_plugin_url(move |url| {
+            let Some(dd) = weak.upgrade() else { return };
+            let url = url.trim().to_owned();
+            if url.is_empty() {
+                return;
+            }
+            let fetch = match crate::plugins::install::fetcher(u.session.handle(), &u.cfg) {
+                Ok(fetch) => fetch,
+                Err(err) => return installed(&dd, &u, Err(err)),
+            };
+            dd.set_plugin_install_busy(true);
+            let (weak, u, dir, cfg) = (dd.as_weak(), u.clone(), dir.clone(), u.cfg.clone());
+            off_thread(
+                move || crate::plugins::install::install_url(&cfg, &fetch, &dir, &url, false),
+                move |result| {
+                    if let Some(dd) = weak.upgrade() {
+                        installed(&dd, &u, result);
+                    }
+                },
+            );
+        });
+    }
+    {
+        let (weak, u, dir) = (d.as_weak(), ui.clone(), dir.clone());
+        d.on_update_plugins(move || {
+            let Some(dd) = weak.upgrade() else { return };
+            let fetch = match crate::plugins::install::fetcher(u.session.handle(), &u.cfg) {
+                Ok(fetch) => fetch,
+                Err(err) => return installed(&dd, &u, Err(err)),
+            };
+            dd.set_plugin_install_busy(true);
+            dd.set_plugin_install_status(u.tr.borrow().i18n("plugins_checking").into());
+            let (weak, u, dir) = (dd.as_weak(), u.clone(), dir.clone());
+            off_thread(
+                move || crate::plugins::install::update_all(&fetch, &dir),
+                move |done| {
+                    if let Some(dd) = weak.upgrade() {
+                        updated(&dd, &u, done);
+                    }
+                },
+            );
+        });
+    }
+
     {
         let dir = dir.clone();
         d.on_open_plugin_folder(move || {
@@ -4877,6 +5338,59 @@ fn wire_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
             utils::open_target(&dir.to_string_lossy());
         });
     }
+}
+
+/// Run `work` on a thread of its own, then `done` with its result back on
+/// the UI thread - where `done` may hold what is not `Send`, such as the `Ui`.
+fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(T) + 'static) {
+    let (tx, rx) = futures::channel::oneshot::channel();
+    std::thread::spawn(move || drop(tx.send(work())));
+    let spawned = slint::spawn_local(async move {
+        if let Ok(value) = rx.await {
+            done(value);
+        }
+    });
+    if let Err(err) = spawned {
+        tracing::error!("could not wait for background work: {err}");
+    }
+}
+
+/// Show how an install went, and the folder as it now is. A new plugin is
+/// picked up at once if plugins are on - it still waits for approval if it
+/// asks for anything.
+fn installed(d: &PreferencesDialog, ui: &Rc<Ui>, result: Result<String, String>) {
+    let tr = ui.tr.borrow();
+    let text = match result {
+        Ok(name) => tr.i18n_args("plugins_installed", &[&name]),
+        Err(err) => tr.i18n_args("plugins_install_failed", &[&err]),
+    };
+    drop(tr);
+    d.set_plugin_install_busy(false);
+    d.set_plugin_install_status(text.into());
+    crate::plugins::reload(ui.session.clone(), ui.cfg.clone(), ui.env.clone());
+    refresh_plugins(d, ui);
+}
+
+fn updated(d: &PreferencesDialog, ui: &Rc<Ui>, done: Vec<crate::plugins::install::Update>) {
+    let tr = ui.tr.borrow();
+    let text = if done.is_empty() {
+        tr.i18n("plugins_up_to_date")
+    } else {
+        done.iter()
+            .map(|u| match &u.error {
+                None => tr.i18n_args("plugins_updated", &[&u.name, &u.from, &u.to]),
+                Some(err) => tr.i18n_args("plugins_update_failed", &[&u.name, err]),
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    drop(tr);
+    d.set_plugin_install_busy(false);
+    d.set_plugin_install_status(text.into());
+    if done.iter().any(|u| u.error.is_none()) {
+        crate::plugins::reload(ui.session.clone(), ui.cfg.clone(), ui.env.clone());
+    }
+    refresh_plugins(d, ui);
 }
 
 /// Write the Plugins tab back. Called from `save_preferences`.
@@ -5014,12 +5528,11 @@ fn open_preferences(ui: &Rc<Ui>) {
         let (weak, u) = (dialog.as_weak(), ui.clone());
         dialog.on_export_settings(move || {
             let Some(d) = weak.upgrade() else { return };
-            let Some(target) = rfd::FileDialog::new()
+            let picker = rfd::FileDialog::new()
                 .set_title(u.tr.borrow().i18n("export_settings"))
                 .set_file_name("nanotorrent-settings.json")
-                .add_filter("JSON", &["json"])
-                .save_file()
-            else {
+                .add_filter("JSON", &["json"]);
+            let Some(target) = ask(picker, |p| p.save_file()) else {
                 return;
             };
             let done = crate::core::dbexport::export(&u.db)
@@ -5031,11 +5544,10 @@ fn open_preferences(ui: &Rc<Ui>) {
         let (weak, u) = (dialog.as_weak(), ui.clone());
         dialog.on_import_settings(move || {
             let Some(d) = weak.upgrade() else { return };
-            let Some(source) = rfd::FileDialog::new()
+            let picker = rfd::FileDialog::new()
                 .set_title(u.tr.borrow().i18n("import_settings"))
-                .add_filter("JSON", &["json"])
-                .pick_file()
-            else {
+                .add_filter("JSON", &["json"]);
+            let Some(source) = ask(picker, |p| p.pick_file()) else {
                 return;
             };
             let done = std::fs::read_to_string(&source)
@@ -5123,6 +5635,7 @@ macro_rules! checkbox_settings {
         set_limit_upload get_limit_upload "libtorrent.enable_upload_rate_limit";
         set_enable_dht get_enable_dht "libtorrent.enable_dht";
         set_enable_lsd get_enable_lsd "libtorrent.enable_lsd";
+        set_enable_upnp get_enable_upnp "libtorrent.enable_upnp";
         set_enable_utp get_enable_utp "libtorrent.enable_utp";
         set_enable_pex get_enable_pex "libtorrent.enable_pex";
         set_enable_geoip get_enable_geoip "geoip.enabled";
@@ -5447,10 +5960,48 @@ fn move_in_queue(ui: &Rc<Ui>, targets: &[String], to: QueueMove) {
 
 /// Ask for a folder, titled with a locale key.
 fn pick_folder(ui: &Rc<Ui>, title_key: &str) -> Option<String> {
-    rfd::FileDialog::new()
-        .set_title(ui.tr.borrow().i18n(title_key))
-        .pick_folder()
-        .map(|dir| dir.to_string_lossy().into_owned())
+    let picker = rfd::FileDialog::new().set_title(ui.tr.borrow().i18n(title_key));
+    ask(picker, |p| p.pick_folder()).map(|dir| dir.to_string_lossy().into_owned())
+}
+
+/// What a test has queued as the answers of the next native file dialogs,
+/// in order. Nothing queued is a cancel.
+#[cfg(test)]
+pub(crate) static PICKS: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Show a native file dialog: `show` is the picker's own call, `pick_file`
+/// or the like.
+///
+/// Under test none is shown - a dialog would come up on the screen of whoever
+/// runs `cargo test` - and the answer is taken from [`PICKS`] instead.
+#[cfg(not(test))]
+fn ask<T>(picker: rfd::FileDialog, show: impl FnOnce(rfd::FileDialog) -> Option<T>) -> Option<T> {
+    show(picker)
+}
+
+#[cfg(test)]
+fn ask<T: Picked>(_picker: rfd::FileDialog, _show: impl FnOnce(rfd::FileDialog) -> Option<T>) -> Option<T> {
+    T::take(&mut PICKS.lock().unwrap())
+}
+
+/// How a dialog's answer is made from [`PICKS`]: one path, or all of them.
+#[cfg(test)]
+trait Picked: Sized {
+    fn take(queued: &mut Vec<std::path::PathBuf>) -> Option<Self>;
+}
+
+#[cfg(test)]
+impl Picked for std::path::PathBuf {
+    fn take(queued: &mut Vec<std::path::PathBuf>) -> Option<Self> {
+        (!queued.is_empty()).then(|| queued.remove(0))
+    }
+}
+
+#[cfg(test)]
+impl Picked for Vec<std::path::PathBuf> {
+    fn take(queued: &mut Vec<std::path::PathBuf>) -> Option<Self> {
+        (!queued.is_empty()).then(|| std::mem::take(queued))
+    }
 }
 
 /// A Browse button's handler: ask for a folder with `pick_folder`, and put the
@@ -5489,7 +6040,7 @@ fn browse_file<T: slint::ComponentHandle + 'static>(
         } else {
             picker.add_filter(name, extensions)
         };
-        if let Some(path) = picker.pick_file()
+        if let Some(path) = ask(picker, |p| p.pick_file())
             && let Some(d) = weak.upgrade()
         {
             set(&d, path.to_string_lossy().as_ref().into());
@@ -5725,6 +6276,33 @@ mod tests {
     use super::*;
     use crate::bittorrent::torrentstatus::State;
 
+    /// A start on the GPU that left its trial file behind - it never drew a
+    /// frame and never got to exit - sends the next start back to the CPU, and
+    /// only a saved "gpu" is changed. No file, no change.
+    #[test]
+    fn a_gpu_start_that_died_falls_back_to_the_cpu() {
+        let dir = crate::bittorrent::scratch_dir("gpu-trial");
+        let db = std::sync::Arc::new(crate::core::database::Database::open_in_memory().unwrap());
+        db.migrate().unwrap();
+        let cfg = crate::core::configuration::Configuration::new(db);
+        cfg.set("ui.renderer", &String::from("gpu"));
+
+        gpu_fallback(&cfg, &dir);
+        assert_eq!(cfg.get_string("ui.renderer").as_deref(), Some("gpu"), "changed with no trial file");
+
+        drop(GpuTrial(dir.join(GPU_TRIAL)));
+        std::fs::write(dir.join(GPU_TRIAL), "").unwrap();
+        gpu_fallback(&cfg, &dir);
+        assert_eq!(cfg.get_string("ui.renderer").as_deref(), Some("cpu"));
+        assert!(!dir.join(GPU_TRIAL).exists(), "the trial file outlived its answer");
+
+        // A trial ended normally takes its file with it.
+        std::fs::write(dir.join(GPU_TRIAL), "").unwrap();
+        drop(GpuTrial(dir.join(GPU_TRIAL)));
+        assert!(!dir.join(GPU_TRIAL).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// A dialog limit Slint sizes the same way whether the window shrinks to
     /// it or grows to it - see `whole_limit`.
     #[test]
@@ -5877,7 +6455,7 @@ mod tests {
 /// The project's own site, shown in About and opened when it is clicked.
 const WEBSITE: &str = "https://www.nanotorrent.org";
 
-/// What a plugin author needs: the Rhai API the host exposes. Linked from Help
+/// What a plugin author needs: the plugin API the host exposes. Linked from Help
 /// rather than only from the site, because the people who want it are the ones
 /// already looking at the Plugins tab.
 const PLUGIN_DOCS: &str = "https://www.nanotorrent.org/plugins.html";
@@ -6064,7 +6642,7 @@ fn open_rename(ui: &Rc<Ui>, hash: &str) {
         dismiss(&u, &d);
         // The folder first: whether it is the torrent's own is judged partly
         // by the name it is shown under, which is about to change.
-        let moved = folder.then(|| u.session.rename_folder(&hash, &name));
+        let moved = folder.then(|| u.session.rename_folder(&hash, &name, false));
         u.session.rename(&hash, &name);
         if let Some(Err(err)) = moved {
             tracing::warn!("renaming the folder of {hash} failed: {err}");
@@ -6279,12 +6857,11 @@ fn open_create_torrent(ui: &Rc<Ui>) {
                 .file_name()
                 .map(|n| format!("{}.torrent", n.to_string_lossy()))
                 .unwrap_or_else(|| String::from("torrent.torrent"));
-            let Some(output) = rfd::FileDialog::new()
+            let picker = rfd::FileDialog::new()
                 .set_title(u.tr.borrow().i18n("save_torrent_as"))
                 .set_file_name(&default_name)
-                .add_filter(u.tr.borrow().i18n("torrent_file_s"), &["torrent"])
-                .save_file()
-            else {
+                .add_filter(u.tr.borrow().i18n("torrent_file_s"), &["torrent"]);
+            let Some(output) = ask(picker, |p| p.save_file()) else {
                 return; // cancelled at the save prompt
             };
 
@@ -6333,9 +6910,10 @@ fn poll_create_torrent(ui: &Rc<Ui>) {
     match outcome {
         Ok(bytes) => {
             if add_to_session {
-                // The folder the source data already lives in, so the new
-                // torrent seeds in place instead of re-downloading it.
-                let save_path = source.parent().map(|p| p.to_string_lossy().into_owned());
+                // Where the source data already lives, so the new torrent
+                // seeds in place instead of re-downloading it.
+                let save_path = crate::bittorrent::torrent_create::seed_from(&source, &bytes)
+                    .map(|p| p.to_string_lossy().into_owned());
                 ui.session.add_torrent(
                     AddTorrentSource::TorrentFileBytes(bytes),
                     AddParams { save_path, start_torrent: true, ..Default::default() },
@@ -6646,6 +7224,28 @@ fn wire_filters(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
                     name: name.to_string(),
                 });
             });
+        }
+
+        // A plugin's item on the torrent list's context menu: every selected
+        // torrent goes with it.
+        {
+            let u = ui.clone();
+            window.on_torrent_menu_activated(move |plugin, id| {
+                let hashes = u.targets();
+                if hashes.is_empty() {
+                    return;
+                }
+                crate::plugins::ui::post(crate::plugins::ui::UiEvent::TorrentMenu {
+                    plugin: plugin.to_string(),
+                    id: id.to_string(),
+                    hashes,
+                });
+            });
+        }
+
+        {
+            let u = ui.clone();
+            window.on_open_search(move || searchwindow::open(&u));
         }
 
         window.on_open_plugin_menu(pluginwindow::fill_menu);
@@ -7454,7 +8054,7 @@ fn open_migrate(window: &MainWindow, ui: &Rc<Ui>, source: crate::core::migrate::
                 tr.i18n1("migrate_pick_folder", source.label())
             };
             // Cancelling the picker is an answer, not an error.
-            let Some(picked) = rfd::FileDialog::new().set_title(title).pick_folder() else {
+            let Some(picked) = ask(rfd::FileDialog::new().set_title(title), |p| p.pick_folder()) else {
                 return;
             };
             // Checked here rather than after the confirmation dialog: being
@@ -7470,7 +8070,11 @@ fn open_migrate(window: &MainWindow, ui: &Rc<Ui>, source: crate::core::migrate::
             }
         }
     };
+    ask_migrate(window, ui, source, path);
+}
 
+/// Ask before importing from the profile found at `path`; Ok starts it.
+fn ask_migrate(window: &MainWindow, ui: &Rc<Ui>, source: crate::core::migrate::Source, path: std::path::PathBuf) {
     let Ok(dialog) = PicoImportDialog::new()
         .inspect_err(|err| tracing::error!("cannot create the migration dialog: {err}"))
     else {
@@ -7507,30 +8111,18 @@ fn open_migrate(window: &MainWindow, ui: &Rc<Ui>, source: crate::core::migrate::
     present(ui, &ui.pico_dialog, dialog);
 }
 
-/// Run the migration on a worker thread, reporting into a progress window.
-///
-/// Off the UI thread because it adds torrents one at a time and rechecks each
-/// against the disk: on the event loop the window would stop painting and look
-/// like a crash, which is exactly what the progress window exists to prevent.
-fn run_migration(
-    window: &MainWindow,
+/// The progress window for a migration from `source`, on screen. Its Cancel
+/// raises `cancel`; the worker reads it between torrents.
+fn migrate_progress(
     ui: &Rc<Ui>,
     source: crate::core::migrate::Source,
-    path: std::path::PathBuf,
-    purge: bool,
-    settings: bool,
-) {
-    use crate::core::migrate::Phase;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Option<slint::Weak<MigrateProgressDialog>> {
+    use std::sync::atomic::Ordering;
 
-    let Ok(progress) = MigrateProgressDialog::new()
+    let progress = MigrateProgressDialog::new()
         .inspect_err(|err| tracing::error!("cannot create the progress window: {err}"))
-    else {
-        return;
-    };
-
-    let cancel = Arc::new(AtomicBool::new(false));
+        .ok()?;
     {
         let tr = ui.tr.borrow();
         progress.set_heading(tr.i18n1("migrate_heading", source.label()).into());
@@ -7553,6 +8145,28 @@ fn run_migration(
 
     let handle = progress.as_weak();
     present(ui, &ui.migrate_dialog, progress);
+    Some(handle)
+}
+
+/// Run the migration on a worker thread, reporting into a progress window.
+///
+/// Off the UI thread because it adds torrents one at a time and rechecks each
+/// against the disk: on the event loop the window would stop painting and look
+/// like a crash, which is exactly what the progress window exists to prevent.
+fn run_migration(
+    window: &MainWindow,
+    ui: &Rc<Ui>,
+    source: crate::core::migrate::Source,
+    path: std::path::PathBuf,
+    purge: bool,
+    settings: bool,
+) {
+    use crate::core::migrate::Phase;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let cancel = Arc::new(AtomicBool::new(false));
+    let Some(handle) = migrate_progress(ui, source, cancel.clone()) else { return };
 
     let session = ui.session.clone();
     // Raised for the worker's lifetime, so the per-add toasts stay quiet

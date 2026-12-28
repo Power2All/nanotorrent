@@ -179,3 +179,63 @@ pub fn open(env: &Environment) -> Result<Arc<Database>> {
 fn remember_asked(db: &Arc<Database>) {
     Configuration::new(db.clone()).set("database.encryption_prompted", &true);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|a| a.to_string()).collect()
+    }
+
+    /// A flag that takes a file takes the next argument - unless that is
+    /// another flag, which would otherwise become a file called "--webui".
+    #[test]
+    fn a_file_flag_needs_a_file_after_it() {
+        assert_eq!(
+            file_arg(&args(&["--export-settings", "out.json"]), "--export-settings").unwrap(),
+            std::path::PathBuf::from("out.json")
+        );
+        for bad in [&["--export-settings"][..], &["--export-settings", "--webui"]] {
+            let err = file_arg(&args(bad), "--export-settings").unwrap_err().to_string();
+            assert_eq!(err, "--export-settings needs a file name", "{bad:?}");
+        }
+    }
+
+    /// Anything that is not one of these flags passes through - without
+    /// opening the profile, and without probing for a running instance.
+    #[test]
+    fn handle_ignores_what_is_not_its_flag() {
+        for list in [&[][..], &["file.torrent"], &["--get", "dht"], &["--database"]] {
+            assert!(!handle(&args(list)).unwrap(), "{list:?} was taken");
+        }
+    }
+
+    /// `open` migrates as well as opens: a command-line path reading a
+    /// profile that an older build left must see today's settings.
+    #[test]
+    fn open_creates_and_migrates_a_profile() {
+        let dir = crate::bittorrent::scratch_dir("dbcli-open");
+        let env = Environment::at(dir.clone());
+        let db = open(&env).unwrap();
+        assert!(env.get_database_file_path().exists());
+        assert!(!db.is_encrypted());
+        let cfg = Configuration::new(db);
+        assert!(cfg.get_bool("libtorrent.enable_dht"), "the defaults are not there");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `--encrypt-database` and `--decrypt-database` record that the question
+    /// has been answered, so the window does not ask it again.
+    #[test]
+    fn answering_on_the_command_line_is_remembered() {
+        let dir = crate::bittorrent::scratch_dir("dbcli-asked");
+        let env = Environment::at(dir.clone());
+        let db = open(&env).unwrap();
+        let cfg = Configuration::new(db.clone());
+        assert!(!cfg.get_bool("database.encryption_prompted"));
+        remember_asked(&db);
+        assert!(cfg.get_bool("database.encryption_prompted"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

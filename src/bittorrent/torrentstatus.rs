@@ -2,8 +2,9 @@
 
 use chrono::{DateTime, Local};
 
-// The original enum also had queued and resume-data-checking states. librqbit
-// has no equivalent of either, so nothing could ever produce them.
+// The original enum also had a resume-data-checking state, which librqbit has
+// no equivalent of. Queued is NanoTorrent's own: paused by the queue limits,
+// not by the user.
 //
 // Serialized as the web interface's wire names - "downloading_paused" - so a
 // variant rename changes them: the page and the visual-check scripts read
@@ -20,6 +21,11 @@ pub enum State {
     DownloadingPaused,
     Uploading,
     UploadingPaused,
+    /// Waiting for a download slot - paused by the queue, which starts it
+    /// again when one frees up.
+    DownloadingQueued,
+    /// Waiting for a seeding slot, as above.
+    UploadingQueued,
 }
 
 /// Snapshot of a torrent's status - mirrors the C++ TorrentStatus struct.
@@ -71,13 +77,13 @@ mod tests {
     #[test]
     fn states_have_their_wire_names() {
         use super::State::*;
-        let names: Vec<String> = [Unknown, Error, CheckingFiles, Downloading, DownloadingMetadata, DownloadingPaused, Uploading, UploadingPaused]
+        let names: Vec<String> = [Unknown, Error, CheckingFiles, Downloading, DownloadingMetadata, DownloadingPaused, Uploading, UploadingPaused, DownloadingQueued, UploadingQueued]
             .iter()
             .map(|s| serde_json::to_string(s).unwrap())
             .collect();
         assert_eq!(
             names.join(","),
-            r#""unknown","error","checking_files","downloading","downloading_metadata","downloading_paused","uploading","uploading_paused""#
+            r#""unknown","error","checking_files","downloading","downloading_metadata","downloading_paused","uploading","uploading_paused","downloading_queued","uploading_queued""#
         );
     }
 }

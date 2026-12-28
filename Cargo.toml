@@ -1,6 +1,6 @@
 [package]
 name = "nanotorrent"
-version = "0.4.10"
+version = "0.5.0"
 edition = "2024"
 default-run = "nanotorrent-gui"
 description = "NanoTorrent - a tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
@@ -91,8 +91,10 @@ chrono = "0.4.45"
 flate2 = "1.1.9"
 futures = "0.3.33"
 num-bigint = "0.5"
-sha1 = "0.11"
-sha2 = "0.11"
+# The engine's own SHA-1, named directly so `--benchmark` measures the hasher
+# pieces are actually verified with. Already in the tree through librqbit with
+# this exact feature, so it compiles nothing new.
+librqbit-sha1-wrapper = { version = "9.1.0", default-features = false, features = ["sha1-ring"] }
 rand = "0.10"
 # Validating tracker addresses. Already in the tree - librqbit parses announce
 # URLs with it - so naming it here compiles nothing new, and a hand-rolled
@@ -137,6 +139,10 @@ librqbit = { version = "9.1.0", default-features = false, features = ["rust-tls"
 # own dependency, and pinned to the same vendored copy by [patch.crates-io],
 # so this costs no extra crate.
 librqbit-peer-protocol = { version = "9.1.0", default-features = false }
+# UPnP discovery (SSDP and the device description), for the IPv6 firewall
+# service the engine does not ask: src/bittorrent/portmap.rs. Already in the
+# tree as the engine's, patched in vendor/, so naming it costs no new crate.
+librqbit-upnp = "9.1.0"
 # Enumerating network interfaces, for strict mode: it has to know whether the
 # VPN interface someone bound to is actually present. Already in the tree via
 # librqbit-dualstack-sockets, so naming it costs no new crate.
@@ -152,6 +158,14 @@ rcgen = "0.14"
 # is the whole argument for it over embedding Lua. no_std off, no_module off:
 # plugins import each other from the plugin folder.
 rhai = { version = "1", features = ["serde"] }
+# The second plugin language, beside Rhai, for people who already write Lua.
+# Lua 5.4 built from source (`vendored`): about thirty C files, a C build of the
+# kind rusqlite and aws-lc-sys already make on all three platforms. The sandbox
+# is ours rather than the engine's - which libraries are loaded, which base
+# functions are taken away, a memory ceiling and an instruction budget - and
+# lives in src/plugins/lua_host.rs with a test per wall. `serde` converts the
+# plugin API's values, so one API serves both languages.
+mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
 # Native file/folder pickers for the Slint UI - Slint has none of its own.
 # xdg-portal rather than the gtk3 backend: a torrent client should not drag GTK
 # into a Linux build to show one Open dialog, and the portal is what Wayland
@@ -205,7 +219,7 @@ subtle = "2.6"
 # "time" for the session's lifecycle scan tick. It was already on through
 # feature unification with librqbit; naming it here means a dependency change
 # elsewhere cannot silently take our timer away.
-tokio = { version = "1.53.1", features = ["rt-multi-thread", "signal", "time"] }
+tokio = { version = "1.53.1", features = ["rt-multi-thread", "signal", "time", "net", "macros", "sync", "io-util"] }
 tracing = "0.1.44"
 # env-filter: everything this app does goes in the log at debug, while the
 # dependencies stay at info - librqbit traces every chunk and would bury it.
@@ -218,6 +232,8 @@ bencode = { version = "9.1.0", package = "librqbit-bencode", default-features = 
 # Writing the window screenshots (src/ui_slint/shots.rs). Already in the tree
 # via Slint's own image support, so naming it costs no new crate.
 png = "0.18"
+# A paused clock, so a test of a deadline does not wait it out for real.
+tokio = { version = "1.53.1", features = ["test-util"] }
 
 [build-dependencies]
 # Compiles src/ui_slint/*.slint. Optional so a headless build does not pay for
@@ -261,7 +277,7 @@ tauri-winrt-notification = "0.8"
 # NOT tied to any UI feature: core/toast.rs, core/file_assoc.rs, the startup
 # message box in main.rs and ui_slint/modal.rs all need winapi under plain
 # cfg(windows), whether or not a UI is built.
-winapi = { version = "0.3.9", features = ["winuser", "windef", "winreg", "fileapi", "winnt", "objbase", "combaseapi", "shobjidl_core", "objidl", "propidl", "propkey", "propsys", "wtypesbase", "wtypes", "winerror", "wincon", "processenv", "handleapi", "dpapi", "wincrypt", "winbase", "minwindef"] }
+winapi = { version = "0.3.9", features = ["winuser", "windef", "winreg", "fileapi", "winnt", "objbase", "combaseapi", "shobjidl_core", "objidl", "propidl", "propkey", "propsys", "wtypesbase", "wtypes", "winerror", "wincon", "processenv", "handleapi", "dpapi", "wincrypt", "winbase", "minwindef", "iphlpapi", "ipmib", "netioapi", "ws2def", "ws2ipdef", "in6addr"] }
 
 # --- Linux packaging -------------------------------------------------------
 # Consumed by `cargo deb` and `cargo generate-rpm` in .github/workflows/release.yml.
@@ -307,3 +323,4 @@ librqbit = { path = "vendor/librqbit" }
 librqbit-tracker-comms = { path = "vendor/librqbit-tracker-comms" }
 librqbit-peer-protocol = { path = "vendor/librqbit-peer-protocol" }
 librqbit-dualstack-sockets = { path = "vendor/librqbit-dualstack-sockets" }
+librqbit-upnp = { path = "vendor/librqbit-upnp" }

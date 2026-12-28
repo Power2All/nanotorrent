@@ -20,8 +20,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use sha1::Sha1;
-use sha2::{Digest, Sha256};
+use librqbit_sha1_wrapper::{ISha256, Sha256};
 
 pub(crate) const BLOCK: usize = 16 * 1024; // 16 KiB v2 block size
 
@@ -129,18 +128,23 @@ impl Ben {
 // Hashing helpers
 
 /// SHA-1 of one buffer - v1 piece hashes and the v1 info hash.
-fn sha1(data: &[u8]) -> [u8; 20] {
-    Sha1::digest(data).into()
+pub(crate) fn sha1(data: &[u8]) -> [u8; 20] {
+    super::mse::sha1(&[data])
 }
 
 /// SHA-256 of one buffer - v2 block hashes and the v2 info hash (BEP 52).
 pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {
-    Sha256::digest(data).into()
+    let mut h = Sha256::new();
+    h.update(data);
+    h.finish()
 }
 
 /// One interior node of a v2 merkle tree: SHA-256 over two child hashes.
 pub(crate) fn hash_pair(a: &[u8; 32], b: &[u8; 32]) -> [u8; 32] {
-    Sha256::new().chain_update(a).chain_update(b).finalize().into()
+    let mut h = Sha256::new();
+    h.update(a);
+    h.update(b);
+    h.finish()
 }
 
 /// Merkle root over `leaves` (already padded to a power-of-two count).
@@ -442,6 +446,16 @@ pub fn validate_piece_length(pl: u32) -> Result<u32> {
     Ok(pl)
 }
 
+/// The save path that seeds a torrent just built from `source` in place:
+/// the folder `source` sits in - except for a v2-only torrent of a folder
+/// holding one file, which BEP 52 (and libtorrent) read as that file alone,
+/// written straight into the save path, so it seeds from inside the folder.
+pub fn seed_from(source: &Path, torrent: &[u8]) -> Option<PathBuf> {
+    let lone_v2 = source.is_dir()
+        && matches!(super::v2::parse(torrent), Ok(Some(m)) if m.info.single_file().is_some());
+    if lone_v2 { Some(source.to_path_buf()) } else { source.parent().map(Path::to_path_buf) }
+}
+
 /// Build a finished `.torrent` of any version from a file or folder.
 pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
     let (name, files, source_is_file) = collect_files(&input.source)?;
@@ -678,9 +692,10 @@ mod tests {
         assert_eq!(merkle_root(&[h(1), h(2), h(3), h(4)]), expect);
     }
 
-    fn write_temp(name: &str, bytes: &[u8]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("nt-tc-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+    // Each test its own folder, deleted when the test ends: a shared one was
+    // left behind by every run, and a torrent built from it could pick up
+    // another test's file.
+    fn write_temp(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
         let p = dir.join(name);
         File::create(&p).unwrap().write_all(bytes).unwrap();
         p
@@ -721,7 +736,8 @@ mod tests {
     /// The other half of the same rule: a real single-file source stays single.
     #[test]
     fn a_file_source_is_single() {
-        let path = write_temp("solo.bin", &vec![3u8; 1000]);
+        let dir = crate::bittorrent::ScratchDir::new("tc-solo");
+        let path = write_temp(&dir, "solo.bin", &vec![3u8; 1000]);
         let (name, files, source_is_file) = collect_files(&path).unwrap();
         assert!(source_is_file);
         assert_eq!(name, "solo.bin");
@@ -732,7 +748,8 @@ mod tests {
     fn v2_single_file_structure() {
         // A file spanning ~2.5 pieces at 16 KiB pieces (1 block/piece).
         let data = vec![0xABu8; BLOCK * 2 + 100];
-        let path = write_temp("v2single.bin", &data);
+        let dir = crate::bittorrent::ScratchDir::new("tc-v2single");
+        let path = write_temp(&dir, "v2single.bin", &data);
         let built = build(&CreateInput {
             source: path.to_path_buf(),
             version: TorrentVersion::V2,
@@ -755,8 +772,8 @@ mod tests {
 
     #[test]
     fn hybrid_has_both_formats() {
-        let a = write_temp("h_a.bin", &vec![1u8; BLOCK + 50]);
-        let dir = a.parent().unwrap().to_path_buf();
+        let dir = crate::bittorrent::ScratchDir::new("tc-hybrid");
+        write_temp(&dir, "h_a.bin", &vec![1u8; BLOCK + 50]);
         let b = dir.join("h_b.bin");
         File::create(&b).unwrap().write_all(&[2u8; 200]).unwrap();
         // Build from the directory (multi-file → padding files exercised).

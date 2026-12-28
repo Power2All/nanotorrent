@@ -284,6 +284,13 @@ impl ManagedTorrent {
         &self.shared
     }
 
+    /// NanoTorrent patch 0034: what answers this torrent's hash requests, so
+    /// the embedder can tell which torrent a provider of its own belongs to -
+    /// the info hash cannot, with the same torrent in two sessions.
+    pub fn hash_provider(&self) -> Option<&Arc<dyn crate::piece_verify::HashProvider>> {
+        self.shared.options.hash_provider.as_ref()
+    }
+
     /// The resolved on-disk folder this torrent's files are written under.
     pub fn output_folder(&self) -> &Path {
         &self.shared.options.output_folder

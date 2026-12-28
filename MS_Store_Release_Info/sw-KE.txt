@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Kiswahili (Kenya) - Partner Center: Swahili (Kenya) (sw-KE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -14,13 +14,13 @@ Ni programu halisi iliyoandikwa kwa Rust, si ukurasa wa wavuti ndani ya dirisha.
 
 Hakuna akaunti. Hakuna matangazo. Hakuna telemetri, hakuna uchanganuzi, hakuna ripoti za hitilafu. Hakuna kinachokusanywa kukuhusu au kuhusu unachopakua. NanoTorrent ni chanzo huria chini ya Leseni ya MIT, kwa hivyo hilo ni jambo unaloweza kuthibitisha, si jambo unalopaswa kuamini.
 
-Ongeza torrent kutoka faili au viungo vya sumaku, viangalie katika orodha unayoweza kupanga, kuweka lebo na kuchuja, na fungua kidirisha cha maelezo kwa faili, wenzi na vifuatiliaji. DHT, kubadilishana wenzi, viwango vingi vya vifuatiliaji, vifuatiliaji vya UDP na torrent za kibinafsi zote zinaungwa mkono, na miunganisho inaweza kusimbwa kwa njia fiche, ikikataa chochote kisichosimbwa ikiwa unataka.
+Ongeza torrent kutoka faili au viungo vya sumaku, viangalie katika orodha unayoweza kupanga, kuweka lebo na kuchuja, na fungua kidirisha cha maelezo kwa faili, washiriki na vifuatiliaji. DHT, kubadilishana washiriki, viwango vingi vya vifuatiliaji, vifuatiliaji vya UDP na torrent za kibinafsi zote zinaungwa mkono, na miunganisho inaweza kusimbwa kwa njia fiche, ikikataa chochote kisichosimbwa ikiwa unataka.
 
 Kuna njia zaidi ya moja ya kuiendesha. Dirisha la eneo-kazi ni njia iliyo dhahiri. Kiolesura cha wavuti cha hiari, kilichozimwa kwa chaguo-msingi na kinacholindwa na nenosiri, hukuruhusu kudhibiti kiteja kinachoendeshwa kutoka kivinjari kwenye mashine nyingine. Na kila mpangilio unapatikana kutoka kwa mstari wa amri, ambayo hufanya NanoTorrent iwe ya kuandikiwa hati na kutumika kwenye mashine isiyo na skrini.
 
 Unaweza kuunda torrent pia, ikiwemo BitTorrent v2 na mseto.
 
-Bendera za nchi za wenzi hutoka kwenye hifadhidata iliyowekwa kwenye kompyuta yako mwenyewe. Hakuna anwani inayotafutwa mtandaoni kamwe.
+Bendera za nchi za washiriki hutoka kwenye hifadhidata iliyowekwa kwenye kompyuta yako mwenyewe. Hakuna anwani inayotafutwa mtandaoni kamwe.
 
 Inapatikana katika lugha 76, na mandhari nyepesi na nyeusi zinazofuata Windows.
 
@@ -28,15 +28,16 @@ NanoTorrent ni toleo la Rust la PicoTorrent ya Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Toleo 0.4.10
+Toleo 0.5.0
 
-Marekebisho ya haraka na sasisho la injini ya kupakua.
-
-- Imerekebishwa: torrent ya BitTorrent v2 pekee ingeweza kurudi kama torrent tofauti, ikiwa 0%, baada ya kuwasha upya, kukagua upya au kuhamishwa. Torrent ambazo tayari zimekumbwa na hili zinahitaji kuongezwa tena. Torrent mseto sasa pia hubaki katika kundi lao la v2.
-- Imerekebishwa: programu zinazotegemea libtorrent sasa zinaweza kupata heshi za vipande vya torrent ya v2 kutoka NanoTorrent, na viungo vya magnet vya v2 pekee sasa vinaweza kutatuliwa kutoka kwa programu zinazotegemea libtorrent. Torrent iliyoongezwa kwa kiungo cha magnet cha v2 huhifadhi heshi zake, hivyo huendelea kusambaza baada ya kuwasha upya.
-- Mpya: faili za .torrent zinaweza kuburutwa na kudondoshwa kwenye dirisha.
-- Mpya: rangi za pau za maendeleo na safu mlalo iliyochaguliwa, pamoja na mstari wa ukingo au kivuli kwa maandishi ya safu mlalo iliyochaguliwa, ili rangi za hali ziendelee kusomeka.
-- Imesasishwa: injini ya kupakua na vipengele vingine.
+- Mpya: programu-jalizi za Lua kando ya zile za Rhai, ndani ya sandbox isiyo na ufikiaji wa faili wala mfumo.
+- Mpya: programu-jalizi zinaweza kuongeza injini za utafutaji katika dirisha jipya la Utafutaji, vipengee vya menyu, safu wima, mstari kwenye upau wa hali na kichupo cha maelezo, kukagua torrent kabla hazijaongezwa, na kusakinishwa na kusasishwa katika Mapendeleo.
+- Mpya: usaidizi kamili wa BitTorrent v2; torrent mseto na za v2 hupata washiriki tangu mwanzo; vyanzo vya wavuti hurudi baada ya kusitishwa.
+- Mpya: kusambaza milango (port forwarding) kuna swichi, hufanya kazi na ruta za UPnP, NAT-PMP na PCP kwa IPv4 na IPv6 na hufungua pia milango ya uTP na DHT.
+- Mpya: kichupo cha Washiriki kinaonyesha kiteja, muunganisho na maendeleo ya kila mshiriki.
+- Mpya: nanotorrent --benchmark hupima kasi ya kompyuta hii kukagua na kuhifadhi vipakuliwa.
+- Salama zaidi: torrent haiwezi tena kuhifadhi faili katika AppData au katika folda za NanoTorrent zenyewe; programu-jalizi, kiolesura cha wavuti na msimbo wa mtandao vimeimarishwa dhidi ya matumizi mabaya.
+- Imerekebishwa: kionyeshi cha GPU kikiacha kufanya kazi, sasa cha CPU hutumika; lebo iliyochaguliwa wakati wa kuongeza ingepotea; ukaguzi upya au kuhamisha kungeweza kuonyesha arifa ya "Imeongezwa" isiyofaa; torrent inayosubiri sasa huonyeshwa kama "Kwenye foleni"; kikomo cha kasi chini ya 16 KB/s kilisimamisha uhamishaji badala ya kuupunguza; tafsiri zisizo sahihi katika lugha nyingi zimerekebishwa.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -44,14 +45,15 @@ Marekebisho ya haraka na sasisho la injini ya kupakua.
 Programu halisi ya Rust: huanza haraka na ni nyepesi kwa kumbukumbu
 Hakuna matangazo, hakuna telemetri, hakuna akaunti, kamwe
 Viungo vya sumaku na faili za .torrent
-DHT, kubadilishana wenzi, viwango vya vifuatiliaji na vifuatiliaji vya UDP
+DHT, kubadilishana washiriki, viwango vya vifuatiliaji na vifuatiliaji vya UDP
+Kusambaza milango kupitia UPnP, NAT-PMP na PCP, kwa IPv4 na IPv6
 Usimbaji fiche wa miunganisho (MSE/PE), wa lazima ikiwa unataka
 Unda torrent, ikiwemo BitTorrent v2 na mseto
 Usaidizi wa proksi ya SOCKS na HTTP
 Kiolesura cha wavuti cha hiari kinacholindwa na nenosiri kwa udhibiti wa mbali
 Mstari kamili wa amri kwa hati na mashine zisizo na skrini
 Lebo na vichujio kuweka orodha ndefu nadhifu
-Bendera za nchi za wenzi hutafutwa kwenye kompyuta yako mwenyewe
+Bendera za nchi za washiriki hutafutwa kwenye kompyuta yako mwenyewe
 Mandhari nyepesi na nyeusi zinazofuata Windows
 Inapatikana katika lugha 76
 Chanzo huria chini ya Leseni ya MIT

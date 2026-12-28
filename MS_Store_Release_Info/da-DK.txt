@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Dansk (Danmark) - Partner Center: Danish (Denmark) (da-DK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -14,13 +14,13 @@ Det er et indbygget program skrevet i Rust, ikke en webside i et vindue. Det sta
 
 Ingen konto. Ingen reklamer. Ingen telemetri, ingen analyse, ingen nedbrudsrapporter. Der indsamles intet om dig eller om det, du henter. NanoTorrent er open source under MIT-licensen, så det kan efterprøves i stedet for at skulle tages på tro.
 
-Tilføj torrents fra filer eller magnetlinks, følg dem i en liste, du kan sortere, mærke og filtrere, og åbn detaljepanelet for filer, modparter og trackere. DHT, udveksling af modparter, flere trackerniveauer, UDP-trackere og private torrents understøttes alle, og forbindelser kan krypteres, om ønsket med afvisning af alt ukrypteret.
+Tilføj torrents fra filer eller magnetlinks, følg dem i en liste, du kan sortere, mærke og filtrere, og åbn detaljepanelet for filer, peers og trackere. DHT, udveksling af peers, flere trackerniveauer, UDP-trackere og private torrents understøttes alle, og forbindelser kan krypteres, om ønsket med afvisning af alt ukrypteret.
 
 Der er mere end én måde at styre det på. Skrivebordsvinduet er den oplagte. En valgfri webgrænseflade, slået fra som standard og beskyttet med adgangskode, lader dig styre en kørende klient fra en browser på en anden maskine. Og alle indstillinger findes på kommandolinjen, hvilket gør NanoTorrent scriptbart og brugbart på en maskine uden skærm.
 
 Du kan også selv oprette torrents, herunder BitTorrent v2 og hybride.
 
-Modparternes landeflag kommer fra en database, der ligger på din egen computer. Ingen adresse slås nogensinde op over netværket.
+Peerernes landeflag kommer fra en database, der ligger på din egen computer. Ingen adresse slås nogensinde op over netværket.
 
 Fås på 76 sprog, med lyst og mørkt tema, der følger Windows.
 
@@ -28,15 +28,16 @@ NanoTorrent er en Rust-portering af PicoTorrent af Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.10
+Version 0.5.0
 
-En hurtig rettelse og en opdatering af downloadmotoren.
-
-- Rettet: en ren BitTorrent v2-torrent kunne efter en genstart, en ny kontrol eller en flytning komme tilbage som en anden torrent, på 0%. Torrents, som det allerede er sket for, skal tilføjes igen. Hybride torrents bliver nu også i deres v2-sværm.
-- Rettet: libtorrent-baserede klienter kan nu hente en v2-torrents hashværdier for stykkerne fra NanoTorrent, og rene v2-magnetlinks kan nu slås op via sådanne klienter. En torrent, der er tilføjet via et v2-magnetlink, beholder sine hashværdier og seeder derfor efter en genstart.
-- Nyt: .torrent-filer kan trækkes og slippes på vinduet.
-- Nyt: farver til statuslinjerne og den markerede række samt en kontur eller skygge til teksten på en markeret række, så tilstandsfarverne forbliver læsbare.
-- Opdateret: downloadmotoren og andre komponenter.
+- Nyt: Lua-plugins ved siden af Rhai-plugins, i en sandkasse uden adgang til filer eller systemet.
+- Nyt: plugins kan tilføje søgemaskiner i et nyt Søg-vindue, menupunkter, en kolonne, en linje i statuslinjen og en detaljefane, kontrollere torrents, før de tilføjes, og installeres og opdateres under Indstillinger.
+- Nyt: fuld understøttelse af BitTorrent v2; hybride og v2-torrents finder peers fra starten, og webseeds vender tilbage efter en pause.
+- Nyt: portvideresendelse har en kontakt, virker med UPnP-, NAT-PMP- og PCP-routere over IPv4 og IPv6 og åbner også uTP- og DHT-portene.
+- Nyt: fanen Peers viser hver peers klient, forbindelse og fremskridt.
+- Nyt: nanotorrent --benchmark måler, hvor hurtigt denne computer kan kontrollere og gemme downloads.
+- Sikrere: en torrent kan ikke længere gemme filer i AppData eller i NanoTorrents egne mapper, og plugins, webgrænsefladen og netværkskoden er sikret mod misbrug.
+- Rettet: et nedbrud i GPU-rendereren skifter nu til CPU-rendereren; en etiket valgt ved tilføjelse kunne forsvinde; en genkontrol eller en flytning kunne vise en overflødig "Tilføjet"-meddelelse; en torrent i kø vises nu som "I kø"; en hastighedsgrænse under 16 KB/s stoppede overførsler i stedet for at sænke farten; forkerte oversættelser på mange sprog er rettet.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -44,14 +45,15 @@ En hurtig rettelse og en opdatering af downloadmotoren.
 Indbygget Rust-program: starter hurtigt og bruger lidt hukommelse
 Aldrig reklamer, telemetri eller konto
 Magnetlinks og .torrent-filer
-DHT, udveksling af modparter, trackerniveauer og UDP-trackere
+DHT, udveksling af peers, trackerniveauer og UDP-trackere
+Portvideresendelse via UPnP, NAT-PMP og PCP, over IPv4 og IPv6
 Kryptering af forbindelser (MSE/PE), om ønsket påkrævet
 Oprettelse af torrents, herunder BitTorrent v2 og hybride
 Understøttelse af SOCKS- og HTTP-proxy
 Valgfri adgangskodebeskyttet webgrænseflade til fjernstyring
 Fuld kommandolinje til scripts og maskiner uden skærm
 Mærkater og filtre holder styr på en lang liste
-Modparternes landeflag slås op på din egen computer
+Peerernes landeflag slås op på din egen computer
 Lyst og mørkt tema, der følger Windows
 Fås på 76 sprog
 Open source under MIT-licensen

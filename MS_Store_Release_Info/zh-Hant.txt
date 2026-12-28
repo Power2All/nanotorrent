@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: 繁體中文 (台灣) - app locale zh-TW - Partner Center: Chinese (Traditional) (zh-Hant)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.4.10
+版本 0.5.0
 
-緊急修正及下載引擎更新。
-
-- 修正：僅 BitTorrent v2 的種子在重新啟動、重新檢查或移動後，可能會變成另一個種子並回到 0%。已發生此問題的種子需要重新加入。混合種子現在也會留在其 v2 節點群中。
-- 修正：以 libtorrent 為基礎的用戶端現在可以從 NanoTorrent 取得 v2 種子的區塊雜湊，僅 v2 的磁力連結現在也能從以 libtorrent 為基礎的用戶端解析。透過 v2 磁力連結加入的種子會保留其雜湊，因此重新啟動後仍可做種。
-- 新功能：可將 .torrent 檔案拖放到視窗上。
-- 新功能：可設定進度條和選取列的顏色，並可為選取列的文字加上外框或陰影，讓狀態顏色保持清晰易讀。
-- 更新：下載引擎及其他元件。
+- 新功能：在 Rhai 外掛程式之外新增 Lua 外掛程式，在沙箱中執行，無法存取檔案或系統。
+- 新功能：外掛程式可以在新的「搜尋」視窗中新增搜尋引擎，也可以新增選單項目、欄位、狀態列文字和詳細資訊分頁，並在種子加入前進行檢查；外掛程式可在偏好設定中安裝和更新。
+- 新功能：完整支援 BitTorrent v2；混合式和 v2 種子從一開始就能找到對等端；網頁種子在暫停後會恢復。
+- 新功能：連接埠轉送開關；支援 IPv4 與 IPv6 上的 UPnP、NAT-PMP 與 PCP 路由器，並會一併開啟 uTP 與 DHT 連接埠。
+- 新功能：「節點」分頁會顯示每個對等端的用戶端、連線和進度。
+- 新功能：nanotorrent --benchmark 可測量這台電腦驗證和儲存下載內容的速度。
+- 更安全：種子不能再將檔案儲存到 AppData 或 NanoTorrent 本身的資料夾，且外掛程式、網頁介面和網路程式碼都已強化，防範濫用。
+- 修正：GPU 轉譯器當機時現在會改用 CPU 轉譯器；新增時選擇的標籤可能消失；重新檢查或移動時可能出現多餘的「已新增」通知；排隊的種子現在顯示為「佇列中」；低於 16 KB/s 的速度限制會讓傳輸停止而不是減速；已修正多種語言中的錯誤翻譯。
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Rust 原生應用程式：啟動快，記憶體用量低
 永遠沒有廣告、遙測或帳戶
 支援磁力連結與 .torrent 檔案
 DHT、節點交換、追蹤器分層與 UDP 追蹤器
+透過 UPnP、NAT-PMP 與 PCP 進行連接埠轉送，支援 IPv4 與 IPv6
 連線加密（MSE/PE），可設為強制
 建立種子，包括 BitTorrent v2 與混合種子
 支援 SOCKS 與 HTTP Proxy

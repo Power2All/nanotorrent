@@ -103,6 +103,12 @@ fn refresh() {
     });
 }
 
+/// For the screenshots: a plugin's window, if it is open.
+#[cfg(test)]
+pub fn opened(name: &str) -> Option<PluginWindow> {
+    OPEN.with(|open| open.borrow().get(name).map(|w| w.clone_strong()))
+}
+
 /// Open a plugin's window, or raise it if it is already up.
 pub fn open(name: &str) {
     // A plugin can declare a menu, or ask to be configurable, without ever
@@ -299,9 +305,7 @@ fn make(name: &str) -> Option<PluginWindow> {
         let weak = window.as_weak();
         window.on_pick_form_file(move |field_id, label| {
             let Some(window) = weak.upgrade() else { return };
-            let Some(path) = rfd::FileDialog::new()
-                .set_title(label.to_string())
-                .pick_file()
+            let Some(path) = super::ask(rfd::FileDialog::new().set_title(label.to_string()), |p| p.pick_file())
             else {
                 return;
             };

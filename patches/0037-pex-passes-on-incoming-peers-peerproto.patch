@@ -1,0 +1,33 @@
+diff --git a/src/extended/ut_pex.rs b/src/extended/ut_pex.rs
+--- a/src/extended/ut_pex.rs
++++ b/src/extended/ut_pex.rs
+@@ -159,12 +159,17 @@
+         let (added, added6) = split(addrs_live);
+         let (dropped, dropped6) = split(addrs_closed);
+ 
++        // NanoTorrent patch 0037: a flags byte per added peer. BEP 11 has
++        // them, and libtorrent - so qBittorrent, Deluge - throws away an
++        // "added" list that comes without its "added.f", every peer in it.
++        let flags = |n: usize| CompactListInBufferOwned::new_from_iter((0..n).map(|_| Flags(0)));
+         Self {
++            added_f: added.as_ref().map(|l| flags(l.iter().count())),
++            added6_f: added6.as_ref().map(|l| flags(l.iter().count())),
+             added,
+             added6,
+             dropped,
+             dropped6,
+-            ..Default::default()
+         }
+     }
+ }
+@@ -228,6 +233,10 @@
+         assert_eq!(a2, addrs2[1].addr);
+         assert_eq!(aa1, addrs2[2].addr);
+         assert_eq!(aa2, addrs2[3].addr);
++        // libtorrent reads "added" only with an "added.f" of one byte each.
++        let wire = String::from_utf8_lossy(&bytes);
++        assert!(wire.contains("7:added.f2:"), "no added.f for 2 peers: {wire}");
++        assert!(wire.contains("8:added6.f2:"), "no added6.f for 2 peers: {wire}");
+         let addrs2: Vec<_> = pex2.dropped_peers().collect();
+         assert_eq!(a1, addrs2[0].addr);
+         assert_eq!(a2, addrs2[1].addr);

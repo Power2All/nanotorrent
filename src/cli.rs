@@ -190,6 +190,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting { name: "listen-port", key: "", section: "connection", kind: Kind::ListenPort },
     Setting { name: "dht", key: "libtorrent.enable_dht", section: "connection", kind: Kind::Bool },
     Setting { name: "lsd", key: "libtorrent.enable_lsd", section: "connection", kind: Kind::Bool },
+    Setting { name: "upnp", key: "libtorrent.enable_upnp", section: "connection", kind: Kind::Bool },
     Setting { name: "utp", key: "libtorrent.enable_utp", section: "connection", kind: Kind::Bool },
     Setting { name: "pex", key: "libtorrent.enable_pex", section: "connection", kind: Kind::Bool },
     Setting { name: "geoip", key: "geoip.enabled", section: "connection", kind: Kind::Bool },
@@ -514,13 +515,21 @@ fn one_of(s: &Setting, names: &[&str], value: &str) -> Result<()> {
     Ok(())
 }
 
+/// `on` / `off` and their usual spellings - for `--set` and `--webui`/`--plugins`
+/// alike. `None` for anything else.
+pub fn on_off(value: &str) -> Option<bool> {
+    match value {
+        "true" | "on" | "1" | "yes" => Some(true),
+        "false" | "off" | "0" | "no" => Some(false),
+        _ => None,
+    }
+}
+
 pub fn set(cfg: &Configuration, s: &Setting, value: &str, tr: &Translator) -> Result<()> {
     match &s.kind {
         Kind::Bool => {
-            let on = match value {
-                "true" | "on" | "1" | "yes" => true,
-                "false" | "off" | "0" | "no" => false,
-                _ => anyhow::bail!("{} takes true or false", s.name),
+            let Some(on) = on_off(value) else {
+                anyhow::bail!("{} takes true or false", s.name)
             };
             cfg.set(s.key, &on);
         }
@@ -805,6 +814,241 @@ mod tests {
             // A name with an underscore would be a database key that leaked
             // into the CLI; the flags are all hyphenated.
             assert!(!s.name.contains('_'), "{} should use hyphens", s.name);
+        }
+    }
+
+    fn cfg() -> Configuration {
+        let db = std::sync::Arc::new(crate::core::database::Database::open_in_memory().unwrap());
+        db.migrate().unwrap();
+        Configuration::new(db)
+    }
+
+    fn english() -> Translator {
+        Translator::load(std::path::Path::new("does-not-exist"), crate::DEFAULT_LOCALE)
+    }
+
+    /// Set `name` to `value` through the same path `--set` and the web drawer
+    /// take, and read it back the way `--get` shows it.
+    fn round_trip(cfg: &Configuration, name: &str, value: &str) -> Result<String> {
+        let s = find(name).expect("a real setting");
+        set(cfg, s, value, &english())?;
+        Ok(show(cfg, s))
+    }
+
+    /// Every kind takes the values it documents and shows them back in the
+    /// form `--set` would accept again - which is what makes `--get` output
+    /// safe to feed back in a script.
+    #[test]
+    fn every_kind_stores_what_it_accepts_and_shows_it_back() {
+        let cfg = cfg();
+        let dir = std::env::temp_dir();
+        let dir = dir.to_str().unwrap();
+        // A file made here rather than one from the source tree, which a test
+        // binary run on another machine does not have.
+        let made = std::env::temp_dir().join(format!("nt-cli-kinds-{}.pem", std::process::id()));
+        std::fs::write(&made, "").unwrap();
+        let file = made.to_str().unwrap().to_owned();
+
+        for (name, value, shown) in [
+            ("dht", "off", "false"),
+            ("dht", "yes", "true"),
+            ("dht", "0", "false"),
+            ("dht", "on", "true"),
+            ("low-disk-limit", " 42 ", "42"),
+            ("seed-time-limit", "-1", "-1"),
+            ("ipfilter-path", "/etc/ipfilter.dat", "/etc/ipfilter.dat"),
+            ("ipfilter-path", "", "(unset)"),
+            ("color-error", "#A371F7", "#a371f7"),
+            ("color-error", "a371f7", "#a371f7"),
+            ("color-error", "  ", "(unset)"),
+            ("save-path", dir, dir),
+            ("watch-path", "", "(unset)"),
+            ("web-cert", &file, &file),
+            ("language", "nl-NL", "nl-NL"),
+            ("theme", "dark", "dark"),
+            ("proxy-type", "http-password", "http-password"),
+            ("proxy-type", "none", "none"),
+            ("close-action", "minimize", "minimize"),
+            ("listen-address", "::", "::"),
+            ("listen-port", " 51413", "51413"),
+            ("web-username", "admin", "admin"),
+            ("web-bind", "127.0.0.1", "127.0.0.1"),
+        ] {
+            assert_eq!(round_trip(&cfg, name, value).unwrap(), shown, "{name} = {value:?}");
+        }
+
+        // Index kinds are stored as the position, which is what the session
+        // reads - not as the name.
+        round_trip(&cfg, "proxy-type", "socks5").unwrap();
+        assert_eq!(cfg.get_int("libtorrent.proxy_type"), Some(2));
+        // Persist kinds live in their own table, not in `setting`.
+        round_trip(&cfg, "close-action", "exit").unwrap();
+        assert_eq!(cfg.get_persistent("ui.close_action").as_deref(), Some("exit"));
+        // The listen interface is one row in its own table, edited in place.
+        let ifaces = cfg.get_listen_interfaces();
+        assert_eq!(ifaces.len(), 1);
+        assert_eq!((ifaces[0].address.as_str(), ifaces[0].port), ("::", 51413));
+        let _ = std::fs::remove_file(made);
+    }
+
+    /// A value a setting does not accept is refused with a reason that names
+    /// the setting, and the stored value is left as it was.
+    #[test]
+    fn a_refused_value_says_why_and_changes_nothing() {
+        let cfg = cfg();
+        for (name, value, reason) in [
+            ("dht", "maybe", "dht takes true or false"),
+            ("low-disk-limit", "101", "low-disk-limit must be a number between 0 and 100"),
+            ("low-disk-limit", "ten", "between 0 and 100"),
+            ("seed-time-limit", "-2", "between -1 and 525600"),
+            ("color-error", "purple", "color-error takes a colour like #a371f7"),
+            ("save-path", "/definitely/not/here", "is not an existing directory"),
+            ("web-cert", "/definitely/not/here.pem", "is not an existing file"),
+            ("web-cert", "", "is not an existing file"),
+            ("language", "xx-XX", "xx-XX is not a language this build ships"),
+            ("theme", "pink", "theme must be one of: system, light, dark"),
+            ("proxy-type", "socks6", "proxy-type must be one of: none, socks4"),
+            ("close-action", "explode", "close-action must be one of: ask, minimize, exit"),
+            ("listen-port", "0", "listen-port must be a number between 1 and 65535"),
+            ("listen-port", "65536", "between 1 and 65535"),
+            ("listen-address", " ", "listen-address must not be empty"),
+            ("web-username", "", "web-username must not be empty"),
+        ] {
+            let s = find(name).unwrap();
+            let before = show(&cfg, s);
+            let err = set(&cfg, s, value, &english())
+                .expect_err(&format!("{name} = {value:?} was accepted"))
+                .to_string();
+            assert!(err.contains(reason), "{name} = {value:?}: {err}");
+            assert_eq!(show(&cfg, s), before, "{name} changed after a refusal");
+        }
+    }
+
+    /// With no listen interface there is nothing to edit, and saying so beats
+    /// inventing one.
+    #[test]
+    fn a_listen_setting_needs_a_listen_interface() {
+        let db = std::sync::Arc::new(crate::core::database::Database::open_in_memory().unwrap());
+        db.migrate().unwrap();
+        db.with(|c| c.execute("DELETE FROM listen_interface", [])).unwrap();
+        let cfg = Configuration::new(db);
+        let s = find("listen-port").unwrap();
+        assert_eq!(show(&cfg, s), "(unset)");
+        let err = set(&cfg, s, "6881", &english()).unwrap_err().to_string();
+        assert!(err.contains("no listen interface is configured"), "{err}");
+    }
+
+    /// An index outside the list - a database written by a newer build - is
+    /// shown as unknown rather than panicking or showing the wrong protocol.
+    #[test]
+    fn an_index_out_of_range_reads_as_unknown() {
+        let cfg = cfg();
+        cfg.set("libtorrent.proxy_type", &99i64);
+        assert_eq!(show(&cfg, find("proxy-type").unwrap()), "(unknown)");
+        cfg.set("libtorrent.proxy_type", &-3i64);
+        assert_eq!(show(&cfg, find("proxy-type").unwrap()), "none", "negative clamps to the first");
+    }
+
+    /// The web drawer builds its controls from `field`, so each kind has to
+    /// map to the control that can hold its values - a choice with every
+    /// option, a number with its range.
+    #[test]
+    fn every_kind_maps_to_a_control_that_fits_it() {
+        let kind = |name| field(find(name).unwrap());
+
+        assert_eq!(kind("dht").kind, "bool");
+        assert_eq!(kind("save-path").kind, "dir");
+        assert_eq!(kind("color-error").kind, "color");
+        for name in ["ipfilter-path", "proxy-password", "listen-address", "web-cert", "web-bind"] {
+            assert_eq!(kind(name).kind, "text", "{name}");
+        }
+
+        let n = kind("download-rate-limit");
+        assert_eq!((n.kind, n.min, n.max, n.unit), ("int", Some(0), Some(10_000_000), "KB/s"));
+        let n = kind("listen-port");
+        assert_eq!((n.kind, n.min, n.max), ("int", Some(1), Some(65535)));
+
+        for (name, options) in [
+            ("theme", THEMES),
+            ("proxy-type", PROXY_TYPES),
+            ("close-action", CLOSE_ACTIONS),
+        ] {
+            let f = kind(name);
+            assert_eq!(f.kind, "choice", "{name}");
+            assert_eq!(f.options, options.iter().map(|o| o.to_string()).collect::<Vec<_>>(), "{name}");
+            assert!(f.labels.is_empty(), "{name}: the values are their own labels");
+        }
+
+        // Languages are offered by their own name, one label per code.
+        let lang = kind("language");
+        assert_eq!(lang.kind, "choice");
+        assert_eq!(lang.options.len(), crate::ui::translator::EMBEDDED_LANGS.len());
+        assert_eq!(lang.labels.len(), lang.options.len());
+        let nl = lang.options.iter().position(|o| o == "nl-NL").expect("nl-NL is offered");
+        assert_eq!(lang.labels[nl], "Nederlands");
+    }
+
+    /// `--help` lists every setting, each with its description and what it
+    /// accepts, in one aligned column.
+    #[test]
+    fn the_settings_help_lists_each_setting_with_what_it_accepts() {
+        let tr = english();
+        let help = settings_help(&tr);
+        let width = SETTINGS.iter().map(|s| s.name.len()).max().unwrap();
+        for s in SETTINGS {
+            let line = help
+                .lines()
+                .find(|l| l.starts_with(&format!("  {:width$}  ", s.name)))
+                .unwrap_or_else(|| panic!("{} is not in --help", s.name));
+            assert!(line.contains(&description(s, &tr)), "{line}");
+            assert!(line.ends_with(&format!("({})", accepts(s, &tr))), "{line}");
+        }
+        for (name, accepted) in [
+            ("dht", "true|false"),
+            ("web-port", "1-65535"),
+            ("download-rate-limit", "0-10000000 KB/s"),
+            ("color-error", "#rrggbb|\"\""),
+            ("theme", "system|light|dark"),
+            ("listen-port", "1-65535"),
+            ("save-path", "an existing directory"),
+            ("web-cert", "an existing file"),
+            ("language", "a locale code"),
+            ("listen-address", "an address"),
+            ("proxy-password", "text"),
+        ] {
+            assert_eq!(accepts(find(name).unwrap(), &tr), accepted, "{name}");
+        }
+    }
+
+    /// `--list-settings` shows every setting with its current value - the
+    /// secret as set-or-not only.
+    #[test]
+    fn the_listing_shows_current_values_but_not_secrets() {
+        let cfg = cfg();
+        let tr = english();
+        set(&cfg, find("proxy-password").unwrap(), "hunter2", &tr).unwrap();
+        set(&cfg, find("dht").unwrap(), "false", &tr).unwrap();
+
+        let out = list(&cfg, &tr);
+        assert!(!out.contains("hunter2"), "the listing shows the proxy password");
+        let row = |name: &str| {
+            out.lines()
+                .find(|l| l.starts_with(&format!("{name} ")))
+                .unwrap_or_else(|| panic!("{name} is not listed"))
+                .to_owned()
+        };
+        assert!(row("proxy-password").contains(SECRET_SET), "{}", row("proxy-password"));
+        assert!(row("dht").contains(" false "), "{}", row("dht"));
+        assert_eq!(out.lines().count(), SETTINGS.len() + 3, "a header, every setting, a footer");
+    }
+
+    /// Anything that is not one of its flags is left for the next handler -
+    /// in particular a torrent path, and no arguments at all.
+    #[test]
+    fn handle_ignores_what_is_not_its_flag() {
+        for args in [&[][..], &["file.torrent"], &["--webui", "on"], &["--settings"]] {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            assert!(!handle(&args).unwrap(), "{args:?} was taken");
         }
     }
 

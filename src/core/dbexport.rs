@@ -61,6 +61,16 @@ const PRIVATE: &[&str] = &[
     "plugins.grants",
 ];
 
+/// May importing another client's settings write `key`? Never the
+/// [`PRIVATE`] keys, and nothing about the web interface, plugins or the
+/// network guard: no other client has those settings, so a profile that
+/// carries them was made to - to switch the web interface on with a password
+/// of its choosing, or to approve plugin permissions.
+pub(crate) fn foreign_import_may_write(key: &str) -> bool {
+    !PRIVATE.contains(&key)
+        && !["webui.", "plugins.", "network."].iter().any(|p| key.starts_with(p))
+}
+
 /// The file format. Field names are the JSON keys, so renaming one is a
 /// breaking change to files people already have - and that includes the
 /// fields of [`Label`] and [`Filter`], which are written as they are.
@@ -235,6 +245,17 @@ pub fn import(db: &Arc<Database>, json: &str) -> Result<Report> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn another_clients_settings_cannot_reach_the_web_interface_or_plugins() {
+        for key in ["webui.password_hash", "webui.enabled", "webui.bind_address", "plugins.grants",
+                    "plugins.enabled", "network.strict", "libtorrent.proxy_password"] {
+            assert!(!foreign_import_may_write(key), "{key}");
+        }
+        for key in ["libtorrent.download_rate_limit", "libtorrent.listen_interfaces", "locale_name"] {
+            assert!(foreign_import_may_write(key), "{key}");
+        }
+    }
+
     fn db() -> Arc<Database> {
         let db = Arc::new(Database::open_in_memory().unwrap());
         db.migrate().unwrap();
@@ -369,6 +390,45 @@ mod tests {
         assert_eq!((report.labels, report.filters), (1, 1));
         let cfg = Configuration::new(to);
         assert!(cfg.get_labels().iter().any(|l| l.name == "Old" && !l.save_path_enabled));
+    }
+
+    /// What `--import-settings` and the Preferences dialog print: the counts,
+    /// and - only when there are any - what was left out, by name.
+    #[test]
+    fn the_summary_names_what_was_not_applied() {
+        let tr = crate::ui::translator::Translator::load(
+            std::path::Path::new("does-not-exist"),
+            crate::DEFAULT_LOCALE,
+        );
+        let clean = Report { settings: 3, labels: 1, filters: 2, skipped: Vec::new() };
+        assert_eq!(clean.summary(&tr), "Imported 3 settings, 1 labels and 2 filters.");
+
+        let partial = Report {
+            settings: 1,
+            skipped: vec![String::from("plugins.grants"), String::from("no_such_setting")],
+            ..Report::default()
+        };
+        assert_eq!(
+            partial.summary(&tr),
+            "Imported 1 settings, 0 labels and 0 filters.\n\
+             Not applied (2): plugins.grants, no_such_setting"
+        );
+    }
+
+    /// A stored value that is not JSON is left out of an export rather than
+    /// written as a string - which would change it on the way back in - and
+    /// does not stop the rest from being exported.
+    #[test]
+    fn a_setting_that_is_not_json_is_left_out() {
+        let from = db();
+        let cfg = Configuration::new(from.clone());
+        cfg.set("theme_id", &"dark");
+        from.with(|c| c.execute("UPDATE setting SET value = 'not json' WHERE key = 'locale_name'", []))
+            .unwrap();
+        let json = export(&from).expect("export");
+        assert!(!json.contains("not json"), "{json}");
+        assert!(!json.contains("locale_name"), "{json}");
+        assert!(json.contains("\"theme_id\": \"dark\""), "{json}");
     }
 
     #[test]

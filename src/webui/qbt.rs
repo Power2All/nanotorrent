@@ -273,7 +273,13 @@ pub(super) fn configure(cfg: &mut web::ServiceConfig, sids: web::Data<Sids>, bod
     cfg.app_data(sids).service(
         web::scope("/api/v2")
             .app_data(web::PayloadConfig::new(body_limit))
-            .route("/auth/login", web::post().to(h_login))
+            // The one route reachable without a session: a login is a few
+            // dozen bytes, so it does not get the upload-sized limit.
+            .service(
+                web::resource("/auth/login")
+                    .app_data(web::PayloadConfig::new(4096))
+                    .route(web::post().to(h_login)),
+            )
             .route("/auth/logout", web::post().to(h_logout))
             .route("/{scope}/{action}", web::route().to(h_api)),
     );
@@ -297,9 +303,7 @@ async fn h_login(
     };
     let (user, pass) = (p.get("username").to_owned(), p.get("password").to_owned());
     // The peer, never a forwarding header - see `require_auth`.
-    let who = req
-        .peer_addr()
-        .map_or_else(|| String::from("unknown"), |a| a.ip().to_string());
+    let who = auth::lockout_key(req.peer_addr());
 
     // Argon2 is the expensive part; off the async worker.
     match web::block(move || auth::login(&creds, &attempts, &who, &user, &pass)).await {
@@ -402,12 +406,13 @@ fn read(st: &AppState, scope: &str, action: &str, p: &Params) -> Option<Reply> {
         ("torrents", "tags") => Reply::Json(json!(tag_names(st))),
 
         ("sync", "maindata") => Reply::Json(maindata(st, p)),
+        ("sync", "torrentPeers") => one(st, p, |st, t| torrent_peers(st, t, p))?,
         _ => return None,
     })
 }
 
 /// A read about the torrent named by `hash`, or 404.
-fn one(st: &AppState, p: &Params, f: fn(&AppState, &TorrentStatus) -> Value) -> Option<Reply> {
+fn one(st: &AppState, p: &Params, f: impl Fn(&AppState, &TorrentStatus) -> Value) -> Option<Reply> {
     let hash = p.get("hash").to_ascii_lowercase();
     Some(match st.session.torrent(&hash) {
         Some(mut t) => {
@@ -461,6 +466,8 @@ fn state(t: &TorrentStatus) -> &'static str {
         State::Uploading if t.upload_payload_rate > 0 => "uploading",
         State::Uploading => "stalledUP",
         State::UploadingPaused => "stoppedUP",
+        State::DownloadingQueued => "queuedDL",
+        State::UploadingQueued => "queuedUP",
         State::Unknown => "unknown",
     }
 }
@@ -928,6 +935,62 @@ fn maindata(st: &AppState, p: &Params) -> Value {
     })
 }
 
+/// `sync/torrentPeers`, always as a full update, like `maindata`.
+///
+/// Progress is what the peer has announced; the country is the window's GeoIP
+/// lookup, when that is switched on (`show_flags` says which, as in
+/// qBittorrent). Of qBittorrent's flags only `P`, µTP, is known per peer.
+/// Speeds are not tracked per peer and go out as 0.
+fn torrent_peers(st: &AppState, t: &TorrentStatus, p: &Params) -> Value {
+    let peers: serde_json::Map<String, Value> = st
+        .session
+        .peers(&t.info_hash)
+        .into_iter()
+        .map(|peer| {
+            let (ip, port) = peer
+                .addr
+                .parse::<std::net::SocketAddr>()
+                .map_or((String::new(), 0), |a| (a.ip().to_string(), a.port()));
+            let connection = match peer.connection.as_str() {
+                "utp" => "\u{3bc}TP",
+                "" => "",
+                _ => "BT",
+            };
+            let (flags, flags_desc) = if peer.connection == "utp" {
+                ("P", "P = \u{3bc}TP")
+            } else {
+                ("", "")
+            };
+            let (code, country) = st.geoip.lookup(&peer.addr).unwrap_or_default();
+            let v = json!({
+                "client": peer.client,
+                "peer_id_client": peer.client,
+                "connection": connection,
+                "country": country,
+                "country_code": code.unwrap_or_default().to_ascii_lowercase(),
+                "dl_speed": 0,
+                "up_speed": 0,
+                "downloaded": peer.fetched_bytes,
+                "uploaded": peer.uploaded_bytes,
+                "files": "",
+                "flags": flags,
+                "flags_desc": flags_desc,
+                "ip": ip,
+                "port": port,
+                "progress": peer.progress,
+                "relevance": 0,
+            });
+            (peer.addr, v)
+        })
+        .collect();
+    json!({
+        "rid": p.get("rid").parse::<u64>().unwrap_or(0) % 1_000_000 + 1,
+        "full_update": true,
+        "show_flags": st.cfg.get_bool("geoip.enabled"),
+        "peers": peers,
+    })
+}
+
 /// The read side of qBittorrent's preferences, from NanoTorrent's settings.
 fn preferences(st: &AppState) -> Value {
     let cfg = &st.cfg;
@@ -976,7 +1039,7 @@ fn preferences(st: &AppState) -> Value {
         "anonymous_mode": cfg.get_bool("libtorrent.anonymous_mode"),
         "listen_port": st.session.listen_port().unwrap_or(0),
         "random_port": false,
-        "upnp": false,
+        "upnp": cfg.get_bool("libtorrent.enable_upnp"),
         "dl_limit": kb("download"),
         "up_limit": kb("upload"),
         "alt_dl_limit": int("speed.alt_download_rate"),
@@ -1256,7 +1319,7 @@ fn write(st: &web::Data<AppState>, scope: &str, action: &str, p: Params) -> Opti
             if top.as_ref().and_then(|t| t.file_name()).is_none_or(|n| n != old) {
                 return Some(fail(StatusCode::CONFLICT, "Only the torrent's top folder can be renamed"));
             }
-            match st.session.rename_folder(&hash, new) {
+            match st.session.rename_folder(&hash, new, false) {
                 Ok(_) => ok(),
                 Err(err) => fail(StatusCode::CONFLICT, &err),
             }
@@ -1523,6 +1586,8 @@ mod tests {
         assert_eq!(state(&t(State::Uploading, 0, 5, 1.0)), "uploading");
         assert_eq!(state(&t(State::Uploading, 0, 0, 1.0)), "stalledUP");
         assert_eq!(state(&t(State::UploadingPaused, 0, 0, 1.0)), "stoppedUP");
+        assert_eq!(state(&t(State::DownloadingQueued, 0, 0, 0.5)), "queuedDL");
+        assert_eq!(state(&t(State::UploadingQueued, 0, 0, 1.0)), "queuedUP");
         assert_eq!(state(&t(State::CheckingFiles, 0, 0, 1.0)), "checkingUP");
         assert_eq!(state(&t(State::DownloadingMetadata, 0, 0, 0.0)), "metaDL");
 

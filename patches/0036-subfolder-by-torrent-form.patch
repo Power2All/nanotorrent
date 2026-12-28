@@ -1,0 +1,16 @@
+diff --git a/src/session.rs b/src/session.rs
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -1525,7 +1525,11 @@
+             .iter_file_details()
+             .map(|fd| Ok((fd.filename.to_pathbuf(), fd.len)))
+             .collect::<anyhow::Result<Vec<(PathBuf, u64)>>>()?;
+-        if files.len() < 2 {
++        // NanoTorrent patch 0036: the torrent's form decides, not its file
++        // count. A torrent in the multi-file form names a directory even when
++        // it holds one file - every other client writes `name/file` - and a
++        // torrent made from a folder with one file in it is seeded from there.
++        if info.info().files.is_none() || files.is_empty() {
+             return Ok(None);
+         }
+ 

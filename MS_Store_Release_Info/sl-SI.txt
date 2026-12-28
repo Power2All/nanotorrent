@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.4.10
+Različica 0.5.0
 
-Hitri popravek in posodobitev pogona za prenos.
-
-- Popravljeno: torrent samo za BitTorrent v2 se je lahko po ponovnem zagonu, ponovnem preverjanju ali premiku vrnil kot drug torrent pri 0%. Torrente, pri katerih se je to že zgodilo, je treba dodati znova. Hibridni torrenti zdaj prav tako ostanejo v svojem roju v2.
-- Popravljeno: odjemalci, ki temeljijo na libtorrent, lahko zdaj od NanoTorrent pridobijo zgoščene vrednosti kosov torrenta v2, magnetne povezave samo za v2 pa je zdaj mogoče razrešiti prek odjemalcev, ki temeljijo na libtorrent. Torrent, dodan prek magnetne povezave v2, ohrani svoje zgoščene vrednosti, zato po ponovnem zagonu še naprej seje.
-- Novo: datoteke .torrent lahko povlečete in spustite na okno.
-- Novo: barve za vrstice napredka in izbrano vrstico ter obroba ali senca za besedilo v izbrani vrstici, da barve stanj ostanejo berljive.
-- Posodobljeno: pogon za prenos in druge komponente.
+- Novo: vtičniki Lua poleg vtičnikov Rhai, v peskovniku brez dostopa do datotek ali sistema.
+- Novo: vtičniki lahko dodajo iskalnike v novem oknu Iskanje ter elemente menija, stolpec, podatek v vrstici stanja in zavihek s podrobnostmi, preverijo torrente pred dodajanjem, nameščate in posodabljate pa jih v Nastavitvah.
+- Novo: popolna podpora za BitTorrent v2; hibridni in v2 torrenti najdejo soležnike že od začetka; spletni viri se po premoru vrnejo.
+- Novo: posredovanje vrat ima stikalo, deluje z usmerjevalniki UPnP, NAT-PMP in PCP prek IPv4 in IPv6 ter odpre tudi vrata za uTP in DHT.
+- Novo: zavihek Soležniki prikaže odjemalca, povezavo in napredek vsakega soležnika.
+- Novo: nanotorrent --benchmark izmeri, kako hitro lahko ta računalnik preverja in shranjuje prenose.
+- Varneje: torrent ne more več shranjevati datotek v AppData ali v lastne mape programa NanoTorrent, vtičniki, spletni vmesnik in omrežna koda pa so bolje zaščiteni pred zlorabo.
+- Popravljeno: ob sesutju upodabljalnika GPU se zdaj uporabi upodabljalnik CPU; nalepka, izbrana pri dodajanju, je lahko izginila; ponovno preverjanje ali premik je lahko prikazal odvečno obvestilo „Dodano“; torrent v čakalni vrsti je zdaj prikazan kot »V čakalni vrsti«; omejitev hitrosti pod 16 KB/s je prenose ustavila, namesto da bi jih upočasnila; napačni prevodi v mnogih jezikih so popravljeni.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Izvorna aplikacija v Rustu: hiter zagon in majhna poraba pomnilnika
 Brez oglasov, brez telemetrije, brez računa, nikoli
 Magnetne povezave in datoteke .torrent
 DHT, izmenjava soležnikov, ravni sledilnikov in sledilniki UDP
+Posredovanje vrat prek UPnP, NAT-PMP in PCP, po IPv4 in IPv6
 Šifriranje povezav (MSE/PE), po želji obvezno
 Ustvarjanje torrentov, vključno z BitTorrent v2 in hibridnimi
 Podpora za posrednike SOCKS in HTTP

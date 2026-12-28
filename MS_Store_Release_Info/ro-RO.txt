@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.4.10
+Versiunea 0.5.0
 
-O remediere urgentă și o actualizare a motorului de descărcare.
-
-- Remedieri: un torrent doar BitTorrent v2 putea reveni după o repornire, o reverificare sau o mutare ca un alt torrent, la 0%. Torrentele cărora li s-a întâmplat deja acest lucru trebuie adăugate din nou. Torrentele hibride rămân acum și ele în roiul lor v2.
-- Remedieri: clienții bazați pe libtorrent pot obține acum de la NanoTorrent hash-urile fragmentelor unui torrent v2, iar linkurile magnet doar v2 pot fi acum rezolvate de la clienți bazați pe libtorrent. Un torrent adăugat printr-un link magnet v2 își păstrează hash-urile, deci continuă partajarea după o repornire.
-- Nou: fișierele .torrent pot fi trase și plasate pe fereastră.
-- Nou: culori pentru barele de progres și pentru rândul selectat, plus un contur sau o umbră pentru textul de pe un rând selectat, astfel încât culorile stărilor să rămână lizibile.
-- Actualizat: motorul de descărcare și alte componente.
+- Nou: pluginuri Lua alături de cele Rhai, într-un mediu izolat (sandbox), fără acces la fișiere sau la sistem.
+- Nou: pluginurile pot adăuga motoare de căutare într-o fereastră nouă Căutare, precum și elemente de meniu, o coloană, un rând în bara de stare și o filă de detalii, pot verifica torrentele înainte de adăugare și se instalează și actualizează din Preferințe.
+- Nou: suport complet pentru BitTorrent v2; torrentele hibride și v2 găsesc parteneri de la început; sursele web revin după o pauză.
+- Nou: redirecționarea porturilor are un comutator, funcționează cu routere UPnP, NAT-PMP și PCP prin IPv4 și IPv6 și deschide și porturile uTP și DHT.
+- Nou: fila „Parteneri” arată clientul, conexiunea și progresul fiecărui partener.
+- Nou: nanotorrent --benchmark măsoară cât de repede poate acest computer să verifice și să salveze descărcările.
+- Mai sigur: un torrent nu mai poate salva fișiere în AppData sau în folderele proprii ale NanoTorrent, iar pluginurile, interfața web și codul de rețea sunt mai bine protejate împotriva abuzurilor.
+- Remedieri: o prăbușire a motorului de randare GPU trece acum la motorul de randare CPU; o etichetă aleasă la adăugare putea lipsi; o reverificare sau o mutare putea afișa o notificare „Adăugat” nepotrivită; un torrent aflat în coadă apare acum ca „În coadă”; o limită de viteză sub 16 KB/s oprea transferurile în loc să le încetinească; traducerile greșite din multe limbi au fost corectate.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Aplicație nativă în Rust: pornire rapidă și memorie puțină
 Niciodată reclame, telemetrie sau cont
 Linkuri magnet și fișiere .torrent
 DHT, schimb de parteneri, niveluri de trackere și trackere UDP
+Redirecționarea porturilor prin UPnP, NAT-PMP și PCP, pe IPv4 și IPv6
 Criptarea conexiunilor (MSE/PE), obligatorie la cerere
 Creare de torrente, inclusiv BitTorrent v2 și hibride
 Suport pentru proxy SOCKS și HTTP

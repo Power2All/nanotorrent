@@ -374,8 +374,7 @@ mod path_escape {
 
     #[test]
     fn a_drive_relative_filename_cannot_escape_the_save_folder() {
-        let dir = std::env::temp_dir().join(format!("nt-escape-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::bittorrent::ScratchDir::new("escape");
 
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -407,8 +406,6 @@ mod path_escape {
                 .await
                 .map(|_| ())
         });
-
-        let _ = std::fs::remove_dir_all(&dir);
 
         // Either the engine refuses the torrent outright, or - if some future
         // version accepts it - the file must at least have landed inside the

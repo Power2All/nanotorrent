@@ -1,0 +1,180 @@
+// The Search window: what search-engine plugins find, in one list.
+//
+// Plugins provide the engines (`search_engine`, `on_search`); this window only
+// asks them and shows what comes back. Like a plugin's own window it is
+// non-modal - somewhere to work, not something to answer.
+
+import { Button, LineEdit, ListView, Palette, ComboBox } from "std-widgets.slint";
+import { L, Dialog, Screen } from "globals.slint";
+
+export struct SearchHitRow {
+    name: string,
+    size: string,
+    seeds: string,
+    leechers: string,
+    published: string,
+    engine: string,
+    /// Something to open about it, or empty.
+    has-page: bool,
+}
+
+// One cell of the results, elided rather than wrapped.
+component Cell inherits Text {
+    font-size: 12px;
+    overflow: elide;
+    vertical-alignment: center;
+    color: Palette.foreground;
+}
+
+component HeadCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> end;
+    callback clicked();
+    Cell {
+        width: 100%;
+        text: root.text;
+        font-weight: 600;
+        horizontal-alignment: root.end ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SearchWindow inherits Dialog {
+    title: L.s(L.revision, "search");
+    preferred-width: 820px;
+    preferred-height: min(520px, Screen.limit);
+    max-height: Screen.limit;
+    min-width: 480px;
+    min-height: min(280px, Screen.limit);
+
+    in-out property <string> query;
+    /// Shown names; Rust maps the index back to the category and the engine.
+    in property <[string]> categories;
+    in-out property <int> category: 0;
+    in property <[string]> engines;
+    in-out property <int> engine: 0;
+    in property <[SearchHitRow]> rows;
+    in property <bool> running;
+    in property <string> status;
+    in-out property <int> selected: -1;
+
+    callback search();
+    callback stop();
+    /// Row index.
+    callback download(int);
+    callback open-page(int);
+    /// Column to order by: 0 name, 1 size, 2 seeds, 3 leechers, 4 engine,
+    /// 5 published.
+    callback sort(int);
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: 32px;
+            LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: L.s(L.revision, "search_placeholder");
+                text <=> root.query;
+                accepted => { root.search(); }
+            }
+            ComboBox {
+                width: 140px;
+                model: root.categories;
+                current-index <=> root.category;
+            }
+            ComboBox {
+                width: 170px;
+                model: root.engines;
+                current-index <=> root.engine;
+            }
+            Button {
+                primary: !root.running;
+                text: root.running ? L.s(L.revision, "search_stop") : L.s(L.revision, "search");
+                clicked => {
+                    if (root.running) { root.stop(); } else { root.search(); }
+                }
+            }
+        }
+
+        // Header. Click to sort, as in the torrent list.
+        HorizontalLayout {
+            height: 24px;
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 8px;
+            HeadCell { horizontal-stretch: 1; min-width: 120px; text: L.s(L.revision, "name"); clicked => { root.sort(0); } }
+            HeadCell { width: 80px; end: true; text: L.s(L.revision, "size"); clicked => { root.sort(1); } }
+            HeadCell { width: 80px; end: true; text: L.s(L.revision, "seeds"); clicked => { root.sort(2); } }
+            HeadCell { width: 80px; end: true; text: L.s(L.revision, "leeches"); clicked => { root.sort(3); } }
+            HeadCell { width: 90px; end: true; text: L.s(L.revision, "search_published"); clicked => { root.sort(5); } }
+            HeadCell { width: 140px; text: L.s(L.revision, "search_engine"); clicked => { root.sort(4); } }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            background: Palette.alternate-background;
+            border-color: Palette.border;
+            border-width: 1px;
+            border-radius: 4px;
+
+            if root.rows.length == 0: Text {
+                text: root.running ? L.s(L.revision, "searching") : L.s(L.revision, "search_nothing");
+                color: #888;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            if root.rows.length > 0: ListView {
+                for r[i] in root.rows: Rectangle {
+                    height: 26px;
+                    background: i == root.selected ? Palette.accent-background.transparentize(0.7)
+                        : touch.has-hover ? Palette.background.transparentize(0.4)
+                        : transparent;
+                    touch := TouchArea {
+                        clicked => { root.selected = i; }
+                        double-clicked => { root.selected = i; root.download(i); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        Cell { horizontal-stretch: 1; min-width: 120px; text: r.name; }
+                        Cell { width: 80px; text: r.size; horizontal-alignment: right; }
+                        Cell { width: 80px; text: r.seeds; horizontal-alignment: right; }
+                        Cell { width: 80px; text: r.leechers; horizontal-alignment: right; }
+                        Cell { width: 90px; text: r.published; horizontal-alignment: right; }
+                        Cell { width: 140px; text: r.engine; color: #888; }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: 32px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.status;
+                color: #888;
+                font-size: 11px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Button {
+                text: L.s(L.revision, "search_open_page");
+                enabled: root.selected >= 0 && root.selected < root.rows.length && root.rows[root.selected].has-page;
+                clicked => { root.open-page(root.selected); }
+            }
+            Button {
+                primary: true;
+                text: L.s(L.revision, "download");
+                enabled: root.selected >= 0 && root.selected < root.rows.length;
+                clicked => { root.download(root.selected); }
+            }
+        }
+    }
+}

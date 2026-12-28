@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: English (United States) (en-US)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent is a Rust port of PicoTorrent by Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.10
+Version 0.5.0
 
-A hotfix and download engine update.
-
-- Fixed: a BitTorrent v2-only torrent could come back from a restart, a recheck or a move as a different torrent, at 0%. Torrents this already happened to need to be added again. Hybrid torrents now stay in their v2 swarm too.
-- Fixed: libtorrent-based clients can now get a v2 torrent's piece hashes from NanoTorrent, and v2-only magnet links can now be resolved from libtorrent-based clients. A torrent added by a v2 magnet link keeps its hashes, so it seeds after a restart.
-- New: .torrent files can be dropped on the window.
-- New: colors for the progress bars and the selected row, and an outline or shadow for the text on a selected row, so the state colors stay readable.
-- Updated: the download engine and other components.
+- New: Lua plugins beside Rhai ones, in a sandbox with no access to files or the system.
+- New: plugins can add search engines in a new Search window, menu items, a column, a status bar line and a details tab, check torrents before they are added, and be installed and updated in Preferences.
+- New: complete BitTorrent v2 support; hybrid and v2 torrents find peers from the start, and web seeds come back after a pause.
+- New: port forwarding has a switch, works with UPnP, NAT-PMP and PCP routers over IPv4 and IPv6, and opens the uTP and DHT ports too.
+- New: the Peers tab shows each peer's client, connection and progress.
+- New: nanotorrent --benchmark measures how fast this computer can verify and save downloads.
+- Safer: a torrent can no longer save files in AppData or in NanoTorrent's own folders, and plugins, the web interface and the network code are hardened against misuse.
+- Fixed: a crash on the GPU renderer now falls back to the CPU renderer; a label chosen when adding could go missing; a recheck or a move could show a stray "Added" notice; a queued torrent now shows as "Queued"; a speed limit under 16 KB/s stopped transfers instead of slowing them; wrong translations in many languages are corrected.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Native Rust application: quick to start and light on memory
 No advertising, no telemetry, no account, ever
 Magnet links and .torrent files
 DHT, peer exchange, tracker tiers and UDP trackers
+Port forwarding through UPnP, NAT-PMP and PCP, over IPv4 and IPv6
 Connection encryption (MSE/PE), optionally required
 Create torrents, including BitTorrent v2 and hybrid
 SOCKS and HTTP proxy support

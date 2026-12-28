@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Íslenska (Ísland) - Partner Center: Icelandic (Iceland) (is-IS)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Útgáfa 0.4.10
+Útgáfa 0.5.0
 
-Flýtilagfæring og uppfærsla á niðurhalsvélinni.
-
-- Lagað: torrent sem er eingöngu BitTorrent v2 gat komið aftur sem annar torrent, með 0%, eftir endurræsingu, endurprófun eða flutning. Bæta þarf aftur við torrentum sem þetta hefur þegar gerst hjá. Blendingstorrentar haldast nú líka í v2-sveimnum sínum.
-- Lagað: biðlarar byggðir á libtorrent geta nú sótt tætigildi búta v2-torrents frá NanoTorrent, og magnet-tenglar sem eru eingöngu v2 leysast nú í gegnum þessa biðlara. Torrent sem bætt er við með v2-magnet-tengli heldur tætigildum sínum og deilir því áfram eftir endurræsingu.
-- Nýtt: hægt er að draga .torrent-skrár inn á gluggann.
-- Nýtt: litir fyrir framvindustikur og valda línu, og útlína eða skuggi fyrir textann í valinni línu, svo að stöðulitirnir haldist læsilegir.
-- Uppfært: niðurhalsvélin og aðrir íhlutir.
+- Nýtt: Lua-viðbætur við hlið Rhai-viðbóta, í einangruðu umhverfi (sandkassa) án aðgangs að skrám eða kerfinu.
+- Nýtt: viðbætur geta bætt við leitarvélum í nýjum Leit-glugga, valmyndaratriðum, dálki, línu í stöðustiku og flipa í Nánar, skoðað torrent áður en þeim er bætt við, og þær má setja upp og uppfæra í Kjörstillingum.
+- Nýtt: fullur stuðningur við BitTorrent v2; blendings- og v2-torrent finna jafningja frá byrjun og web seed-tengingar koma aftur eftir hlé.
+- Nýtt: framsending gátta hefur rofa, virkar með UPnP-, NAT-PMP- og PCP-beinum yfir IPv4 og IPv6 og opnar líka uTP- og DHT-gáttirnar.
+- Nýtt: Jafningjar-flipinn sýnir biðlara, tengingu og framvindu hvers jafningja.
+- Nýtt: nanotorrent --benchmark mælir hversu hratt þessi tölva getur staðfest og vistað niðurhal.
+- Öruggara: torrent getur ekki lengur vistað skrár í AppData eða í eigin möppum NanoTorrent, og viðbætur, vefviðmótið og netkóðinn eru betur varin gegn misnotkun.
+- Lagað: ef GPU-teiknarinn hrynur er nú skipt yfir í CPU-teiknarann; merking sem valin var við viðbót gat horfið; endurathugun eða flutningur gat birt óþarfa "Bætt við"-tilkynningu; torrent í biðröð birtist nú sem „Í biðröð“; hraðatakmörk undir 16 KB/s stöðvuðu flutninga í stað þess að hægja á þeim; rangar þýðingar á mörgum tungumálum hafa verið lagfærðar.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Innbyggt Rust-forrit: fljótt að ræsa og létt á minni
 Engar auglýsingar, engin fjarmæling, enginn aðgangur, aldrei
 Magnet-tenglar og .torrent-skrár
 DHT, jafningjaskipti, rekjarasraðir og UDP-rekjarar
+Framsending gátta með UPnP, NAT-PMP og PCP, yfir IPv4 og IPv6
 Dulkóðun tenginga (MSE/PE), valfrjálst skylda
 Búðu til torrenta, þar á meðal BitTorrent v2 og blandaða
 Stuðningur við SOCKS- og HTTP-milliþjóna

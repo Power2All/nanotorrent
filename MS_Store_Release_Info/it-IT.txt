@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Italiano (Italia) - Partner Center: Italian (Italy) (it-IT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent è un port in Rust di PicoTorrent, di Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versione 0.4.10
+Versione 0.5.0
 
-Una correzione urgente e un aggiornamento del motore di download.
-
-- Correzione: un torrent solo BitTorrent v2 poteva tornare come un torrent diverso, allo 0%, dopo un riavvio, un ricontrollo o uno spostamento. I torrent a cui è già successo vanno aggiunti di nuovo. Ora anche i torrent ibridi restano nel loro swarm v2.
-- Correzione: i client basati su libtorrent ora possono ottenere da NanoTorrent gli hash dei pezzi di un torrent v2, e i link magnet solo v2 si risolvono tramite questi client. Un torrent aggiunto con un link magnet v2 conserva i suoi hash, quindi continua il seeding dopo un riavvio.
-- Novità: i file .torrent si possono trascinare sulla finestra.
-- Novità: colori per le barre di avanzamento e per la riga selezionata, e un contorno o un’ombra per il testo di una riga selezionata, così i colori di stato restano leggibili.
-- Aggiornato: il motore di download e altri componenti.
+- Novità: plugin Lua accanto ai plugin Rhai, in una sandbox senza accesso ai file o al sistema.
+- Novità: i plugin possono aggiungere motori di ricerca in una nuova finestra Cerca, voci di menu, una colonna, una riga nella barra di stato e una scheda nei dettagli, controllare i torrent prima che vengano aggiunti, e si installano e aggiornano da Impostazioni.
+- Novità: supporto completo a BitTorrent v2; i torrent ibridi e v2 trovano peer fin dall’inizio e i web seed tornano dopo una pausa.
+- Novità: l'inoltro delle porte ha un interruttore, funziona con router UPnP, NAT-PMP e PCP su IPv4 e IPv6 e apre anche le porte uTP e DHT.
+- Novità: la scheda Peer mostra client, connessione e avanzamento di ogni peer.
+- Novità: nanotorrent --benchmark misura la velocità con cui questo computer può verificare e salvare i download.
+- Più sicuro: un torrent non può più salvare file in AppData o nelle cartelle di NanoTorrent stesso, e plugin, interfaccia web e codice di rete sono stati rafforzati contro gli abusi.
+- Correzione: un crash del renderer GPU ora ripiega sul renderer CPU; un’etichetta scelta durante l’aggiunta poteva sparire; una nuova verifica o uno spostamento potevano mostrare un avviso "Aggiunto" fuori luogo; un torrent in coda ora appare come «In coda»; un limite di velocità sotto i 16 KB/s bloccava i trasferimenti invece di rallentarli; corrette traduzioni errate in molte lingue.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Applicazione nativa in Rust: avvio rapido e poca memoria
 Mai pubblicità, telemetria o account
 Collegamenti magnet e file .torrent
 DHT, scambio di peer, livelli di tracker e tracker UDP
+Inoltro delle porte tramite UPnP, NAT-PMP e PCP, su IPv4 e IPv6
 Cifratura delle connessioni (MSE/PE), esigibile a piacere
 Creazione di torrent, compresi BitTorrent v2 e ibridi
 Supporto per proxy SOCKS e HTTP

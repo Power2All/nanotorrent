@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Tiếng Việt (Việt Nam) - Partner Center: Vietnamese (Vietnam) (vi-VN)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Phiên bản 0.4.10
+Phiên bản 0.5.0
 
-Bản sửa lỗi khẩn cấp và cập nhật công cụ tải xuống.
-
-- Sửa lỗi: torrent chỉ dùng BitTorrent v2 có thể trở lại thành một torrent khác ở mức 0% sau khi khởi động lại, kiểm tra lại hoặc di chuyển. Những torrent đã gặp lỗi này cần được thêm lại. Torrent lai giờ cũng ở lại trong nhóm chia sẻ v2 của mình.
-- Sửa lỗi: các ứng dụng dựa trên libtorrent giờ có thể lấy mã băm các mảnh của torrent v2 từ NanoTorrent, và liên kết magnet chỉ dành cho v2 giờ có thể được phân giải từ các ứng dụng dựa trên libtorrent. Torrent được thêm bằng liên kết magnet v2 giữ lại mã băm của nó, nên vẫn seed sau khi khởi động lại.
-- Mới: có thể kéo thả tệp .torrent vào cửa sổ.
-- Mới: màu cho thanh tiến trình và hàng được chọn, cùng viền hoặc bóng cho chữ trên hàng được chọn, để màu trạng thái luôn dễ đọc.
-- Cập nhật: công cụ tải xuống và các thành phần khác.
+- Mới: tiện ích mở rộng Lua bên cạnh tiện ích Rhai, trong một sandbox không có quyền truy cập tệp hay hệ thống.
+- Mới: tiện ích mở rộng có thể thêm công cụ tìm kiếm vào cửa sổ Tìm kiếm mới, mục menu, một cột, một dòng trên thanh trạng thái và một thẻ chi tiết, kiểm tra torrent trước khi được thêm, và được cài, cập nhật trong Cài đặt.
+- Mới: hỗ trợ đầy đủ BitTorrent v2; torrent lai và v2 tìm thấy peer ngay từ đầu; web seed hoạt động trở lại sau khi tạm dừng.
+- Mới: chuyển tiếp cổng có công tắc, hoạt động với router UPnP, NAT-PMP và PCP trên IPv4 và IPv6, và mở luôn cổng uTP và DHT.
+- Mới: thẻ Peer hiển thị ứng dụng khách, kết nối và tiến độ của từng peer.
+- Mới: nanotorrent --benchmark đo tốc độ máy tính này có thể kiểm tra và lưu dữ liệu tải xuống.
+- An toàn hơn: torrent không còn có thể lưu tệp vào AppData hoặc các thư mục riêng của NanoTorrent, đồng thời tiện ích mở rộng, giao diện web và mã mạng được gia cố để chống lạm dụng.
+- Sửa lỗi: khi trình kết xuất GPU bị sập, giờ sẽ chuyển sang trình kết xuất CPU; nhãn chọn khi thêm có thể bị mất; kiểm tra lại hoặc di chuyển có thể hiện thông báo "Đã thêm" không đúng chỗ; torrent trong hàng đợi giờ hiển thị là "Trong hàng đợi"; giới hạn tốc độ dưới 16 KB/s làm dừng truyền tải thay vì làm chậm lại; các bản dịch sai ở nhiều ngôn ngữ đã được sửa.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,10 +46,11 @@ Bản sửa lỗi khẩn cấp và cập nhật công cụ tải xuống.
 Không bao giờ có quảng cáo, đo từ xa hay tài khoản
 Liên kết magnet và tệp .torrent
 DHT, trao đổi máy ngang hàng, tầng tracker và tracker UDP
+Chuyển tiếp cổng qua UPnP, NAT-PMP và PCP, trên IPv4 và IPv6
 Mã hóa kết nối (MSE/PE), có thể đặt là bắt buộc
 Tạo torrent, kể cả BitTorrent v2 và loại lai
 Hỗ trợ proxy SOCKS và HTTP
-Giao diện web tùy chọn được bảo vệ bằng mật khẩu
+Giao diện web tùy chọn được bảo vệ bằng mật khẩu để điều khiển từ xa
 Dòng lệnh đầy đủ cho kịch bản và máy không màn hình
 Nhãn và bộ lọc giữ cho danh sách dài luôn ngăn nắp
 Cờ quốc gia của máy ngang hàng được tra trên chính máy bạn

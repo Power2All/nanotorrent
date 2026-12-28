@@ -986,6 +986,8 @@ impl Session {
             });
 
             if let Some(mut listen) = listen_result {
+                // NanoTorrent patch 0039: before the socket is taken below.
+                let utp_listening = listen.utp_socket.is_some();
                 if let Some(tcp) = listen.tcp_socket.take() {
                     let max_pending_incoming_handshake_checks =
                         listen.max_pending_incoming_handshake_checks;
@@ -1019,12 +1021,22 @@ impl Session {
                 if listen.enable_upnp_port_forwarding
                     && let Some(announce_port) = listen.announce_port
                 {
-                    info!(port = announce_port, "starting UPnP port forwarder");
+                    // NanoTorrent patch 0039: UDP too - uTP on the listening
+                    // port, and the DHT on its own. Upstream leased TCP only,
+                    // so neither could be reached behind a router.
+                    let mut udp: Vec<u16> = utp_listening.then_some(announce_port).into_iter().collect();
+                    if let Some(dht_port) = session.dht.as_ref().map(|d| d.listen_addr().port())
+                        && dht_port != 0
+                        && !udp.contains(&dht_port)
+                    {
+                        udp.push(dht_port);
+                    }
+                    info!(port = announce_port, ?udp, "starting UPnP port forwarder");
                     let bind_device = bind_device.clone();
                     session.spawn(
                         debug_span!(parent: session.rs(), "upnp_forward", port = announce_port),
                         "upnp_forward",
-                        Self::task_upnp_port_forwarder(announce_port, bind_device),
+                        Self::task_upnp_port_forwarder(announce_port, udp, bind_device),
                     );
                 }
             }
@@ -1107,8 +1119,15 @@ impl Session {
         let (mut reader, writer) = match self.incoming_transform.as_ref() {
             None => (reader, writer),
             Some(transform) => {
-                let info_hashes: Vec<Id20> =
-                    self.db.read().torrents.values().map(|t| t.info_hash()).collect();
+                // NanoTorrent patch 0038: and a hybrid's v2 hash too - a peer
+                // from its v2 swarm keys MSE on that, truncated.
+                let info_hashes: Vec<Id20> = self
+                    .db
+                    .read()
+                    .torrents
+                    .values()
+                    .flat_map(|t| std::iter::once(t.info_hash()).chain(t.secondary_info_hash()))
+                    .collect();
                 let (r, w) = transform
                     .transform(addr, info_hashes, Box::new(reader), writer)
                     .await
@@ -1237,9 +1256,10 @@ impl Session {
 
     async fn task_upnp_port_forwarder(
         port: u16,
+        udp: Vec<u16>,
         bind_device: Option<BindDevice>,
     ) -> anyhow::Result<()> {
-        let pf = librqbit_upnp::UpnpPortForwarder::new(vec![port], None, bind_device)?;
+        let pf = librqbit_upnp::UpnpPortForwarder::new(vec![port], None, bind_device)?.with_udp(udp);
         pf.run_forever().await
     }
 
@@ -1525,7 +1545,11 @@ impl Session {
             .iter_file_details()
             .map(|fd| Ok((fd.filename.to_pathbuf(), fd.len)))
             .collect::<anyhow::Result<Vec<(PathBuf, u64)>>>()?;
-        if files.len() < 2 {
+        // NanoTorrent patch 0036: the torrent's form decides, not its file
+        // count. A torrent in the multi-file form names a directory even when
+        // it holds one file - every other client writes `name/file` - and a
+        // torrent made from a folder with one file in it is seeded from there.
+        if info.info().files.is_none() || files.is_empty() {
             return Ok(None);
         }
 
@@ -1591,7 +1615,24 @@ impl Session {
                 Some(metadata) => {
                     let mut peer_rx = None;
                     if !opts.paused && !opts.list_only {
-                        peer_rx = make_peer_rx();
+                        // NanoTorrent patch 0033: a hybrid lives in two swarms
+                        // from its first start, as make_peer_rx_managed_torrent
+                        // has it on every later one - added running, it used to
+                        // look in its v1 swarm only until paused and resumed.
+                        // Not for a magnet's metadata lookup below: that
+                        // handshake names the primary hash, which a peer that
+                        // knows only the v2 one refuses.
+                        let secondary = opts.secondary_info_hash.and_then(|ih| {
+                            self.make_peer_rx(
+                                ih,
+                                trackers.clone(),
+                                true,
+                                opts.force_tracker_interval,
+                                Vec::new(),
+                                private,
+                            )
+                        });
+                        peer_rx = merge_two_optional_streams(make_peer_rx(), secondary);
                     }
                     (metadata, peer_rx)
                 }
@@ -1608,6 +1649,20 @@ impl Session {
                             opts.metadata_interceptor.clone(),
                         )
                         .await?;
+
+                    // NanoTorrent patch 0034: the hook every .torrent add goes
+                    // through, for what a magnet turned out to be - a hybrid
+                    // gets its v2 handling from the first session, not from
+                    // the first restart. Its options only: the metadata is
+                    // already parsed. Not for a v2 magnet, whose interceptor
+                    // has set all of that up already.
+                    if !opts.list_only
+                        && opts.metadata_interceptor.is_none()
+                        && let Some(hook) = &self.torrent_bytes_hook
+                        && let Err(e) = hook(resolved_magnet.metadata.torrent_bytes.clone(), &mut opts)
+                    {
+                        warn!("torrent bytes hook on a resolved magnet: {e:#}");
+                    }
 
                     // Add back seen_peers into the peer stream, as we consumed some peers
                     // while resolving the magnet.
@@ -1626,6 +1681,22 @@ impl Session {
                         )
                         .boxed(),
                     );
+                    // Patch 0034: and a hybrid's other swarm, now that the
+                    // lookup - which had to use the primary hash - is done.
+                    let secondary = opts
+                        .secondary_info_hash
+                        .filter(|_| !opts.paused && !opts.list_only)
+                        .and_then(|ih| {
+                            self.make_peer_rx(
+                                ih,
+                                trackers.clone(),
+                                true,
+                                opts.force_tracker_interval,
+                                Vec::new(),
+                                private,
+                            )
+                        });
+                    let peer_rx = merge_two_optional_streams(peer_rx, secondary);
                     (resolved_magnet.metadata, peer_rx)
                 }
             }
@@ -2090,6 +2161,30 @@ impl Session {
         {
             warn!(storage=?p, error=?e, "error updating metadata")
         }
+    }
+
+    /// NanoTorrent patch 0034: the `.torrent` to keep for a torrent from now
+    /// on - the same info dict with more around it, such as the `piece layers`
+    /// a hybrid fetched from peers. Kept on the handle, which re-adds start
+    /// from, and in persistence, which restarts start from.
+    pub async fn replace_torrent_bytes(
+        &self,
+        handle: &ManagedTorrentHandle,
+        torrent_bytes: Bytes,
+    ) -> anyhow::Result<()> {
+        let Some(old) = handle.metadata.load_full() else {
+            bail!("no metadata yet");
+        };
+        handle.metadata.store(Some(Arc::new(TorrentMetadata {
+            info: old.info.clone(),
+            torrent_bytes,
+            info_bytes: old.info_bytes.clone(),
+            file_infos: old.file_infos.clone(),
+        })));
+        if let Some(p) = self.persistence.as_ref() {
+            p.store(handle.id(), handle).await?;
+        }
+        Ok(())
     }
 
     pub async fn pause(&self, handle: &ManagedTorrentHandle) -> anyhow::Result<()> {

@@ -70,6 +70,11 @@ input[type=number] {
   height: var(--control-h);
 }
 * { box-sizing: border-box; }
+/* `hidden` is only the browser's own display:none, and every display: set
+   below beat it - the search button showed with no search plugin, the pager
+   under one page, and the add dialog's empty inspection panes before any
+   file was chosen. The script hides with the attribute throughout. */
+[hidden] { display: none !important; }
 body {
   margin: 0; background: var(--bg); color: var(--fg);
   font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
@@ -208,6 +213,7 @@ th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--
 th { background: var(--panel); font-weight: 600; position: sticky; top: 0; }
 tr:last-child td { border-bottom: 0; }
 td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hscroll { overflow-x: auto; }
 /* max-width, not width: the name takes what is left after every other column
    has had what it needs, and stops growing before it pushes them off. */
 td.name { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -398,7 +404,7 @@ input[type=file]::file-selector-button:hover { border-color: var(--accent); colo
 .toast.info { border-color: var(--accent); color: var(--accent); }
 
 /* Plugin surface. Deliberately plain: a plugin supplies text, never styling,
-   so nothing here can be driven from a .rhai file. */
+   so nothing here can be driven from a plugin script. */
 .plug-list {
   border: 1px solid var(--line); border-radius: 6px;
   max-height: 22rem; overflow-y: auto; margin-bottom: .5rem;
@@ -509,6 +515,9 @@ input[type=file]::file-selector-button:hover { border-color: var(--accent); colo
 }
 .ctxmenu button:hover { background: var(--bar-bg); }
 .ctxmenu button:disabled { opacity: .45; cursor: default; background: none; }
+/* The plugins' column (11) is drawn only while a plugin has declared one. */
+table.noplug [data-col="11"] { display: none; }
+table.noplug col[data-col="11"] { visibility: collapse; width: 0 !important; }
 /* Where a dragged column header will land: a line on that edge of the header
    under the pointer. Inset shadows, so the table's layout does not move. */
 #head th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
@@ -593,6 +602,7 @@ tbody tr { cursor: default; }
 .pl-main { flex: 1; min-width: 0; }
 .pl-name { font-weight: 600; }
 .pl-note { font-size: .75rem; color: var(--muted); }
+#plugs-status { white-space: pre-line; margin-top: .4rem; }
 .pl-note.err { color: var(--danger); }
 .pl-note.warn { color: #b06000; }
 
@@ -696,6 +706,7 @@ th .arrow { opacity: .75; font-size: .8em; }
   <span class="stat" data-of="3">DHT <b id="dht">-</b></span>
   <span class="stat" data-of="3"><b id="count">0</b></span>
   <span class="stat link" id="link" data-of="3" title="{{connecting}}"><span class="dot"></span><b id="clients"></b></span>
+  <span class="stat" id="plugin-status" data-of="3" title="{{plugins}}" hidden></span>
   <select id="theme" data-of="4" title="{{theme}}" aria-label="{{theme}}">
     <option value="auto">{{theme_system}}</option>
     <option value="light">{{light_theme}}</option>
@@ -745,6 +756,9 @@ th .arrow { opacity: .75; font-size: .8em; }
   <span class="chart" data-of="1" title="&darr;"><svg id="ch-dl" viewBox="0 0 60 100" preserveAspectRatio="none"><polyline id="ch-dl-p"/></svg><b id="ch-dl-t">-</b></span>
   <span class="chart" data-of="1" title="&uarr;"><svg id="ch-ul" viewBox="0 0 60 100" preserveAspectRatio="none"><polyline id="ch-ul-p"/></svg><b id="ch-ul-t">-</b></span>
   <button class="primary" id="btn-add">{{add_torrent_s}}</button>
+  <button class="tool" id="btn-search" title="{{search}}" aria-label="{{search}}" hidden>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 2a6 6 0 0 1 4.9 9.5l5 5-1.4 1.4-5-5A6 6 0 1 1 8 2zm0 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+  </button>
   <button class="tool" id="btn-plugins" title="{{plugins}}" aria-label="{{plugins}}" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg>
   </button>
@@ -770,13 +784,14 @@ th .arrow { opacity: .75; font-size: .8em; }
 
 <main>
   <div class="tablewrap">
-    <table>
+    <table class="noplug" id="torrents">
       <colgroup id="cols"></colgroup>
       <thead><tr id="head">
         <th>{{name}}</th><th>{{size}}</th><th>{{progress}}</th><th>{{status}}</th>
         <th class="num">{{dl_speed}}</th><th class="num">{{ul_speed}}</th>
         <th class="num">{{peers}}</th><th class="num">{{ratio}}</th><th>{{actions}}</th>
         <th class="num">{{downloaded}}</th><th class="num">{{uploaded}}</th>
+        <th id="plugin-col">{{plugins}}</th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
@@ -808,7 +823,39 @@ th .arrow { opacity: .75; font-size: .8em; }
 <dialog id="plugs">
   <form method="dialog">
     <div class="dlg-head">{{plugins}}</div>
-    <div class="dlg-body"><div id="plugs-list"></div></div>
+    <div class="dlg-body">
+      <div id="plugs-list"></div>
+      <div class="addrow">
+        <input type="text" id="plugs-url" placeholder="{{plugins_install_url_hint}}">
+        <button type="button" id="plugs-install">{{plugins_install_url}}</button>
+      </div>
+      <div class="addrow">
+        <label>{{plugins_install_file}} <input type="file" id="plugs-file" accept=".rhai,.lua"></label>
+        <button type="button" id="plugs-update">{{plugins_check_updates}}</button>
+      </div>
+      <div class="pl-note" id="plugs-status"></div>
+    </div>
+    <div class="dlg-foot">
+      <button value="cancel">{{close}}</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Search: what the plugins' search engines find. The engines run on the
+     server, in the plugins; this only asks and lists. -->
+<dialog id="srch">
+  <form method="dialog">
+    <div class="dlg-head">{{search}}</div>
+    <div class="dlg-body">
+      <div class="addrow">
+        <input type="text" id="srch-q" placeholder="{{search_placeholder}}">
+        <select id="srch-cat"></select>
+        <select id="srch-eng"></select>
+        <button type="button" id="srch-go">{{search}}</button>
+      </div>
+      <div class="plug-list" id="srch-rows"></div>
+      <div class="plug-status" id="srch-status"></div>
+    </div>
     <div class="dlg-foot">
       <button value="cancel">{{close}}</button>
     </div>
@@ -888,12 +935,18 @@ th .arrow { opacity: .75; font-size: .8em; }
     <div class="tabs" id="tdet-tabs" role="tablist">
       <button type="button" role="tab" data-pane="tdet-p-files" aria-selected="true">{{files}}</button>
       <button type="button" role="tab" data-pane="tdet-p-trackers" aria-selected="false">{{trackers}}</button>
+      <button type="button" role="tab" data-pane="tdet-p-peers" aria-selected="false" id="tdet-peertab">{{peers}}</button>
       <button type="button" role="tab" data-pane="tdet-p-tags" aria-selected="false">{{tags}}</button>
       <button type="button" role="tab" data-pane="tdet-p-limits" aria-selected="false">{{share_limits}}</button>
+      <button type="button" role="tab" data-pane="tdet-p-plugins" aria-selected="false" id="tdet-plugtab" hidden>{{plugins}}</button>
     </div>
     <div class="dlg-body">
       <div class="pane on" id="tdet-p-files">
         <div id="tdet-files"></div>
+      </div>
+
+      <div class="pane" id="tdet-p-peers">
+        <div class="hscroll"><table id="tdet-peers"></table></div>
       </div>
 
       <div class="pane" id="tdet-p-trackers">
@@ -923,6 +976,10 @@ th .arrow { opacity: .75; font-size: .8em; }
           </label>
           <button type="button" id="tdet-reannounce">{{force_reannounce}}</button>
         </div>
+      </div>
+
+      <div class="pane" id="tdet-p-plugins">
+        <div id="tdet-plugins"></div>
       </div>
     </div>
     <div class="dlg-foot">
@@ -1012,7 +1069,11 @@ const STATE_ICONS = {
 STATE_ICONS.downloading_metadata = STATE_ICONS.downloading;
 let stateColors = true;
 
-function stateKey(t) { return t.error ? "error" : t.state; }
+// Queued wears its paused counterpart's colour and icon, as on the desktop.
+function stateKey(t) {
+  if (t.error) return "error";
+  return { downloading_queued: "downloading_paused", uploading_queued: "uploading_paused" }[t.state] || t.state;
+}
 
 // "#A371F7", "a371f7", "0xa371f7", "#fff" or "rgb(163, 113, 247)" as
 // "#a371f7"; null for anything else. The same as cli::pasted_color.
@@ -1063,6 +1124,8 @@ function stateText(t) {
     downloading_metadata: T.state_downloading_metadata,
     uploading: T.state_uploading,
     uploading_paused: T.state_uploading_paused,
+    downloading_queued: T.state_queued,
+    uploading_queued: T.state_queued,
     // The engine's one state with no key of its own - the desktop shows it
     // with the same caption.
     checking_files: T.state_downloading_checking,
@@ -1264,7 +1327,10 @@ function iconButton(kind, title, cls, onClick) {
 }
 
 function actionButton(text, cls, onClick) {
-  const b = elem("button", { textContent: text });
+  // type=button: the tracker rows put these inside the details dialog's
+  // method="dialog" form, where a default submit button closes the dialog -
+  // and clears detHash, so Remove then posted to /api/torrents/null.
+  const b = elem("button", { type: "button", textContent: text });
   if (cls) b.className = cls;
   b.addEventListener("click", onClick);
   return b;
@@ -1370,6 +1436,16 @@ function renderRows(all) {
     // where colOrder says - by the speeds, unless moved.
     cell(row, bytes(t.downloaded), "num");
     cell(row, bytes(t.uploaded), "num");
+    // Column 11: whatever plugins say about this torrent. Text only.
+    cell(row, pluginCell(t));
+    row.addEventListener("contextmenu", (ev) => {
+      if (!PLUGINS.torrent_menu.length) return;   // the browser's own menu, then
+      ev.preventDefault();
+      // The selection when this row is part of it, else just this row - as
+      // a desktop list does.
+      const hashes = selectedHashes.has(t.info_hash) ? [...selectedHashes] : [t.info_hash];
+      showTorrentMenu(ev.clientX, ev.clientY, hashes);
+    });
     arrange(row);
   }
   sizeActionsColumn();
@@ -1808,11 +1884,27 @@ if (location.hash === "#preferences") openPrefs();
 // --- live updates -----------------------------------------------------------
 let failures = 0;
 
+// A row redrawn between a press and its release swallowed the click: the press
+// landed on a button no longer in the page, so a row action was lost whenever
+// a press straddled the one-second redraw. Redraws wait for the release - for
+// a few seconds at most, so a release the page never hears cannot freeze it.
+let pressedAt = 0;
+$("rows").addEventListener("pointerdown", () => { pressedAt = performance.now(); });
+for (const ev of ["pointerup", "pointercancel"]) {
+  addEventListener(ev, () => {
+    if (!pressedAt) return;
+    pressedAt = 0;
+    // A task later, so the click this release fires still finds its button.
+    setTimeout(() => { renderRows(LAST_TORRENTS); paintSelection(); });
+  });
+}
+
 // One place that redraws everything, whether the data arrived over the stream
 // or over the three polled endpoints. Two copies of this drifted apart the
 // moment either changed.
 function applySnapshot(info, list, errors) {
   $("version").textContent = "v" + info.version;
+  applyPlugins(info.plugins);
   $("dl").textContent = speed(info.download_rate);
   $("ul").textContent = speed(info.upload_rate);
   stateColors = info.state_colors;
@@ -1836,7 +1928,7 @@ function applySnapshot(info, list, errors) {
   // click - otherwise the turtle would go dark while the limits were on.
   paintAltSpeed(info.alt_speed);
   LAST_TORRENTS = list;
-  renderRows(list);
+  if (!pressedAt || performance.now() - pressedAt > 3000) renderRows(list);
   // Torrents may have been removed underneath the selection.
   const alive = new Set(list.map((t) => t.info_hash));
   for (const h of [...selectedHashes]) if (!alive.has(h)) selectedHashes.delete(h);
@@ -2352,7 +2444,7 @@ if (window.EventSource && !new URLSearchParams(location.search).has("refresh")) 
 //
 // The same surface the desktop window shows, from the same state: the plugin
 // host holds it, the window and this both render it and post events back. A
-// .rhai plugin needs no changes and no extra permission to appear here.
+// plugin needs no changes and no extra permission to appear here.
 let plugCurrent = null;
 let plugTimer = 0;
 
@@ -2533,6 +2625,49 @@ async function plugScan() {
   pick.onchange = () => plugOpen(pick.value);
 }
 $("btn-plugins").onclick = () => { $("plugs").showModal(); drawPlugList(); };
+
+// Installing and updating. Nothing installed here is approved here: a plugin
+// installed from here waits for Preferences on the desktop, even one that
+// asks for no permissions.
+async function plugInstall(body) {
+  const status = $("plugs-status");
+  status.textContent = "";
+  try {
+    const r = await api("POST", "/api/plugins/install", body);
+    status.textContent = T.plugins_installed.replace("{0}", r.name);
+  } catch (e) {
+    status.textContent = T.plugins_install_failed.replace("{0}", e.message);
+  }
+  setTimeout(drawPlugList, 400);
+  setTimeout(plugScan, 600);
+}
+$("plugs-install").onclick = () => {
+  const url = $("plugs-url").value.trim();
+  if (url) plugInstall({ url });
+};
+$("plugs-file").onchange = async () => {
+  const file = $("plugs-file").files[0];
+  if (!file) return;
+  try {
+    plugInstall({ file_name: file.name, content: await readAsBase64(file) });
+  } catch (e) { toast(e.message); }
+  $("plugs-file").value = "";
+};
+$("plugs-update").onclick = async () => {
+  const status = $("plugs-status");
+  status.textContent = T.plugins_checking;
+  try {
+    const done = await api("POST", "/api/plugins/update");
+    status.textContent = done.length
+      ? done.map((u) => u.error
+          ? T.plugins_update_failed.replace("{0}", u.name).replace("{1}", u.error)
+          : T.plugins_updated.replace("{0}", u.name).replace("{1}", u.from).replace("{2}", u.to)).join("\n")
+      : T.plugins_up_to_date;
+  } catch (e) {
+    status.textContent = e.message;
+  }
+  setTimeout(drawPlugList, 400);
+};
 plugScan();
 
 // --- toolbar, selection and charts ------------------------------------------
@@ -2685,6 +2820,242 @@ async function openDetails(t) {
   $("tdet").showModal();
   await drawDetails();
 }
+
+// --- what plugins add to the main view -------------------------------------
+// Items on a torrent's right-click menu, a line in the header, a column and a
+// tab in the details dialog. All of it plugin text: textContent, never HTML.
+
+let PLUGINS = { torrent_menu: [], status: "", column: null, details: false, search: false };
+
+function applyPlugins(p) {
+  PLUGINS = p || PLUGINS;
+  const st = $("plugin-status");
+  st.textContent = PLUGINS.status;
+  st.hidden = !PLUGINS.status;
+  const col = PLUGINS.column;
+  $("torrents").classList.toggle("noplug", !col);
+  // The plugin's own caption when one plugin has the column; "Plugins" when
+  // several share it.
+  const th = $("plugin-col");
+  const caption = col && col.title ? col.title : T.plugins;
+  if (th.firstChild && th.firstChild.nodeType === 3) th.firstChild.nodeValue = caption;
+  $("tdet-plugtab").hidden = !PLUGINS.details;
+  $("btn-search").hidden = !PLUGINS.search;
+}
+
+// --- search -------------------------------------------------------------------
+// Started here, run by the plugins on the server, read back while it runs.
+
+const SEARCH_CATS = {
+  all: T.search_cat_all, anime: T.search_cat_anime, books: T.search_cat_books,
+  games: T.search_cat_games, movies: T.search_cat_movies, music: T.search_cat_music,
+  pictures: T.search_cat_pictures, software: T.search_cat_software, tv: T.search_cat_tv,
+};
+let searchId = null;
+let searchTimer = null;
+
+async function openSearch() {
+  const engines = await api("GET", "/api/search/engines").catch(() => []);
+  const cat = $("srch-cat");
+  if (!cat.options.length) {
+    for (const [key, label] of Object.entries(SEARCH_CATS)) cat.append(new Option(label, key));
+  }
+  const eng = $("srch-eng");
+  const was = eng.value;
+  eng.textContent = "";
+  eng.append(new Option(T.search_all_engines, ""));
+  for (const e of engines) eng.append(new Option(e.title, e.plugin));
+  eng.value = [...eng.options].some((o) => o.value === was) ? was : "";
+  $("srch").showModal();
+  $("srch-q").focus();
+}
+
+function searchRunning(on) {
+  $("srch-go").textContent = on ? T.search_stop : T.search;
+  if (!on && searchTimer) { clearInterval(searchTimer); searchTimer = null; }
+}
+
+async function searchGo() {
+  if (searchTimer) {                               // the button says Stop
+    if (searchId) await api("POST", `/api/search/${searchId}/stop`).catch(() => {});
+    searchRunning(false);
+    return;
+  }
+  const query = $("srch-q").value.trim();
+  if (!query) return;
+  $("srch-rows").textContent = "";
+  try {
+    const r = await api("POST", "/api/search", {
+      query, category: $("srch-cat").value, engine: $("srch-eng").value,
+    });
+    searchId = r.id;
+  } catch (e) {
+    $("srch-status").textContent = T.search_no_engine;
+    return;
+  }
+  searchRunning(true);
+  let shown = -1;
+  const poll = async () => {
+    let s;
+    try { s = await api("GET", `/api/search/${searchId}`); } catch (e) { searchRunning(false); return; }
+    if (s.results.length !== shown) { shown = s.results.length; drawSearch(s.results); }
+    $("srch-status").textContent = T.search_results.replace("{0}", s.results.length)
+      + (s.running ? " - " + T.searching : "");
+    if (!s.running) searchRunning(false);
+  };
+  searchTimer = setInterval(poll, 600);
+  poll();
+}
+
+const webPage = (link) => /^https?:\/\//i.test(link || "");
+
+function drawSearch(results) {
+  const box = $("srch-rows");
+  box.textContent = "";
+  // Most seeds first: the one most likely to finish.
+  const rows = results.slice().sort((a, b) => b.seeds - a.seeds);
+  for (const r of rows) {
+    const line = elem("div", { className: "lrow" });
+    const name = elem("span", { className: "grow", textContent: r.name, title: r.engine_title });
+    const n = (v) => (v < 0 ? "-" : String(v));
+    line.append(
+      name,
+      elem("span", { className: "num", textContent: r.size < 0 ? "-" : bytes(r.size) }),
+      elem("span", { className: "num", textContent: n(r.seeds), title: T.seeds }),
+      elem("span", { className: "num", textContent: n(r.leechers), title: T.leeches }),
+      elem("span", {
+        className: "num",
+        textContent: r.pub_date > 0 ? new Date(r.pub_date * 1000).toLocaleDateString() : "-",
+        title: T.search_published,
+      }),
+    );
+    // The plugin's link: only ever a web page, opened away from this one.
+    if (webPage(r.desc_link)) {
+      const a = elem("a", { href: r.desc_link, target: "_blank", rel: "noopener noreferrer", textContent: T.search_open_page });
+      line.append(a);
+    }
+    const dl = elem("button", { type: "button", textContent: T.download });
+    dl.addEventListener("click", () => {
+      api("POST", "/api/search/download", { engine: r.engine, link: r.link })
+        .then(() => toast(T.search_downloading.replace("{0}", r.name)))
+        .catch((e) => toast(e.message));
+    });
+    line.append(dl);
+    box.append(line);
+  }
+}
+
+$("btn-search").onclick = openSearch;
+$("srch-go").onclick = searchGo;
+$("srch-q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); if (!searchTimer) searchGo(); }
+});
+$("srch").addEventListener("close", () => {
+  if (searchTimer && searchId) api("POST", `/api/search/${searchId}/stop`).catch(() => {});
+  searchRunning(false);
+});
+
+const pluginCell = (t) => (PLUGINS.column && PLUGINS.column.values[t.info_hash]) || "";
+
+function showTorrentMenu(x, y, hashes) {
+  closeColMenu();
+  const old = $("torrent-ctx");
+  if (old) old.remove();
+  const menu = elem("div", { className: "ctxmenu", id: "torrent-ctx" });
+  menu.style.position = "fixed";
+  for (const item of PLUGINS.torrent_menu) {
+    const b = elem("button", { type: "button" });
+    b.textContent = `${item.title}: ${item.label}`;   // the plugin's text
+    b.addEventListener("click", () => {
+      menu.remove();
+      api("POST", `/api/plugins/${encodeURIComponent(item.plugin)}/event`, {
+        kind: "torrentmenu", id: item.id, hashes,
+      }).catch(e => toast(e.message));
+    });
+    menu.append(b);
+  }
+  document.body.append(menu);
+  menu.style.left = `${Math.max(0, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(0, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+  setTimeout(() => document.addEventListener("pointerdown", (e) => {
+    if (!menu.contains(e.target)) menu.remove();
+  }, { once: true }), 0);
+}
+
+// The Plugins tab: asked for once when the tab is opened, then read back a
+// few times while the plugins answer - they run on their own thread.
+async function drawPluginDetails() {
+  const hash = detHash;
+  const box = $("tdet-plugins");
+  for (let i = 0; i < 6 && hash === detHash; i++) {
+    let sections;
+    try {
+      sections = await api("GET", `/api/plugins/details/${hash}${i === 0 ? "?ask=1" : ""}`);
+    } catch (e) { toast(e.message); return; }
+    if (hash !== detHash) return;
+    box.textContent = "";
+    for (const sec of sections) {
+      box.append(elem("h4", { textContent: sec.title }));
+      for (const [label, value] of sec.rows) {
+        const line = elem("div", { className: "lrow" });
+        line.append(elem("span", { className: "grow", textContent: label }),
+                    elem("span", { textContent: value }));
+        box.append(line);
+      }
+    }
+    if (sections.every((sec) => sec.rows.length)) return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+$("tdet-plugtab").addEventListener("click", drawPluginDetails);
+
+// --- peers -------------------------------------------------------------------
+// Who the torrent is connected to changes by the second, so the tab polls - but
+// only while it is the open tab of an open dialog; it stops itself otherwise.
+
+let peerTimer = null;
+const CONNECTION = { tcp: "TCP", utp: "\u03bcTP", socks: "SOCKS" };
+
+function stopPeers() {
+  clearInterval(peerTimer);
+  peerTimer = null;
+}
+
+async function drawPeers() {
+  const hash = detHash;
+  if (!hash || !$("tdet").open || !$("tdet-p-peers").classList.contains("on")) return stopPeers();
+  let rows;
+  try { rows = await api("GET", `/api/torrents/${hash}/peers`); } catch (e) { return; }
+  if (hash !== detHash) return;
+  const table = $("tdet-peers");
+  table.textContent = "";
+  const head = elem("tr");
+  for (const caption of [T.address, T.country, T.peer_client, T.connection, T.progress, T.downloaded, T.uploaded]) {
+    head.append(elem("th", { textContent: caption }));
+  }
+  table.append(head);
+  if (!rows.length) {
+    const tr = elem("tr");
+    tr.append(elem("td", { textContent: T.nothing_to_show, colSpan: 7 }));
+    table.append(tr);
+  }
+  for (const p of rows) {
+    const tr = elem("tr");
+    // All of it from the peer or the network: textContent, never HTML.
+    for (const [text, cls] of [
+      [p.addr, ""], [p.country, ""], [p.client, ""], [CONNECTION[p.connection] || p.connection, ""],
+      [(p.progress * 100).toFixed(1) + "%", "num"], [bytes(p.fetched_bytes), "num"], [bytes(p.uploaded_bytes), "num"],
+    ]) {
+      tr.append(elem("td", { textContent: text, className: cls }));
+    }
+    table.append(tr);
+  }
+}
+$("tdet-peertab").addEventListener("click", () => {
+  stopPeers();
+  // After the tab handler has switched panes, which drawPeers checks.
+  setTimeout(() => { drawPeers(); peerTimer = setInterval(drawPeers, 2000); });
+});
 
 async function drawDetails() {
   if (!detHash) return;
@@ -3076,9 +3447,9 @@ function pushRates(down, up) {
 // Downloaded and Uploaded (9, 10) came after Actions, so a width or an order
 // saved before them still means the same columns; DEFAULT_ORDER shows them by
 // the speeds.
-const COL_DEFAULTS = [null, 110, 130, 110, 90, 90, 80, 60, 140, 120, 120];
+const COL_DEFAULTS = [null, 110, 130, 110, 90, 90, 80, 60, 140, 120, 120, 140];
 const ACTIONS_COL = 8;
-const DEFAULT_ORDER = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8];
+const DEFAULT_ORDER = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8, 11];
 
 // Widths live in this browser, not on the server.
 //
@@ -3146,11 +3517,16 @@ function closeColMenu() {
 function showColMenu(x, y, c) {
   closeColMenu();
   const pos = colOrder.indexOf(c);
+  // One place along, stepping over the plugins' column while it is hidden -
+  // a move "past" it would otherwise look like nothing happened.
+  const hidden = (x) => x === 11 && $("torrents").classList.contains("noplug");
+  const step = (d) => { let p = pos + d; while (p >= 0 && p < colOrder.length && hidden(colOrder[p])) p += d; return p; };
+  const left = step(-1), right = step(1);
   const menu = elem("div", { className: "ctxmenu", id: "col-ctx" });
   menu.style.position = "fixed";
   for (const [label, enabled, run] of [
-    [T.move_column_left, pos > 0, () => moveColumn(c, pos - 1)],
-    [T.move_column_right, pos < colOrder.length - 1, () => moveColumn(c, pos + 1)],
+    [T.move_column_left, left >= 0, () => moveColumn(c, left)],
+    [T.move_column_right, right < colOrder.length, () => moveColumn(c, right)],
     [T.reset_column_order, true, () => moveColumn()],
   ]) {
     const b = elem("button", { type: "button", textContent: label, disabled: !enabled });
@@ -3362,7 +3738,7 @@ async function drawPlugList() {
     const main = document.createElement("div");
     main.className = "pl-main";
     const nm = elem("div", { className: "pl-name" });
-    nm.textContent = p.title || p.name;      // never innerHTML - see header
+    nm.textContent = (p.title || p.name) + (p.version ? "  " + p.version : "");   // never innerHTML
     main.append(nm);
     const [cls, note] = plugNote(p);
     if (note) {
@@ -3545,6 +3921,7 @@ const SORTS = {
   7: { key: "ratio" },
   9: { key: "downloaded" },
   10: { key: "uploaded" },
+  11: { key: "plugin",       text: true },
 };
 
 let sortCol = Number(store.get("sortCol", 0));
@@ -3556,7 +3933,7 @@ let page = 0;
 // otherwise "downloading_paused" files under d and the user sees Paused rows
 // scattered through the Downloading ones.
 const sortValue = (t, s) =>
-  s.key === "status" ? stateText(t) : t[s.key];
+  s.key === "status" ? stateText(t) : s.key === "plugin" ? pluginCell(t) : t[s.key];
 
 function sortAll(list) {
   const s = SORTS[sortCol];

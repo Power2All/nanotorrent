@@ -124,6 +124,113 @@ Slint: Failed to create system tray icon: 0
 There is no StatusNotifierItem host, so there is nowhere to put a tray icon.
 The app logs it and carries on without one, which is the intended fallback.
 
+## Test coverage
+
+With [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov)
+(`rustup component add llvm-tools-preview`, `cargo install cargo-llvm-cov`):
+
+```
+cargo llvm-cov clean --workspace
+cargo llvm-cov --no-report --no-fail-fast
+cargo llvm-cov --no-report --bin nanotorrent-gui -- --ignored window_screenshots
+cargo llvm-cov report --summary-only --ignore-filename-regex '(vendor/|\.cargo/registry)'
+```
+
+The second run adds what the screenshot script reaches, which is most of the
+window code no unit test does. `report --html` writes a browsable copy to
+`target/llvm-cov/html`.
+
+## Tests that need more than `cargo test`
+
+`cargo test` alone already drives the desktop window
+(`src/ui_slint/behaviour.rs`, offscreen, native file pickers answered by the
+test), the web and qBittorrent APIs over a real session
+(`src/webui/endpoint_tests.rs`), the plugin host, and the program itself
+as a process (`tests/cli.rs`, a portable copy in a temp folder). Three more
+are ignored because they need something outside the tree:
+
+```
+# the web page in a real browser: headless Firefox, fresh profile
+cargo test the_web_page_works_in_a_real_browser -- --ignored
+
+# a magnet copied in another program fills Add magnet, under Wayland and
+# under X11 - inside a nested `kwin_wayland --virtual`, so neither the
+# screen nor your clipboard is touched
+tools/desktop-clipboard-test.sh
+```
+
+and `window_screenshots`, below. On Windows the clipboard pair runs as is
+(`NT_CLIPBOARD_DESKTOP=1 cargo test a_magnet_copied_in_another_program -- --ignored`)
+from an interactive session; it does use the real clipboard there.
+
+### Against other clients: the swarm lab
+
+`tools/swarm-lab/lab.sh` puts two headless NanoTorrents - one behind a NAT
+router - in a swarm with qBittorrent (libtorrent 2.1), Transmission 4 and two
+scripted libtorrent 2.0.11 peers, on Docker networks with no way out, each
+link given delay, jitter, loss and a rate cap:
+
+```
+tools/swarm-lab/lab.sh up        # build, stage, start; ~700 MB of images the first time
+tools/swarm-lab/lab.sh run       # every scenario, from an empty swarm (or: run A D H)
+tools/swarm-lab/lab.sh down      # stop, delete what it wrote, remove the images it pulled
+```
+
+A hybrid magnet in a mixed swarm with NAT and churn, v2-only and v1
+torrents, a corrupt peer found with v2 block hashes, required encryption and
+uTP switched on live, PEX in both directions, DHT with no tracker, and UPnP,
+NAT-PMP and PCP each opening the NAT router (a scripted gateway, `igd.py`, on
+the router), an IGDv2 router as well, and PCP and UPnP opening its IPv6
+firewall;
+`tools/swarm-lab/run.py` says what each checks. It needs Linux, Docker with
+Compose, `patchelf` and `strip`, and stages everything in
+`target/swarm-lab`. It found the one-file-folder layout bug (engine patch
+0036) and that no libtorrent-based client ever took a peer from
+NanoTorrent's PEX (0037). A full run takes about 15 minutes. It cannot hang: a
+wait in which no client's progress moves for 150 seconds stops and says who
+the tracker holds, and the whole run is capped at `LAB_TIMEOUT` seconds
+(default 4800).
+
+`a_hybrid_magnet_trades_layers_with_libtorrent` is the quicker check on
+v2 interop alone: libtorrent from a Python venv, over loopback, no Docker
+(`tools/libtorrent-hybrid-peer.py` says how).
+
+### In a VM
+
+`src/core/vm_tests.rs` does for real what the other tests only record:
+shows a finished-download notification, registers `.torrent` and `magnet:`
+with Windows, and installs and updates a plugin and runs the update check over
+https against a server whose CA the system trusts. They change the machine
+they run on, so they are for a throwaway VM, run from its signed-in desktop
+session, and need `NT_REAL_DESKTOP=1` besides `--ignored`.
+
+1. Make a CA and a `localhost` certificate it signs (`server.pem`,
+   `server.key`), plus `untrusted.pem`/`untrusted.key` from a second CA that
+   is NOT installed. Put the four in a folder and point `NT_TLS_DIR` at it.
+2. Trust the first CA: `/usr/local/share/ca-certificates/` and
+   `update-ca-certificates` on Debian/Ubuntu, `certutil -addstore Root ca.pem`
+   on Windows.
+3. `NT_REAL_DESKTOP=1 NT_TLS_DIR=... cargo test vm_tests -- --ignored --nocapture`.
+   On Linux, `dbus-monitor --session "member='Notify'"` alongside shows the
+   notification arriving; on Windows the test finds it in the notification
+   database itself.
+4. On Windows, `AssocQueryString` for `.torrent` and `magnet` should now name
+   the test binary. Delete `HKCU\Software\Classes\{.torrent,magnet,NanoTorrent.Torrent,NanoTorrent.Magnet}`,
+   `HKCU\Software\NanoTorrent` and the `NanoTorrent` value under
+   `HKCU\Software\RegisteredApplications` afterwards (export them first if the
+   VM had its own).
+
+Run the clipboard pair in a GNOME VM too, from its signed-in session
+(`NT_CLIPBOARD_DESKTOP=1 cargo test a_magnet_copied_in_another_program -- --ignored`,
+with `WAYLAND_DISPLAY` set, then `DISPLAY` for Xwayland, then in an "on Xorg"
+session). The nested KWin is not enough: KWin tells a program what is on the
+clipboard whenever it starts listening, GNOME only as focus arrives, and a
+first Add magnet that came up empty on GNOME passed there.
+
+Start-at-login is checked with the real program rather than a test: a portable
+copy, `--set start-with-system true`, started once, then a reboot - it should
+be running with `--autostart` after the automatic sign-in.
+
 ## Screenshotting a dialog
 
 ### Every window, offscreen
@@ -134,7 +241,10 @@ cargo test window_screenshots -- --ignored
 
 writes `images/tests/*.png`: the main window in light and dark, each details
 tab, each menu, the context menu, and every dialog the menus open, the
-Preferences tabs one by one (`src/ui_slint/shots.rs`). It runs the real
+Preferences tabs one by one, the Search window, the import dialogs, and
+everything a plugin can add - a real Lua plugin loaded by the real host,
+with its column, menus, status-bar text, details section and own window
+(`src/ui_slint/shots.rs`). It runs the real
 program against a scratch session with three torrents in it, on a Slint
 platform of its own that draws each window into memory with the software
 renderer - no OS window is created, so it neither takes the screen nor moves

@@ -93,6 +93,18 @@ fn download_url(release_url: String, package_family: Option<String>) -> String {
 /// Spawns the update check on the session's tokio runtime; the result is
 /// delivered through the shared slot which the UI polls.
 pub fn check(handle: &tokio::runtime::Handle, cfg: &Configuration, slot: Slot, manual: bool) {
+    check_at(RELEASES_URL, handle, cfg, slot, manual);
+}
+
+/// [`check`], asking `url` - which is [`RELEASES_URL`] everywhere but a test,
+/// where it is a server on loopback rather than GitHub.
+pub(crate) fn check_at(
+    url: &'static str,
+    handle: &tokio::runtime::Handle,
+    cfg: &Configuration,
+    slot: Slot,
+    manual: bool,
+) {
     // The preference governs the check at startup. Asking for one from the
     // menu is an explicit request and runs either way - otherwise the menu
     // item would appear to do nothing for anyone who turned the setting off.
@@ -122,7 +134,7 @@ pub fn check(handle: &tokio::runtime::Handle, cfg: &Configuration, slot: Slot, m
     };
 
     handle.spawn(async move {
-        let json = match fetch(client).await {
+        let json = match fetch(client, url).await {
             Ok(j) => j,
             Err(err) => {
                 report(&slot, None, Some(err), manual);
@@ -167,21 +179,21 @@ pub fn check(handle: &tokio::runtime::Handle, cfg: &Configuration, slot: Slot, m
 }
 
 /// The latest release, as GitHub describes it.
-async fn fetch(client: reqwest::Client) -> Result<serde_json::Value, String> {
+async fn fetch(client: reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
     let response = client
-        .get(RELEASES_URL)
+        .get(url)
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
-        .map_err(|err| err.to_string())?;
+        .map_err(|err| crate::core::http::describe(&err))?;
 
     // A repo with no releases yet answers 404, and an over-quota client gets
     // 403 - both come back as JSON that would otherwise parse into "no new
     // version", which is right but silent. Say which it was.
     let status = response.status();
     if !status.is_success() {
-        tracing::info!("update check: {RELEASES_URL} returned {status}");
-        return Err(format!("{RELEASES_URL} returned {status}"));
+        tracing::info!("update check: {url} returned {status}");
+        return Err(format!("{url} returned {status}"));
     }
 
     response.json().await.map_err(|err| err.to_string())
@@ -204,7 +216,157 @@ fn report(slot: &Slot, update: Option<UpdateInfo>, error: Option<String>, manual
 
 #[cfg(test)]
 mod tests {
-    use super::{download_url, is_newer};
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// A settings database and a runtime to check on, and a loopback server
+    /// answering `/latest` with `status` and `body` in place of GitHub.
+    struct Rig {
+        cfg: Configuration,
+        rt: tokio::runtime::Runtime,
+        url: &'static str,
+        asked: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl Rig {
+        fn new(status: u16, body: &str) -> Rig {
+            let db = Arc::new(crate::core::database::Database::open_in_memory().unwrap());
+            db.migrate().unwrap();
+            let (base, asked) =
+                crate::core::geoip::serve_http(vec![("/latest", status, body.as_bytes().to_vec())]);
+            Rig {
+                cfg: Configuration::new(db),
+                rt: tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(1)
+                    .enable_all()
+                    .build()
+                    .unwrap(),
+                // `check_at` takes the URL for the life of the task it spawns.
+                url: Box::leak(format!("{base}/latest").into_boxed_str()),
+                asked,
+            }
+        }
+
+        /// Run one check and wait for its report. `None` when the server was
+        /// asked and no report followed - or when nothing was asked at all.
+        fn check(&self, manual: bool) -> Option<Report> {
+            let slot: Slot = Arc::new(Mutex::new(None));
+            let before = self.asked.lock().unwrap().len();
+            check_at(self.url, self.rt.handle(), &self.cfg, slot.clone(), manual);
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(10) {
+                if let Some(report) = slot.lock().unwrap().take() {
+                    return Some(report);
+                }
+                // Asked and not reported: give the task the moment it needs
+                // to finish, so a report it was going to write is seen.
+                if self.asked.lock().unwrap().len() > before && start.elapsed() > Duration::from_millis(500) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            slot.lock().unwrap().take()
+        }
+
+        fn requests(&self) -> usize {
+            self.asked.lock().unwrap().len()
+        }
+    }
+
+    const NEWER: &str = r#"{"tag_name":"v999.0.0","html_url":"https://example.invalid/releases/v999.0.0"}"#;
+
+    /// A newer release is reported with its bare version - no "v", the UI
+    /// adds its own - and the page it came from.
+    #[test]
+    fn a_newer_release_is_reported_with_its_page() {
+        let rig = Rig::new(200, NEWER);
+        for manual in [false, true] {
+            let report = rig.check(manual).expect("a newer release went unreported");
+            let update = report.update.expect("no update in the report");
+            assert_eq!(update.version, "999.0.0");
+            assert_eq!(update.url, "https://example.invalid/releases/v999.0.0");
+            assert!(report.error.is_none());
+            assert_eq!(report.manual, manual);
+        }
+    }
+
+    /// A release with no page of its own still offers somewhere to go.
+    #[test]
+    fn a_release_without_a_page_points_at_the_website() {
+        let rig = Rig::new(200, r#"{"tag_name":"999.1"}"#);
+        let update = rig.check(true).and_then(|r| r.update).expect("not reported");
+        assert_eq!(update.url, "https://www.nanotorrent.org");
+    }
+
+    /// "Ignore this update" quiets the automatic check for that version only;
+    /// asking from the menu still reports it.
+    #[test]
+    fn an_ignored_version_is_ignored_only_by_the_automatic_check() {
+        let rig = Rig::new(200, NEWER);
+        rig.cfg.set("update_checks.ignored_version", &"999.0.0");
+        assert!(rig.check(false).is_none(), "the ignored version was offered at startup");
+        assert_eq!(rig.requests(), 1, "the check did not run at all");
+        let report = rig.check(true).expect("the menu check said nothing");
+        assert_eq!(report.update.map(|u| u.version).as_deref(), Some("999.0.0"));
+    }
+
+    /// Up to date: the startup check stays silent, the menu check says so -
+    /// a report with neither an update nor an error.
+    #[test]
+    fn being_up_to_date_is_said_only_when_asked() {
+        let tag = format!(r#"{{"tag_name":"v{}"}}"#, crate::buildinfo::version());
+        let rig = Rig::new(200, &tag);
+        assert!(rig.check(false).is_none(), "the startup check reported nothing new");
+        let report = rig.check(true).expect("the menu check said nothing");
+        assert!(report.update.is_none() && report.error.is_none());
+        assert!(report.manual);
+    }
+
+    /// A refusal from the server - no releases yet, or over quota - is an
+    /// error naming the status when asked for, and silence at startup.
+    #[test]
+    fn a_failed_check_is_reported_only_when_asked() {
+        let rig = Rig::new(403, r#"{"message":"rate limited"}"#);
+        assert!(rig.check(false).is_none(), "the startup check reported a failure");
+        let report = rig.check(true).expect("the menu check said nothing");
+        let error = report.error.expect("no error in the report");
+        assert!(error.contains("403"), "{error}");
+        assert!(report.update.is_none());
+    }
+
+    /// An answer that is not JSON is an error too, not "up to date".
+    #[test]
+    fn an_answer_that_is_not_json_is_an_error() {
+        let rig = Rig::new(200, "<html>a captive portal</html>");
+        let report = rig.check(true).expect("the menu check said nothing");
+        assert!(report.error.is_some(), "a non-JSON answer read as up to date");
+    }
+
+    /// Turned off, the startup check asks nothing at all - not even once. The
+    /// menu still works: it is an explicit request.
+    #[test]
+    fn a_disabled_check_does_not_ask() {
+        let rig = Rig::new(200, NEWER);
+        rig.cfg.set("update_checks.enabled", &false);
+        assert!(rig.check(false).is_none());
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(rig.requests(), 0, "a disabled check still went out");
+        assert!(rig.check(true).is_some_and(|r| r.update.is_some()));
+    }
+
+    /// A proxy that is configured but unusable fails the check rather than
+    /// letting it go out directly - around the proxy the user set up.
+    #[test]
+    fn an_unusable_proxy_fails_the_check_instead_of_going_direct() {
+        let rig = Rig::new(200, NEWER);
+        rig.cfg.set("libtorrent.proxy_type", &2i64);
+        rig.cfg.set("libtorrent.proxy_host", &"not a host name");
+        rig.cfg.set("libtorrent.proxy_port", &1080i64);
+        let report = rig.check(true).expect("the menu check said nothing");
+        assert!(report.error.is_some(), "the check went out anyway");
+        assert!(report.update.is_none());
+        assert_eq!(rig.requests(), 0, "the check went around the proxy");
+    }
 
     #[test]
     fn compares_releases() {

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Magyar (Magyarország) - Partner Center: Hungarian (Hungary) (hu-HU)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -14,7 +14,7 @@ Ez egy Rust nyelven írt natív alkalmazás, nem pedig egy ablakba zárt webolda
 
 Nincs fiók. Nincs reklám. Nincs telemetria, nincs analitika, nincs összeomlásjelentés. Semmit nem gyűjtünk Önről vagy arról, amit letölt. A NanoTorrent nyílt forráskódú, MIT licenc alatt, így ez ellenőrizhető, nem pedig puszta ígéret.
 
-Adjon hozzá torrenteket fájlból vagy magnet hivatkozásból, kövesse őket egy listában, amelyet rendezhet, címkézhet és szűrhet, és nyissa meg a részletek panelt a fájlokhoz, partnerekhez és követőkhöz. Támogatott a DHT, a partnercsere, a több követőszint, az UDP-követők és a privát torrentek, a kapcsolatok pedig titkosíthatók, igény szerint elutasítva mindent, ami titkosítatlan.
+Adjon hozzá torrenteket fájlból vagy magnet hivatkozásból, kövesse őket egy listában, amelyet rendezhet, címkézhet és szűrhet, és nyissa meg a részletek panelt a fájlokhoz, partnerekhez és trackerekhez. Támogatott a DHT, a partnercsere, a több trackerszint, az UDP-trackerek és a privát torrentek, a kapcsolatok pedig titkosíthatók, igény szerint elutasítva mindent, ami titkosítatlan.
 
 Többféleképpen is vezérelhető. Az asztali ablak a kézenfekvő. Egy választható webes felület, amely alapértelmezés szerint ki van kapcsolva és jelszóval védett, lehetővé teszi egy futó kliens irányítását egy másik gép böngészőjéből. És minden beállítás elérhető parancssorból, ami a NanoTorrentet parancsfájlozhatóvá és képernyő nélküli gépen is használhatóvá teszi.
 
@@ -28,15 +28,16 @@ A NanoTorrent Viktor Elofsson PicoTorrentjének Rust nyelvű átirata.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.4.10-es verzió
+0.5.0-es verzió
 
-Gyorsjavítás és a letöltőmotor frissítése.
-
-- Javítva: egy csak BitTorrent v2-es torrent újraindítás, újraellenőrzés vagy áthelyezés után más torrentként, 0%-on térhetett vissza. Azokat a torrenteket, amelyekkel ez már megtörtént, újra hozzá kell adni. A hibrid torrentek mostantól a v2-es rajukban is megmaradnak.
-- Javítva: a libtorrent alapú kliensek mostantól lekérhetik a NanoTorrentből egy v2 torrent darabjainak hash-eit, a csak v2-es mágnes linkek pedig ezeken a klienseken keresztül feloldhatók. A v2-es mágnes linkkel hozzáadott torrent megtartja a hash-eit, így újraindítás után is seedel.
-- Újdonság: a .torrent fájlok ráhúzhatók az ablakra.
-- Újdonság: színek a folyamatjelző sávokhoz és a kijelölt sorhoz, valamint körvonal vagy árnyék a kijelölt sor szövegéhez, hogy az állapotszínek olvashatók maradjanak.
-- Frissítve: a letöltőmotor és más összetevők.
+- Újdonság: Lua bővítmények a Rhai bővítmények mellett, homokozóban, a fájlok és a rendszer elérése nélkül.
+- Újdonság: a bővítmények keresőmotorokat adhatnak hozzá egy új Keresés ablakban, valamint menüpontokat, oszlopot, állapotsori bejegyzést és részletek lapot, hozzáadás előtt ellenőrizhetik a torrenteket, és a Beállításokban telepíthetők és frissíthetők.
+- Újdonság: teljes BitTorrent v2-támogatás; a hibrid és v2 torrentek már az elejétől találnak partnereket, a webes seedek pedig szünet után visszatérnek.
+- Újdonság: a porttovábbítás kapcsolható, működik UPnP, NAT-PMP és PCP routerekkel IPv4-en és IPv6-on, és megnyitja az uTP és DHT portokat is.
+- Újdonság: a Partnerek lap megmutatja minden partner kliensét, kapcsolatát és előrehaladását.
+- Újdonság: a nanotorrent --benchmark megméri, milyen gyorsan ellenőrzi és menti a letöltéseket ez a számítógép.
+- Biztonságosabb: egy torrent többé nem menthet fájlokat az AppData mappába vagy a NanoTorrent saját mappáiba, a bővítmények, a webes felület és a hálózati kód pedig jobban védett a visszaélések ellen.
+- Javítva: a GPU-s megjelenítő összeomlásakor most a CPU-s megjelenítő lép a helyére; a hozzáadáskor választott címke eltűnhetett; egy újraellenőrzés vagy áthelyezés fölösleges „Hozzáadva” értesítést jeleníthetett meg; a sorban váró torrent most „Sorban áll” állapotú; a 16 KB/s alatti sebességkorlát lassítás helyett leállította az átviteleket; számos nyelven kijavítottuk a hibás fordításokat.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -44,7 +45,8 @@ Gyorsjavítás és a letöltőmotor frissítése.
 Natív Rust alkalmazás: gyorsan indul, keveset fogyaszt
 Soha semmilyen reklám, telemetria vagy fiók
 Magnet hivatkozások és .torrent fájlok
-DHT, partnercsere, követőszintek és UDP-követők
+DHT, partnercsere, trackerszintek és UDP-trackerek
+Porttovábbítás UPnP, NAT-PMP és PCP segítségével, IPv4-en és IPv6-on
 Kapcsolattitkosítás (MSE/PE), igény szerint kötelezően
 Torrentek készítése, beleértve a BitTorrent v2-t és a hibrideket
 SOCKS és HTTP proxy támogatása

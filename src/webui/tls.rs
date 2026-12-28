@@ -128,7 +128,7 @@ pub fn ensure_crypto_provider() {
 
 /// Turn a PEM certificate and key into a rustls server config, failing with a
 /// readable message rather than a parse error when the pair does not load.
-fn build(cert_pem: &[u8], key_pem: &[u8]) -> Result<ServerConfig> {
+pub(crate) fn build(cert_pem: &[u8], key_pem: &[u8]) -> Result<ServerConfig> {
     ensure_crypto_provider();
 
     let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_slice_iter(cert_pem)
@@ -158,10 +158,9 @@ fn build(cert_pem: &[u8], key_pem: &[u8]) -> Result<ServerConfig> {
 /// it. Logged at startup so a self-signed warning can be verified instead of
 /// dismissed on faith.
 pub fn fingerprint(cert_path: &Path) -> Option<String> {
-    use sha2::{Digest, Sha256};
     let pem = std::fs::read(cert_path).ok()?;
     let cert = CertificateDer::pem_slice_iter(&pem).next()?.ok()?;
-    let digest = Sha256::digest(&cert);
+    let digest = crate::bittorrent::torrent_create::sha256(&cert);
     Some(
         digest
             .iter()

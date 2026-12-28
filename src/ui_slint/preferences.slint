@@ -76,6 +76,8 @@ export struct PluginRow {
     /// Its own icon as SVG path data on a 16x16 grid, empty when it declared
     /// none. The same string the web interface draws - see `ui_icon`.
     icon: string,
+    /// Its `version:` header line, or empty.
+    version: string,
 }
 
 /// A small "?" that explains a setting on hover.
@@ -350,6 +352,7 @@ export component PreferencesDialog inherits Dialog {
     in-out property <string> listen-port;
     in-out property <bool> enable-dht;
     in-out property <bool> enable-lsd;
+    in-out property <bool> enable-upnp;
     in-out property <bool> enable-utp;
     in-out property <bool> enable-pex;
     in-out property <bool> enable-geoip;
@@ -430,6 +433,14 @@ export component PreferencesDialog inherits Dialog {
     callback configure-plugin(int);
     callback open-plugin(int);
     callback open-plugin-folder();
+    callback install-plugin-file();
+    callback install-plugin-url(string);
+    callback update-plugins();
+    /// What the last install or update did, in a sentence. Empty shows
+    /// nothing.
+    in property <string> plugin-install-status;
+    in property <bool> plugin-install-busy;
+    private property <string> plugin-url;
 
     callback pick-label(int);
     callback pick-filter(int);
@@ -888,6 +899,7 @@ export component PreferencesDialog inherits Dialog {
 
                 CheckBox { text: L.s(L.revision, "enable_dht"); checked <=> root.enable-dht; }
                 CheckBox { text: L.s(L.revision, "enable_lsd"); checked <=> root.enable-lsd; }
+                CheckBox { text: L.s(L.revision, "enable_upnp"); checked <=> root.enable-upnp; }
                 CheckBox { text: L.s(L.revision, "enable_utp"); checked <=> root.enable-utp; }
                 CheckBox { text: L.s(L.revision, "enable_pex"); checked <=> root.enable-pex; }
                 CheckBox { text: L.s(L.revision, "resolve_peer_countries"); checked <=> root.enable-geoip; }
@@ -1209,7 +1221,7 @@ export component PreferencesDialog inherits Dialog {
                                 HorizontalLayout {
                                     spacing: 6px;
                                     CheckBox {
-                                        text: p.name;
+                                        text: p.version == "" ? p.name : p.name + "  " + p.version;
                                         checked: p.enabled;
                                         enabled: root.plugins-enabled;
                                         toggled => { root.toggle-plugin(i, self.checked); }
@@ -1294,7 +1306,39 @@ export component PreferencesDialog inherits Dialog {
                         text: L.s(L.revision, "plugins_open_folder");
                         clicked => { root.open-plugin-folder(); }
                     }
+                    Button {
+                        text: L.s(L.revision, "plugins_install_file");
+                        enabled: !root.plugin-install-busy;
+                        clicked => { root.install-plugin-file(); }
+                    }
+                    Button {
+                        text: L.s(L.revision, "plugins_check_updates");
+                        enabled: !root.plugin-install-busy;
+                        clicked => { root.update-plugins(); }
+                    }
                     Rectangle { horizontal-stretch: 1; }
+                }
+                // From a URL: the one way to install that works the same
+                // here and in the web interface.
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        placeholder-text: L.s(L.revision, "plugins_install_url_hint");
+                        text <=> root.plugin-url;
+                        accepted => { if (!root.plugin-install-busy) { root.install-plugin-url(root.plugin-url); } }
+                    }
+                    Button {
+                        text: L.s(L.revision, "plugins_install_url");
+                        enabled: !root.plugin-install-busy && root.plugin-url != "";
+                        clicked => { root.install-plugin-url(root.plugin-url); }
+                    }
+                }
+                if root.plugin-install-status != "": Text {
+                    text: root.plugin-install-status;
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    color: Palette.foreground.mix(Palette.background, 0.7);
                 }
             }
 

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.4.10
+Version 0.5.0
 
-En snabbkorrigering och en uppdatering av nedladdningsmotorn.
-
-- Korrigerat: en torrent för enbart BitTorrent v2 kunde efter en omstart, en omkontroll eller en flytt komma tillbaka som en annan torrent, på 0%. Torrenter som detta redan har hänt måste läggas till igen. Hybridtorrenter stannar nu också kvar i sin v2-svärm.
-- Korrigerat: libtorrent-baserade klienter kan nu hämta hashvärdena för en v2-torrents delar från NanoTorrent, och magnetlänkar för enbart v2 kan nu lösas upp från libtorrent-baserade klienter. En torrent som lagts till via en v2-magnetlänk behåller sina hashvärden och seedar därför efter en omstart.
-- Nytt: .torrent-filer kan släppas på fönstret.
-- Nytt: färger för förloppsindikatorerna och den markerade raden, samt en kontur eller skugga för texten på en markerad rad, så att statusfärgerna förblir läsbara.
-- Uppdaterat: nedladdningsmotorn och andra komponenter.
+- Nytt: Lua-tillägg vid sidan av Rhai-tillägg, i en sandlåda utan åtkomst till filer eller systemet.
+- Nytt: tillägg kan lägga till sökmotorer i ett nytt Sök-fönster, menyalternativ, en kolumn, en rad i statusfältet och en detaljflik, granska torrents innan de läggs till och installeras och uppdateras under Inställningar.
+- Nytt: fullständigt stöd för BitTorrent v2; hybrid- och v2-torrents hittar peers från början; webbseeds kommer tillbaka efter en paus.
+- Nytt: portvidarebefordran har en brytare, fungerar med UPnP-, NAT-PMP- och PCP-routrar över IPv4 och IPv6 och öppnar även uTP- och DHT-portarna.
+- Nytt: fliken Jämlikar visar varje peers klient, anslutning och förlopp.
+- Nytt: nanotorrent --benchmark mäter hur snabbt den här datorn kan kontrollera och spara nedladdningar.
+- Säkrare: en torrent kan inte längre spara filer i AppData eller i NanoTorrents egna mappar, och tillägg, webbgränssnittet och nätverkskoden är härdade mot missbruk.
+- Korrigerat: en krasch i GPU-renderaren växlar nu till CPU-renderaren; en etikett som valdes vid tillägg kunde försvinna; en omkontroll eller flytt kunde visa ett felaktigt "Tillagd"-meddelande; en torrent i kö visas nu som ”I kö”; en hastighetsgräns under 16 KB/s stoppade överföringar i stället för att sakta ner dem; felaktiga översättningar på många språk är rättade.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Inbyggt Rust-program: startar snabbt och är snålt med minne
 Aldrig reklam, telemetri eller konto
 Magnetlänkar och .torrent-filer
 DHT, nodutbyte, trackernivåer och UDP-trackers
+Portvidarebefordran via UPnP, NAT-PMP och PCP, över IPv4 och IPv6
 Anslutningskryptering (MSE/PE), vid behov obligatorisk
 Skapa torrenter, inklusive BitTorrent v2 och hybrider
 Stöd för SOCKS- och HTTP-proxy

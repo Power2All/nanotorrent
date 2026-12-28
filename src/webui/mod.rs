@@ -178,6 +178,9 @@ struct AppState {
     /// Capability tokens for the streaming endpoint - the one way in that is
     /// not the web interface's password. See [`streamtoken`].
     stream_tokens: Arc<streamtoken::StreamTokens>,
+    /// The window's GeoIP database, for peer countries in the qBittorrent
+    /// API. Empty (every lookup `None`) while switched off or still loading.
+    geoip: Arc<crate::core::geoip::GeoIp>,
 }
 
 impl AppState {
@@ -217,6 +220,43 @@ struct SessionInfo {
     /// text on a selected row".
     selected_text_outline: bool,
     selected_text_shadow: bool,
+    /// What plugins put in the main view: items on the torrent menu, a line
+    /// for the status bar, and a column. Sent every second with the rest,
+    /// because all three change whenever a plugin says so.
+    plugins: PluginMainDto,
+}
+
+#[derive(Serialize)]
+struct PluginMainDto {
+    /// As for the file menu.
+    torrent_menu: Vec<crate::plugins::ui::MenuItem>,
+    /// Every plugin's status text, joined. Empty when none has any.
+    status: String,
+    /// `null` while no plugin has a column. `title` is `null` too when
+    /// several share it - the page names it then.
+    column: Option<PluginColumnDto>,
+    /// Whether the details dialog has a Plugins tab.
+    details: bool,
+    /// Whether some plugin offers a search engine, which is what shows the
+    /// Search button.
+    search: bool,
+}
+
+#[derive(Serialize)]
+struct PluginColumnDto {
+    title: Option<String>,
+    values: std::collections::BTreeMap<String, String>,
+}
+
+fn plugin_main() -> PluginMainDto {
+    use crate::plugins::ui;
+    PluginMainDto {
+        torrent_menu: ui::torrent_menu_items(),
+        status: ui::status_bar_text(),
+        column: ui::column().map(|(title, values)| PluginColumnDto { title, values }),
+        details: !ui::details_sections("").is_empty(),
+        search: !crate::plugins::search::engines().is_empty(),
+    }
 }
 
 #[derive(Serialize)]
@@ -349,6 +389,12 @@ fn render_page(tr: &crate::ui::translator::Translator) -> String {
     let table: std::collections::BTreeMap<&str, String> =
         keys.iter().map(|k| (*k, tr.i18n(k))).collect();
     let json = serde_json::to_string(&table).unwrap_or_else(|_| String::from("{}"));
+    // It goes inside a <script>, where `</script>` in a string still ends the
+    // element - JSON escaping does not touch it. `\u003c` is the same text to
+    // the script and nothing at all to the HTML parser. A translation that
+    // carried the tag (a lang file beside the program is read over the
+    // built-in one) would otherwise run as script with the user's login.
+    let json = json.replace('<', "\\u003c");
 
     let mut out = String::with_capacity(html.len() + json.len() + 512);
     let mut done = 0;
@@ -502,6 +548,7 @@ fn session_info(state: &AppState, torrents: usize) -> SessionInfo {
             .collect(),
         selected_text_outline: state.cfg.get_bool("ui.selected_text_outline"),
         selected_text_shadow: state.cfg.get_bool("ui.selected_text_shadow"),
+        plugins: plugin_main(),
     }
 }
 
@@ -1149,11 +1196,26 @@ async fn h_stream(
 /// The desktop's Peers tab has always had this; the web API could describe a
 /// torrent but not its swarm, which left a third-party dashboard unable to show
 /// the one thing that explains a slow download.
+///
+/// The rows plugins get from `peers()`, plus `country`: the GeoIP database's
+/// name for it, "" when GeoIP is off or does not know.
 async fn h_peers(
     state: web::Data<AppState>,
     hash: web::Path<String>,
 ) -> actix_web::Result<HttpResponse> {
-    torrent_json(&state, hash.into_inner(), |st, hash| st.session.peers(hash)).await
+    torrent_json(&state, hash.into_inner(), |st, hash| {
+        st.session
+            .peers(hash)
+            .into_iter()
+            .map(|peer| {
+                let country = st.geoip.lookup(&peer.addr).map(|(_, name)| name).unwrap_or_default();
+                let mut row = serde_json::to_value(&peer).unwrap_or_default();
+                row["country"] = country.into();
+                row
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
 }
 
 /// `GET /api/torrents/{hash}/magnet` - a magnet link for a torrent already here.
@@ -1533,7 +1595,7 @@ async fn h_rename(
     }
     torrent_json(&state, hash.into_inner(), move |st, h| {
         // The folder first, as on the desktop: see `open_rename`.
-        let folder_error = folder.then(|| st.session.rename_folder(h, &name).err()).flatten();
+        let folder_error = folder.then(|| st.session.rename_folder(h, &name, false).err()).flatten();
         st.session.rename(h, &name);
         serde_json::json!({ "folder_error": folder_error })
     })
@@ -1566,7 +1628,7 @@ struct SettingDto {
 //
 // A plugin's surface is held by the plugin host (`plugins::ui`), not by the
 // desktop window - the window reads a snapshot and posts events back. These
-// three routes do exactly the same thing, so a `.rhai` plugin written for the
+// three routes do exactly the same thing, so a plugin written for the
 // desktop shows up in the browser with no changes and no new permission: it is
 // still `ui`, still the same list-and-buttons shape.
 
@@ -1595,6 +1657,8 @@ struct PluginListDto {
     needs_approval: bool,
     /// What its header asks for, in words.
     permissions: Vec<String>,
+    /// Its `version:` header line.
+    version: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1614,7 +1678,10 @@ fn known_plugin(name: &str) -> bool {
         // A plugin may offer items on a file's context menu and have no window
         // at all - handing a file to a media player needs no window. Its
         // clicks still have to reach it.
-        || crate::plugins::ui::file_menu_items().iter().any(|(n, _, _)| n == name)
+        || crate::plugins::ui::file_menu_items().iter().any(|m| m.plugin == name)
+        // Likewise the torrent menu and the details panel.
+        || crate::plugins::ui::torrent_menu_items().iter().any(|m| m.plugin == name)
+        || crate::plugins::ui::details_sections("").iter().any(|d| d.plugin == name)
 }
 
 /// `GET /api/plugins` - every plugin in the folder, running or not.
@@ -1638,8 +1705,9 @@ async fn h_plugins(state: web::Data<AppState>) -> actix_web::Result<HttpResponse
                 has_window: window.is_some(),
                 enabled: p.enabled,
                 error: p.error,
-                needs_approval: !p.granted && !p.requested.is_empty(),
+                needs_approval: !p.granted,
                 permissions: p.requested.iter().map(|x| x.tag().to_owned()).collect(),
+                version: p.version,
                 name: p.name,
             }
         })
@@ -1658,21 +1726,136 @@ struct EnabledBody {
 /// file, not a menu per plugin. Empty for a session with no plugins, which is
 /// the usual one, and the browser then draws no menu at all.
 async fn h_plugin_file_menu() -> actix_web::Result<HttpResponse> {
-    let items: Vec<serde_json::Value> = crate::plugins::ui::file_menu_items()
-        .into_iter()
-        .map(|(plugin, id, label)| {
-            serde_json::json!({
-                // `plugin` addresses it, `title` is the same name as it should
-                // be read - computed here rather than in the browser so both
-                // surfaces spell a plugin's name the same way.
-                "title": crate::plugins::ui::display_name(&plugin),
-                "plugin": plugin,
-                "id": id,
-                "label": label,
-            })
-        })
-        .collect();
-    Ok(HttpResponse::Ok().json(items))
+    Ok(HttpResponse::Ok().json(crate::plugins::ui::file_menu_items()))
+}
+
+/// `GET /api/plugins/details/{hash}` - what plugins say about one torrent,
+/// for the details dialog's Plugins tab.
+///
+/// `?ask=1` asks them first - the dialog sends it when the tab is opened or
+/// the torrent changes, then polls without it until the answers are in.
+async fn h_plugin_details(
+    hash: web::Path<String>,
+    query: web::Query<std::collections::HashMap<String, String>>,
+) -> actix_web::Result<HttpResponse> {
+    let hash = hash.into_inner();
+    if query.get("ask").is_some_and(|v| v == "1") {
+        crate::plugins::ui::request_details(&hash, crate::plugins::ui::Origin::Web);
+    }
+    Ok(HttpResponse::Ok().json(crate::plugins::ui::details_sections(&hash)))
+}
+
+/// `GET /api/search/engines` - the search engines plugins provide.
+async fn h_search_engines() -> actix_web::Result<HttpResponse> {
+    Ok(HttpResponse::Ok().json(crate::plugins::search::engines()))
+}
+
+#[derive(Deserialize)]
+struct SearchBody {
+    query: String,
+    #[serde(default)]
+    category: String,
+    /// One engine's plugin name; empty asks them all.
+    #[serde(default)]
+    engine: String,
+}
+
+/// `POST /api/search` - start a search, and hand back its id to read the
+/// results from. 404 when no engine searches that category.
+async fn h_search_start(body: web::Json<SearchBody>) -> actix_web::Result<HttpResponse> {
+    let engines: Vec<String> = if body.engine.is_empty() { Vec::new() } else { vec![body.engine.clone()] };
+    match crate::plugins::search::start(&body.query, &body.category, &engines) {
+        Some(id) => Ok(HttpResponse::Ok().json(serde_json::json!({ "id": id }))),
+        None => Err(ErrorNotFound("no search engine to ask")),
+    }
+}
+
+/// `GET /api/search/{id}` - a search's results so far, and whether more may
+/// come.
+async fn h_search_get(id: web::Path<u64>) -> actix_web::Result<HttpResponse> {
+    let search = crate::plugins::search::get(id.into_inner()).ok_or_else(|| ErrorNotFound("no such search"))?;
+    let running = search.running();
+    let mut value = serde_json::to_value(search).map_err(actix_web::error::ErrorInternalServerError)?;
+    value["running"] = serde_json::Value::Bool(running);
+    Ok(HttpResponse::Ok().json(value))
+}
+
+/// `POST /api/search/{id}/stop`
+async fn h_search_stop(id: web::Path<u64>) -> actix_web::Result<HttpResponse> {
+    crate::plugins::search::stop(id.into_inner());
+    Ok(HttpResponse::NoContent().finish())
+}
+
+#[derive(Deserialize)]
+struct SearchDownloadBody {
+    engine: String,
+    link: String,
+}
+
+/// `POST /api/search/download` - add a result: handed to the engine that
+/// found it, which may fetch it its own way, and otherwise added as a link.
+async fn h_search_download(body: web::Json<SearchDownloadBody>) -> actix_web::Result<HttpResponse> {
+    if crate::plugins::search::download(&body.engine, &body.link) {
+        Ok(HttpResponse::Accepted().finish())
+    } else {
+        Err(ErrorNotFound("no plugin host to take it"))
+    }
+}
+
+#[derive(Deserialize)]
+struct InstallBody {
+    /// Fetch it from here...
+    #[serde(default)]
+    url: String,
+    /// ...or take it as sent: the file's name and its bytes in base64.
+    #[serde(default)]
+    file_name: String,
+    #[serde(default)]
+    content: String,
+}
+
+/// `POST /api/plugins/install` - put a plugin in the folder, from a URL or
+/// as uploaded. Never over one that is there, and never approved: one that
+/// asks for permissions waits for Preferences on the desktop, as any other.
+async fn h_plugin_install(
+    state: web::Data<AppState>,
+    body: web::Json<InstallBody>,
+) -> actix_web::Result<HttpResponse> {
+    let dir = crate::plugins::plugin_dir(&state.env);
+    let body = body.into_inner();
+    let result = if body.url.trim().is_empty() {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(body.content.trim())
+            .map_err(|e| ErrorBadRequest(format!("content is not valid base64: {e}")))?;
+        let (cfg, dir, name) = (state.cfg.clone(), dir.clone(), body.file_name);
+        // A compile and file writes: off the async workers.
+        web::block(move || crate::plugins::install::install_new(&cfg, &dir, &name, &bytes, None, true))
+            .await
+            .map_err(actix_web::error::ErrorInternalServerError)?
+    } else {
+        let fetch = crate::plugins::install::fetcher(state.session.handle(), &state.cfg).map_err(ErrorBadRequest)?;
+        let (cfg, dir, url) = (state.cfg.clone(), dir.clone(), body.url.trim().to_owned());
+        web::block(move || crate::plugins::install::install_url(&cfg, &fetch, &dir, &url, true))
+            .await
+            .map_err(actix_web::error::ErrorInternalServerError)?
+    };
+    let name = result.map_err(ErrorBadRequest)?;
+    crate::plugins::reload(state.session.clone(), state.cfg.clone(), state.env.clone());
+    Ok(HttpResponse::Ok().json(serde_json::json!({ "name": name })))
+}
+
+/// `POST /api/plugins/update` - install the newer copy of every plugin that
+/// names where its updates are. Answers with what changed or failed.
+async fn h_plugin_update(state: web::Data<AppState>) -> actix_web::Result<HttpResponse> {
+    let dir = crate::plugins::plugin_dir(&state.env);
+    let fetch = crate::plugins::install::fetcher(state.session.handle(), &state.cfg).map_err(ErrorBadRequest)?;
+    let done = web::block(move || crate::plugins::install::update_all(&fetch, &dir))
+        .await
+        .map_err(actix_web::error::ErrorInternalServerError)?;
+    if done.iter().any(|u| u.error.is_none()) {
+        crate::plugins::reload(state.session.clone(), state.cfg.clone(), state.env.clone());
+    }
+    Ok(HttpResponse::Ok().json(done))
 }
 
 /// `POST /api/plugins/{name}/enabled` - switch one plugin on or off.
@@ -1901,11 +2084,12 @@ pub fn restart(
     session: Arc<Session>,
     cfg: Arc<Configuration>,
     env: Arc<Environment>,
+    geoip: Arc<crate::core::geoip::GeoIp>,
 ) -> Result<Option<ServerHandle>> {
     if let Some(handle) = current {
         stop(handle);
     }
-    spawn(session, cfg, env)
+    spawn(session, cfg, env, geoip)
 }
 
 /// Start the web interface if it is enabled and configured.
@@ -1917,6 +2101,7 @@ pub fn spawn(
     session: Arc<Session>,
     cfg: Arc<Configuration>,
     env: Arc<Environment>,
+    geoip: Arc<crate::core::geoip::GeoIp>,
 ) -> Result<Option<ServerHandle>> {
     let wc = WebConfig::load(&cfg);
     if !wc.enabled {
@@ -1960,7 +2145,6 @@ pub fn spawn(
     // Hand the handle back to the caller synchronously, so a bind failure is
     // reported at startup rather than vanishing into a detached thread.
     let (tx, rx) = std::sync::mpsc::channel::<Result<ServerHandle>>();
-    let addr = wc.socket_addr();
     let scheme = if tls_config.is_some() { "https" } else { "http" };
     // Cloned because the thread below outlives this scope.
     let server_wc = wc.clone();
@@ -1970,7 +2154,7 @@ pub fn spawn(
         .spawn(move || {
             let system = actix_web::rt::System::new();
             system.block_on(async move {
-                match build(&addr, session, cfg, env, creds, tls_config, &server_wc) {
+                match build(session, cfg, env, geoip, creds, tls_config, &server_wc) {
                     Ok(server) => {
                         let _ = tx.send(Ok(server.handle()));
                         if let Err(err) = server.await {
@@ -2006,14 +2190,16 @@ pub fn spawn(
 /// with a real error - inside the server thread it would only reach a log line
 /// nobody is watching.
 fn build(
-    addr: &str,
     session: Arc<Session>,
     cfg: Arc<Configuration>,
     env: Arc<Environment>,
+    geoip: Arc<crate::core::geoip::GeoIp>,
     creds: Credentials,
     tls_config: Option<rustls::ServerConfig>,
     wc: &WebConfig,
 ) -> Result<actix_web::dev::Server> {
+    let addr = wc.socket_addr();
+    let addr = addr.as_str();
     // Subscribed once for the lifetime of the server, not per request: a
     // per-request subscription would only ever see events raised while that
     // one request was in flight.
@@ -2031,6 +2217,7 @@ fn build(
         env,
         errors,
         stream_tokens: stream_tokens.clone(),
+        geoip,
     });
     let creds = web::Data::new(creds);
     // Built out here, not in the factory closure: the closure runs once per
@@ -2045,84 +2232,7 @@ fn build(
 
     // A factory rather than an App: each worker builds its own from it, and the
     // HTTPS listener below needs one too.
-    let app = move || {
-        App::new()
-            .app_data(state.clone())
-            .app_data(creds.clone())
-            .app_data(attempts.clone())
-            // On every response, not just the page: the stream endpoint serves
-            // bytes out of a stranger's torrent under a content type this
-            // server chose, and "the browser will not sniff past it" should not
-            // depend on which handler answered.
-            .wrap(actix_web::middleware::DefaultHeaders::new()
-                .add(("X-Content-Type-Options", "nosniff")))
-            .wrap(from_fn(auth::require_auth))
-            // A .torrent with thousands of files runs to a few MB once
-            // base64'd; actix's 2 KB default would reject them. Still a cap,
-            // because an unbounded body is free memory for anyone with the
-            // password.
-            .app_data(web::JsonConfig::default().limit(body_limit))
-            // Before the `/api` scope, which would otherwise claim `/api/v2`
-            // by prefix and answer every call there with a 404.
-            .configure(|c| {
-                if let Some(sids) = sids.clone() {
-                    qbt::configure(c, sids, body_limit);
-                }
-            })
-            .route("/", web::get().to(h_index))
-            .route("/favicon.ico", web::get().to(h_favicon))
-            .service(
-                web::scope("/api")
-                    .route("/events", web::get().to(h_events))
-                    .route("/session", web::get().to(h_session))
-                    .route("/errors", web::get().to(h_errors))
-                    .route("/torrents", web::get().to(h_torrents))
-                    .route("/torrents", web::post().to(h_add))
-                    .route("/torrents/inspect", web::post().to(h_inspect))
-                    .route("/torrents/{hash}", web::delete().to(h_remove))
-                    .route("/torrents/{hash}/pause", web::post().to(h_pause))
-                    .route("/torrents/{hash}/resume", web::post().to(h_resume))
-                    .route("/torrents/{hash}/queue", web::post().to(h_queue))
-                    .route("/torrents/{hash}/reannounce", web::post().to(h_reannounce))
-                    .route("/torrents/{hash}/peers", web::get().to(h_peers))
-                    .route("/torrents/{hash}/magnet", web::get().to(h_magnet))
-                    .route("/torrents/{hash}/files", web::get().to(h_files))
-                    .route(
-                        "/torrents/{hash}/files/{index}/stream",
-                        web::get().to(h_stream),
-                    )
-                    .route(
-                        "/torrents/{hash}/files/{index}/stream",
-                        web::head().to(h_stream),
-                    )
-                    .route("/torrents/{hash}/files", web::post().to(h_set_file_priority))
-                    .route("/torrents/{hash}/trackers", web::get().to(h_trackers))
-                    .route("/torrents/{hash}/trackers", web::post().to(h_add_tracker))
-                    .route("/torrents/{hash}/trackers/edit", web::post().to(h_edit_tracker))
-                    .route("/torrents/{hash}/trackers/remove", web::post().to(h_remove_tracker))
-                    .route("/torrents/{hash}/tags", web::get().to(h_tags))
-                    .route("/torrents/{hash}/tags", web::post().to(h_set_tags))
-                    .route("/torrents/{hash}/limits", web::post().to(h_limits))
-                    .route("/speed/alt", web::post().to(h_alt_speed))
-                    .route("/plugins", web::get().to(h_plugins))
-                    // Before `/plugins/{name}`, or the literal is swallowed
-                    // by the parameter - actix matches in registration order.
-                    .route("/plugins/file-menu", web::get().to(h_plugin_file_menu))
-                    .route("/plugins/{name}/enabled", web::post().to(h_plugin_enabled))
-                    .route("/plugins/{name}", web::get().to(h_plugin))
-                    .route("/plugins/{name}/event", web::post().to(h_plugin_event))
-                    .route("/torrents/{hash}/location", web::post().to(h_set_location))
-                    .route("/torrents/{hash}/rename", web::get().to(h_rename_info))
-                    .route("/torrents/{hash}/rename", web::post().to(h_rename))
-                    .route("/settings", web::get().to(h_settings))
-                    .route("/settings", web::post().to(h_set_setting))
-                    .route("/settings/apply", web::post().to(h_apply_settings))
-                    .route("/fs/roots", web::get().to(h_fs_roots))
-                    .route("/fs/list", web::get().to(h_fs_list))
-                    .route("/fs/free", web::get().to(h_fs_free))
-                    .route("/fs/mkdir", web::post().to(h_fs_mkdir)),
-            )
-    };
+    let app = move || make_app(state.clone(), creds.clone(), attempts.clone(), sids.clone(), body_limit);
 
     let server = match tls_config {
         None => HttpServer::new(app)
@@ -2141,6 +2251,110 @@ fn build(
         Some(config) => https_server(addr, config, app)?,
     };
     Ok(server)
+}
+
+/// Everything a request meets: the shared state, the middleware and every
+/// route. One function for the server and for the endpoint tests, so what is
+/// tested is what is served.
+fn make_app(
+    state: web::Data<AppState>,
+    creds: web::Data<Credentials>,
+    attempts: web::Data<auth::Attempts>,
+    sids: Option<web::Data<qbt::Sids>>,
+    body_limit: usize,
+) -> App<
+    impl actix_web::dev::ServiceFactory<
+        actix_web::dev::ServiceRequest,
+        Config = (),
+        Response = actix_web::dev::ServiceResponse,
+        Error = actix_web::Error,
+        InitError = (),
+    >,
+> {
+    App::new()
+        .app_data(state.clone())
+        .app_data(creds.clone())
+        .app_data(attempts.clone())
+        // On every response, not just the page: the stream endpoint serves
+        // bytes out of a stranger's torrent under a content type this
+        // server chose, and "the browser will not sniff past it" should not
+        // depend on which handler answered.
+        .wrap(actix_web::middleware::DefaultHeaders::new()
+            .add(("X-Content-Type-Options", "nosniff")))
+        .wrap(from_fn(auth::require_auth))
+        // A .torrent with thousands of files runs to a few MB once
+        // base64'd; actix's 2 KB default would reject them. Still a cap,
+        // because an unbounded body is free memory for anyone with the
+        // password.
+        .app_data(web::JsonConfig::default().limit(body_limit))
+        // Before the `/api` scope, which would otherwise claim `/api/v2`
+        // by prefix and answer every call there with a 404.
+        .configure(|c| {
+            if let Some(sids) = sids.clone() {
+                qbt::configure(c, sids, body_limit);
+            }
+        })
+        .route("/", web::get().to(h_index))
+        .route("/favicon.ico", web::get().to(h_favicon))
+        .service(
+            web::scope("/api")
+                .route("/events", web::get().to(h_events))
+                .route("/session", web::get().to(h_session))
+                .route("/errors", web::get().to(h_errors))
+                .route("/torrents", web::get().to(h_torrents))
+                .route("/torrents", web::post().to(h_add))
+                .route("/torrents/inspect", web::post().to(h_inspect))
+                .route("/torrents/{hash}", web::delete().to(h_remove))
+                .route("/torrents/{hash}/pause", web::post().to(h_pause))
+                .route("/torrents/{hash}/resume", web::post().to(h_resume))
+                .route("/torrents/{hash}/queue", web::post().to(h_queue))
+                .route("/torrents/{hash}/reannounce", web::post().to(h_reannounce))
+                .route("/torrents/{hash}/peers", web::get().to(h_peers))
+                .route("/torrents/{hash}/magnet", web::get().to(h_magnet))
+                .route("/torrents/{hash}/files", web::get().to(h_files))
+                .route(
+                    "/torrents/{hash}/files/{index}/stream",
+                    web::get().to(h_stream),
+                )
+                .route(
+                    "/torrents/{hash}/files/{index}/stream",
+                    web::head().to(h_stream),
+                )
+                .route("/torrents/{hash}/files", web::post().to(h_set_file_priority))
+                .route("/torrents/{hash}/trackers", web::get().to(h_trackers))
+                .route("/torrents/{hash}/trackers", web::post().to(h_add_tracker))
+                .route("/torrents/{hash}/trackers/edit", web::post().to(h_edit_tracker))
+                .route("/torrents/{hash}/trackers/remove", web::post().to(h_remove_tracker))
+                .route("/torrents/{hash}/tags", web::get().to(h_tags))
+                .route("/torrents/{hash}/tags", web::post().to(h_set_tags))
+                .route("/torrents/{hash}/limits", web::post().to(h_limits))
+                .route("/speed/alt", web::post().to(h_alt_speed))
+                .route("/plugins", web::get().to(h_plugins))
+                // Before `/plugins/{name}`, or the literal is swallowed
+                // by the parameter - actix matches in registration order.
+                .route("/plugins/file-menu", web::get().to(h_plugin_file_menu))
+                .route("/plugins/details/{hash}", web::get().to(h_plugin_details))
+                .route("/plugins/install", web::post().to(h_plugin_install))
+                .route("/plugins/update", web::post().to(h_plugin_update))
+                .route("/plugins/{name}/enabled", web::post().to(h_plugin_enabled))
+                .route("/plugins/{name}", web::get().to(h_plugin))
+                .route("/plugins/{name}/event", web::post().to(h_plugin_event))
+                .route("/search/engines", web::get().to(h_search_engines))
+                .route("/search/download", web::post().to(h_search_download))
+                .route("/search", web::post().to(h_search_start))
+                .route("/search/{id}", web::get().to(h_search_get))
+                .route("/search/{id}/stop", web::post().to(h_search_stop))
+                .route("/torrents/{hash}/location", web::post().to(h_set_location))
+                .route("/torrents/{hash}/rename", web::get().to(h_rename_info))
+                .route("/torrents/{hash}/rename", web::post().to(h_rename))
+                .route("/settings", web::get().to(h_settings))
+                .route("/settings", web::post().to(h_set_setting))
+                .route("/settings/apply", web::post().to(h_apply_settings))
+                .route("/fs/roots", web::get().to(h_fs_roots))
+                .route("/fs/list", web::get().to(h_fs_list))
+                .route("/fs/free", web::get().to(h_fs_free))
+                .route("/fs/mkdir", web::post().to(h_fs_mkdir)),
+        )
 }
 
 // Actix's defaults are tuned for a public server; these are for a personal
@@ -2225,6 +2439,21 @@ where
 
 #[cfg(test)]
 mod tests {
+    /// A translation that says `</script>` does not end the script it is
+    /// inlined into - the lang folder beside the program overrides the
+    /// built-in strings, so the text is not ours to trust.
+    #[test]
+    fn a_translation_cannot_close_the_script() {
+        let dir = std::env::temp_dir().join(format!("nt-webui-tr-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("en-US.json"), r#"{ "state_error": "</script><script>alert(1)</script>" }"#).unwrap();
+        let tr = crate::ui::translator::Translator::load(&dir, "en-US");
+        let page = super::render_page(&tr);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(!page.contains("</script><script>alert(1)"), "the translation broke out of the script");
+        assert!(page.contains(r"\u003c/script>\u003cscript>alert(1)"), "the translation was dropped rather than escaped");
+    }
+
     /// The tuning fields decide whether the server comes up at all, so the
     /// clamp is the thing under test: nothing typed into a preferences field
     /// may produce a listener that binds and then answers nothing.
@@ -2389,6 +2618,16 @@ mod tests {
             OneOrMany::Many(_) => unreachable!(),
         };
         assert!(add_source(&mut neither).is_err(), "needs one source");
+
+        let mut both = match serde_json::from_str::<OneOrMany<AddRequest>>(
+            r#"{"magnet":"magnet:?xt=1","torrent_file":"ZA=="}"#,
+        )
+        .unwrap()
+        {
+            OneOrMany::One(r) => *r,
+            OneOrMany::Many(_) => unreachable!(),
+        };
+        assert!(add_source(&mut both).is_err(), "both sources at once");
     }
 
     use super::*;
@@ -2521,10 +2760,14 @@ mod tests {
             state: String::from("live"),
             fetched_bytes: 5,
             pieces: 2,
+            uploaded_bytes: 7,
+            connection: String::from("utp"),
+            client: String::from("qBittorrent/5.0.2"),
+            progress: 0.5,
         };
         assert_eq!(
             serde_json::to_string(&peer).unwrap(),
-            r#"{"addr":"1.2.3.4:6881","state":"live","fetched_bytes":5,"pieces":2}"#
+            r#"{"addr":"1.2.3.4:6881","state":"live","fetched_bytes":5,"pieces":2,"uploaded_bytes":7,"connection":"utp","client":"qBittorrent/5.0.2","progress":0.5}"#
         );
 
         let row = |kind| TrackerRow {
@@ -2561,6 +2804,11 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod endpoint_tests;
+#[cfg(test)]
+mod page_tests;
 
 #[cfg(test)]
 mod stream_tests {

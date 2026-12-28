@@ -14,6 +14,7 @@ pub fn state_text(tr: &Translator, status: &TorrentStatus) -> String {
         State::DownloadingPaused => tr.i18n("state_downloading_paused"),
         State::Uploading => tr.i18n("state_uploading"),
         State::UploadingPaused => tr.i18n("state_uploading_paused"),
+        State::DownloadingQueued | State::UploadingQueued => tr.i18n("state_queued"),
         State::Error => tr.i18n1("state_error", &status.error),
         State::Unknown => tr.i18n("state_unknown"),
     }

@@ -84,6 +84,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     migration!("20261205020000_quote_choice_defaults"),
     migration!("20261205030000_state_color_choices"),
     migration!("20261222000000_selection_colors"),
+    migration!("20261227000000_enable_upnp"),
 ];
 
 /// The settings database, open.
@@ -742,6 +743,161 @@ mod tests {
             .unwrap();
         assert_eq!(after, 42);
 
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// `open` decides from the file itself: a plain one opens plain, a sealed
+    /// one through the key beside it - the path every start takes.
+    #[test]
+    fn open_reads_the_form_from_the_file() {
+        let path = scratch("open");
+        let env = Environment::at(path.parent().unwrap().to_path_buf());
+        {
+            let db = Database::open(&env).expect("a fresh profile");
+            db.migrate().unwrap();
+            assert!(!db.is_encrypted());
+            assert!(db.set_encryption(&env, true).unwrap(), "it was plain");
+            assert!(!db.set_encryption(&env, true).unwrap(), "already encrypted is a no-op");
+        }
+        assert!(super::super::dbkey::key_path(&env).exists(), "no key file");
+
+        let db = Database::open(&env).expect("the sealed profile, through its key");
+        assert!(db.is_encrypted());
+        assert!(db.set_encryption(&env, false).unwrap());
+        assert!(!db.set_encryption(&env, false).unwrap(), "already plain is a no-op");
+        assert!(!super::super::dbkey::key_path(&env).exists(), "the key outlived the encryption");
+        drop(db);
+
+        assert!(!Database::open(&env).unwrap().is_encrypted());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// The two ways an encrypted profile fails to open are told apart, each
+    /// with what to do about it: no key at all, and a key beside a file whose
+    /// header no longer says it is sealed.
+    #[test]
+    fn a_profile_that_will_not_open_says_why() {
+        let path = scratch("broken");
+        let env = Environment::at(path.parent().unwrap().to_path_buf());
+        {
+            let db = Database::open(&env).unwrap();
+            db.migrate().unwrap();
+            db.set_encryption(&env, true).unwrap();
+        }
+        let key = super::super::dbkey::key_path(&env);
+        let saved = std::fs::read(&key).unwrap();
+
+        std::fs::remove_file(&key).unwrap();
+        let err = format!("{:#}", Database::open(&env).err().expect("opened without its key"));
+        assert!(err.contains("encrypted but its key file is missing"), "{err}");
+
+        // A damaged header: the magic is gone, so it no longer reads as sealed.
+        std::fs::write(&key, &saved).unwrap();
+        let mut file = std::fs::read(&path).unwrap();
+        file[..8].copy_from_slice(b"XXXXXXXX");
+        std::fs::write(&path, &file).unwrap();
+        let err = format!("{:#}", Database::open(&env).err().expect("a damaged file opened"));
+        assert!(err.contains("probably encrypted and its header has been damaged"), "{err}");
+
+        // Without the key, the same file is just not a database.
+        std::fs::remove_file(&key).unwrap();
+        let err = format!("{:#}", Database::open(&env).err().expect("a damaged file opened"));
+        assert!(!err.contains("probably encrypted"), "{err}");
+        assert!(err.contains("could not be read"), "{err}");
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A conversion that cannot write the file fails without leaving a key
+    /// behind for a database that was never sealed with it.
+    #[test]
+    fn a_failed_encryption_leaves_no_key_behind() {
+        let path = scratch("failconv");
+        let env = Environment::at(path.parent().unwrap().to_path_buf());
+        let db = Database::open(&env).unwrap();
+        db.migrate().unwrap();
+        // The atomic write goes through NanoTorrent.new; a folder there stops it.
+        std::fs::create_dir(path.with_extension("new")).unwrap();
+
+        assert!(db.set_encryption(&env, true).is_err(), "encrypted without writing the file");
+        assert!(!db.is_encrypted());
+        assert!(!super::super::dbkey::key_path(&env).exists(), "a key without a sealed database");
+        assert!(
+            std::fs::read(&path).unwrap().starts_with(b"SQLite format 3\0"),
+            "the plain file was disturbed"
+        );
+        drop(db);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A write to an encrypted database that cannot reach the disk is an
+    /// error from `with`, not a silent success - and the change is not lost:
+    /// the next write that can reach the disk carries it.
+    #[test]
+    fn a_write_that_could_not_be_saved_is_retried_by_the_next() {
+        let path = scratch("retry");
+        let db = Arc::new(Database::open_plain(&path).unwrap());
+        db.migrate().unwrap();
+        db.convert(&path, Some(KEY)).expect("encrypting");
+        let cfg = Configuration::new(db.clone());
+
+        let blocker = path.with_extension("new");
+        std::fs::create_dir(&blocker).unwrap();
+        let err = db
+            .with(|c| c.execute("UPDATE setting SET value = '\"nl-NL\"' WHERE key = 'locale_name'", []))
+            .expect_err("the write was reported as saved");
+        assert!(err.to_string().contains("creating"), "{err}");
+
+        std::fs::remove_dir(&blocker).unwrap();
+        // A read commits nothing, but the flush after it still owes the disk
+        // the earlier write.
+        assert_eq!(cfg.get_string("locale_name").as_deref(), Some("nl-NL"));
+        drop(cfg);
+        drop(db);
+
+        let db = Database::open_sealed(&path, KEY).unwrap();
+        assert_eq!(
+            Configuration::new(Arc::new(db)).get_string("locale_name").as_deref(),
+            Some("nl-NL"),
+            "the change that failed to save was lost"
+        );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// The SQL functions the inherited migrations call: the Downloads folder
+    /// and nothing for any other known folder, and en-US as the UI language.
+    #[test]
+    fn the_inherited_sql_functions_answer_as_the_original_did() {
+        let db = Database::open_in_memory().unwrap();
+        let (downloads, other, lang): (Option<String>, Option<String>, i64) = db
+            .with(|c| {
+                c.query_row(
+                    "SELECT get_known_folder_path('FOLDERID_Downloads'), \
+                            get_known_folder_path('FOLDERID_Music'), \
+                            get_user_default_ui_language()",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+            })
+            .unwrap();
+        assert_eq!(
+            downloads.as_deref(),
+            Some(Environment::get_downloads_path().to_string_lossy().as_ref())
+        );
+        assert_eq!(other, None);
+        assert_eq!(lang, 1033);
+    }
+
+    /// A missing or short file is not sealed - it is the plain database
+    /// `open` is about to create.
+    #[test]
+    fn only_a_file_with_the_magic_reads_as_sealed() {
+        let path = scratch("magic");
+        assert!(!file_is_sealed(&path), "a missing file");
+        std::fs::write(&path, b"NTSQ").unwrap();
+        assert!(!file_is_sealed(&path), "a file shorter than the magic");
+        std::fs::write(&path, b"NTSQLDB1 and the rest").unwrap();
+        assert!(file_is_sealed(&path));
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

@@ -34,6 +34,26 @@ ignore = [
     # ever holds anything but bytes, which is what makes this safe. Drop the
     # entry and re-run `cargo audit` then.
     "RUSTSEC-2026-0293",
+
+    # zbus "a message with an unknown header field can cut a program off from
+    # D-Bus" (2026-12-26), fixed in zbus 6.9.0.
+    #
+    # Two zbus versions are in the build. notify-rust's is zbus 6 and is on
+    # 6.9.0 - not covered by this ignore in any way that matters. The other is
+    # zbus 5.19.0, the newest 5.x, under Slint's Linux backend: accesskit_unix
+    # and atspi (accessibility) and i-slint-backend-winit. There it is only a
+    # denial of service by a local process already on the session or
+    # accessibility bus: NanoTorrent loses that D-Bus connection - a screen
+    # reader stops seeing the window until a restart - and nothing else. No
+    # code runs, no torrent or file is touched, and the network never reaches
+    # D-Bus.
+    #
+    # There is nowhere to go: last checked 2026-12-27, Slint 1.19.1 and
+    # accesskit_unix 0.24.2 are the newest releases, both on zbus ^5.
+    #
+    # REVISIT when Slint (through accesskit_unix) moves to zbus >= 6.9.0. Drop
+    # the entry and re-run `cargo audit` then.
+    "RUSTSEC-2026-0724",
 ]
 
 # Unmaintained crates are reported but do not fail the run. None carries a

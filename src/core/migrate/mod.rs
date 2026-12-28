@@ -325,8 +325,7 @@ mod tests {
     /// the alternative is telling someone their own backup is not there.
     #[test]
     fn a_hand_picked_folder_is_understood_however_it_was_chosen() {
-        let base = std::env::temp_dir().join(format!("nt-resolve-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::bittorrent::ScratchDir::new("resolve");
 
         // A qBittorrent profile, somewhere that is not the usual place.
         let backup = base.join("MyBackup");
@@ -345,16 +344,13 @@ mod tests {
         assert_eq!(q.resolve(&backup).as_deref(), Some(profile.as_path()));
         // Somewhere with nothing in it at all.
         assert_eq!(q.resolve(&base.join("empty")), None);
-
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// PicoTorrent is the odd one: its "profile" is a single file, so a
     /// folder picked by hand has to be looked into.
     #[test]
     fn picotorrent_resolves_a_folder_to_its_database() {
-        let base = std::env::temp_dir().join(format!("nt-resolve-pico-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::bittorrent::ScratchDir::new("resolve-pico");
         let profile = base.join("PicoTorrent");
         std::fs::create_dir_all(&profile).unwrap();
         let db = profile.join("PicoTorrent.sqlite");
@@ -365,8 +361,6 @@ mod tests {
         assert_eq!(p.resolve(&base).as_deref(), Some(db.as_path()));
         assert_eq!(p.resolve(&db).as_deref(), Some(db.as_path()));
         assert_eq!(p.resolve(&base.join("elsewhere")), None);
-
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// `accepts` must not say yes to a folder that merely exists, or every
@@ -374,14 +368,12 @@ mod tests {
     /// folder.
     #[test]
     fn an_unrelated_folder_is_not_accepted() {
-        let base = std::env::temp_dir().join(format!("nt-accepts-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::bittorrent::ScratchDir::new("accepts");
         std::fs::create_dir_all(base.join("Pictures")).unwrap();
         for source in Source::ALL {
             assert!(!source.accepts(&base.join("Pictures")), "{source:?}");
             assert!(source.resolve(&base.join("Pictures")).is_none(), "{source:?}");
         }
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// A path that is not a profile is an error, never a panic and never a

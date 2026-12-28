@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.4.10 - Microsoft Store listing
+NanoTorrent 0.5.0 - Microsoft Store listing
 Language: Suomi (Suomi) - Partner Center: Finnish (Finland) (fi-FI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,15 +28,16 @@ NanoTorrent on Rust-käännös Viktor Elofssonin PicoTorrentista.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versio 0.4.10
+Versio 0.5.0
 
-Pikakorjaus ja latausmoottorin päivitys.
-
-- Korjattu: pelkkä BitTorrent v2 -torrentti saattoi palata uudelleenkäynnistyksen, uudelleentarkistuksen tai siirron jälkeen eri torrenttina, 0%:ssa. Torrentit, joille näin on jo käynyt, on lisättävä uudelleen. Hybriditorrentit pysyvät nyt myös omassa v2-parvessaan.
-- Korjattu: libtorrent-pohjaiset ohjelmat voivat nyt saada v2-torrentin palojen tiivisteet NanoTorrentilta, ja pelkät v2-magnet-linkit voidaan nyt selvittää tällaisten ohjelmien kautta. v2-magnet-linkillä lisätty torrentti säilyttää tiivisteensä, joten se jakaa myös uudelleenkäynnistyksen jälkeen.
-- Uutta: .torrent-tiedostoja voi vetää ja pudottaa ikkunaan.
-- Uutta: värit edistymispalkeille ja valitulle riville sekä ääriviiva tai varjo valitun rivin tekstille, jotta tilavärit pysyvät luettavina.
-- Päivitetty: latausmoottori ja muut osat.
+- Uutta: Lua-lisäosat Rhai-lisäosien rinnalla, hiekkalaatikossa ilman pääsyä tiedostoihin tai järjestelmään.
+- Uutta: lisäosat voivat lisätä hakukoneita uuteen Haku-ikkunaan, valikkokohtia, sarakkeen, kohdan tilariville ja Lisätiedot-välilehden sekä tarkistaa torrentit ennen niiden lisäämistä, ja ne asennetaan ja päivitetään Lisäasetuksista.
+- Uutta: täysi BitTorrent v2 -tuki; hybridi- ja v2-torrentit löytävät vertaisia heti alusta, ja web-lähteet palaavat tauon jälkeen.
+- Uutta: porttiohjauksella on kytkin, se toimii UPnP-, NAT-PMP- ja PCP-reitittimien kanssa IPv4- ja IPv6-yhteyksillä ja avaa myös uTP- ja DHT-portit.
+- Uutta: Vertaiset-välilehti näyttää jokaisen vertaisen asiakasohjelman, yhteyden ja edistymisen.
+- Uutta: nanotorrent --benchmark mittaa, kuinka nopeasti tämä tietokone pystyy tarkistamaan ja tallentamaan latauksia.
+- Turvallisempi: torrentti ei voi enää tallentaa tiedostoja AppData-kansioon tai NanoTorrentin omiin kansioihin, ja lisäosat, web-käyttöliittymä ja verkkoyhteyksien koodi on suojattu paremmin väärinkäytöltä.
+- Korjattu: GPU-renderöijän kaatuessa käytetään nyt CPU-renderöijää; lisättäessä valittu tunniste saattoi kadota; uudelleentarkistus tai siirto saattoi näyttää aiheettoman ”Lisätty”-ilmoituksen; jonossa oleva torrent näkyy nyt tilassa ”Jonossa”; alle 16 kt/s:n nopeusrajoitus pysäytti siirrot hidastamisen sijaan; monien kielten virheelliset käännökset on korjattu.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
@@ -45,6 +46,7 @@ Natiivi Rust-sovellus: käynnistyy nopeasti ja säästää muistia
 Ei koskaan mainoksia, telemetriaa tai tiliä
 Magnet-linkit ja .torrent-tiedostot
 DHT, vertaisten vaihto, seurantapalvelintasot ja UDP-seurantapalvelimet
+Porttiohjaus UPnP:n, NAT-PMP:n ja PCP:n kautta, IPv4- ja IPv6-yhteyksillä
 Yhteyksien salaus (MSE/PE), haluttaessa pakollinen
 Torrenttien luonti, mukaan lukien BitTorrent v2 ja hybridit
 Tuki SOCKS- ja HTTP-välityspalvelimille
