@@ -35,8 +35,10 @@ const headOrder = (page) =>
 const firstRowOrder = (page) =>
   page.$$eval('#rows tr:has-text("visual-check-web") td', (tds) => tds.map((td) => Number(td.dataset.col)));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-// Downloaded and Uploaded (9, 10) sit by the speeds.
-const DEFAULT = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8];
+// Downloaded and Uploaded (9, 10) sit by the speeds; the plugin column (11,
+// hidden while no plugin fills it) comes last. Mirrors DEFAULT_ORDER in
+// src/webui/index.html.
+const DEFAULT = [0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8, 11];
 
 // BROWSER_PATH instead, to run this by hand against any Chromium-based browser.
 const browser = await chromium.launch(process.env.BROWSER_PATH
