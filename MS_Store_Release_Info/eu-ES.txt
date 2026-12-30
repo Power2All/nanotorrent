@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.5.0 bertsioa
+0.5.1 bertsioa
 
-- Berria: Lua pluginak Rhai pluginen ondoan, fitxategietara edo sistemara sarbiderik ez duen ingurune isolatu batean.
-- Berria: pluginek bilatzaileak gehi ditzakete Bilatu leiho berrian, baita menu-elementuak, zutabe bat, egoera-barrako lerro bat eta xehetasun-fitxa bat ere; torrentak gehitu aurretik egiaztatu; eta Hobespenetan instalatu eta eguneratzen dira.
-- Berria: BitTorrent v2 euskarri osoa; torrent hibridoek eta v2koek hasieratik aurkitzen dituzte kideak, eta web-haziak pausaren ondoren itzultzen dira.
-- Berria: ataka-birbideratzeak etengailu bat du, UPnP, NAT-PMP eta PCP bideratzaileekin dabil IPv4 eta IPv6 bidez, eta uTP eta DHT atakak ere irekitzen ditu.
-- Berria: Kideak fitxak kide bakoitzaren bezeroa, konexioa eta aurrerapena erakusten ditu.
-- Berria: nanotorrent --benchmark-ek neurtzen du zein azkar egiaztatu eta gorde ditzakeen ordenagailu honek deskargak.
-- Seguruagoa: torrent batek ezin ditu jada fitxategiak gorde AppData karpetan edo NanoTorrent-en beraren karpetetan, eta pluginak, web-interfazea eta sare-kodea erasoen aurka gogortu dira.
-- Zuzenduta: GPU errendatzailea kraskatzean CPUkoa erabiltzen da orain; gehitzean aukeratutako etiketa desager zitekeen; berregiaztatzean edo lekuz aldatzean «Gehituta» jakinarazpen okerra ager zitekeen; ilaran dagoen torrent bat orain «Ilaran» gisa ageri da; 16 KB/s-tik beherako abiadura-mugak transferentziak gelditzen zituen, moteldu beharrean; hizkuntza askotako itzulpen okerrak zuzendu dira.
+- Berria: DHT bideratzaile publiko bat gehiago (dht.gbitt.info), besteak motel edo erorita daudenean ere parekoak aurkitzeko.
+- Zuzenduta: leihoa torrent zerrenda baino estuagoa denean, korritze-barra bertikala ikusten da orain, lehenik eskuinera guztiz korritu gabe.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

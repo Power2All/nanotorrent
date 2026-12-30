@@ -2,7 +2,7 @@
 Type=Application
 Name=NanoTorrent
 Comment=A tiny, hackable Rust BitTorrent client based on PicoTorrent
-Exec=nanotorrent %f
+Exec=nanotorrent %U
 Icon=org.nanotorrent.NanoTorrent
 Terminal=false
 Categories=Network;FileTransfer;P2P;

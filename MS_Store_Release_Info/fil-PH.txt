@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Filipino (Pilipinas) - Partner Center: Filipino (Philippines) (fil-PH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Bersyon 0.5.0
+Bersyon 0.5.1
 
-- Bago: mga Lua plugin kasama ng mga Rhai plugin, sa sandbox na walang access sa mga file o sa system.
-- Bago: makakapagdagdag ang mga plugin ng mga search engine sa bagong window na Paghahanap, menu item, column, linya sa status bar at tab sa mga detalye, makakasuri ng mga torrent bago idagdag, at maii-install at maa-update sa Mga kagustuhan.
-- Bago: buong suporta sa BitTorrent v2; nakakahanap ng mga peer ang mga hybrid at v2 torrent mula sa simula, at bumabalik ang mga web seed pagkatapos ng pause.
-- Bago: may switch na ang port forwarding, gumagana sa mga UPnP, NAT-PMP at PCP router sa IPv4 at IPv6, at nagbubukas din ng mga port ng uTP at DHT.
-- Bago: ipinapakita ng tab na Mga peer ang client, koneksyon at progreso ng bawat peer.
-- Bago: sinusukat ng nanotorrent --benchmark kung gaano kabilis mag-verify at mag-save ng mga download ang computer na ito.
-- Mas ligtas: hindi na makakapag-save ang isang torrent ng mga file sa AppData o sa sariling mga folder ng NanoTorrent, at pinatibay laban sa pang-aabuso ang mga plugin, web interface at network code.
-- Naayos: kapag nag-crash ang GPU renderer, CPU renderer na ang gagamitin; maaaring mawala ang label na pinili habang nagdaragdag; maaaring magpakita ng ligaw na abisong "Idinagdag" ang recheck o paglipat; ipinapakita na bilang "Nakapila" ang torrent na nakapila; pinatigil ng speed limit na mas mababa sa 16 KB/s ang mga transfer sa halip na pabagalin; naitama ang mga maling salin sa maraming wika.
+- Bago: isa pang pampublikong DHT router (dht.gbitt.info), para makahanap pa rin ng mga peer kapag mabagal o down ang iba.
+- Naayos: kapag mas makitid ang window kaysa sa listahan ng torrent, lumalabas na ngayon ang patayong scrollbar nito nang hindi muna nag-i-scroll hanggang dulong kanan.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

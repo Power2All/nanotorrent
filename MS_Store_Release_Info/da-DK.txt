@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Dansk (Danmark) - Partner Center: Danish (Denmark) (da-DK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent er en Rust-portering af PicoTorrent af Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.5.0
+Version 0.5.1
 
-- Nyt: Lua-plugins ved siden af Rhai-plugins, i en sandkasse uden adgang til filer eller systemet.
-- Nyt: plugins kan tilføje søgemaskiner i et nyt Søg-vindue, menupunkter, en kolonne, en linje i statuslinjen og en detaljefane, kontrollere torrents, før de tilføjes, og installeres og opdateres under Indstillinger.
-- Nyt: fuld understøttelse af BitTorrent v2; hybride og v2-torrents finder peers fra starten, og webseeds vender tilbage efter en pause.
-- Nyt: portvideresendelse har en kontakt, virker med UPnP-, NAT-PMP- og PCP-routere over IPv4 og IPv6 og åbner også uTP- og DHT-portene.
-- Nyt: fanen Peers viser hver peers klient, forbindelse og fremskridt.
-- Nyt: nanotorrent --benchmark måler, hvor hurtigt denne computer kan kontrollere og gemme downloads.
-- Sikrere: en torrent kan ikke længere gemme filer i AppData eller i NanoTorrents egne mapper, og plugins, webgrænsefladen og netværkskoden er sikret mod misbrug.
-- Rettet: et nedbrud i GPU-rendereren skifter nu til CPU-rendereren; en etiket valgt ved tilføjelse kunne forsvinde; en genkontrol eller en flytning kunne vise en overflødig "Tilføjet"-meddelelse; en torrent i kø vises nu som "I kø"; en hastighedsgrænse under 16 KB/s stoppede overførsler i stedet for at sænke farten; forkerte oversættelser på mange sprog er rettet.
+- Nyt: endnu en offentlig DHT-router (dht.gbitt.info), så der stadig findes peers, når de andre er langsomme eller nede.
+- Rettet: når vinduet er smallere end torrentlisten, vises dens lodrette rullebjælke nu uden først at rulle helt til højre.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

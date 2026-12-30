@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Deutsch (Deutschland) - Partner Center: German (Germany) (de-DE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent ist eine Rust-Portierung von PicoTorrent von Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.5.0
+Version 0.5.1
 
-- Neu: Lua-Plugins neben Rhai-Plugins, in einer Sandbox ohne Zugriff auf Dateien oder das System.
-- Neu: Plugins können Suchmaschinen in einem neuen Fenster „Suche“ sowie Menüeinträge, eine Spalte, eine Statusleisten-Zeile und einen Details-Tab hinzufügen, Torrents vor dem Hinzufügen prüfen und in den Einstellungen installiert und aktualisiert werden.
-- Neu: BitTorrent v2 wird vollständig unterstützt; Hybrid- und v2-Torrents finden von Anfang an Peers, und Webseeds kehren nach einer Pause zurück.
-- Neu: Die Portweiterleitung hat einen Schalter, funktioniert mit UPnP-, NAT-PMP- und PCP-Routern über IPv4 und IPv6 und öffnet auch die uTP- und DHT-Ports.
-- Neu: Der Tab „Peers“ zeigt Client, Verbindung und Fortschritt jedes Peers.
-- Neu: nanotorrent --benchmark misst, wie schnell dieser Computer Downloads prüfen und speichern kann.
-- Sicherer: Ein Torrent kann keine Dateien mehr in AppData oder in NanoTorrents eigenen Ordnern speichern, und Plugins, Weboberfläche und Netzwerkcode sind besser vor Missbrauch geschützt.
-- Behoben: Nach einem Absturz des GPU-Renderers wird jetzt der CPU-Renderer genutzt; ein beim Hinzufügen gewähltes Label konnte fehlen; eine erneute Prüfung oder ein Verschieben konnte eine unerwartete „Hinzugefügt“-Meldung anzeigen; ein wartender Torrent wird jetzt als „In Warteschlange“ angezeigt; ein Geschwindigkeitslimit unter 16 KB/s stoppte Übertragungen, statt sie zu verlangsamen; Übersetzungsfehler in vielen Sprachen wurden korrigiert.
+- Neu: ein weiterer öffentlicher DHT-Router (dht.gbitt.info), damit Peers auch dann gefunden werden, wenn die anderen langsam oder nicht erreichbar sind.
+- Behoben: Ist das Fenster schmaler als die Torrent-Liste, ist ihre senkrechte Bildlaufleiste jetzt sichtbar, ohne erst ganz nach rechts zu scrollen.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

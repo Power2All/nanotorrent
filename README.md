@@ -182,6 +182,9 @@ refused. How much is logged is set per run with `--log-level`, in either mode:
 `RUST_LOG` still works as well; the flag wins when both are set. A misspelt
 level is refused rather than quietly logging nothing.
 
+The DHT starts from the nodes it saved last time (`dht.json` in the profile)
+and, on every start, asks the public routers `dht.transmissionbt.com:6881`,
+`dht.libtorrent.org:25401` and `dht.gbitt.info:6881` for more.
 On a network that cannot reach the public DHT routers - a private network, or
 a test lab - `NANOTORRENT_DHT_BOOTSTRAP=host:port[,host:port...]` names the
 nodes to join through instead. It applies to the window as well. Those
@@ -1105,6 +1108,33 @@ one. Collected so nobody has to file them twice.
   which `packaging/linux/install-desktop-entry.sh` and the packages install.
 
 ## History
+
+**v0.5.1** fixes the torrent list's scrollbar and magnet links on KDE, and
+adds a DHT router.
+
+- The torrent list's vertical scrollbar only showed once the list was
+  scrolled all the way right. The `ListView` was as wide as the columns,
+  inside the `ScrollView` that scrolls sideways, so its bar sat at the far
+  end of them. It is now pinned to the visible part (`x: -scroll.content-x`,
+  `width: scroll.visible-width`) and scrolls sideways with the header
+  (`content-x <=> scroll.content-x`), so the bar stays at the window's edge.
+  The screenshot test shows it as `main-narrow` and `main-narrow-scrolled`.
+- Linux: a magnet link opened from a browser on KDE failed with "Unable to
+  create KIO worker. Unknown protocol 'magnet'". The desktop entry said
+  `Exec=nanotorrent %f` - a local file - so KDE tried to fetch the link
+  through KIO first. It now says `%U`, and a `file://` URL that a desktop
+  passes for a `.torrent` is turned into its path before anything reads the
+  arguments (`file_url_to_path` in `main.rs`), for the window, the hand-off
+  to a running copy and `--headless` alike. An AppImage integration tool
+  rewrites its copy of the entry when it installs the new AppImage.
+- The DHT also joins through `dht.gbitt.info:6881`, after librqbit's own
+  `dht.transmissionbt.com:6881` and `dht.libtorrent.org:25401`
+  (`EXTRA_DHT_BOOTSTRAP` in `session.rs`). `NANOTORRENT_DHT_BOOTSTRAP` still
+  replaces the whole list.
+- zbus 5.19.2 and 6.11.1 and zvariant 5.15.2, for RUSTSEC-2026-0740 and
+  RUSTSEC-2026-0741: one malformed D-Bus message could cut the program off
+  from the bus or use up its memory. Linux only - the tray (ksni),
+  notifications (notify-rust) and accessibility (AccessKit) talk D-Bus.
 
 **v0.5.0** adds Lua plugins beside Rhai, widens what a plugin can do, and adds
 a benchmark.

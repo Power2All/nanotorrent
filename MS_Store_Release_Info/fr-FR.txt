@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Français (France) - Partner Center: French (France) (fr-FR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent est un portage en Rust de PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.5.0
+Version 0.5.1
 
-- Nouveauté : greffons Lua en plus des greffons Rhai, dans un bac à sable sans accès aux fichiers ni au système.
-- Nouveauté : les greffons peuvent ajouter des moteurs de recherche dans une nouvelle fenêtre Recherche, des entrées de menu, une colonne, une ligne d’état et un onglet de détails, vérifier les torrents avant ajout, et s’installer et se mettre à jour dans Paramètres.
-- Nouveauté : prise en charge complète de BitTorrent v2 ; les torrents hybrides et v2 trouvent des pairs d’emblée, et les sources web reviennent après une pause.
-- Nouveauté : redirection de ports activable, compatible avec les routeurs UPnP, NAT-PMP et PCP en IPv4 et IPv6, qui ouvre aussi les ports uTP et DHT.
-- Nouveauté : l’onglet Pairs affiche le client, la connexion et la progression de chaque pair.
-- Nouveauté : nanotorrent --benchmark mesure à quelle vitesse cet ordinateur vérifie et enregistre les téléchargements.
-- Plus sûr : un torrent ne peut plus enregistrer de fichiers dans AppData ni dans les dossiers propres à NanoTorrent ; greffons, interface web et code réseau renforcés contre les abus.
-- Correction : un plantage du rendu GPU bascule sur le rendu CPU ; une étiquette choisie à l’ajout pouvait disparaître ; revérifier ou déplacer pouvait afficher un avis « Ajouté » intempestif ; un torrent en attente affiche « En file d'attente » ; une limite sous 16 Ko/s arrêtait les transferts au lieu de les ralentir ; traductions erronées corrigées dans bien des langues.
+- Nouveauté : un routeur DHT public de plus (dht.gbitt.info), pour trouver des pairs même quand les autres sont lents ou hors service.
+- Correction : quand la fenêtre est plus étroite que la liste des torrents, sa barre de défilement verticale s’affiche désormais sans devoir d’abord défiler tout à droite.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

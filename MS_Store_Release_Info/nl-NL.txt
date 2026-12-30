@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Nederlands (Nederland) - Partner Center: Dutch (Netherlands) (nl-NL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent is een Rust-port van PicoTorrent van Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versie 0.5.0
+Versie 0.5.1
 
-- Nieuw: Lua-plug-ins naast Rhai-plug-ins, in een sandbox zonder toegang tot bestanden of het systeem.
-- Nieuw: plug-ins kunnen zoekmachines toevoegen in een nieuw Zoeken-venster, en menu-items, een kolom, een regel in de statusbalk en een detailtabblad, en torrents controleren voordat ze worden toegevoegd; installeren en bijwerken gaat via Voorkeuren.
-- Nieuw: volledige ondersteuning voor BitTorrent v2; hybride en v2-torrents vinden vanaf het begin peers; webseeds komen terug na een pauze.
-- Nieuw: port forwarding heeft een schakelaar, werkt met UPnP-, NAT-PMP- en PCP-routers via IPv4 en IPv6 en opent ook de uTP- en DHT-poorten.
-- Nieuw: het tabblad "Peers" toont per peer de client, de verbinding en de voortgang.
-- Nieuw: nanotorrent --benchmark meet hoe snel deze computer downloads kan controleren en opslaan.
-- Veiliger: een torrent kan geen bestanden meer opslaan in AppData of in de eigen mappen van NanoTorrent, en plug-ins, de webinterface en de netwerkcode zijn beter beschermd tegen misbruik.
-- Opgelost: bij een crash van de GPU-renderer wordt nu teruggevallen op de CPU-renderer; een bij het toevoegen gekozen label kon verdwijnen; opnieuw controleren of verplaatsen kon een onterechte melding "Toegevoegd" tonen; een torrent in de wachtrij staat nu als "In wachtrij"; een snelheidslimiet onder 16 KB/s stopte overdrachten in plaats van ze te vertragen; foute vertalingen in veel talen zijn verbeterd.
+- Nieuw: nog een publieke DHT-router (dht.gbitt.info), zodat er ook peers gevonden worden als de andere traag of onbereikbaar zijn.
+- Opgelost: is het venster smaller dan de torrentlijst, dan is de verticale schuifbalk nu zichtbaar zonder eerst helemaal naar rechts te scrollen.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

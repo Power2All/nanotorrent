@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.5.0
+Versi 0.5.1
 
-- Baharu: pemalam Lua di samping pemalam Rhai, dalam kotak pasir tanpa akses kepada fail atau sistem.
-- Baharu: pemalam boleh menambah enjin carian dalam tetingkap Carian baharu, item menu, lajur, baris bar status dan tab butiran, menyemak torrent sebelum ditambah, serta dipasang dan dikemas kini dalam Keutamaan.
-- Baharu: sokongan BitTorrent v2 yang lengkap; torrent hibrid dan v2 menemui rakan (peer) dari awal; benih web kembali selepas jeda.
-- Baharu: pemajuan port mempunyai suis, berfungsi dengan penghala UPnP, NAT-PMP dan PCP melalui IPv4 dan IPv6, serta turut membuka port uTP dan DHT.
-- Baharu: tab "Rakan" memaparkan klien, sambungan dan kemajuan setiap rakan.
-- Baharu: nanotorrent --benchmark mengukur sepantas mana komputer ini boleh mengesahkan dan menyimpan muat turun.
-- Lebih selamat: torrent tidak lagi boleh menyimpan fail dalam AppData atau dalam folder NanoTorrent sendiri, dan pemalam, antara muka web serta kod rangkaian diperkukuh daripada penyalahgunaan.
-- Pembaikan: ranap pada pemapar GPU kini beralih kepada pemapar CPU; label yang dipilih semasa menambah boleh hilang; semakan semula atau pemindahan boleh memaparkan notis "Ditambah" yang tidak sepatutnya; torrent dalam giliran kini dipaparkan sebagai "Dalam giliran"; had kelajuan di bawah 16 KB/s menghentikan pemindahan dan bukannya memperlahankannya; terjemahan yang salah dalam banyak bahasa telah dibetulkan.
+- Baharu: satu lagi penghala DHT awam (dht.gbitt.info), supaya rakan masih ditemui apabila yang lain perlahan atau terhenti.
+- Pembaikan: apabila tetingkap lebih sempit daripada senarai torrent, bar tatalnya yang menegak kini kelihatan tanpa perlu menatal ke paling kanan dahulu.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

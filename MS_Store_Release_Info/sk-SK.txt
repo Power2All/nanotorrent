@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Slovenčina (Slovensko) - Partner Center: Slovak (Slovakia) (sk-SK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzia 0.5.0
+Verzia 0.5.1
 
-- Novinka: pluginy v Lua popri pluginoch v Rhai, v izolovanom prostredí (sandbox) bez prístupu k súborom či systému.
-- Novinka: pluginy môžu pridať vyhľadávače v novom okne Hľadať, položky ponuky, stĺpec, údaj v stavovom riadku a kartu podrobností, kontrolovať torrenty pred pridaním a dajú sa inštalovať a aktualizovať v Nastaveniach.
-- Novinka: plná podpora BitTorrent v2; hybridné a v2 torrenty nájdu peerov hneď od začiatku; webové seedy sa po pozastavení vrátia.
-- Novinka: presmerovanie portov má prepínač, funguje so smerovačmi UPnP, NAT-PMP a PCP cez IPv4 aj IPv6 a otvára aj porty uTP a DHT.
-- Novinka: karta Partneri zobrazuje klienta, pripojenie a priebeh každého peera.
-- Novinka: nanotorrent --benchmark zmeria, ako rýchlo dokáže tento počítač overovať a ukladať sťahované dáta.
-- Bezpečnejšie: torrent už nemôže ukladať súbory do AppData ani do vlastných priečinkov NanoTorrentu, a pluginy, webové rozhranie a sieťový kód sú lepšie chránené pred zneužitím.
-- Opravené: pád GPU vykresľovača teraz prepne na CPU vykresľovač; štítok zvolený pri pridávaní mohol chýbať; opätovná kontrola alebo presun mohli zobraziť zbytočné upozornenie „Pridané“; torrent v poradí sa teraz zobrazuje ako „V poradí“; limit rýchlosti pod 16 KB/s prenosy zastavoval namiesto toho, aby ich spomalil; chybné preklady v mnohých jazykoch sú opravené.
+- Novinka: ďalší verejný DHT smerovač (dht.gbitt.info), aby sa protistrany našli, aj keď sú ostatné pomalé alebo nedostupné.
+- Opravené: keď je okno užšie ako zoznam torrentov, jeho zvislý posúvač je teraz vidieť aj bez posunutia úplne doprava.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

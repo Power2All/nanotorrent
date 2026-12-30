@@ -317,7 +317,7 @@ fn run() -> anyhow::Result<()> {
     // provider has been chosen. See the function for why it cannot self-select.
     webui::tls::ensure_crypto_provider();
 
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).map(file_url_to_path).collect();
 
     // Before the database is opened and before the single-instance socket:
     // `nanotorrent --version` has to print and exit, not hand itself to a
@@ -847,6 +847,19 @@ fn run_headless(ctx: AppContext) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// A `file://` URL as the path it names; anything else as it is. The desktop
+/// entry passes `%U`, which a desktop may fill with `file:///...` for a
+/// `.torrent` - while `%f` made KDE refuse `magnet:` links outright.
+fn file_url_to_path(arg: String) -> String {
+    match url::Url::parse(&arg) {
+        Ok(u) if u.scheme() == "file" => match u.to_file_path() {
+            Ok(path) => path.to_string_lossy().into_owned(),
+            Err(()) => arg,
+        },
+        _ => arg,
+    }
+}
+
 /// Add the `.torrent` files and magnet links in `args`, as the Add dialog
 /// would with "skip this dialog" ticked: the default save path, started.
 /// Anything else in `args` is ignored, as the window ignores it.
@@ -946,6 +959,21 @@ mod tests {
         let mut args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
         let spec = take_log_level(&mut args);
         (spec, args)
+    }
+
+    /// What a desktop's `%U` hands over: a file URL becomes its path, with
+    /// escapes undone; a magnet link, a flag or a plain path stays as it is.
+    #[test]
+    fn a_file_url_argument_becomes_its_path() {
+        let a = |s: &str| file_url_to_path(s.to_string());
+        let magnet = "magnet:?xt=urn:btih:1111111111111111111111111111111111111111&dn=A%20B";
+        assert_eq!(a(magnet), magnet);
+        assert_eq!(a("--headless"), "--headless");
+        assert_eq!(a("some file.torrent"), "some file.torrent");
+        #[cfg(unix)]
+        assert_eq!(a("file:///home/me/My%20Files/a%20b.torrent"), "/home/me/My Files/a b.torrent");
+        #[cfg(windows)]
+        assert_eq!(a("file:///C:/Users/me/a%20b.torrent"), r"C:\Users\me\a b.torrent");
     }
 
     /// Both spellings are taken out with their value, and nothing else is.

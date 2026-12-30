@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Latviešu (Latvija) - Partner Center: Latvian (Latvia) (lv-LV)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent ir Viktora Elofsona PicoTorrent pārnesums uz Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.5.0
+Versija 0.5.1
 
-- Jaunums: Lua spraudņi blakus Rhai spraudņiem, izolētā vidē (smilškastē) bez piekļuves failiem vai sistēmai.
-- Jaunums: spraudņi var pievienot meklētājprogrammas jaunā meklēšanas logā, izvēlnes vienumus, kolonnu, statusa joslas rindu un detaļu cilni, pārbaudīt torrentus pirms pievienošanas, un tos var instalēt un atjaunināt Konfigurācijā.
-- Jaunums: pilnīgs BitTorrent v2 atbalsts; hibrīdie un v2 torrenti atrod dalībniekus jau no paša sākuma; tīmekļa sēklotāji (web seeds) atgriežas pēc pauzes.
-- Jaunums: portu pāradresācijai ir slēdzis, tā darbojas ar UPnP, NAT-PMP un PCP maršrutētājiem IPv4 un IPv6 tīklos un atver arī uTP un DHT portus.
-- Jaunums: cilne "Dalībnieki" rāda katra dalībnieka klientu, savienojumu un progresu.
-- Jaunums: nanotorrent --benchmark izmēra, cik ātri šis dators var pārbaudīt un saglabāt lejupielādes.
-- Drošāk: torrents vairs nevar saglabāt failus AppData vai pašas NanoTorrent mapēs, un spraudņi, tīmekļa saskarne un tīkla kods ir labāk aizsargāti pret ļaunprātīgu izmantošanu.
-- Labojumi: ja GPU renderētājs avarē, tagad tiek izmantots CPU renderētājs; pievienošanas laikā izvēlēta etiķete varēja pazust; atkārtota pārbaude vai pārvietošana varēja parādīt lieku paziņojumu "Pievienots"; rindā esošs torrents tagad tiek rādīts kā “Rindā”; ātruma ierobežojums zem 16 KB/s apturēja pārsūtīšanu, nevis to palēnināja; izlaboti nepareizi tulkojumi daudzās valodās.
+- Jaunums: vēl viens publisks DHT maršrutētājs (dht.gbitt.info), lai vienaudži tiktu atrasti arī tad, kad citi ir lēni vai nedarbojas.
+- Labojumi: ja logs ir šaurāks par torrentu sarakstu, tā vertikālā ritjosla tagad redzama bez ritināšanas līdz galam pa labi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

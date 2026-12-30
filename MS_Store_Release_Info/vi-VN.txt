@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Tiếng Việt (Việt Nam) - Partner Center: Vietnamese (Vietnam) (vi-VN)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Phiên bản 0.5.0
+Phiên bản 0.5.1
 
-- Mới: tiện ích mở rộng Lua bên cạnh tiện ích Rhai, trong một sandbox không có quyền truy cập tệp hay hệ thống.
-- Mới: tiện ích mở rộng có thể thêm công cụ tìm kiếm vào cửa sổ Tìm kiếm mới, mục menu, một cột, một dòng trên thanh trạng thái và một thẻ chi tiết, kiểm tra torrent trước khi được thêm, và được cài, cập nhật trong Cài đặt.
-- Mới: hỗ trợ đầy đủ BitTorrent v2; torrent lai và v2 tìm thấy peer ngay từ đầu; web seed hoạt động trở lại sau khi tạm dừng.
-- Mới: chuyển tiếp cổng có công tắc, hoạt động với router UPnP, NAT-PMP và PCP trên IPv4 và IPv6, và mở luôn cổng uTP và DHT.
-- Mới: thẻ Peer hiển thị ứng dụng khách, kết nối và tiến độ của từng peer.
-- Mới: nanotorrent --benchmark đo tốc độ máy tính này có thể kiểm tra và lưu dữ liệu tải xuống.
-- An toàn hơn: torrent không còn có thể lưu tệp vào AppData hoặc các thư mục riêng của NanoTorrent, đồng thời tiện ích mở rộng, giao diện web và mã mạng được gia cố để chống lạm dụng.
-- Sửa lỗi: khi trình kết xuất GPU bị sập, giờ sẽ chuyển sang trình kết xuất CPU; nhãn chọn khi thêm có thể bị mất; kiểm tra lại hoặc di chuyển có thể hiện thông báo "Đã thêm" không đúng chỗ; torrent trong hàng đợi giờ hiển thị là "Trong hàng đợi"; giới hạn tốc độ dưới 16 KB/s làm dừng truyền tải thay vì làm chậm lại; các bản dịch sai ở nhiều ngôn ngữ đã được sửa.
+- Mới: thêm một bộ định tuyến DHT công cộng (dht.gbitt.info), để vẫn tìm được máy ngang hàng khi các bộ khác chậm hoặc ngừng hoạt động.
+- Sửa lỗi: khi cửa sổ hẹp hơn danh sách torrent, thanh cuộn dọc của nó giờ hiện ra mà không cần cuộn hẳn sang phải trước.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

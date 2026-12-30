@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Magyar (Magyarország) - Partner Center: Hungarian (Hungary) (hu-HU)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ A NanoTorrent Viktor Elofsson PicoTorrentjének Rust nyelvű átirata.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.5.0-es verzió
+0.5.1-es verzió
 
-- Újdonság: Lua bővítmények a Rhai bővítmények mellett, homokozóban, a fájlok és a rendszer elérése nélkül.
-- Újdonság: a bővítmények keresőmotorokat adhatnak hozzá egy új Keresés ablakban, valamint menüpontokat, oszlopot, állapotsori bejegyzést és részletek lapot, hozzáadás előtt ellenőrizhetik a torrenteket, és a Beállításokban telepíthetők és frissíthetők.
-- Újdonság: teljes BitTorrent v2-támogatás; a hibrid és v2 torrentek már az elejétől találnak partnereket, a webes seedek pedig szünet után visszatérnek.
-- Újdonság: a porttovábbítás kapcsolható, működik UPnP, NAT-PMP és PCP routerekkel IPv4-en és IPv6-on, és megnyitja az uTP és DHT portokat is.
-- Újdonság: a Partnerek lap megmutatja minden partner kliensét, kapcsolatát és előrehaladását.
-- Újdonság: a nanotorrent --benchmark megméri, milyen gyorsan ellenőrzi és menti a letöltéseket ez a számítógép.
-- Biztonságosabb: egy torrent többé nem menthet fájlokat az AppData mappába vagy a NanoTorrent saját mappáiba, a bővítmények, a webes felület és a hálózati kód pedig jobban védett a visszaélések ellen.
-- Javítva: a GPU-s megjelenítő összeomlásakor most a CPU-s megjelenítő lép a helyére; a hozzáadáskor választott címke eltűnhetett; egy újraellenőrzés vagy áthelyezés fölösleges „Hozzáadva” értesítést jeleníthetett meg; a sorban váró torrent most „Sorban áll” állapotú; a 16 KB/s alatti sebességkorlát lassítás helyett leállította az átviteleket; számos nyelven kijavítottuk a hibás fordításokat.
+- Újdonság: még egy nyilvános DHT-útválasztó (dht.gbitt.info), hogy akkor is legyenek partnerek, ha a többi lassú vagy nem elérhető.
+- Javítva: ha az ablak keskenyebb a torrentlistánál, a függőleges görgetősáv most akkor is látszik, ha nem görget előbb teljesen jobbra.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

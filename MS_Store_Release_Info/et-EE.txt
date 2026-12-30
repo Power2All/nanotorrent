@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.5.0
+Versioon 0.5.1
 
-- Uus: Lua pluginad Rhai pluginate kõrval, liivakastis, kust pole juurdepääsu failidele ega süsteemile.
-- Uus: pluginad saavad lisada otsingumootoreid uude Otsingu aknasse, menüükirjeid, veeru, olekuriba rea ja üksikasjade vahekaardi, kontrollida torrenteid enne nende lisamist ning neid saab paigaldada ja uuendada Eelistustes.
-- Uus: täielik BitTorrent v2 tugi; hübriid- ja v2-torrentid leiavad partnereid kohe algusest ning veebiseemned naasevad pärast pausi.
-- Uus: pordisuunamisel on lüliti, see töötab UPnP-, NAT-PMP- ja PCP-ruuteritega üle IPv4 ja IPv6 ning avab ka uTP ja DHT pordid.
-- Uus: vahekaart „Partnerid“ näitab iga partneri klienti, ühendust ja edenemist.
-- Uus: nanotorrent --benchmark mõõdab, kui kiiresti see arvuti suudab allalaadimisi kontrollida ja salvestada.
-- Turvalisem: torrent ei saa enam salvestada faile AppData kausta ega NanoTorrenti enda kaustadesse ning pluginad, veebiliides ja võrgukood on väärkasutuse vastu tugevdatud.
-- Parandatud: GPU renderdaja kokkujooksmisel kasutatakse nüüd CPU renderdajat; lisamisel valitud silt võis kaduda; uuesti kontrollimine või teisaldamine võis näidata asjatut teadet „Lisatud“; järjekorras olev torrent kuvatakse nüüd kui „Järjekorras“; alla 16 KB/s kiiruspiirang peatas edastused, selle asemel et neid aeglustada; paljude keelte valed tõlked on parandatud.
+- Uus: veel üks avalik DHT ruuter (dht.gbitt.info), et partnerid leitaks ka siis, kui teised on aeglased või maas.
+- Parandatud: kui aken on torrentite loendist kitsam, on selle vertikaalne kerimisriba nüüd näha ka ilma lõpuni paremale kerimata.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

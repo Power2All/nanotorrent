@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Afrikaans (Suid-Afrika) - Partner Center: Afrikaans (South Africa) (af-ZA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent is 'n Rust-weergawe van PicoTorrent deur Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Weergawe 0.5.0
+Weergawe 0.5.1
 
-- Nuut: Lua-inproppe naas Rhai-inproppe, in 'n afgeslote omgewing sonder toegang tot lêers of die stelsel.
-- Nuut: inproppe kan soekenjins in 'n nuwe Soek-venster byvoeg, asook kieslysitems, 'n kolom, 'n statusbalkreël en 'n besonderhede-oortjie; torrents nagaan voordat hulle bygevoeg word; en in Voorkeure geïnstalleer en bygewerk word.
-- Nuut: volledige BitTorrent v2-ondersteuning; hibriede en v2-torrents vind eweknieë van die begin af, en websaaiers kom terug ná 'n pouse.
-- Nuut: poortaanstuur het 'n skakelaar, werk met UPnP-, NAT-PMP- en PCP-roeteerders oor IPv4 en IPv6, en maak ook die uTP- en DHT-poorte oop.
-- Nuut: die Eweknieë-oortjie wys elke eweknie se kliënt, verbinding en vordering.
-- Nuut: nanotorrent --benchmark meet hoe vinnig hierdie rekenaar aflaaie kan kontroleer en stoor.
-- Veiliger: 'n torrent kan nie meer lêers in AppData of in NanoTorrent se eie vouers stoor nie, en inproppe, die webkoppelvlak en die netwerkkode is teen misbruik versterk.
-- Reggestel: 'n ineenstorting met die GPU-weergawer val nou terug na die CPU-weergawer; 'n etiket wat by byvoeging gekies is, kon verdwyn; 'n herkontrole of skuif kon 'n onverwagte "Bygevoeg"-kennisgewing wys; 'n torrent in die ry wys nou as "In die ry"; 'n spoedlimiet onder 16 KB/s het oordragte gestop in plaas daarvan om hulle te vertraag; verkeerde vertalings in baie tale is reggestel.
+- Nuut: nog 'n publieke DHT-roeteerder (dht.gbitt.info), sodat eweknieë steeds gevind word wanneer die ander stadig of af is.
+- Reggestel: as die venster smaller as die torrentlys is, wys sy vertikale rolstaaf nou sonder om eers heeltemal regs te rol.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

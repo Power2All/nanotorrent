@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Polski (Polska) - Partner Center: Polish (Poland) (pl-PL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent to port PicoTorrenta autorstwa Viktora Elofssona na język Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Wersja 0.5.0
+Wersja 0.5.1
 
-- Nowość: wtyczki Lua obok wtyczek Rhai, w piaskownicy bez dostępu do plików ani systemu.
-- Nowość: wtyczki mogą dodawać wyszukiwarki w nowym oknie wyszukiwania, pozycje menu, kolumnę, wiersz na pasku stanu i kartę szczegółów oraz sprawdzać torrenty przed dodaniem; instaluje się je i aktualizuje w Preferencjach.
-- Nowość: pełna obsługa BitTorrent v2; torrenty hybrydowe i v2 znajdują peery od samego początku; źródła WWW (web seeds) wracają po wstrzymaniu.
-- Nowość: przekierowanie portów ma przełącznik, działa z routerami UPnP, NAT-PMP i PCP przez IPv4 i IPv6 i otwiera też porty uTP i DHT.
-- Nowość: karta „Peery” pokazuje klienta, połączenie i postęp każdego peera.
-- Nowość: nanotorrent --benchmark mierzy, jak szybko ten komputer potrafi sprawdzać i zapisywać pobierane dane.
-- Bezpieczniej: torrent nie może już zapisywać plików w AppData ani w folderach samego NanoTorrent, a wtyczki, interfejs WWW i kod sieciowy są lepiej chronione przed nadużyciami.
-- Poprawki: po awarii renderowania na GPU program przechodzi teraz na renderowanie na CPU; etykieta wybrana przy dodawaniu mogła znikać; ponowne sprawdzanie lub przeniesienie mogło wyświetlić zbędne powiadomienie „Dodano”; torrent w kolejce jest teraz pokazywany jako „W kolejce”; limit prędkości poniżej 16 KB/s zatrzymywał transfery zamiast je spowalniać; poprawiono błędne tłumaczenia w wielu językach.
+- Nowość: kolejny publiczny router DHT (dht.gbitt.info), dzięki któremu peery znajdują się nawet wtedy, gdy pozostałe są wolne lub nie działają.
+- Poprawki: gdy okno jest węższe niż lista torrentów, jej pionowy pasek przewijania jest teraz widoczny bez przewijania najpierw do samego końca w prawo.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

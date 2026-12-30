@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Norsk bokmål (Norge) - Partner Center: Norwegian (Bokmal) (nb-NO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent er en Rust-portering av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versjon 0.5.0
+Versjon 0.5.1
 
-- Nytt: Lua-programtillegg ved siden av Rhai-programtillegg, i en sandkasse uten tilgang til filer eller systemet.
-- Nytt: programtillegg kan legge til søkemotorer i et nytt søkevindu, menyelementer, en kolonne, en linje i statuslinjen og en detaljfane, sjekke torrenter før de legges til, og installeres og oppdateres under Innstillinger.
-- Nytt: full støtte for BitTorrent v2; hybride og v2-torrenter finner likemenn fra starten av; web-seeds kommer tilbake etter en pause.
-- Nytt: portvideresending har en bryter, virker med UPnP-, NAT-PMP- og PCP-rutere over IPv4 og IPv6, og åpner også uTP- og DHT-portene.
-- Nytt: fanen «Likemenn» viser klient, tilkobling og fremdrift for hver likemann.
-- Nytt: nanotorrent --benchmark måler hvor raskt denne datamaskinen kan kontrollere og lagre nedlastinger.
-- Tryggere: en torrent kan ikke lenger lagre filer i AppData eller i mappene til NanoTorrent selv, og programtillegg, nettgrensesnittet og nettverkskoden er gjort sikrere mot misbruk.
-- Rettelser: et krasj i GPU-gjengivelsen faller nå tilbake til CPU-gjengivelse; en etikett valgt da en torrent ble lagt til, kunne forsvinne; en ny kontroll eller en flytting kunne vise et overflødig «Lagt til»-varsel; en torrent i kø vises nå som «I kø»; en fartsgrense under 16 KB/s stoppet overføringer i stedet for å bremse dem; feil oversettelser på mange språk er rettet.
+- Nytt: én offentlig DHT-ruter til (dht.gbitt.info), så du fortsatt finner andre klienter når de andre er trege eller nede.
+- Rettelser: når vinduet er smalere enn torrentlisten, vises den loddrette rullefeltet nå uten å rulle helt til høyre først.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

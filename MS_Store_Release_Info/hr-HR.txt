@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Hrvatski (Hrvatska) - Partner Center: Croatian (Croatia) (hr-HR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent je prijenos PicoTorrenta Viktora Elofssona na Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzija 0.5.0
+Verzija 0.5.1
 
-- Novo: Lua dodaci uz Rhai dodatke, u izoliranom okruženju (sandboxu) bez pristupa datotekama ili sustavu.
-- Novo: dodaci mogu dodati tražilice u novom prozoru Pretraživanje, stavke izbornika, stupac, redak u traci stanja i karticu s pojedinostima, provjeriti torrente prije dodavanja te se instalirati i ažurirati u Postavkama.
-- Novo: potpuna podrška za BitTorrent v2; hibridni i v2 torrenti pronalaze peerove od početka, a web seedovi se vraćaju nakon pauze.
-- Novo: prosljeđivanje portova ima prekidač, radi s UPnP, NAT-PMP i PCP usmjerivačima preko IPv4 i IPv6 te otvara i uTP i DHT portove.
-- Novo: kartica Peerovi prikazuje klijent, vezu i napredak svakog peera.
-- Novo: nanotorrent --benchmark mjeri koliko brzo ovo računalo može provjeravati i spremati preuzimanja.
-- Sigurnije: torrent više ne može spremati datoteke u AppData ni u vlastite mape NanoTorrenta, a dodaci, web-sučelje i mrežni kod bolje su zaštićeni od zlouporabe.
-- Ispravljeno: pad GPU iscrtavača sada prelazi na CPU iscrtavač; oznaka odabrana pri dodavanju mogla je nestati; ponovna provjera ili premještanje moglo je prikazati suvišnu obavijest "Dodano"; torrent u redu čekanja sada se prikazuje kao „U redu čekanja”; ograničenje brzine ispod 16 KB/s zaustavljalo je prijenose umjesto da ih uspori; ispravljeni su pogrešni prijevodi na mnogim jezicima.
+- Novo: još jedan javni DHT usmjernik (dht.gbitt.info), da se peerovi pronađu i kad su ostali spori ili nedostupni.
+- Ispravljeno: kad je prozor uži od popisa torrenata, njegova okomita traka za pomicanje sada se vidi bez pomicanja skroz udesno.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

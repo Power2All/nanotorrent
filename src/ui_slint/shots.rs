@@ -290,6 +290,22 @@ fn script() {
         pump(1200);
         shoot(window.window(), name, Some(MAIN));
     }
+    // Narrower than the columns and shorter than the rows: both scrollbars,
+    // the vertical one at the window's edge without scrolling right first.
+    shoot(window.window(), "main-narrow", Some(PhysicalSize::new(720, 460)));
+    // Scrolled sideways over the rows: the header has to follow the rows.
+    window.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(300.0, 110.0),
+        delta_x: -400.0,
+        delta_y: 0.0,
+    });
+    pump(300);
+    shoot(window.window(), "main-narrow-scrolled", Some(PhysicalSize::new(720, 460)));
+    window.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(300.0, 110.0),
+        delta_x: 4000.0,
+        delta_y: 0.0,
+    });
     // Issue #50: the selected row on an orange selection, its text plain,
     // outlined, shadowed and both - read from the settings on the next tick.
     ui.cfg.set("ui.state_color.selection", &"#e8740c");

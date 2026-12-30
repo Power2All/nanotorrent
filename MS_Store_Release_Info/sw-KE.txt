@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Kiswahili (Kenya) - Partner Center: Swahili (Kenya) (sw-KE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,10 @@ NanoTorrent ni toleo la Rust la PicoTorrent ya Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Toleo 0.5.0
+Toleo 0.5.1
 
-- Mpya: programu-jalizi za Lua kando ya zile za Rhai, ndani ya sandbox isiyo na ufikiaji wa faili wala mfumo.
-- Mpya: programu-jalizi zinaweza kuongeza injini za utafutaji katika dirisha jipya la Utafutaji, vipengee vya menyu, safu wima, mstari kwenye upau wa hali na kichupo cha maelezo, kukagua torrent kabla hazijaongezwa, na kusakinishwa na kusasishwa katika Mapendeleo.
-- Mpya: usaidizi kamili wa BitTorrent v2; torrent mseto na za v2 hupata washiriki tangu mwanzo; vyanzo vya wavuti hurudi baada ya kusitishwa.
-- Mpya: kusambaza milango (port forwarding) kuna swichi, hufanya kazi na ruta za UPnP, NAT-PMP na PCP kwa IPv4 na IPv6 na hufungua pia milango ya uTP na DHT.
-- Mpya: kichupo cha Washiriki kinaonyesha kiteja, muunganisho na maendeleo ya kila mshiriki.
-- Mpya: nanotorrent --benchmark hupima kasi ya kompyuta hii kukagua na kuhifadhi vipakuliwa.
-- Salama zaidi: torrent haiwezi tena kuhifadhi faili katika AppData au katika folda za NanoTorrent zenyewe; programu-jalizi, kiolesura cha wavuti na msimbo wa mtandao vimeimarishwa dhidi ya matumizi mabaya.
-- Imerekebishwa: kionyeshi cha GPU kikiacha kufanya kazi, sasa cha CPU hutumika; lebo iliyochaguliwa wakati wa kuongeza ingepotea; ukaguzi upya au kuhamisha kungeweza kuonyesha arifa ya "Imeongezwa" isiyofaa; torrent inayosubiri sasa huonyeshwa kama "Kwenye foleni"; kikomo cha kasi chini ya 16 KB/s kilisimamisha uhamishaji badala ya kuupunguza; tafsiri zisizo sahihi katika lugha nyingi zimerekebishwa.
+- Mpya: kipanga njia kingine cha umma cha DHT (dht.gbitt.info), ili wenzi wapatikane hata vingine vikiwa polepole au havifanyi kazi.
+- Imerekebishwa: dirisha likiwa jembamba kuliko orodha ya torrent, upau wake wima wa kusogeza sasa unaonekana bila kusogeza hadi kulia kabisa kwanza.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
