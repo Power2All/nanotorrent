@@ -34,6 +34,7 @@ NanoTorrent የViktor Elofsson PicoTorrent የRust ዓይነት ነው።
 - አዲስ፦ NanoTorrent ያለዎትን ተሰኪ አዲስ ስሪት ሲይዝ፣ ምርጫዎች እንዲጭኑት ያቀርባል።
 - አዲስ፦ አንድ ተጨማሪ የሕዝብ DHT ራውተር (dht.gbitt.info)፣ ሌሎቹ ሲዘገዩ ወይም ሲቋረጡም አቻዎች እንዲገኙ።
 - የተስተካከለ፦ መስኮቱ ከቶረንት ዝርዝሩ ጠባብ ሲሆን፣ ቁመታዊ የማሸብለያ አሞሌው አሁን እስከ ቀኝ ጫፍ ሳይሸበልሉ ይታያል።
+- ተስተካክሏል፦ የማከል መስኮቱ አሁን ከዋናው መስኮት በስተጀርባ ሳይሆን ከፊቱ ይከፈታል።
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

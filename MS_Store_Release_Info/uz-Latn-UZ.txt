@@ -34,6 +34,7 @@ Versiya 0.5.1
 - Yangi: NanoTorrent sizdagi plaginning yangiroq versiyasini oʻz ichiga olsa, Sozlamalar uni oʻrnatishni taklif qiladi.
 - Yangi: yana bitta ommaviy DHT marshrutizatori (dht.gbitt.info), boshqalari sekin yoki ishlamay qolganda ham tengdoshlar topilishi uchun.
 - Tuzatildi: oyna torrentlar roʻyxatidan tor boʻlsa, uning vertikal aylantirish chizigʻi endi avval oxirigacha oʻngga aylantirmasdan koʻrinadi.
+- Tuzatildi: Qoʻshish oynasi endi asosiy oyna ortida yashirinmasdan, uning oldida ochiladi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

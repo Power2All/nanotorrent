@@ -34,6 +34,7 @@ Sürüm 0.5.1
 - Yeni: NanoTorrent sahip olduğunuz bir eklentinin daha yeni sürümünü içerdiğinde, Tercihler onu yüklemeyi önerir.
 - Yeni: bir genel DHT yönlendiricisi daha (dht.gbitt.info); diğerleri yavaş ya da kapalıyken de eşler bulunur.
 - Düzeltildi: pencere torrent listesinden darken, listenin dikey kaydırma çubuğu artık önce en sağa kaydırmadan görünüyor.
+- Düzeltildi: Ekle penceresi artık ana pencerenin arkasında kalmak yerine önünde açılıyor.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

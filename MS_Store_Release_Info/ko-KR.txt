@@ -34,6 +34,7 @@ NanoTorrent은 Viktor Elofsson의 PicoTorrent을 Rust로 이식한 것입니다.
 - 새 기능: 사용 중인 플러그인의 새 버전이 NanoTorrent에 들어 있으면 환경설정에서 설치를 제안합니다.
 - 새 기능: 공개 DHT 라우터 1개 추가(dht.gbitt.info). 다른 라우터가 느리거나 멈춰 있어도 피어를 찾습니다.
 - 수정: 창이 토렌트 목록보다 좁을 때, 오른쪽 끝까지 스크롤하지 않아도 세로 스크롤 막대가 표시됩니다.
+- 수정: 추가 창이 이제 기본 창 뒤에 숨지 않고 앞에 열립니다.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

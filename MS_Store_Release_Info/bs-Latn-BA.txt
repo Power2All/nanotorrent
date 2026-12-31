@@ -34,6 +34,7 @@ Verzija 0.5.1
 - Novo: kada NanoTorrent sadrži noviju verziju dodatka koji imate, Postavke nude da je instalirate.
 - Novo: još jedan javni DHT ruter (dht.gbitt.info), da se peerovi pronađu i kada su ostali spori ili nedostupni.
 - Ispravljeno: kada je prozor uži od liste torrenata, njena vertikalna traka za pomicanje sada se vidi bez pomicanja skroz udesno.
+- Ispravljeno: prozor za dodavanje sada se otvara ispred glavnog prozora umjesto da se skriva iza njega.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

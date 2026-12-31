@@ -34,6 +34,7 @@ Versija 0.5.1
 - Jaunums: ja NanoTorrent satur jaunāku jūsu spraudņa versiju, Iestatījumi piedāvā to instalēt.
 - Jaunums: vēl viens publisks DHT maršrutētājs (dht.gbitt.info), lai vienaudži tiktu atrasti arī tad, kad citi ir lēni vai nedarbojas.
 - Labojumi: ja logs ir šaurāks par torrentu sarakstu, tā vertikālā ritjosla tagad redzama bez ritināšanas līdz galam pa labi.
+- Labots: pievienošanas logs tagad atveras galvenā loga priekšā, nevis paslēpjas aiz tā.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

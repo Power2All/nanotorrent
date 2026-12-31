@@ -34,6 +34,7 @@ Versio 0.5.1
 - Uutta: kun NanoTorrentin mukana tulee uudempi versio sinulla olevasta liitännäisestä, asetukset tarjoavat sen asentamista.
 - Uutta: yksi julkinen DHT-reititin lisää (dht.gbitt.info), jotta vertaisia löytyy silloinkin, kun muut ovat hitaita tai alhaalla.
 - Korjattu: kun ikkuna on torrent-luetteloa kapeampi, sen pystyvierityspalkki näkyy nyt ilman, että ensin vierittää kokonaan oikealle.
+- Korjattu: Lisää-ikkuna avautuu nyt pääikkunan eteen eikä jää sen taakse piiloon.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -34,6 +34,7 @@ Versión 0.5.1
 - Novidade: cando NanoTorrent inclúe unha versión máis recente dun complemento que tes, Preferencias ofrece instalala.
 - Novidade: un enrutador DHT público máis (dht.gbitt.info), para atopar pares aínda que os demais vaian lentos ou non respondan.
 - Corrixido: cando a xanela é máis estreita ca lista de torrents, a súa barra de desprazamento vertical xa se ve sen desprazarse antes de todo á dereita.
+- Corrixido: a xanela de engadir ábrese agora diante da xanela principal en lugar de agocharse detrás.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -34,6 +34,7 @@ Version 0.5.1
 - New: when NanoTorrent includes a newer version of a plugin you have, Preferences offers to install it.
 - New: one more public DHT router (dht.gbitt.info), so peers are still found when the others are slow or down.
 - Fixed: when the window is narrower than the torrent list, its vertical scrollbar now shows without scrolling all the way right first.
+- Fixed: the Add window now opens in front of the main window instead of hiding behind it.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -34,6 +34,7 @@ Version 0.5.1
 - Neu: Enthält NanoTorrent eine neuere Version eines Ihrer Plugins, bieten die Einstellungen an, sie zu installieren.
 - Neu: ein weiterer öffentlicher DHT-Router (dht.gbitt.info), damit Peers auch dann gefunden werden, wenn die anderen langsam oder nicht erreichbar sind.
 - Behoben: Ist das Fenster schmaler als die Torrent-Liste, ist ihre senkrechte Bildlaufleiste jetzt sichtbar, ohne erst ganz nach rechts zu scrollen.
+- Behoben: Das Hinzufügen-Fenster öffnet sich jetzt vor dem Hauptfenster, statt sich dahinter zu verstecken.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

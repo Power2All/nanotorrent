@@ -34,6 +34,7 @@ Leagan 0.5.1
 - Nua: nuair a bhíonn leagan níos nuaí de bhreiseán atá agat ag NanoTorrent, tairgeann na Roghanna é a shuiteáil.
 - Nua: ródaire DHT poiblí eile (dht.gbitt.info), ionas go n-aimseofar piaraí fiú nuair atá na cinn eile mall nó as feidhm.
 - Ceartaithe: nuair atá an fhuinneog níos cúinge ná liosta na dtorrent, taispeántar a scrollbharra ingearach anois gan scrolláil go dtí an taobh deas ar fad ar dtús.
+- Socraithe: osclaítear an fhuinneog Cuir Leis anois os comhair na príomhfhuinneoige in ionad dul i bhfolach taobh thiar di.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -34,6 +34,7 @@ Verze 0.5.1
 - Novinka: když NanoTorrent obsahuje novější verzi pluginu, který máte, Předvolby nabídnou její instalaci.
 - Novinka: další veřejný DHT router (dht.gbitt.info), aby se protějšky našly, i když jsou ostatní pomalé nebo nedostupné.
 - Opraveno: když je okno užší než seznam torrentů, jeho svislý posuvník je nyní vidět i bez posunutí úplně doprava.
+- Opraveno: okno Přidat se nyní otevírá před hlavním oknem, místo aby se schovávalo za ním.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

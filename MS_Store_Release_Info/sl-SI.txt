@@ -34,6 +34,7 @@ Različica 0.5.1
 - Novo: ko NanoTorrent vsebuje novejšo različico vtičnika, ki ga imate, Nastavitve ponudijo njeno namestitev.
 - Novo: še en javni usmerjevalnik DHT (dht.gbitt.info), da se soležniki najdejo tudi, ko so drugi počasni ali nedosegljivi.
 - Popravljeno: ko je okno ožje od seznama torrentov, je njegov navpični drsnik zdaj viden, ne da bi se najprej pomaknili čisto v desno.
+- Popravljeno: okno Dodaj se zdaj odpre pred glavnim oknom, namesto da bi se skrilo za njim.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

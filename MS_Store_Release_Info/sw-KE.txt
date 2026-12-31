@@ -34,6 +34,7 @@ Toleo 0.5.1
 - Mpya: NanoTorrent inapokuwa na toleo jipya zaidi la programu-jalizi uliyo nayo, Mapendeleo yanakupa kuisakinisha.
 - Mpya: kipanga njia kingine cha umma cha DHT (dht.gbitt.info), ili wenzi wapatikane hata vingine vikiwa polepole au havifanyi kazi.
 - Imerekebishwa: dirisha likiwa jembamba kuliko orodha ya torrent, upau wake wima wa kusogeza sasa unaonekana bila kusogeza hadi kulia kabisa kwanza.
+- Imerekebishwa: dirisha la Ongeza sasa hufunguka mbele ya dirisha kuu badala ya kujificha nyuma yake.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

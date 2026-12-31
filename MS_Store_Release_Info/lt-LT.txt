@@ -34,6 +34,7 @@ Versija 0.5.1
 - Nauja: kai NanoTorrent turi naujesnę jūsų papildinio versiją, Nuostatos pasiūlo ją įdiegti.
 - Nauja: dar vienas viešas DHT maršrutizatorius (dht.gbitt.info), kad siuntėjai būtų randami ir tada, kai kiti lėti ar neveikia.
 - Pataisymai: kai langas siauresnis už torrentų sąrašą, jo vertikali slinkties juosta dabar matoma ir neslinkus iki galo į dešinę.
+- Pataisyta: pridėjimo langas dabar atsidaro prieš pagrindinį langą, o ne pasislepia už jo.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

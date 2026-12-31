@@ -34,6 +34,7 @@ Versioni 0.5.1
 - E re: kur NanoTorrent përmban një version më të ri të një shtojce që keni, Preferencat ofrojnë ta instalojnë.
 - E re: edhe një ruter publik DHT (dht.gbitt.info), që bashkëmoshatarët të gjenden edhe kur të tjerët janë të ngadaltë ose jashtë funksionit.
 - Rregulluar: kur dritarja është më e ngushtë se lista e torrent-eve, shiriti i saj vertikal i lëvizjes tani shfaqet pa lëvizur më parë deri në fund djathtas.
+- U rregullua: dritarja Shto tani hapet përpara dritares kryesore në vend që të fshihet pas saj.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

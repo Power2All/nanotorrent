@@ -34,6 +34,7 @@ Versi 0.5.1
 - Baru: saat NanoTorrent menyertakan versi lebih baru dari plugin yang Anda miliki, Preferensi menawarkan untuk memasangnya.
 - Baru: satu router DHT publik lagi (dht.gbitt.info), agar peer tetap ditemukan saat yang lain lambat atau mati.
 - Diperbaiki: saat jendela lebih sempit dari daftar torrent, bilah gulir vertikalnya kini tampil tanpa harus menggulir ke paling kanan dulu.
+- Diperbaiki: jendela Tambah kini terbuka di depan jendela utama, bukan tersembunyi di belakangnya.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

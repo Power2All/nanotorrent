@@ -34,6 +34,7 @@ Versiya 0.5.1
 - Yeni: NanoTorrent-də sizdə olan plaginin daha yeni versiyası olduqda, Parametrlər onu quraşdırmağı təklif edir.
 - Yeni: daha bir açıq DHT marşrutlaşdırıcısı (dht.gbitt.info), digərləri yavaş və ya əlçatmaz olanda da həmyaşıdlar tapılsın deyə.
 - Düzəldildi: pəncərə torrent siyahısından dar olanda, şaquli sürüşdürmə zolağı artıq əvvəlcə tam sağa sürüşdürmədən görünür.
+- Düzəldildi: Əlavə et pəncərəsi artıq əsas pəncərənin arxasında deyil, önündə açılır.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

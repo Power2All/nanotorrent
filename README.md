@@ -1165,6 +1165,18 @@ DHT router, and makes the shipped search engine ask seven public sites.
   `width: scroll.visible-width`) and scrolls sideways with the header
   (`content-x <=> scroll.content-x`), so the bar stays at the window's edge.
   The screenshot test shows it as `main-narrow` and `main-narrow-scrolled`.
+- The Add window could open behind the main window. Started with a torrent,
+  NanoTorrent built the Add dialog before showing the main window, which then
+  came up over it; the arguments are now handled once the main window exists
+  (`modal::once_created`). And on Wayland a window only comes to the front
+  with the activation token the launcher - browser or file manager - hands
+  out, which went to the second copy that forwards the link and exits, and
+  which Slint never passes to a window anyway. The hand-off now carries
+  `XDG_ACTIVATION_TOKEN` (or X11's `DESKTOP_STARTUP_ID`) to the running copy,
+  and the Add dialog is created with it through winit's
+  `with_activation_token`, in the window-attributes hook Linux now installs
+  as well (`modal::activate_next`). Only a hand-off with the profile's token
+  is believed, as before.
 - Linux: a magnet link opened from a browser on KDE failed with "Unable to
   create KIO worker. Unknown protocol 'magnet'". The desktop entry said
   `Exec=nanotorrent %f` - a local file - so KDE tried to fetch the link

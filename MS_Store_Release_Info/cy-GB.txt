@@ -34,6 +34,7 @@ Fersiwn 0.5.1
 - Newydd: pan fydd NanoTorrent yn cynnwys fersiwn mwy newydd o ategyn sydd gennych, mae Dewisiadau’n cynnig ei osod.
 - Newydd: llwybrydd DHT cyhoeddus arall (dht.gbitt.info), fel bod cymheiriaid yn dal i gael eu canfod pan fo'r lleill yn araf neu i lawr.
 - Wedi’i drwsio: pan fo’r ffenestr yn gulach na’r rhestr torrentau, mae ei bar sgrolio fertigol bellach yn dangos heb sgrolio’r holl ffordd i’r dde yn gyntaf.
+- Wedi’i drwsio: mae’r ffenestr Ychwanegu bellach yn agor o flaen y brif ffenestr yn lle cuddio y tu ôl iddi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

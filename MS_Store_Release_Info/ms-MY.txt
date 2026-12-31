@@ -34,6 +34,7 @@ Versi 0.5.1
 - Baharu: apabila NanoTorrent menyertakan versi lebih baharu pemalam yang anda ada, Keutamaan menawarkan untuk memasangnya.
 - Baharu: satu lagi penghala DHT awam (dht.gbitt.info), supaya rakan masih ditemui apabila yang lain perlahan atau terhenti.
 - Pembaikan: apabila tetingkap lebih sempit daripada senarai torrent, bar tatalnya yang menegak kini kelihatan tanpa perlu menatal ke paling kanan dahulu.
+- Dibaiki: tetingkap Tambah kini dibuka di hadapan tetingkap utama dan bukan tersorok di belakangnya.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

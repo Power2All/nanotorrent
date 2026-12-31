@@ -34,6 +34,7 @@ Bersyon 0.5.1
 - Bago: kapag may kasamang mas bagong bersyon ng plugin mo ang NanoTorrent, inaalok ng Preferences na i-install ito.
 - Bago: isa pang pampublikong DHT router (dht.gbitt.info), para makahanap pa rin ng mga peer kapag mabagal o down ang iba.
 - Naayos: kapag mas makitid ang window kaysa sa listahan ng torrent, lumalabas na ngayon ang patayong scrollbar nito nang hindi muna nag-i-scroll hanggang dulong kanan.
+- Inayos: bumubukas na ngayon ang window ng Add sa harap ng pangunahing window sa halip na nakatago sa likod nito.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

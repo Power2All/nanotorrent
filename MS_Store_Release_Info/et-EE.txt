@@ -34,6 +34,7 @@ Versioon 0.5.1
 - Uus: kui NanoTorrent sisaldab sinu plugina uuemat versiooni, pakuvad Eelistused selle paigaldamist.
 - Uus: veel üks avalik DHT ruuter (dht.gbitt.info), et partnerid leitaks ka siis, kui teised on aeglased või maas.
 - Parandatud: kui aken on torrentite loendist kitsam, on selle vertikaalne kerimisriba nüüd näha ka ilma lõpuni paremale kerimata.
+- Parandatud: lisamisaken avaneb nüüd peaakna ees, mitte selle taga peidus.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -34,6 +34,7 @@ Version 0.5.1
 - Nytt: när NanoTorrent har en nyare version av ett insticksprogram du har erbjuder Inställningar att installera den.
 - Nytt: ännu en offentlig DHT-router (dht.gbitt.info), så att jämlikar hittas även när de andra är långsamma eller nere.
 - Korrigerat: när fönstret är smalare än torrentlistan syns dess lodräta rullningslist nu utan att först rulla ända till höger.
+- Åtgärdat: Lägg till-fönstret öppnas nu framför huvudfönstret i stället för att gömma sig bakom det.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

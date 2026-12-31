@@ -34,6 +34,7 @@ Versió 0.5.1
 - Novetat: quan NanoTorrent inclou una versió més nova d'un connector que tens, Preferències t'ofereix instal·lar-la.
 - Novetat: un encaminador DHT públic més (dht.gbitt.info), perquè es trobin parells encara que els altres vagin lents o no responguin.
 - Corregit: quan la finestra és més estreta que la llista de torrents, la barra de desplaçament vertical ara es veu sense haver de desplaçar-se del tot a la dreta.
+- Corregit: la finestra d'afegir ara s'obre davant de la finestra principal en lloc d'amagar-se'n al darrere.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

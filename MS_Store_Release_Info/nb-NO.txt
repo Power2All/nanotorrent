@@ -34,6 +34,7 @@ Versjon 0.5.1
 - Nytt: når NanoTorrent har med en nyere versjon av et tillegg du har, tilbyr Innstillinger å installere den.
 - Nytt: én offentlig DHT-ruter til (dht.gbitt.info), så du fortsatt finner andre klienter når de andre er trege eller nede.
 - Rettelser: når vinduet er smalere enn torrentlisten, vises den loddrette rullefeltet nå uten å rulle helt til høyre først.
+- Rettet: Legg til-vinduet åpnes nå foran hovedvinduet i stedet for å gjemme seg bak det.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

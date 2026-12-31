@@ -34,6 +34,7 @@ Verżjoni 0.5.1
 - Ġdid: meta NanoTorrent ikun fih verżjoni aktar ġdida ta’ plugin li għandek, il-Preferenzi joffru li jinstallawha.
 - Ġdid: router DHT pubbliku ieħor (dht.gbitt.info), biex il-peers jinstabu anke meta l-oħrajn ikunu bil-mod jew mitfija.
 - Tiswijiet: meta t-tieqa tkun idjaq mil-lista tat-torrents, il-bar vertikali tal-iscroll issa jidher mingħajr ma l-ewwel tiskrollja kollox lejn il-lemin.
+- Imsewwi: it-tieqa Żid issa tiftaħ quddiem it-tieqa ewlenija minflok ma tinħeba warajha.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -34,6 +34,7 @@ Wersja 0.5.1
 - Nowość: gdy NanoTorrent zawiera nowszą wersję posiadanej wtyczki, Preferencje proponują jej instalację.
 - Nowość: kolejny publiczny router DHT (dht.gbitt.info), dzięki któremu peery znajdują się nawet wtedy, gdy pozostałe są wolne lub nie działają.
 - Poprawki: gdy okno jest węższe niż lista torrentów, jej pionowy pasek przewijania jest teraz widoczny bez przewijania najpierw do samego końca w prawo.
+- Poprawiono: okno Dodaj otwiera się teraz przed oknem głównym, zamiast chować się za nim.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -34,6 +34,7 @@ Phiên bản 0.5.1
 - Mới: khi NanoTorrent có kèm phiên bản mới hơn của một plugin bạn đang dùng, phần Tùy chọn sẽ đề nghị cài đặt nó.
 - Mới: thêm một bộ định tuyến DHT công cộng (dht.gbitt.info), để vẫn tìm được máy ngang hàng khi các bộ khác chậm hoặc ngừng hoạt động.
 - Sửa lỗi: khi cửa sổ hẹp hơn danh sách torrent, thanh cuộn dọc của nó giờ hiện ra mà không cần cuộn hẳn sang phải trước.
+- Đã sửa: cửa sổ Thêm giờ mở ra phía trước cửa sổ chính thay vì bị ẩn phía sau.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

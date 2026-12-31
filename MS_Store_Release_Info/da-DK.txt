@@ -34,6 +34,7 @@ Version 0.5.1
 - Nyt: når NanoTorrent indeholder en nyere version af et plugin, du har, tilbyder Indstillinger at installere den.
 - Nyt: endnu en offentlig DHT-router (dht.gbitt.info), så der stadig findes peers, når de andre er langsomme eller nede.
 - Rettet: når vinduet er smallere end torrentlisten, vises dens lodrette rullebjælke nu uden først at rulle helt til højre.
+- Rettet: Tilføj-vinduet åbner nu foran hovedvinduet i stedet for at gemme sig bag det.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

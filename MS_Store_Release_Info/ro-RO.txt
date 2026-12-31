@@ -34,6 +34,7 @@ Versiunea 0.5.1
 - Nou: când NanoTorrent include o versiune mai nouă a unui plugin pe care îl aveți, Preferințele vă oferă să o instalați.
 - Nou: încă un router DHT public (dht.gbitt.info), ca parteneri să fie găsiți și când celelalte sunt lente sau căzute.
 - Remedieri: când fereastra e mai îngustă decât lista de torrente, bara ei de derulare verticală apare acum fără a derula mai întâi complet la dreapta.
+- Remediat: fereastra Adăugare se deschide acum în fața ferestrei principale, nu ascunsă în spatele ei.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
