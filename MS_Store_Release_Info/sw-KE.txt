@@ -30,6 +30,8 @@ NanoTorrent ni toleo la Rust la PicoTorrent ya Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Toleo 0.5.1
 
+- Mpya: faharasa ya utafutaji iliyojengewa ndani ya tovuti mbalimbali za torrent katika dirisha la Tafuta, imezimwa hadi uiwashe katika Mapendeleo.
+- Mpya: NanoTorrent inapokuwa na toleo jipya zaidi la programu-jalizi uliyo nayo, Mapendeleo yanakupa kuisakinisha.
 - Mpya: kipanga njia kingine cha umma cha DHT (dht.gbitt.info), ili wenzi wapatikane hata vingine vikiwa polepole au havifanyi kazi.
 - Imerekebishwa: dirisha likiwa jembamba kuliko orodha ya torrent, upau wake wima wa kusogeza sasa unaonekana bila kusogeza hadi kulia kabisa kwanza.
 

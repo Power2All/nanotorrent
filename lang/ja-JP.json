@@ -177,6 +177,8 @@
     "plugins_configure": "設定",
     "plugins_enabled": "プラグインを有効にする",
     "plugins_needs_approval": "承認待ち",
+    "plugins_replaced_by_search": "0.5.1 以降は検索プラグインに置き換えられました。こちらをオフにしてください。両方オンだと同じサーバーを 2 回検索します。",
+    "plugins_shipped_newer": "NanoTorrent にはこのプラグインの新しいバージョン ({0}) が含まれています。",
     "plugins_none": "プラグインが見つかりません。plugins フォルダーに .rhai または .lua ファイルを置いてください。",
     "plugins_open_folder": "プラグインフォルダーを開く",
     "plugins_security_note": "プラグインは承認したアクセス権で動作します。これにはトレントの削除、そのファイルの削除、インターネット上のサーバーへの接続が含まれる場合があります。信頼できるスクリプトのみを使用してください。",

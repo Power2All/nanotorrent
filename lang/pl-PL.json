@@ -175,6 +175,8 @@
     "plugins_configure": "Konfiguruj",
     "plugins_enabled": "Włącz wtyczki",
     "plugins_needs_approval": "Oczekuje na twoją zgodę",
+    "plugins_replaced_by_search": "Od 0.5.1 zastąpiony wtyczką wyszukiwania - wyłącz tę, inaczej ten sam serwer będzie przeszukiwany dwa razy.",
+    "plugins_shipped_newer": "NanoTorrent zawiera nowszą wersję ({0}) tej wtyczki.",
     "plugins_none": "Nie znaleziono wtyczek. Umieść pliki .rhai lub .lua w folderze wtyczek.",
     "plugins_open_folder": "Otwórz folder wtyczek",
     "plugins_security_note": "Wtyczki działają z zatwierdzonym przez Ciebie dostępem, który może obejmować usuwanie torrentów, kasowanie ich plików i łączenie się z serwerami w internecie. Używaj tylko skryptów, którym ufasz.",

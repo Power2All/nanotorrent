@@ -1635,6 +1635,10 @@ struct SettingDto {
 #[derive(Serialize)]
 struct PluginListDto {
     name: String,
+    /// On beside the search plugin that replaced it.
+    replaced: bool,
+    /// The newer version NanoTorrent carries of it, if it carries one.
+    shipped: Option<String>,
     /// The plugin's own window title, empty when it has declared no window.
     title: String,
     configurable: bool,
@@ -1682,6 +1686,8 @@ fn known_plugin(name: &str) -> bool {
         // Likewise the torrent menu and the details panel.
         || crate::plugins::ui::torrent_menu_items().iter().any(|m| m.plugin == name)
         || crate::plugins::ui::details_sections("").iter().any(|d| d.plugin == name)
+        // And one whose only surface is its settings form.
+        || crate::plugins::ui::configurable(name)
 }
 
 /// `GET /api/plugins` - every plugin in the folder, running or not.
@@ -1700,7 +1706,9 @@ async fn h_plugins(state: web::Data<AppState>) -> actix_web::Result<HttpResponse
             let window = windows.iter().find(|w| w.name == p.name);
             PluginListDto {
                 title: window.map(|w| w.title.clone()).unwrap_or_default(),
-                configurable: window.is_some_and(|w| w.configurable),
+                // Asked of the host, not the window: a plugin can be
+                // configurable without having a window of its own.
+                configurable: crate::plugins::ui::configurable(&p.name),
                 icon: window.map(|w| w.icon.clone()).unwrap_or_default(),
                 has_window: window.is_some(),
                 enabled: p.enabled,
@@ -1708,6 +1716,8 @@ async fn h_plugins(state: web::Data<AppState>) -> actix_web::Result<HttpResponse
                 needs_approval: !p.granted,
                 permissions: p.requested.iter().map(|x| x.tag().to_owned()).collect(),
                 version: p.version,
+                replaced: p.replaced,
+                shipped: p.shipped,
                 name: p.name,
             }
         })
@@ -1755,7 +1765,7 @@ struct SearchBody {
     query: String,
     #[serde(default)]
     category: String,
-    /// One engine's plugin name; empty asks them all.
+    /// One engine's id; empty asks them all.
     #[serde(default)]
     engine: String,
 }
@@ -1856,6 +1866,23 @@ async fn h_plugin_update(state: web::Data<AppState>) -> actix_web::Result<HttpRe
         crate::plugins::reload(state.session.clone(), state.cfg.clone(), state.env.clone());
     }
     Ok(HttpResponse::Ok().json(done))
+}
+
+/// `POST /api/plugins/{name}/shipped` - put the newer copy NanoTorrent
+/// carries of this plugin in place of the one in the folder. Nothing is
+/// approved: a copy asking for more waits for Preferences on the desktop.
+async fn h_plugin_shipped(state: web::Data<AppState>, name: web::Path<String>) -> actix_web::Result<HttpResponse> {
+    let dir = crate::plugins::plugin_dir(&state.env);
+    let name = name.into_inner();
+    if !crate::plugins::scan(&dir, &state.cfg).iter().any(|p| p.name == name && p.shipped.is_some()) {
+        return Err(ErrorNotFound("no newer copy of that plugin ships with NanoTorrent"));
+    }
+    web::block(move || crate::plugins::install_shipped(&dir, &name))
+        .await
+        .map_err(actix_web::error::ErrorInternalServerError)?
+        .map_err(ErrorBadRequest)?;
+    crate::plugins::reload(state.session.clone(), state.cfg.clone(), state.env.clone());
+    Ok(HttpResponse::NoContent().finish())
 }
 
 /// `POST /api/plugins/{name}/enabled` - switch one plugin on or off.
@@ -2337,6 +2364,7 @@ fn make_app(
                 .route("/plugins/install", web::post().to(h_plugin_install))
                 .route("/plugins/update", web::post().to(h_plugin_update))
                 .route("/plugins/{name}/enabled", web::post().to(h_plugin_enabled))
+                .route("/plugins/{name}/shipped", web::post().to(h_plugin_shipped))
                 .route("/plugins/{name}", web::get().to(h_plugin))
                 .route("/plugins/{name}/event", web::post().to(h_plugin_event))
                 .route("/search/engines", web::get().to(h_search_engines))

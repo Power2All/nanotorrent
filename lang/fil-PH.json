@@ -177,6 +177,8 @@
     "plugins_configure": "I-configure",
     "plugins_enabled": "Paganahin ang mga plugin",
     "plugins_needs_approval": "Naghihintay ng iyong pag-apruba",
+    "plugins_replaced_by_search": "Pinalitan ng search plugin mula 0.5.1 - i-off ito, kung hindi ay dalawang beses hahanapin ang parehong server.",
+    "plugins_shipped_newer": "May kasamang mas bagong bersyon ({0}) ng plugin na ito ang NanoTorrent.",
     "plugins_none": "Walang nakitang plugin. Maglagay ng mga .rhai o .lua file sa folder ng plugin.",
     "plugins_open_folder": "Buksan ang folder ng plugin",
     "plugins_security_note": "Tumatakbo ang mga plugin gamit ang access na inaprubahan mo, na maaaring kabilangan ng pag-alis ng torrent, pagbura ng mga file nito at pakikipag-ugnayan sa mga server sa internet. Gumamit lamang ng mga script na pinagkakatiwalaan mo.",

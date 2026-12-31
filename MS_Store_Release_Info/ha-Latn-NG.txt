@@ -30,6 +30,8 @@ NanoTorrent shi ne sigar Rust na PicoTorrent na Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Sigar 0.5.1
 
+- Sabo: ginannen fihirisar bincike ta shafukan torrent daban-daban a tagar Bincike, a kashe har sai kun kunna ta a Zaɓuɓɓuka.
+- Sabo: idan NanoTorrent na da sabon sigar plugin da kuke da shi, Zaɓuɓɓuka na ba da damar shigar da shi.
 - Sabo: ƙarin na'urar DHT ta jama'a (dht.gbitt.info), don a sami takwarori ko da sauran suna jinkiri ko sun tsaya.
 - An gyara: idan taga ta fi jerin torrent ƙunci, sandar gungurawa ta tsaye yanzu tana bayyana ba tare da an fara gungurawa har ƙarshen dama ba.
 

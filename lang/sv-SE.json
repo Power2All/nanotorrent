@@ -175,6 +175,8 @@
     "plugins_configure": "Konfigurera",
     "plugins_enabled": "Aktivera tillägg",
     "plugins_needs_approval": "Väntar på ditt godkännande",
+    "plugins_replaced_by_search": "Ersatt av sökinsticksprogrammet sedan 0.5.1 - stäng av det här, annars söks samma server två gånger.",
+    "plugins_shipped_newer": "NanoTorrent har en nyare version ({0}) av det här insticksprogrammet.",
     "plugins_none": "Inga tillägg hittades. Lägg .rhai- eller .lua-filer i tilläggsmappen.",
     "plugins_open_folder": "Öppna tilläggsmappen",
     "plugins_security_note": "Tillägg körs med den åtkomst du godkänner, vilket kan omfatta att ta bort torrenter, radera deras filer och kontakta servrar på internet. Använd endast skript som du litar på.",

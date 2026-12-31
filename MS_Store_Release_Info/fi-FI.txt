@@ -30,6 +30,8 @@ NanoTorrent on Rust-käännös Viktor Elofssonin PicoTorrentista.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versio 0.5.1
 
+- Uutta: sisäänrakennettu hakuhakemisto useilta torrent-sivustoilta hakuikkunassa, pois päältä, kunnes otat sen käyttöön asetuksissa.
+- Uutta: kun NanoTorrentin mukana tulee uudempi versio sinulla olevasta liitännäisestä, asetukset tarjoavat sen asentamista.
 - Uutta: yksi julkinen DHT-reititin lisää (dht.gbitt.info), jotta vertaisia löytyy silloinkin, kun muut ovat hitaita tai alhaalla.
 - Korjattu: kun ikkuna on torrent-luetteloa kapeampi, sen pystyvierityspalkki näkyy nyt ilman, että ensin vierittää kokonaan oikealle.
 

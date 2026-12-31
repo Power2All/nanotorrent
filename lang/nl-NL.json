@@ -175,6 +175,8 @@
     "plugins_configure": "Configureren",
     "plugins_enabled": "Plug-ins inschakelen",
     "plugins_needs_approval": "Wacht op uw goedkeuring",
+    "plugins_replaced_by_search": "Sinds 0.5.1 vervangen door de zoekplugin - schakel deze uit, anders wordt dezelfde server twee keer doorzocht.",
+    "plugins_shipped_newer": "NanoTorrent bevat een nieuwere versie ({0}) van deze plugin.",
     "plugins_none": "Geen plug-ins gevonden. Zet .rhai- of .lua-bestanden in de plug-inmap.",
     "plugins_open_folder": "Plug-inmap openen",
     "plugins_security_note": "Plug-ins draaien met de toegang die u goedkeurt, waaronder het verwijderen van torrents, het wissen van hun bestanden en het benaderen van servers op internet. Gebruik alleen scripts die u vertrouwt.",

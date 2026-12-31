@@ -604,16 +604,37 @@ pub fn host_functions(session: &Arc<Session>, cfg: &Arc<Configuration>, grant: &
     // Offered in the Search window. `on_search(query, category)` is called
     // when someone searches; the rows go back through `search_results`, as
     // many times as the site has pages, and its answer says whether to go on.
+    // A plugin that asks several sites offers each as an engine of its own
+    // with `search_engines`, and `on_search` gets the one asked third.
     if has(Permission::Search) {
+        let strings = |l: &[Value]| -> Vec<String> { l.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect() };
         let plugin = name.to_owned();
         f.push(HostFn::new("search_engine", 1..=2, move |a| {
             let title = short_text(a.str(0)?);
-            let categories: Vec<String> = if a.len() == 2 {
-                a.list(1)?.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()
-            } else {
-                Vec::new()
-            };
-            super::search::register(&plugin, if title.is_empty() { plugin.clone() } else { title }, categories);
+            let categories = if a.len() == 2 { strings(a.list(1)?) } else { Vec::new() };
+            super::search::register(&plugin, vec![(String::new(), title, categories)]);
+            ok(())
+        }));
+        let plugin = name.to_owned();
+        f.push(HostFn::new("search_engines", 1..=1, move |a| {
+            let mut offered = Vec::new();
+            for engine in a.list(0)? {
+                let id = engine["id"].as_str().unwrap_or_default();
+                // The id goes into `plugin/id`, which a `/` would make ambiguous.
+                if id.is_empty() || id.contains('/') {
+                    return Err(format!("search_engines: each engine needs an id without a '/', not {engine}"));
+                }
+                let title = short_text(engine["title"].as_str().unwrap_or_default());
+                let categories = match &engine["categories"] {
+                    // An empty Lua table arrives as `{}`: it is an empty list.
+                    Value::Null => Vec::new(),
+                    Value::Object(m) if m.is_empty() => Vec::new(),
+                    Value::Array(l) => strings(l),
+                    _ => return Err(format!("search_engines: categories must be a list, in {engine}")),
+                };
+                offered.push((short_text(id), title, categories));
+            }
+            super::search::register(&plugin, offered);
             ok(())
         }));
         let plugin = name.to_owned();
@@ -898,7 +919,8 @@ fn read_functions(f: &mut Vec<HostFn>, session: &Arc<Session>, cfg: &Arc<Configu
     }));
 }
 
-/// `http_get`, `resolve_magnet`, and - with `add` as well - `add_torrent_url`.
+/// `http_get`, `http_request`, `resolve_magnet`, and - with `add` as well -
+/// `add_torrent_url`.
 fn network_functions(
     f: &mut Vec<HostFn>,
     session: &Arc<Session>,
@@ -916,6 +938,13 @@ fn network_functions(
 
     let (handle, client) = (session.handle(), http.clone());
     f.push(HostFn::new("http_get", 1..=1, move |a| ok(http_value(&handle, &client, a.str(0)?))));
+
+    // `http_get` with a method, headers and a body: an API that wants its
+    // token in a header, a login that is a POST, a site that turns away a
+    // client with no User-Agent. The same address check, deadline, ceiling
+    // and proxy as `http_get`, under the same permission.
+    let (handle, client) = (session.handle(), http.clone());
+    f.push(HostFn::new("http_request", 1..=1, move |a| http_request_value(&handle, &client, a.get(0))));
 
     // What a magnet link would add, without adding it: its name, size and
     // files, or nothing if no peer sent the metadata in time. Under `network`
@@ -1065,6 +1094,7 @@ fn ui_functions(f: &mut Vec<HostFn>, name: &str) {
                         .collect(),
                 },
                 hint: text_field(v, "hint"),
+                configure: v.get("configure").and_then(Value::as_bool).unwrap_or(false),
             })
             .collect();
         super::ui::update(&plugin, move |ui| {
@@ -1470,25 +1500,99 @@ pub(super) fn fetch_bytes(
     client: &reqwest::Client,
     url: &str,
 ) -> Result<(u16, Vec<u8>), String> {
-    let url = checked_url(url)?;
+    let request = Request { method: reqwest::Method::GET, url: url.to_owned(), headers: Vec::new(), body: None };
+    send(handle, client, request).map(|(status, _, body)| (status, body))
+}
+
+/// What `http_request` asks for, checked: a method the list below allows,
+/// header names and values HTTP can carry, a body within the same ceiling as
+/// an answer.
+struct Request {
+    method: reqwest::Method,
+    url: String,
+    headers: Vec<(reqwest::header::HeaderName, reqwest::header::HeaderValue)>,
+    body: Option<String>,
+}
+
+impl Request {
+    /// `{ url, method, headers, body }` as a script wrote it. A mistake in it
+    /// is the script's, so it is an error naming the field rather than a
+    /// failed fetch to check for.
+    fn from_value(v: &Value) -> Result<Self, String> {
+        let wrong = |what: &str| format!("http_request: {what}");
+        if !v.is_object() {
+            return Err(wrong("argument 1 must be a map such as { url = \"https://...\" }"));
+        }
+        let url = text_field(v, "url");
+        if url.is_empty() {
+            return Err(wrong("url is missing"));
+        }
+        let method = match text_field(v, "method").to_ascii_uppercase().as_str() {
+            "" | "GET" => reqwest::Method::GET,
+            "POST" => reqwest::Method::POST,
+            "PUT" => reqwest::Method::PUT,
+            "PATCH" => reqwest::Method::PATCH,
+            "DELETE" => reqwest::Method::DELETE,
+            "HEAD" => reqwest::Method::HEAD,
+            other => return Err(wrong(&format!("method {other:?} is not GET, POST, PUT, PATCH, DELETE or HEAD"))),
+        };
+        let mut headers = Vec::new();
+        match v.get("headers") {
+            None | Some(Value::Null) => {}
+            Some(Value::Array(a)) if a.is_empty() => {}
+            Some(Value::Object(map)) => {
+                for (name, value) in map {
+                    let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
+                        .map_err(|_| wrong(&format!("{name:?} is not a header name")))?;
+                    let value = reqwest::header::HeaderValue::from_str(&as_text(value))
+                        .map_err(|_| wrong(&format!("the {name} header has a character a header cannot carry")))?;
+                    headers.push((name, value));
+                }
+            }
+            Some(_) => return Err(wrong("headers must be a map of name = value")),
+        }
+        let body = match v.get("body") {
+            None | Some(Value::Null) => None,
+            Some(b) => Some(as_text(b)),
+        };
+        if body.as_ref().is_some_and(|b| b.len() > HTTP_LIMIT) {
+            return Err(wrong(&format!("body is larger than {HTTP_LIMIT} bytes")));
+        }
+        Ok(Self { method, url, headers, body })
+    }
+}
+
+/// An answer: its status, its headers by name, and its body.
+type Answer = (u16, Vec<(String, String)>, Vec<u8>);
+
+/// One HTTP request, answered.
+fn send(handle: &tokio::runtime::Handle, client: &reqwest::Client, request: Request) -> Result<Answer, String> {
+    let url = checked_url(&request.url)?;
     // Cloned in rather than built here: this is the client core::http made,
     // which already carries the proxy setting. Building one at the call site
     // is how the leak happened the first time.
     let client = client.clone();
 
     handle.block_on(async move {
-        let mut response = client
-            .get(&url)
-            .timeout(HTTP_TIMEOUT)
-            .send()
-            .await
-            .map_err(|e| crate::core::http::describe(&e))?;
+        let mut builder = client.request(request.method, &url).timeout(HTTP_TIMEOUT);
+        for (name, value) in request.headers {
+            builder = builder.header(name, value);
+        }
+        if let Some(body) = request.body {
+            builder = builder.body(body);
+        }
+        let mut response = builder.send().await.map_err(|e| crate::core::http::describe(&e))?;
         // Also where a redirect ended up: a server of the plugin's own can
         // send it back to the stream URL it was given.
         if crate::webui::streamtoken::names_live(response.url().as_str()) {
             return Err(String::from(STREAM_REFUSED));
         }
         let status = response.status().as_u16();
+        let headers = response
+            .headers()
+            .iter()
+            .map(|(name, value)| (name.as_str().to_owned(), String::from_utf8_lossy(value.as_bytes()).into_owned()))
+            .collect();
 
         // Streamed rather than `.bytes()`, so an endless response is cut off
         // at the ceiling instead of being buffered whole and then measured.
@@ -1499,7 +1603,37 @@ pub(super) fn fetch_bytes(
             }
             body.extend_from_slice(&chunk);
         }
-        Ok((status, body))
+        Ok((status, headers, body))
+    })
+}
+
+/// What a plugin sees from `http_request`: `http_get`'s `{ ok, status, body,
+/// error }` and the answer's `headers`, names in lower case. A header sent
+/// more than once - `set-cookie`, usually - has its values on separate lines.
+pub(super) fn http_request_value(handle: &tokio::runtime::Handle, client: &reqwest::Client, options: &Value) -> Result<Value, String> {
+    let request = Request::from_value(options)?;
+    let answer = send(handle, client, request).and_then(|(status, headers, bytes)| {
+        String::from_utf8(bytes)
+            .map(|body| (status, headers, body))
+            .map_err(|_| String::from("response was not valid UTF-8"))
+    });
+    Ok(match answer {
+        Ok((status, headers, body)) => {
+            let mut joined = serde_json::Map::new();
+            for (name, value) in headers {
+                match joined.get_mut(&name) {
+                    Some(Value::String(seen)) => {
+                        seen.push('\n');
+                        seen.push_str(&value);
+                    }
+                    _ => {
+                        joined.insert(name, Value::String(value));
+                    }
+                }
+            }
+            json!({ "ok": (200..300).contains(&status), "status": status, "body": body, "error": "", "headers": joined })
+        }
+        Err(err) => json!({ "ok": false, "status": 0, "body": "", "error": err, "headers": {} }),
     })
 }
 
@@ -3577,6 +3711,83 @@ mod tests {
         assert_eq!(call("resolve_magnet", json!([magnet])), Ok(Value::Null));
         assert_eq!(call("resolve_magnet", json!(["https://example.invalid/x.torrent"])), Ok(Value::Null));
         assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    }
+
+    /// `http_request` sends the method, headers and body it was given, and
+    /// hands back the answer's headers - a repeated one on separate lines.
+    /// A request the script got wrong is an error naming what; one the
+    /// network refuses is `ok: false`, as `http_get` answers.
+    #[test]
+    fn http_request_sends_what_it_was_given() {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut echo = String::new();
+                let _ = reader.read_line(&mut echo);
+                let mut length = 0;
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header == "\r\n" {
+                        break;
+                    }
+                    let lower = header.to_ascii_lowercase();
+                    if let Some(n) = lower.strip_prefix("content-length:") {
+                        length = n.trim().parse().unwrap_or(0);
+                    }
+                    if lower.starts_with("authorization:") || lower.starts_with("user-agent:") {
+                        echo.push_str(&lower);
+                    }
+                }
+                let mut body = vec![0; length];
+                let _ = reader.read_exact(&mut body);
+                echo.push_str(&String::from_utf8_lossy(&body));
+                let head = format!(
+                    "HTTP/1.1 201 X\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    echo.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(echo.as_bytes());
+            }
+        });
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let client = reqwest::Client::new();
+        let request = |v: Value| http_request_value(rt.handle(), &client, &v);
+
+        let got = request(json!({
+            "url": format!("{base}/login"),
+            "method": "post",
+            "headers": { "Authorization": "Bearer t0ken", "User-Agent": "NanoTorrent" },
+            "body": "user=me",
+        }))
+        .unwrap();
+        assert_eq!((&got["ok"], &got["status"]), (&json!(true), &json!(201)), "{got}");
+        assert_eq!(
+            got["body"],
+            json!("POST /login HTTP/1.1\r\nauthorization: bearer t0ken\r\nuser-agent: nanotorrent\r\nuser=me")
+        );
+        assert_eq!(got["headers"]["set-cookie"], json!("a=1\nb=2"));
+
+        // A plain GET by default, with no headers and no body.
+        let got = request(json!({ "url": format!("{base}/plain"), "headers": {} })).unwrap();
+        assert_eq!(got["body"], json!("GET /plain HTTP/1.1\r\n"));
+
+        for (wrong, says) in [
+            (json!("https://example.invalid/"), "must be a map"),
+            (json!({ "method": "GET" }), "url is missing"),
+            (json!({ "url": base, "method": "TRACE" }), "\"TRACE\" is not"),
+            (json!({ "url": base, "headers": { "Bad Name": "x" } }), "not a header name"),
+            (json!({ "url": base, "headers": { "X-Split": "a\r\nInjected: 1" } }), "cannot carry"),
+            (json!({ "url": base, "headers": ["X-A"] }), "map of name = value"),
+        ] {
+            let err = request(wrong.clone()).unwrap_err();
+            assert!(err.starts_with("http_request: ") && err.contains(says), "{wrong} -> {err}");
+        }
+        let refused = request(json!({ "url": "file:///etc/passwd" })).unwrap();
+        assert_eq!((&refused["ok"], &refused["status"]), (&json!(false), &json!(0)));
+        assert!(refused["error"].as_str().unwrap().contains("http"), "{refused}");
     }
 
     /// What a plugin fetches is bounded and its failures are answers, not

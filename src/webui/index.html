@@ -1305,7 +1305,9 @@ async function api(method, path, body) {
   const res = await fetch(path, opts);
   if (!res.ok) {
     let detail = await res.text().catch(() => "");
-    throw new Error(detail.trim() || (res.status + " " + res.statusText));
+    const err = new Error(detail.trim() || (res.status + " " + res.statusText));
+    err.status = res.status;
+    throw err;
   }
   // Any empty body - a 204, or a 202 "accepted, the plugin runs on its own
   // thread" - is null. res.json() threw "Unexpected end of JSON input" on
@@ -2498,6 +2500,17 @@ function drawPlugForm(s) {
       text.textContent = f.label;        // the plugin's words, never innerHTML
       label.append(control, text);
       wrap.append(label);
+      if (f.configure) {
+        // A gear after it: settings of the checkbox's own. The form as it
+        // stands goes along, as Save would send it.
+        wrap.style.display = "flex";
+        wrap.style.alignItems = "center";
+        wrap.style.gap = ".4rem";
+        const cog = elem("button", { type: "button", className: "pl-cog", title: T.plugins_configure });
+        cog.append(svgPath(GEAR_PATH, 24));
+        cog.onclick = () => plugSend({ kind: "formconfigure", id: s.form_id, field: f.id, values: formValues(box) });
+        wrap.append(cog);
+      }
     } else {
       const label = document.createElement("label");
       label.textContent = f.label;
@@ -2528,17 +2541,19 @@ function drawPlugForm(s) {
   cancel.onclick = () => plugSend({ kind: "formcancel", id: s.form_id });
   const save = elem("button", { type: "button", className: "primary" });
   save.textContent = T.save;
-  save.onclick = () => {
-    // A checkbox travels as "1" or "", so every value is a string and the
-    // plugin reads them all the same way - the rule the window follows too.
-    const values = [...box.querySelectorAll("[data-field]")].map((el) => [
-      el.dataset.field,
-      el.type === "checkbox" ? (el.checked ? "1" : "") : el.value,
-    ]);
-    plugSend({ kind: "form", id: s.form_id, values });
-  };
+  save.onclick = () => plugSend({ kind: "form", id: s.form_id, values: formValues(box) });
   foot.append(cancel, save);
   box.append(foot);
+}
+
+// A form's values as the plugin gets them. A checkbox travels as "1" or "", so
+// every value is a string and the plugin reads them all the same way - the
+// rule the window follows too.
+function formValues(box) {
+  return [...box.querySelectorAll("[data-field]")].map((el) => [
+    el.dataset.field,
+    el.type === "checkbox" ? (el.checked ? "1" : "") : el.value,
+  ]);
 }
 
 async function plugDraw() {
@@ -2547,6 +2562,8 @@ async function plugDraw() {
   try {
     s = await api("GET", `/api/plugins/${encodeURIComponent(plugCurrent)}`);
   } catch (e) {
+    // Gone: a panel that was only ever a plugin's form closes with the form.
+    if (e.status === 404) $("plug").close();
     return;
   }
   $("plug-title").textContent = (s.form_id ? s.form_title : "") || s.title || s.name;
@@ -2603,6 +2620,11 @@ async function plugOpen(name) {
 $("plug").addEventListener("close", () => {
   clearInterval(plugTimer);
   plugTimer = 0;
+  // Closing on a form is Cancel, as in the desktop window: otherwise the
+  // plugin still thinks the form is open.
+  if (plugCurrent && !$("plug-form").hidden && plugFormId) {
+    api("POST", `/api/plugins/${encodeURIComponent(plugCurrent)}/event`, { kind: "formcancel", id: plugFormId }).catch(() => {});
+  }
   plugCurrent = null;
 });
 
@@ -2864,7 +2886,7 @@ async function openSearch() {
   const was = eng.value;
   eng.textContent = "";
   eng.append(new Option(T.search_all_engines, ""));
-  for (const e of engines) eng.append(new Option(e.title, e.plugin));
+  for (const e of engines) eng.append(new Option(e.title, e.id));
   eng.value = [...eng.options].some((o) => o.value === was) ? was : "";
   $("srch").showModal();
   $("srch-q").focus();
@@ -3664,6 +3686,7 @@ loadAskPrefs();
 // question being asked is "what do I have and is it on".
 function plugNote(p) {
   if (p.error) return ["err", p.error];
+  if (p.replaced) return ["warn", T.plugins_replaced_by_search];
   if (p.needs_approval) {
     return ["warn", T.plugins_needs_approval +
       (p.permissions.length ? " - " + p.permissions.join(", ") : "")];
@@ -3784,6 +3807,24 @@ async function drawPlugList() {
 
     row.append(open, cog);
     box.append(row);
+
+    if (p.shipped) {
+      // A newer copy comes with NanoTorrent: offered, never put in unasked.
+      const offer = elem("div", { className: "pl-note" });
+      offer.append(document.createTextNode(T.plugins_shipped_newer.replace("{0}", p.shipped) + " "));
+      const get = elem("button", { type: "button", textContent: T.plugins_install_url });
+      get.onclick = async () => {
+        get.disabled = true;
+        try {
+          await api("POST", `/api/plugins/${encodeURIComponent(p.name)}/shipped`);
+        } catch (e) {
+          toast(e.message);
+        }
+        setTimeout(drawPlugList, 400);
+      };
+      offer.append(get);
+      box.append(offer);
+    }
   }
 }
 

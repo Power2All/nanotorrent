@@ -30,6 +30,8 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 版本 0.5.1
 
+- 新功能：搜尋視窗內建多個種子網站的搜尋索引，在偏好設定中開啟前保持關閉。
+- 新功能：當 NanoTorrent 隨附你已有外掛的較新版本時，偏好設定會提示安裝。
 - 新功能：新增一個公用 DHT 路由器（dht.gbitt.info），即使其他路由器緩慢或無法連線，也能找到對等節點。
 - 修正：視窗比種子清單窄時，無需先捲動到最右側，也能看到清單的垂直捲軸。
 

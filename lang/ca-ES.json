@@ -175,6 +175,8 @@
     "plugins_configure": "Configura",
     "plugins_enabled": "Activa els connectors",
     "plugins_needs_approval": "Esperant la vostra aprovació",
+    "plugins_replaced_by_search": "Substituït pel connector de cerca des de la 0.5.1: desactiva aquest, o el mateix servidor es consultarà dues vegades.",
+    "plugins_shipped_newer": "NanoTorrent inclou una versió més nova ({0}) d'aquest connector.",
     "plugins_none": "No s'ha trobat cap connector. Poseu fitxers .rhai o .lua a la carpeta de connectors.",
     "plugins_open_folder": "Obre la carpeta de connectors",
     "plugins_security_note": "Els connectors s'executen amb l'accés que aproveu, que pot incloure eliminar torrents, esborrar-ne els fitxers i contactar amb servidors d'internet. Feu servir només scripts en què confieu.",

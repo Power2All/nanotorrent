@@ -735,13 +735,18 @@ struct Example {
 /// rather than a demonstration, and one in Lua, so the second language has
 /// something to copy too.
 ///
-/// All arrive switched OFF. `player` asks for `execute`, which nobody should
-/// get by having installed NanoTorrent.
+/// Then the search engine: one plugin that asks the indexes ticked under its
+/// Configure - public torrent sites, as qBittorrent offers its own, and a
+/// Torznab server.
 ///
-/// Every one carries its translations. None of them has an English string left
-/// inline, which is the example worth setting: a plugin that shows a person any
-/// text at all should be translatable, and the way to do that is a file next to
-/// the script.
+/// All arrive switched OFF. `player` asks for `execute`, which nobody should
+/// get by having installed NanoTorrent, and searching sites is the user's
+/// choice.
+///
+/// Every one carries its translations. None of them has an English string
+/// left inline, which is the example worth setting: a plugin that shows a
+/// person any text at all should be translatable, and the way to do that is a
+/// file next to the script.
 const EXAMPLES: &[Example] = &[
     Example {
         name: "example",
@@ -768,10 +773,10 @@ const EXAMPLES: &[Example] = &[
         catalogue: include_str!("../../docs/plugins/diskguard_translations.json"),
     },
     Example {
-        name: "torznab",
+        name: "search",
         extension: "lua",
-        script: include_str!("../../docs/plugins/torznab.lua"),
-        catalogue: include_str!("../../docs/plugins/torznab_translations.json"),
+        script: include_str!("../../docs/plugins/search.lua"),
+        catalogue: include_str!("../../docs/plugins/search_translations.json"),
     },
 ];
 
@@ -857,6 +862,37 @@ pub struct PluginInfo {
     pub unknown: Vec<String>,
     /// Its `version:` header line.
     pub version: Option<String>,
+    /// It is switched on beside the plugin that replaced it - see
+    /// [`replaced_by_search`].
+    pub replaced: bool,
+    /// The version NanoTorrent carries of this plugin, when that is newer than
+    /// the file's: offered, never put in its place unasked - the file may be
+    /// one the user has changed.
+    pub shipped: Option<String>,
+}
+
+/// The copy of `name` this build ships, as `(file name, script, catalogue)`,
+/// if it ships one.
+fn shipped(name: &str) -> Option<(String, &'static str, &'static str)> {
+    EXAMPLES
+        .iter()
+        .find(|e| e.name == name)
+        .map(|e| (format!("{}.{}", e.name, e.extension), e.script, e.catalogue))
+}
+
+/// Put the copy of `name` this build ships in place of the one in `dir`, with
+/// its translations. What it may do is approved anew if it asks for more.
+pub fn install_shipped(dir: &Path, name: &str) -> Result<String, String> {
+    let (file, script, catalogue) = shipped(name).ok_or("NanoTorrent does not ship that plugin")?;
+    install::install(dir, &file, script.as_bytes(), Some(catalogue.as_bytes()), true)
+}
+
+/// Whether plugin `name`, switched on or not, should be told to make way for
+/// the search plugin. Only `torznab` ever is: shipped up to 0.5.0 and an index
+/// of `search` since, it stays in a profile that had it, and the two on
+/// together ask the same server twice.
+pub fn replaced_by_search(name: &str, enabled: bool, search_on: bool) -> bool {
+    name == "torznab" && enabled && search_on
 }
 
 /// Why a file is not loaded when another plugin already has its name. One
@@ -878,7 +914,7 @@ pub fn scan(dir: &Path, cfg: &Configuration) -> Vec<PluginInfo> {
     let held = held(cfg);
     let mut seen = BTreeSet::new();
 
-    discover(dir)
+    let mut found: Vec<PluginInfo> = discover(dir)
         .unwrap_or_default()
         .iter()
         .map(|path| {
@@ -894,18 +930,30 @@ pub fn scan(dir: &Path, cfg: &Configuration) -> Vec<PluginInfo> {
                     None => None,
                 }
             };
+            let version = install::header(&source, "version");
+            let shipped = shipped(&name)
+                .filter(|(file, _, _)| path.file_name().is_some_and(|f| f == file.as_str()))
+                .and_then(|(_, script, _)| install::header(script, "version"))
+                .filter(|ours| install::newer(ours, version.as_deref().unwrap_or_default()));
             PluginInfo {
                 enabled: !off.contains(&name),
                 error,
-                version: install::header(&source, "version"),
+                version,
+                shipped,
                 granted: !held.contains(&name)
                     && (requested.is_empty() || approved.get(&name).is_some_and(|g| *g == requested)),
                 requested,
                 unknown,
                 name,
+                replaced: false,
             }
         })
-        .collect()
+        .collect();
+    let search_on = found.iter().any(|p| p.name == "search" && p.enabled);
+    for p in &mut found {
+        p.replaced = replaced_by_search(&p.name, p.enabled, search_on);
+    }
+    found
 }
 
 /// Every `.rhai` and `.lua` file in the plugin folder, in a stable order.
@@ -1232,12 +1280,15 @@ fn run_search_engine(plugins: &mut [Plugin], id: u64) -> bool {
     let Some((engine, query, category)) = search::next_for(id) else {
         return false;
     };
-    if let Some(plugin) = plugins.iter_mut().find(|p| p.name == engine) {
-        search::as_current(id, &engine, || {
-            call_one(plugin, "on_search", &[json!(query), json!(category)]);
-        });
+    if let Some(plugin) = plugins.iter_mut().find(|p| p.name == engine.plugin) {
+        let mut args = vec![json!(query), json!(category)];
+        // One of several the plugin offers: it needs to know which.
+        if !engine.name.is_empty() {
+            args.push(json!(engine.name));
+        }
+        search::as_current(id, &engine.id, || call_one(plugin, "on_search", &args));
     }
-    search::finished(id, &engine);
+    search::finished(id, &engine.id);
     true
 }
 
@@ -1428,6 +1479,10 @@ fn deliver_ui(plugins: &mut [Plugin], event: ui::UiEvent) {
             let map: serde_json::Map<String, Value> = values.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
             (plugin, "on_ui_form", vec![json!(id), Value::Object(map)])
         }
+        ui::UiEvent::FormConfigure { plugin, id, field, values } => {
+            let map: serde_json::Map<String, Value> = values.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
+            (plugin, "on_ui_form_configure", vec![json!(id), json!(field), Value::Object(map)])
+        }
     };
 
     if let Some(plugin) = plugins.iter_mut().find(|p| p.name == name) {
@@ -1531,6 +1586,9 @@ mod every_function_tests;
 #[cfg(test)]
 #[path = "host_tests.rs"]
 mod host_tests;
+#[cfg(test)]
+#[path = "search_sites_tests.rs"]
+mod search_sites_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1988,9 +2046,9 @@ mod tests {
                 &[],
             ),
             (
-                "torznab",
-                include_str!("../../docs/plugins/torznab.lua"),
-                include_str!("../../docs/plugins/torznab_translations.json"),
+                "search",
+                include_str!("../../docs/plugins/search.lua"),
+                include_str!("../../docs/plugins/search_translations.json"),
                 &[],
             ),
         ];
@@ -2059,6 +2117,48 @@ mod tests {
                 assert!(strays.is_empty(), "{name}/{locale} carries {strays:?}, not in en-US");
             }
         }
+    }
+
+    /// A shipped plugin older than the copy this build carries is offered the
+    /// newer one, and installing it puts it in place, translations and all;
+    /// one as new, or a plugin that is not ours, is offered nothing.
+    #[test]
+    fn a_newer_shipped_plugin_is_offered() {
+        let scratch = crate::bittorrent::ScratchDir::new("plugins-shipped");
+        let dir = scratch.join("plugins");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("search.lua"), "-- version: 0.9\n").unwrap();
+        std::fs::write(dir.join("mine.lua"), "-- version: 0.1\n").unwrap();
+        let cfg = test_cfg();
+        let offered = || scan(&dir, &cfg).into_iter().filter_map(|p| p.shipped.map(|v| (p.name, v))).collect::<Vec<_>>();
+        let ours = install::header(include_str!("../../docs/plugins/search.lua"), "version").unwrap();
+
+        assert_eq!(offered(), [(String::from("search"), ours)]);
+        assert_eq!(install_shipped(&dir, "search"), Ok(String::from("search")));
+        assert_eq!(std::fs::read_to_string(dir.join("search.lua")).unwrap(), include_str!("../../docs/plugins/search.lua"));
+        assert!(strings::catalogue_path(&dir.join("search.lua")).exists());
+        assert!(offered().is_empty(), "now as new as ours");
+        assert!(install_shipped(&dir, "mine").is_err());
+    }
+
+    /// The Torznab plugin a 0.5.0 profile still has is flagged once the search
+    /// plugin that replaced it is on beside it - and only then.
+    #[test]
+    fn torznab_beside_search_is_flagged() {
+        let scratch = crate::bittorrent::ScratchDir::new("plugins-replaced");
+        let dir = scratch.join("plugins");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("torznab.lua"), "-- old\n").unwrap();
+        std::fs::write(dir.join("search.lua"), "-- new\n").unwrap();
+        let cfg = test_cfg();
+        let flagged = || scan(&dir, &cfg).into_iter().filter(|p| p.replaced).map(|p| p.name).collect::<Vec<_>>();
+
+        assert_eq!(flagged(), ["torznab"], "both on");
+        set_enabled(&cfg, "torznab", false);
+        assert!(flagged().is_empty(), "torznab off");
+        set_enabled(&cfg, "torznab", true);
+        set_enabled(&cfg, "search", false);
+        assert!(flagged().is_empty(), "search off");
     }
 
     /// A missing plugin folder is the normal state, not an error.
@@ -2363,10 +2463,12 @@ fn f() {}")]);
 
         seed_examples(&dir, &cfg);
 
-        for file in ["example.rhai", "rss.rhai", "player.rhai", "diskguard.lua", "torznab.lua"] {
-            assert!(dir.join(file).exists(), "{file} should be written");
-            let name = file.split('.').next().unwrap();
-            assert!(disabled(&cfg).contains(name), "{name} should be switched off");
+        for example in EXAMPLES {
+            let file = dir.join(format!("{}.{}", example.name, example.extension));
+            assert!(file.exists(), "{} should be written", file.display());
+            assert!(disabled(&cfg).contains(example.name), "{} should be switched off", example.name);
+            let catalogue = strings::catalogue_path(&file);
+            assert!(catalogue.exists(), "{}", catalogue.display());
         }
     }
 
@@ -2387,7 +2489,7 @@ fn f() {}")]);
 
         std::fs::remove_file(root.join("profile")).unwrap();
         seed_examples(&dir, &cfg);
-        assert!(dir.join("example.rhai").is_file() && dir.join("torznab.lua").is_file());
+        assert!(dir.join("example.rhai").is_file() && dir.join("search.lua").is_file());
         assert_eq!(seeded(&cfg).len(), EXAMPLES.len());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2473,11 +2575,13 @@ fn f() {}")]);
                 (
                     "lp.lua",
                     "function on_ui_form(id, v) record(id .. '=' .. v.folder .. '/' .. v.limit) end
+                     function on_ui_form_configure(id, f, v) record(id .. ':' .. f .. '=' .. v.folder) end
                      function on_file_menu(id, hash, index, name) record(math.type(index) .. index) end",
                 ),
                 (
                     "rp.rhai",
                     r#"fn on_ui_form(id, v) { record(id + "=" + v.folder + "/" + v.limit); }
+                       fn on_ui_form_configure(id, f, v) { record(id + ":" + f + "=" + v.folder); }
                        fn on_file_menu(id, hash, index, name) { record(type_of(index) + index); }"#,
                 ),
             ],
@@ -2497,6 +2601,15 @@ fn f() {}")]);
             );
             deliver_ui(
                 &mut plugins,
+                ui::UiEvent::FormConfigure {
+                    plugin: plugin.into(),
+                    id: "cfg".into(),
+                    field: "site".into(),
+                    values: vec![("folder".into(), "/data".into())],
+                },
+            );
+            deliver_ui(
+                &mut plugins,
                 ui::UiEvent::FileMenu {
                     plugin: plugin.into(),
                     id: "x".into(),
@@ -2508,7 +2621,7 @@ fn f() {}")]);
         }
         assert_eq!(
             *seen.lock().unwrap(),
-            vec!["cfg=/data/5", "integer3", "cfg=/data/5", "i643"]
+            vec!["cfg=/data/5", "cfg:site=/data", "integer3", "cfg=/data/5", "cfg:site=/data", "i643"]
         );
     }
 
@@ -2722,92 +2835,6 @@ fn f() {}")]);
         free.set(100 * 1024 * 1024 * 1024);
         call_all(&mut plugins, "on_tick", &[]);
         assert_eq!(*resumed.borrow(), vec!["a"]);
-    }
-
-    /// The search-engine example asks a Torznab server what the window asked
-    /// it, and hands back a row per item that has something to download.
-    #[test]
-    fn the_torznab_example_searches() {
-        let source = include_str!("../../docs/plugins/torznab.lua");
-        let (asked, unknown) = declared(source);
-        assert!(unknown.is_empty());
-        assert_eq!(
-            asked,
-            BTreeSet::from([Permission::Network, Permission::Data, Permission::Ui, Permission::Search])
-        );
-        const FEED: &str = r#"<?xml version="1.0"?>
-<rss xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel><title>x</title>
-<item><title>Ubuntu 24.04</title><link>http://torznab.invalid/dl/1</link><comments>https://site.invalid/t/1</comments>
-  <size>6000000000</size><torznab:attr name="seeders" value="40"/><torznab:attr name="peers" value="45"/>
-  <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:aa"/></item>
-<item><title>Fedora</title><link>http://torznab.invalid/dl/2</link></item>
-<item><title>Nothing to fetch</title></item>
-</channel></rss>"#;
-
-        let dir = folder("torznab", &[("torznab.lua", source)]);
-        let cfg = test_cfg();
-        grant(&cfg, "torznab", &asked);
-        let fetched = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
-        let engine = Rc::new(std::cell::RefCell::new(Value::Null));
-        let rows = Rc::new(std::cell::RefCell::new(Value::Null));
-        let make = {
-            let (fetched, engine, rows) = (fetched.clone(), engine.clone(), rows.clone());
-            move |_: &api::Grant| {
-                let (f, e, r) = (fetched.clone(), engine.clone(), rows.clone());
-                let none = |name: &'static str, n| api::HostFn::new(name, n, |_| Ok(Value::Null));
-                vec![
-                    api::HostFn::new("data_get", 1..=1, |a| {
-                        Ok(match a.str(0)? {
-                            "url" => json!("http://torznab.invalid/api"),
-                            "apikey" => json!("k&y"),
-                            _ => Value::Null,
-                        })
-                    }),
-                    api::HostFn::new("http_get", 1..=1, move |a| {
-                        f.borrow_mut().push(a.str(0)?.to_owned());
-                        Ok(json!({ "ok": true, "status": 200, "body": FEED, "error": "" }))
-                    }),
-                    api::HostFn::new("parse_xml", 1..=1, |a| Ok(api::xml_value(a.str(0)?).unwrap_or(Value::Null))),
-                    api::HostFn::new("search_engine", 2..=2, move |a| {
-                        *e.borrow_mut() = json!([a.str(0)?, a.list(1)?.len()]);
-                        Ok(Value::Null)
-                    }),
-                    api::HostFn::new("search_results", 1..=1, move |a| {
-                        *r.borrow_mut() = Value::Array(a.list(0)?.to_vec());
-                        Ok(json!(true))
-                    }),
-                    api::HostFn::new("t", 1..=3, |a| Ok(json!(a.str(0)?))),
-                    none("data_set", 2..=2),
-                    none("log", 1..=1),
-                    none("ui_window", 1..=1),
-                    none("ui_status", 1..=1),
-                    none("ui_icon", 1..=1),
-                    none("ui_configurable", 1..=1),
-                    none("ui_form", 3..=3),
-                    none("ui_form_close", 0..=0),
-                    none("ui_show", 0..=0),
-                ]
-            }
-        };
-        let mut plugins = load(make, &cfg, &discover(&dir).unwrap());
-        assert_eq!(plugins.len(), 1, "the example loads against the API it declares");
-        call_all(&mut plugins, "on_session_start", &[]);
-        assert_eq!(*engine.borrow(), json!(["title", 7]), "every category but pictures");
-
-        call_all(&mut plugins, "on_search", &[json!("ubuntu 24.04"), json!("tv")]);
-        assert_eq!(
-            *fetched.borrow(),
-            vec!["http://torznab.invalid/api?t=search&q=ubuntu%2024.04&apikey=k%26y&cat=5000"]
-        );
-        assert_eq!(
-            *rows.borrow(),
-            json!([
-                { "name": "Ubuntu 24.04", "link": "magnet:?xt=urn:btih:aa", "size": 6_000_000_000_i64,
-                  "seeds": 40, "leechers": 5, "desc_link": "https://site.invalid/t/1" },
-                { "name": "Fedora", "link": "http://torznab.invalid/dl/2", "size": -1,
-                  "seeds": -1, "leechers": -1, "desc_link": "" },
-            ])
-        );
     }
 
     /// Every host function is in the plugin documentation's reference, so a

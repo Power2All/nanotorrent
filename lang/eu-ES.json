@@ -177,6 +177,8 @@
     "plugins_configure": "Konfiguratu",
     "plugins_enabled": "Gaitu pluginak",
     "plugins_needs_approval": "Zure onespenaren zain",
+    "plugins_replaced_by_search": "0.5.1 bertsiotik bilaketa-pluginak ordezkatzen du - desaktibatu hau, bestela zerbitzari bera bi aldiz bilatuko da.",
+    "plugins_shipped_newer": "NanoTorrent-ek plugin honen bertsio berriagoa ({0}) dakar.",
     "plugins_none": "Ez da pluginik aurkitu. Jarri .rhai edo .lua fitxategiak pluginen karpetan.",
     "plugins_open_folder": "Ireki pluginen karpeta",
     "plugins_security_note": "Pluginak onartzen duzun sarbidearekin exekutatzen dira, eta horrek torrentak kentzea, haien fitxategiak ezabatzea eta Interneteko zerbitzariekin harremanetan jartzea izan dezake barne. Erabili fidatzen zaren script-ak soilik.",

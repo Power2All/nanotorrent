@@ -30,6 +30,8 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Phiên bản 0.5.1
 
+- Mới: chỉ mục tìm kiếm tích hợp của nhiều trang torrent trong cửa sổ Tìm kiếm, tắt cho đến khi bạn bật trong Tùy chọn.
+- Mới: khi NanoTorrent có kèm phiên bản mới hơn của một plugin bạn đang dùng, phần Tùy chọn sẽ đề nghị cài đặt nó.
 - Mới: thêm một bộ định tuyến DHT công cộng (dht.gbitt.info), để vẫn tìm được máy ngang hàng khi các bộ khác chậm hoặc ngừng hoạt động.
 - Sửa lỗi: khi cửa sổ hẹp hơn danh sách torrent, thanh cuộn dọc của nó giờ hiện ra mà không cần cuộn hẳn sang phải trước.
 

@@ -30,6 +30,8 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versi 0.5.1
 
+- Baharu: indeks carian terbina dalam bagi pelbagai laman torrent dalam tetingkap Carian, dimatikan sehingga anda menghidupkannya dalam Keutamaan.
+- Baharu: apabila NanoTorrent menyertakan versi lebih baharu pemalam yang anda ada, Keutamaan menawarkan untuk memasangnya.
 - Baharu: satu lagi penghala DHT awam (dht.gbitt.info), supaya rakan masih ditemui apabila yang lain perlahan atau terhenti.
 - Pembaikan: apabila tetingkap lebih sempit daripada senarai torrent, bar tatalnya yang menegak kini kelihatan tanpa perlu menatal ke paling kanan dahulu.
 

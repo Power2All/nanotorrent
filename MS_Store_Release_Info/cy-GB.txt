@@ -30,6 +30,8 @@ Trosiad Rust o PicoTorrent gan Viktor Elofsson yw NanoTorrent.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Fersiwn 0.5.1
 
+- Newydd: mynegai chwilio adeiledig o wahanol wefannau torrent yn y ffenestr Chwilio, wedi’i ddiffodd nes i chi ei droi ymlaen yn Dewisiadau.
+- Newydd: pan fydd NanoTorrent yn cynnwys fersiwn mwy newydd o ategyn sydd gennych, mae Dewisiadau’n cynnig ei osod.
 - Newydd: llwybrydd DHT cyhoeddus arall (dht.gbitt.info), fel bod cymheiriaid yn dal i gael eu canfod pan fo'r lleill yn araf neu i lawr.
 - Wedi’i drwsio: pan fo’r ffenestr yn gulach na’r rhestr torrentau, mae ei bar sgrolio fertigol bellach yn dangos heb sgrolio’r holl ffordd i’r dde yn gyntaf.
 

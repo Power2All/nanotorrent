@@ -32,9 +32,14 @@ made it. Anything it must keep belongs in `data_set`.
 
 NanoTorrent places its own examples in that folder — `example.rhai`,
 `rss.rhai`, `player.rhai` and, in Lua, [`diskguard.lua`](plugins/diskguard.lua)
-and the search engine [`torznab.lua`](plugins/torznab.lua), each with its `_translations.json` — switched off and unapproved. Each is offered
+and the search engine [`search.lua`](plugins/search.lua) (see
+[below](#the-shipped-search-engine)), each with its `_translations.json` —
+switched off and unapproved. Each is offered
 once, by name, so a new example added in a later version reaches a profile that
-already has the folder, and one you delete stays deleted.
+already has the folder, and one you delete stays deleted. One that is there
+already is never overwritten - you may have changed it - but when NanoTorrent
+carries a newer `version:` of it, its row in Preferences (and in the web
+interface's plugin list) says so, with an *Install* button.
 
 `player.rhai` is the one to read before approving: it asks for `execute`, and
 arriving in the folder is not consent to anything. Nothing in it runs until you
@@ -90,11 +95,11 @@ further down, or inside a string, cannot quietly widen the request.
 | `storage` | `move_storage`, `set_location`, `rename_folder` |
 | `remove` | `remove` — **including deleting the downloaded files** |
 | `notify` | `notify` |
-| `network` | `http_get`, `resolve_magnet`; `add_torrent_url` together with `add`; tracker editing together with `control` |
+| `network` | `http_get`, `http_request`, `resolve_magnet`; `add_torrent_url` together with `add`; tracker editing together with `control` |
 | `data` | `data_get`, `data_set`, `data_remove`, `data_keys` |
 | `ui` | `ui_window`, `ui_rows`, `ui_groups`, `ui_buttons`, `ui_input`, `ui_status`, `ui_form`, `ui_form_close`, `ui_menu`, `ui_file_menu`, `ui_torrent_menu`, `ui_status_bar`, `ui_details_tab`, `ui_details`, `ui_column`, `ui_column_values`, `ui_configurable`, `ui_show` |
 | `speed` | `set_speed_limits`, `set_alt_speed_limits`, `set_alt_speed` |
-| `search` | `search_engine`, `search_results` — a search engine in the Search window; fetching a site also needs `network` |
+| `search` | `search_engine`, `search_engines`, `search_results` — a search engine in the Search window; fetching a site also needs `network` |
 | `execute` | `run`, `open` — **start programs on this computer, as you** |
 
 A folder is reach over the machine too: `add` with a `save_path`, and the
@@ -193,6 +198,7 @@ Define any of these. All are optional; a plugin that defines none does nothing.
 | `on_torrent_menu(id, hashes)` | One of your items was used on torrents in the list; `hashes` is every one selected |
 | `on_details(hash)` | The details panel's Plugins tab is showing this torrent — answer with `ui_details` |
 | `on_torrent_adding(info)` | A torrent is about to be added — its answer decides; needs `add`, see [Deciding about an add](#deciding-about-an-add) |
+| `on_ui_form_configure(form_id, field_id, values)` | The gear after a `check` field with `configure = true` — see [Forms](#forms) |
 | `on_search(query, category)` | Someone searched — see [Search engines](#search-engines) |
 | `on_search_download(link)` | One of your results was chosen; optional |
 | `on_ui_form(form_id, values)` | A form was saved; `values` is field id to value |
@@ -400,6 +406,7 @@ fetch it yourself, then hand over the bytes.
 | Function | Returns | Needs |
 |---|---|---|
 | `http_get(url)` | `#{ ok, status, body, error }` | `network` |
+| `http_request(#{ url, method, headers, body })` | `#{ ok, status, body, error, headers }` | `network` |
 | `resolve_magnet(uri)` | `#{ name, size, files: [#{ index, path, size }] }`, or `()` | `network` |
 | `add_torrent_url(url)` | `bool` — fetches and adds it | `network` + `add` |
 | `add_torrent_url(url, save_path)` | The same, into a folder | `network` + `add` |
@@ -410,6 +417,24 @@ the network permission cannot be turned into a filesystem read. A response is
 capped at 4 MB and 30 seconds. An unreachable server is not an error that kills
 your handler — it comes back as `ok: false` with `error` set, because a plugin
 polling the internet on a timer will meet one sooner or later.
+
+`http_request` is `http_get` with the rest of HTTP: a `method` (`GET`, the
+default, `POST`, `PUT`, `PATCH`, `DELETE` or `HEAD`), `headers` as a map of
+name and value, and a text `body`. It is for an API that wants its token in a
+header, a login that is a POST, or a site that turns away a client with no
+`User-Agent`. The answer has the response's `headers` too, names in lower case;
+a header sent more than once (`set-cookie`, usually) has its values on separate
+lines. A mistake in the request — no `url`, an unknown method, a header name
+HTTP cannot carry — is an error naming it; a server that cannot be reached is
+`ok: false`, as with `http_get`, and so are the same limits.
+
+```lua
+local r = http_request({
+    url = "https://api.example.org/search?q=" .. query,
+    headers = { Authorization = "Bearer " .. data_get("token"), ["User-Agent"] = "NanoTorrent" },
+})
+if r.ok then local found = parse_json(r.body) end
+```
 
 `resolve_magnet` finds out what a magnet link is — its name, size and files —
 without adding it, by fetching the metadata from the swarm the way the Add
@@ -575,7 +600,11 @@ window draws them and hands the values back in one go.
 | `choice` | A dropdown over `options` | The entry chosen |
 
 `options` is one entry per line and is ignored by every other kind. `hint` draws
-a line of explanation under the control, or nothing when empty.
+a line of explanation under the control, or nothing when empty. A `check` with
+`configure = true` has a gear after it, for settings of that checkbox's own:
+clicking it calls `on_ui_form_configure(form_id, field_id, values)` with the
+form as it stands, so the plugin can put up the other form and come back to
+this one as it was left.
 
 **Every value arrives as a string**, a checkbox included, so a script reads them
 all the same way. Saving calls `on_ui_form(form_id, values)` with a map of field
@@ -591,6 +620,11 @@ have actually changed, so it cannot wipe out what somebody is typing.
 
 An empty field list closes the form, so `ui_form(id, title, [])` and
 `ui_form_close()` do the same thing.
+
+A plugin whose only surface is its settings needs no `ui_window`: a form shows
+in a window of its own, titled with the form's title, which closes with the
+form. Preferences then has no *Open* button for it - there would be nothing to
+open.
 
 ### Reaching your plugin
 
@@ -795,16 +829,62 @@ end
 | Function | |
 |---|---|
 | `search_engine(title)` / `search_engine(title, categories)` | Offer an engine. Categories are qBittorrent's: `all`, `anime`, `books`, `games`, `movies`, `music`, `pictures`, `software`, `tv`; `all` is always there and unknown ones are dropped |
+| `search_engines([#{ id, title, categories }])` | Offer several engines at once, in place of any offered before — one per site a plugin knows, so each can be picked on its own. `id` is yours (no `/`); `on_search` gets it as a third argument. An empty list offers none |
 | `search_results([#{ name, link, size, seeds, leechers, desc_link, pub_date }])` | Add rows to the search you are running. `name` and `link` are required; `size` is bytes or text such as `"1.4 GB"`; `pub_date` is seconds since 1970, shown as the *Published* date. `false` when you are not in a search or it was stopped — stop fetching then |
 
 `on_search(query, category)` runs on the plugin thread, one engine after
 another, and may call `search_results` as often as the site has pages; rows
-appear in the window as they arrive. A search keeps up to 5,000 results.
+appear in the window as they arrive. A search keeps up to 5,000 results. An
+engine offered through `search_engines` is asked with
+`on_search(query, category, id)` - in Rhai, define it with all three - and
+only for a category it offered.
 
 `link` is a magnet link or a `.torrent` URL. Choosing a result adds it — unless
 your plugin defines `on_search_download(link)`, which is then called instead,
 for a site where getting the file takes a login or a page to scrape. `desc_link`
 is opened in the browser, and only if it is an `http` or `https` address.
+
+### The shipped search engine
+
+[`search.lua`](plugins/search.lua) offers each index ticked in its
+**Configure** window as an engine of its own (`search_engines`), so the Search
+window can ask one or all of them. Configure has a checkbox per index; one
+with settings of its own has a gear after it - AniRena's, for an optional API
+key, and Torznab's, for the server's address and API key. An index declares them as `settings` in the
+`INDEXES` table. Every site is ticked until you say
+otherwise; Torznab is not, since it needs a server first. Each engine offers
+the categories its site can narrow to.
+
+It replaces `torznab.lua`, shipped up to 0.5.0. A profile that has it keeps
+it, and Preferences warns on its row while both are switched on: they would
+ask the same server twice.
+
+| Index | Reads | Categories |
+|---|---|---|
+| The Pirate Bay | apibay.org's JSON API, up to 100 results | all but anime |
+| LimeTorrents | its search pages, up to four | anime, games, movies, music, software, tv |
+| Torrents.csv | its JSON API, up to 100 results | none |
+| Internet Archive | its search API, items with a torrent, up to 300 | books, movies, music, pictures, software |
+| YTS | its JSON API, each quality of a film a result | movies |
+| Nyaa | its search feed (RSS), up to 75 results | all |
+| AniRena | its search pages, up to three of 100 - or, with an API key from your AniRena profile under its gear, its API, with magnet links and the seed counts of outside trackers too | all |
+| Torznab | a Jackett or Prowlarr server you set up | all but pictures |
+
+Each index is one entry in the script's `INDEXES` table — a name, the
+categories it serves in its own spelling, and a `search(query, filter)`
+function — so adding a site is adding an entry. Every request says who is
+asking with `User-Agent: NanoTorrent`.
+
+A site that moves or changes its pages breaks its index, not the others: the
+`update:` line brings the fixed script through *Check for updates*. Sites
+behind a browser check (Cloudflare's "Just a moment…") — EZTV, TorLock and
+1337x among them — cannot be read by a plugin at all; a Jackett or Prowlarr
+server with FlareSolverr reaches them, through the Torznab index.
+
+The two that read web pages (LimeTorrents, and AniRena without a key) split
+the page with plain
+`find` and read each row with `regex_captures`: the page is a stranger's text,
+and that is what the [Lua](#lua-plugins) section advises.
 
 ## Lua plugins
 
@@ -900,8 +980,8 @@ Practical notes:
 - The **file name is the plugin's identity** — it is what is shown in
   Preferences, what the log lines say, and the key the approval is stored
   under. Renaming a plugin re-asks for approval. Pick something specific:
-  `example`, `rss`, `player`, `diskguard` and `torznab` are already taken by the shipped
-  ones. A `.rhai` and a `.lua` with the same name are one name: the first
+  `example`, `rss`, `player`, `diskguard` and `search` are already taken by
+  the shipped ones. A `.rhai` and a `.lua` with the same name are one name: the first
   alphabetically (the `.lua`) loads, and Preferences shows the other with an
   error saying why.
 - Put the permission line where a reader will see it, and say in a comment why

@@ -30,6 +30,8 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versiunea 0.5.1
 
+- Nou: un index de căutare integrat al diverselor site-uri de torrente în fereastra de căutare, oprit până îl porniți din Preferințe.
+- Nou: când NanoTorrent include o versiune mai nouă a unui plugin pe care îl aveți, Preferințele vă oferă să o instalați.
 - Nou: încă un router DHT public (dht.gbitt.info), ca parteneri să fie găsiți și când celelalte sunt lente sau căzute.
 - Remedieri: când fereastra e mai îngustă decât lista de torrente, bara ei de derulare verticală apare acum fără a derula mai întâi complet la dreapta.
 

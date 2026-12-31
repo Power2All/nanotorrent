@@ -30,6 +30,8 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versija 0.5.1
 
+- Nauja: įtaisytas įvairių torrentų svetainių paieškos indeksas paieškos lange, išjungtas, kol neįjungsite jo nuostatose.
+- Nauja: kai NanoTorrent turi naujesnę jūsų papildinio versiją, Nuostatos pasiūlo ją įdiegti.
 - Nauja: dar vienas viešas DHT maršrutizatorius (dht.gbitt.info), kad siuntėjai būtų randami ir tada, kai kiti lėti ar neveikia.
 - Pataisymai: kai langas siauresnis už torrentų sąrašą, jo vertikali slinkties juosta dabar matoma ir neslinkus iki galo į dešinę.
 

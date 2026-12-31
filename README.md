@@ -712,8 +712,13 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   torrents in another, under an RSS menu it adds to the menu bar, a media
   player launcher, **`diskguard.lua`**, the Lua one, which pauses
   downloads when their disk is nearly full and resumes what it paused once
-  there is room, and **`torznab.lua`**, a search engine that asks a Jackett or
-  Prowlarr server.
+  there is room, and **`search.lua`**, a search engine that asks the indexes
+  ticked in its Configure window: seven public torrent sites - The Pirate
+  Bay, LimeTorrents, Torrents.csv, the Internet Archive, YTS, Nyaa and
+  AniRena (through its API when an API key is set under its gear) - and a
+  Jackett or Prowlarr server; see `docs/PLUGINS.md`. When NanoTorrent
+  carries a newer version of a shipped plugin than a profile has,
+  Preferences offers it with an *Install* button.
 
   The reader's auto-downloader is a complete one: must contain and must not
   contain with `|` alternatives, an optional regular-expression mode, an
@@ -1109,8 +1114,49 @@ one. Collected so nobody has to file them twice.
 
 ## History
 
-**v0.5.1** fixes the torrent list's scrollbar and magnet links on KDE, and
-adds a DHT router.
+**v0.5.1** fixes the torrent list's scrollbar and magnet links on KDE, adds a
+DHT router, and makes the shipped search engine ask seven public sites.
+
+- **One search plugin, several indexes.** `torznab.lua` became
+  `search.lua`, whose Configure window ticks the indexes it offers - each an
+  engine of its own in the Search window, through a new `search_engines`: The Pirate
+  Bay (apibay's JSON API), LimeTorrents (its search pages), Torrents.csv, the
+  Internet Archive (items with a torrent; their web seeds mean no seed
+  counts), YTS (each quality of a film a result, at the API address YTS now
+  names), Nyaa (its search feed), AniRena (its search pages, or its API with
+  a key) and Torznab, as
+  before. The plugin itself is switched off until turned on, as qBittorrent's
+  engines are; once on, every site is ticked and Torznab waits for a server
+  address. Its `update:` line points at its copy on GitHub, so a site that
+  changes is one fixed script away. EZTV, TorLock and 1337x sit behind
+  Cloudflare's browser check, TorrentProject's domain is for sale and Solid
+  Torrents' server is down, so those are not among them; Jackett or Prowlarr
+  through the Torznab index still reach most of them. A profile that already
+  has `torznab.lua` keeps it, and Preferences warns on its row while it is on
+  beside `search.lua`. Tested against saved copies of each site's
+  answers (`search_sites_tests.rs`), plus `live_site_searches`, an ignored
+  test that searches the real sites.
+- **AniRena through its API** when an API key (from the API Key section of
+  an AniRena profile) is set under its gear: the key is exchanged for a
+  bearer token, reused until it runs out and renewed once on a `401`, and
+  searches return magnet links and the best seed counts any tracker saw. A
+  refused key, or none, reads its search pages as before.
+- **Newer shipped plugins are offered.** A plugin NanoTorrent ships is never
+  overwritten in a profile, which may have changed it; when the build
+  carries a newer `version:`, its Preferences row (desktop and web) says so
+  with an *Install* button.
+- **A gear after a checkbox in a plugin form** (`configure = true`), for
+  settings of that one item: `on_ui_form_configure(form_id, field_id,
+  values)`. The search plugin puts AniRena's API key and Torznab's server
+  behind one. A plugin
+  whose only surface is its settings no longer needs a window of its own -
+  its form shows in one that closes with it, and closing that window
+  cancels the form - so its *Open* button in Preferences stays greyed out.
+- **`http_request`** for plugins: `http_get` with a method, headers and a
+  body, for an API that wants its token in a header, a login that is a POST,
+  or a site that refuses a client with no User-Agent. The same address check,
+  30-second deadline, 4 MB ceiling and proxy as `http_get`, under `network`;
+  the answer's headers come back too.
 
 - The torrent list's vertical scrollbar only showed once the list was
   scrolled all the way right. The `ListView` was as wide as the columns,

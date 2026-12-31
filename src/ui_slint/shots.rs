@@ -537,8 +537,8 @@ fn script() {
     // in - one with no size and no date, as sites often leave out.
     super::searchwindow::open(&ui);
     let hit = |name: &str, size: i64, seeds: i64, leechers: i64, pub_date: i64| crate::plugins::search::Hit {
-        engine: String::from("torznab"),
-        engine_title: String::from("Torznab"),
+        engine: String::from("search"),
+        engine_title: String::from("Torrent search"),
         name: name.to_owned(),
         link: String::from("magnet:?xt=urn:btih:0000000000000000000000000000000000000000"),
         size,
@@ -698,6 +698,45 @@ fn plugin_surfaces(window: &MainWindow, ui: &Rc<Ui>) {
     prefs.set_current_tab(5);
     pump(300);
     shoot(prefs.window(), "plugin-preferences", None);
+    let _ = prefs.hide();
+    drop(prefs);
+
+    // The shipped search plugin: its Configure form, a gear after the index
+    // that has settings of its own, and that index's form. Beside it a
+    // torznab.lua such as a 0.5.0 profile still has, which Preferences warns
+    // about.
+    let search = include_str!("../../docs/plugins/search.lua");
+    // An older copy than this build carries, as a profile that had a
+    // previous version would: Preferences offers the newer one.
+    std::fs::write(dir.join("search.lua"), search.replacen("-- version: ", "-- version: 0.", 1)).unwrap();
+    std::fs::write(dir.join("search_translations.json"), include_str!("../../docs/plugins/search_translations.json")).unwrap();
+    std::fs::write(dir.join("torznab.lua"), "-- permissions:\n").unwrap();
+    crate::plugins::grant(&ui.cfg, "search", &crate::plugins::declared(search).0);
+    crate::plugins::reload(ui.session.clone(), ui.cfg.clone(), ui.env.clone());
+    let until = Instant::now() + Duration::from_secs(10);
+    while !crate::plugins::ui::configurable("search") && Instant::now() < until {
+        pump(100);
+    }
+    assert!(crate::plugins::ui::configurable("search"), "the search plugin did not load");
+    crate::plugins::ui::post(crate::plugins::ui::UiEvent::Configure { plugin: "search".into() });
+    pump(800);
+    let own = super::pluginwindow::opened("search").expect("Configure did not open the search plugin's form");
+    shoot(own.window(), "plugin-search-configure", None);
+    own.invoke_form_configure("torznab".into());
+    pump(800);
+    shoot(own.window(), "plugin-search-torznab", None);
+    own.invoke_form_cancelled();
+    pump(500);
+    own.invoke_form_cancelled();
+    pump(500);
+    assert!(!own.window().is_visible(), "a window that was only a form stayed up without it");
+
+    window.invoke_action("preferences".into());
+    pump(400);
+    let prefs = ui.prefs_dialog.borrow_mut().take().expect("preferences did not open");
+    prefs.set_current_tab(5);
+    pump(300);
+    shoot(prefs.window(), "plugin-preferences-search", None);
     let _ = prefs.hide();
 
     // Stopped before the session is: its last handler runs now, not into a

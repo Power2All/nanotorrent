@@ -177,6 +177,8 @@
     "plugins_configure": "አዋቅር",
     "plugins_enabled": "ተሰኪዎችን አንቃ",
     "plugins_needs_approval": "የእርስዎን ማጽደቅ እየጠበቀ ነው",
+    "plugins_replaced_by_search": "ከ0.5.1 ጀምሮ በፍለጋ ተሰኪው ተተክቷል - ይህንን ያጥፉት፣ አለበለዚያ ተመሳሳዩ አገልጋይ ሁለት ጊዜ ይፈለጋል።",
+    "plugins_shipped_newer": "NanoTorrent የዚህን ተሰኪ አዲስ ስሪት ({0}) ይዟል።",
     "plugins_none": "ምንም ተሰኪ አልተገኘም። .rhai ወይም .lua ፋይሎችን በተሰኪ አቃፊ ውስጥ አስቀምጥ።",
     "plugins_open_folder": "የተሰኪ አቃፊ ክፈት",
     "plugins_security_note": "ተሰኪዎች አንተ በምታጸድቀው መዳረሻ ይሠራሉ፣ ይህም ቶረንቶችን ማስወገድ፣ ፋይሎቻቸውን መሰረዝና በኢንተርኔት ላይ ካሉ አገልጋዮች ጋር መገናኘትን ሊያካትት ይችላል። የምታምናቸውን ስክሪፕቶች ብቻ ተጠቀም።",

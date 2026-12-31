@@ -1,0 +1,29 @@
+{
+  "total": 2, "page": 1, "per_page": 100, "total_pages": 1, "from": 1, "to": 2,
+  "torrents": [
+    {
+      "id": "01936b2e-5f7a-7c3d-9e4f-2a1b3c4d5e6f",
+      "title": "[ExampleSubs] Example Anime - 01 (1080p)",
+      "info_hash_v1": "aabbccddeeff00112233445566778899aabbccdd",
+      "info_hash_v2": null,
+      "size_fmt": "1.4 GB",
+      "seeders": 42, "leechers": 3, "completed": 1290,
+      "ext_seeders": 120, "ext_leechers": 9, "ext_completed": 4000, "ext_known": true,
+      "created_at": "2026-01-10 18:22", "created_at_unix": 1768069325,
+      "cat_name": "Software", "cat_slug": "software", "sub_name": "Game", "sub_slug": "game",
+      "languages": ["en", "ja"],
+      "magnet": "magnet:?xt=urn:btih:aabbccddeeff00112233445566778899aabbccdd",
+      "comments_enabled": true, "comment_count": 4
+    },
+    {
+      "id": "01936b2e-5f7a-7c3d-9e4f-000000000002",
+      "title": "Example Game & Patch",
+      "size_fmt": "300 MB",
+      "seeders": 5, "leechers": 1,
+      "ext_seeders": 0, "ext_leechers": 0, "ext_known": false,
+      "created_at_unix": 1768000000,
+      "magnet": null
+    },
+    { "id": "../../etc", "title": "Not an id" }
+  ]
+}

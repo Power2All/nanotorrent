@@ -30,6 +30,8 @@ NanoTorrent is 'n Rust-weergawe van PicoTorrent deur Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Weergawe 0.5.1
 
+- Nuut: 'n ingeboude soekindeks van verskeie torrent-werwe in die soekvenster, af totdat jy dit in Voorkeure aanskakel.
+- Nuut: as NanoTorrent 'n nuwer weergawe van 'n inprop wat jy het bevat, bied Voorkeure aan om dit te installeer.
 - Nuut: nog 'n publieke DHT-roeteerder (dht.gbitt.info), sodat eweknieë steeds gevind word wanneer die ander stadig of af is.
 - Reggestel: as die venster smaller as die torrentlys is, wys sy vertikale rolstaaf nou sonder om eers heeltemal regs te rol.
 

@@ -1,7 +1,9 @@
 //! Search engines that plugins provide, and the searches run through them.
 //!
 //! A plugin with the `search` permission calls `search_engine(title,
-//! categories)` once and defines `on_search(query, category)`; inside that
+//! categories)` once and defines `on_search(query, category)` - or offers
+//! several with `search_engines(list)`, and is told which one is asked as a
+//! third argument, `on_search(query, category, id)`. Inside that
 //! handler it fetches and parses whatever site it knows and hands rows back
 //! with `search_results(rows)`. The window (desktop or web) only ever talks
 //! to this registry: it starts a search, reads its results back while the
@@ -31,7 +33,13 @@ const SEARCHES_KEPT: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Engine {
+    /// What the windows pick it by: the plugin's name, or `plugin/name` for
+    /// one of several a plugin offers.
+    pub id: String,
     pub plugin: String,
+    /// The plugin's own name for it, handed to `on_search`; empty for a
+    /// plugin's only engine.
+    pub name: String,
     pub title: String,
     pub categories: Vec<String>,
 }
@@ -59,7 +67,7 @@ pub struct Search {
     pub id: u64,
     pub query: String,
     pub category: String,
-    /// Engines still to run or running, by plugin name.
+    /// Engines still to run or running, by id.
     pub pending: Vec<String>,
     pub results: Vec<Hit>,
     pub stopped: bool,
@@ -119,20 +127,28 @@ fn send(job: Job) -> bool {
     }
 }
 
-/// Every engine the running plugins provide, by plugin name.
+/// Every engine the running plugins provide, by id.
 pub fn engines() -> Vec<Engine> {
     registry().engines.values().cloned().collect()
 }
 
-pub(super) fn register(plugin: &str, title: String, categories: Vec<String>) {
-    let mut categories: Vec<String> = categories
-        .into_iter()
-        .map(|c| c.trim().to_ascii_lowercase())
-        .filter(|c| CATEGORIES.contains(&c.as_str()) && c != "all")
-        .collect();
-    categories.dedup();
-    categories.insert(0, String::from("all"));
-    registry().engines.insert(plugin.to_owned(), Engine { plugin: plugin.to_owned(), title, categories });
+/// The engines `plugin` offers, in place of whatever it offered before:
+/// `(name, title, categories)` each, a name empty for a plugin's only one.
+pub(super) fn register(plugin: &str, offered: Vec<(String, String, Vec<String>)>) {
+    let mut reg = registry();
+    reg.engines.retain(|_, e| e.plugin != plugin);
+    for (name, title, categories) in offered {
+        let mut categories: Vec<String> = categories
+            .into_iter()
+            .map(|c| c.trim().to_ascii_lowercase())
+            .filter(|c| CATEGORIES.contains(&c.as_str()) && c != "all")
+            .collect();
+        categories.dedup();
+        categories.insert(0, String::from("all"));
+        let id = if name.is_empty() { plugin.to_owned() } else { format!("{plugin}/{name}") };
+        let title = if title.is_empty() { id.clone() } else { title };
+        reg.engines.insert(id.clone(), Engine { id, plugin: plugin.to_owned(), name, title, categories });
+    }
 }
 
 /// Forget every engine - the host is reloading or stopping, and whichever
@@ -159,9 +175,9 @@ pub fn start(query: &str, category: &str, engines: &[String]) -> Option<u64> {
         let pending: Vec<String> = reg
             .engines
             .values()
-            .filter(|e| engines.is_empty() || engines.contains(&e.plugin))
+            .filter(|e| engines.is_empty() || engines.contains(&e.id))
             .filter(|e| e.categories.iter().any(|c| c == category))
-            .map(|e| e.plugin.clone())
+            .map(|e| e.id.clone())
             .collect();
         if pending.is_empty() {
             return None;
@@ -209,15 +225,21 @@ pub fn download(engine: &str, link: &str) -> bool {
     !link.trim().is_empty() && send(Job::Download { engine: engine.to_owned(), link: link.trim().to_owned() })
 }
 
-/// The query and category to run `engine` with, if the search still wants it.
-pub(super) fn next_for(id: u64) -> Option<(String, String, String)> {
-    let reg = registry();
-    let search = reg.searches.iter().find(|s| s.id == id)?;
-    if search.stopped {
-        return None;
+/// The engine to run next on search `id`, with its query and category, if the
+/// search still wants one. An engine whose plugin has gone since is skipped.
+pub(super) fn next_for(id: u64) -> Option<(Engine, String, String)> {
+    let mut reg = registry();
+    loop {
+        let search = reg.searches.iter().find(|s| s.id == id)?;
+        if search.stopped {
+            return None;
+        }
+        let next = search.pending.first()?.clone();
+        match reg.engines.get(&next) {
+            Some(engine) => return Some((engine.clone(), search.query.clone(), search.category.clone())),
+            None => reg.searches.iter_mut().find(|s| s.id == id)?.pending.retain(|e| *e != next),
+        }
     }
-    let engine = search.pending.first()?.clone();
-    Some((engine, search.query.clone(), search.category.clone()))
 }
 
 /// `engine` has finished with search `id`, whatever it did.
@@ -242,11 +264,11 @@ pub(super) fn add_results(plugin: &str, hits: Vec<Hit>) -> bool {
     let Some((id, engine)) = CURRENT.with(|c| c.borrow().clone()) else {
         return false;
     };
-    if engine != plugin {
-        return false;
-    }
     let mut reg = registry();
-    let title = reg.engines.get(plugin).map(|e| e.title.clone()).unwrap_or_else(|| plugin.to_owned());
+    // The engine running is one of this plugin's, or the rows are not its to add.
+    let Some(title) = reg.engines.get(&engine).filter(|e| e.plugin == plugin).map(|e| e.title.clone()) else {
+        return false;
+    };
     let Some(search) = reg.searches.iter_mut().find(|s| s.id == id) else {
         return false;
     };
@@ -307,7 +329,7 @@ pub(super) fn begin(query: &str, engine: &str) -> u64 {
 
 #[cfg(test)]
 pub(super) fn unregister(plugin: &str) {
-    registry().engines.remove(plugin);
+    registry().engines.retain(|_, e| e.plugin != plugin);
 }
 
 #[cfg(test)]
@@ -335,7 +357,7 @@ mod tests {
         // Alone: no host may be running, and the searches evicted below may
         // not be anyone else's.
         let _hosts = super::super::testing::exclusive();
-        register("search-nohost", String::from("No host"), vec![String::from("Movies")]);
+        register("search-nohost", vec![(String::new(), String::from("No host"), vec![String::from("Movies")])]);
         assert_eq!(engines().iter().find(|e| e.plugin == "search-nohost").unwrap().categories, ["all", "movies"]);
         let first = begin("kept?", "search-nohost");
         assert_eq!(start("query", "movies", &[String::from("search-nohost")]), None);
@@ -356,5 +378,22 @@ mod tests {
         assert!(as_current(id, "search-nohost", || add_results("search-nohost", hit())));
         assert_eq!(get(id).unwrap().results[0].engine_title, "No host");
         unregister("search-nohost");
+
+        // Several engines from one plugin: each picked by its own id, run
+        // with its own name, its rows titled as itself. Offering again
+        // replaces them, and one that went is skipped rather than run.
+        let s = String::from;
+        register("search-many", vec![(s("a"), s("A"), vec![s("music")]), (s("b"), s("B"), vec![s("tv")])]);
+        let ids = || engines().into_iter().filter(|e| e.plugin == "search-many").map(|e| e.id).collect::<Vec<_>>();
+        assert_eq!(ids(), ["search-many/a", "search-many/b"]);
+        let id = begin("many", "search-many/b");
+        let (engine, _, _) = next_for(id).unwrap();
+        assert_eq!((engine.plugin.as_str(), engine.name.as_str()), ("search-many", "b"));
+        assert!(as_current(id, &engine.id, || add_results("search-many", hit())));
+        assert_eq!(get(id).unwrap().results[0].engine_title, "B");
+        register("search-many", vec![(s("a"), s("A"), vec![])]);
+        assert_eq!(ids(), ["search-many/a"]);
+        assert!(next_for(id).is_none(), "b went, so there is nothing left to run");
+        unregister("search-many");
     }
 }

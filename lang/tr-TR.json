@@ -175,6 +175,8 @@
     "plugins_configure": "Yapılandır",
     "plugins_enabled": "Eklentileri etkinleştir",
     "plugins_needs_approval": "Onayınız bekleniyor",
+    "plugins_replaced_by_search": "0.5.1'den beri arama eklentisiyle değiştirildi - bunu kapatın, yoksa aynı sunucuda iki kez arama yapılır.",
+    "plugins_shipped_newer": "NanoTorrent bu eklentinin daha yeni bir sürümünü ({0}) içeriyor.",
     "plugins_none": "Eklenti bulunamadı. .rhai veya .lua dosyalarını eklenti klasörüne koyun.",
     "plugins_open_folder": "Eklenti klasörünü aç",
     "plugins_security_note": "Eklentiler onayladığınız erişimle çalışır; bu, torrentleri kaldırmayı, dosyalarını silmeyi ve internetteki sunucularla iletişim kurmayı içerebilir. Yalnızca güvendiğiniz betikleri kullanın.",

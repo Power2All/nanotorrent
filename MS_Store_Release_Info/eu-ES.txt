@@ -30,6 +30,8 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 0.5.1 bertsioa
 
+- Berria: hainbat torrent gunetako bilaketa-indize integratua Bilaketa leihoan, desaktibatuta Hobespenetan aktibatu arte.
+- Berria: NanoTorrent-ek duzun plugin baten bertsio berriagoa dakarrenean, Hobespenek hura instalatzea eskaintzen dute.
 - Berria: DHT bideratzaile publiko bat gehiago (dht.gbitt.info), besteak motel edo erorita daudenean ere parekoak aurkitzeko.
 - Zuzenduta: leihoa torrent zerrenda baino estuagoa denean, korritze-barra bertikala ikusten da orain, lehenik eskuinera guztiz korritu gabe.
 

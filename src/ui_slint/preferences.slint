@@ -19,7 +19,7 @@ import { DetailTab, TabStrip, GearIcon, GeneralIcon, DownloadsIcon, ConnectionIc
 // Local rather than the toolbar's IconButton: that one lives in app.slint,
 // which imports this file, so it cannot be imported back. It is also sized for
 // a toolbar, and this has to sit inside a list row. The cog is the toolbar's.
-component ConfigButton inherits Rectangle {
+export component ConfigButton inherits Rectangle {
     in property <string> tip;
     /// False draws it faded and stops it responding, which is how a row keeps
     /// the same shape for a plugin that has nothing to configure.
@@ -62,6 +62,10 @@ export struct PluginRow {
     enabled: bool,
     /// Why it will not run. Empty when it compiled.
     error: string,
+    /// On beside the plugin that replaced it: say so, and that it should go.
+    replaced: bool,
+    /// NanoTorrent carries a newer version of it: the line saying so, or empty.
+    shipped: string,
     /// What the script asks for, already rendered as a human sentence.
     /// Empty when it asks for nothing.
     permissions: string,
@@ -430,6 +434,8 @@ export component PreferencesDialog inherits Dialog {
     in-out property <bool> plugins-enabled;
     callback toggle-plugin(int, bool);
     callback approve-plugin(int);
+    /// Put the newer copy NanoTorrent carries in place of this one.
+    callback install-shipped-plugin(int);
     callback configure-plugin(int);
     callback open-plugin(int);
     callback open-plugin-folder();
@@ -1272,6 +1278,12 @@ export component PreferencesDialog inherits Dialog {
                                     font-size: 11px;
                                     color: #d13438;
                                 }
+                                if p.replaced: Text {
+                                    text: "\u{26a0} " + L.s(L.revision, "plugins_replaced_by_search");
+                                    wrap: word-wrap;
+                                    font-size: 11px;
+                                    color: #c87800;
+                                }
                                 // What it can reach, in words. Shown
                                 // whether or not it is approved, so it
                                 // stays checkable after the fact.
@@ -1280,6 +1292,20 @@ export component PreferencesDialog inherits Dialog {
                                     wrap: word-wrap;
                                     font-size: 11px;
                                     color: Palette.foreground.transparentize(0.3);
+                                }
+                                if p.shipped != "": HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    Text {
+                                        text: "\u{2b06} " + p.shipped;
+                                        vertical-alignment: center;
+                                        font-size: 11px;
+                                        color: Palette.foreground;
+                                    }
+                                    Button {
+                                        text: L.s(L.revision, "plugins_install_url");
+                                        clicked => { root.install-shipped-plugin(i); }
+                                    }
                                 }
                                 if p.needs-approval: HorizontalLayout {
                                     spacing: 8px;

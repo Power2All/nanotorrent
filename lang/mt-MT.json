@@ -177,6 +177,8 @@
     "plugins_configure": "Ikkonfigura",
     "plugins_enabled": "Attiva l-plugins",
     "plugins_needs_approval": "Qed jistenna l-approvazzjoni tiegħek",
+    "plugins_replaced_by_search": "Mibdul bil-plugin tat-tfittxija minn 0.5.1 - itfi dan, inkella l-istess server jitfittex darbtejn.",
+    "plugins_shipped_newer": "NanoTorrent jiġi b’verżjoni aktar ġdida ({0}) ta’ dan il-plugin.",
     "plugins_none": "Ma nstabux plugins. Poġġi fajls .rhai jew .lua fil-folder tal-plugins.",
     "plugins_open_folder": "Iftaħ il-folder tal-plugins",
     "plugins_security_note": "Il-plugins jaħdmu bl-aċċess li tapprova, li jista' jinkludi tneħħija ta' torrents, tħassir tal-fajls tagħhom u kuntatt ma' servers fuq l-internet. Uża biss skripts li tafda.",

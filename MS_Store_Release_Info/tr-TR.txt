@@ -30,6 +30,8 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Sürüm 0.5.1
 
+- Yeni: Arama penceresinde çeşitli torrent sitelerinin yerleşik arama dizini; Tercihler'de açana kadar kapalıdır.
+- Yeni: NanoTorrent sahip olduğunuz bir eklentinin daha yeni sürümünü içerdiğinde, Tercihler onu yüklemeyi önerir.
 - Yeni: bir genel DHT yönlendiricisi daha (dht.gbitt.info); diğerleri yavaş ya da kapalıyken de eşler bulunur.
 - Düzeltildi: pencere torrent listesinden darken, listenin dikey kaydırma çubuğu artık önce en sağa kaydırmadan görünüyor.
 

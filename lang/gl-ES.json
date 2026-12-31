@@ -177,6 +177,8 @@
     "plugins_configure": "Configurar",
     "plugins_enabled": "Activar complementos",
     "plugins_needs_approval": "Agardando a túa aprobación",
+    "plugins_replaced_by_search": "Substituído polo complemento de busca desde a 0.5.1: desactiva este, ou o mesmo servidor consultarase dúas veces.",
+    "plugins_shipped_newer": "NanoTorrent inclúe unha versión máis recente ({0}) deste complemento.",
     "plugins_none": "Non se atoparon complementos. Pon ficheiros .rhai ou .lua no cartafol de complementos.",
     "plugins_open_folder": "Abrir o cartafol de complementos",
     "plugins_security_note": "Os complementos execútanse co acceso que aprobes, o que pode incluír retirar torrents, eliminar os seus ficheiros e contactar servidores en internet. Usa só scripts nos que confíes.",

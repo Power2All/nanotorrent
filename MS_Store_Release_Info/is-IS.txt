@@ -30,6 +30,8 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Útgáfa 0.5.1
 
+- Nýtt: innbyggð leitarskrá ýmissa torrent-vefja í leitarglugganum, slökkt þar til þú kveikir á henni í Kjörstillingum.
+- Nýtt: þegar NanoTorrent inniheldur nýrri útgáfu af viðbót sem þú ert með bjóða Kjörstillingar að setja hana upp.
 - Nýtt: einn opinber DHT-beinir í viðbót (dht.gbitt.info), svo jafningjar finnist þótt hinir séu hægir eða niðri.
 - Lagað: þegar glugginn er mjórri en torrent-listinn sést lóðrétta skrunstikan hans nú án þess að fyrst þurfi að skruna alla leið til hægri.
 

@@ -177,6 +177,8 @@
     "plugins_configure": "Nastavi",
     "plugins_enabled": "Omogoči vtičnike",
     "plugins_needs_approval": "Čaka na vašo odobritev",
+    "plugins_replaced_by_search": "Od 0.5.1 ga nadomešča vtičnik za iskanje - izklopite tega, sicer se isti strežnik preišče dvakrat.",
+    "plugins_shipped_newer": "NanoTorrent vsebuje novejšo različico ({0}) tega vtičnika.",
     "plugins_none": "Ni najdenih vtičnikov. Datoteke .rhai ali .lua dajte v mapo z vtičniki.",
     "plugins_open_folder": "Odpri mapo z vtičniki",
     "plugins_security_note": "Vtičniki tečejo z dostopom, ki ga odobrite, kar lahko vključuje odstranjevanje torrentov, brisanje njihovih datotek in povezovanje s strežniki na internetu. Uporabljajte le skripte, ki jim zaupate.",

@@ -177,6 +177,8 @@
     "plugins_configure": "Konfigureer",
     "plugins_enabled": "Aktiveer inproppe",
     "plugins_needs_approval": "Wag vir jou goedkeuring",
+    "plugins_replaced_by_search": "Sedert 0.5.1 deur die soek-inprop vervang - skakel hierdie een af, anders word dieselfde bediener twee keer deursoek.",
+    "plugins_shipped_newer": "NanoTorrent bevat 'n nuwer weergawe ({0}) van hierdie inprop.",
     "plugins_none": "Geen inproppe gevind nie. Plaas .rhai- of .lua-lêers in die inpropvouer.",
     "plugins_open_folder": "Maak inpropvouer oop",
     "plugins_security_note": "Inproppe loop met die toegang wat jy goedkeur, wat kan insluit om torrents te verwyder, hul lêers uit te vee en bedieners op die internet te kontak. Gebruik slegs skrifte wat jy vertrou.",

@@ -175,6 +175,8 @@
     "plugins_configure": "Configurează",
     "plugins_enabled": "Activează pluginurile",
     "plugins_needs_approval": "Așteaptă aprobarea dumneavoastră",
+    "plugins_replaced_by_search": "Înlocuit de pluginul de căutare din 0.5.1 - opriți-l pe acesta, altfel același server va fi interogat de două ori.",
+    "plugins_shipped_newer": "NanoTorrent include o versiune mai nouă ({0}) a acestui plugin.",
     "plugins_none": "Niciun plugin găsit. Puneți fișiere .rhai sau .lua în folderul de pluginuri.",
     "plugins_open_folder": "Deschide folderul de pluginuri",
     "plugins_security_note": "Pluginurile rulează cu accesul pe care îl aprobați, care poate include eliminarea torentelor, ștergerea fișierelor lor și contactarea serverelor de pe internet. Folosiți doar scripturi în care aveți încredere.",

@@ -175,6 +175,8 @@
     "plugins_configure": "구성",
     "plugins_enabled": "플러그인 사용",
     "plugins_needs_approval": "승인 대기 중",
+    "plugins_replaced_by_search": "0.5.1부터 검색 플러그인으로 대체되었습니다. 이 플러그인을 끄세요. 그렇지 않으면 같은 서버를 두 번 검색합니다.",
+    "plugins_shipped_newer": "NanoTorrent에 이 플러그인의 새 버전({0})이 들어 있습니다.",
     "plugins_none": "플러그인을 찾을 수 없습니다. plugins 폴더에 .rhai 또는 .lua 파일을 넣으세요.",
     "plugins_open_folder": "플러그인 폴더 열기",
     "plugins_security_note": "플러그인은 사용자가 승인한 권한으로 실행되며, 여기에는 토렌트 제거, 파일 삭제, 인터넷의 서버 연결이 포함될 수 있습니다. 신뢰할 수 있는 스크립트만 사용하세요.",

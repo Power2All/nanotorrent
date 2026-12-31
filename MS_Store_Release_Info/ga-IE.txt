@@ -30,6 +30,8 @@ Is leagan Rust de PicoTorrent le Viktor Elofsson é NanoTorrent.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Leagan 0.5.1
 
+- Nua: innéacs cuardaigh ionsuite de shuímh torrent éagsúla san fhuinneog Cuardaigh, múchta go dtí go gcasann tú air é sna Roghanna.
+- Nua: nuair a bhíonn leagan níos nuaí de bhreiseán atá agat ag NanoTorrent, tairgeann na Roghanna é a shuiteáil.
 - Nua: ródaire DHT poiblí eile (dht.gbitt.info), ionas go n-aimseofar piaraí fiú nuair atá na cinn eile mall nó as feidhm.
 - Ceartaithe: nuair atá an fhuinneog níos cúinge ná liosta na dtorrent, taispeántar a scrollbharra ingearach anois gan scrolláil go dtí an taobh deas ar fad ar dtús.
 

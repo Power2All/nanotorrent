@@ -295,3 +295,17 @@ fn a_held_plugin_waits_while_the_rest_run() {
     until("the approved plugin to load", || (windows() == ["here", "web"]).then_some(()));
     drop(host);
 }
+
+/// The search plugin NanoTorrent ships, run by a real host: its indexes
+/// become engines, which is what puts Search in the View menu.
+#[test]
+fn the_shipped_search_plugin_offers_its_indexes() {
+    let _ = tracing_subscriber::fmt().with_test_writer().try_init();
+    let live = Live::start("plugin-host-search");
+    let script = include_str!("../../docs/plugins/search.lua");
+    let (cfg, env) = profile(&live, &[("search.lua", script)]);
+    let host = Host::start(live.session.clone().unwrap(), cfg, env);
+    let ids = || super::search::engines().into_iter().map(|e| e.id).collect::<Vec<_>>();
+    until("the search plugin's engines", || ids().contains(&String::from("search/nyaa")).then_some(()));
+    drop(host);
+}

@@ -30,6 +30,8 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versioon 0.5.1
 
+- Uus: otsinguaknas sisseehitatud otsinguindeks mitmesugustest torrentisaitidest, väljas, kuni lülitad selle Eelistustes sisse.
+- Uus: kui NanoTorrent sisaldab sinu plugina uuemat versiooni, pakuvad Eelistused selle paigaldamist.
 - Uus: veel üks avalik DHT ruuter (dht.gbitt.info), et partnerid leitaks ka siis, kui teised on aeglased või maas.
 - Parandatud: kui aken on torrentite loendist kitsam, on selle vertikaalne kerimisriba nüüd näha ka ilma lõpuni paremale kerimata.
 

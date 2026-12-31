@@ -177,6 +177,8 @@
     "plugins_configure": "設定",
     "plugins_enabled": "啟用外掛程式",
     "plugins_needs_approval": "等待您的核准",
+    "plugins_replaced_by_search": "自 0.5.1 起已由搜尋外掛取代 - 請關閉此外掛，否則同一伺服器會被搜尋兩次。",
+    "plugins_shipped_newer": "NanoTorrent 隨附此外掛的較新版本（{0}）。",
     "plugins_none": "找不到外掛程式。請將 .rhai 或 .lua 檔案放入 plugins 資料夾。",
     "plugins_open_folder": "開啟外掛程式資料夾",
     "plugins_security_note": "外掛程式以您核准的權限執行，可能包括移除種子、刪除其檔案以及連線至網際網路上的伺服器。請僅使用您信任的指令碼。",

@@ -177,6 +177,8 @@
     "plugins_configure": "Konfigurasikan",
     "plugins_enabled": "Dayakan pemalam",
     "plugins_needs_approval": "Menunggu kelulusan anda",
+    "plugins_replaced_by_search": "Digantikan oleh pemalam carian sejak 0.5.1 - matikan yang ini, atau pelayan yang sama akan dicari dua kali.",
+    "plugins_shipped_newer": "NanoTorrent disertakan dengan versi lebih baharu ({0}) pemalam ini.",
     "plugins_none": "Tiada pemalam ditemui. Letakkan fail .rhai atau .lua dalam folder pemalam.",
     "plugins_open_folder": "Buka folder pemalam",
     "plugins_security_note": "Pemalam berjalan dengan akses yang anda luluskan, yang boleh termasuk membuang torrent, memadam failnya dan menghubungi pelayan di internet. Guna hanya skrip yang anda percayai.",

@@ -140,7 +140,6 @@ fn select_default_renderer(cfg: Option<&crate::core::configuration::Configuratio
         // SAFETY: as above.
         unsafe { std::env::set_var("SLINT_BACKEND", backend) };
     }
-    #[cfg(any(windows, target_os = "macos"))]
     modal::install_backend();
 }
 
@@ -607,10 +606,6 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     wire_filters(&window, &ui, &model);
     accept_dropped_files(&window, &ui);
 
-    // Torrents named on the command line, before the first paint so they are
-    // already in the list when it appears.
-    handle_params(&ui, &ctx.args);
-
     // Populate before the first paint so the window never flashes empty.
     refresh(&window, &ui, &model);
 
@@ -752,6 +747,15 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
                 w.window().with_winit_window(|w| w.set_minimized(true));
             });
         }
+    }
+
+    // Torrents named on the command line: once the main window is there, so
+    // the Add dialog opens over it rather than beneath it.
+    if to_tray {
+        handle_params(&ui, &ctx.args);
+    } else {
+        let (u, args) = (ui.clone(), ctx.args.clone());
+        modal::once_created(window.as_weak(), move |_| handle_params(&u, &args));
     }
 
     // The one-time encryption question, asked only when there is something to
@@ -4217,9 +4221,12 @@ fn show_next_pending(ui: &Rc<Ui>) {
         entries.iter().map(AddEntry::name).collect::<Vec<_>>()
     );
 
-    let Ok(dialog) = AddTorrentDialog::new()
-        .inspect_err(|err| tracing::error!("cannot create the add-torrent dialog: {err}"))
-    else {
+    // Brought to the front with the token of the launch that asked for it -
+    // the file manager's or browser's - see modal::activate_next.
+    modal::activate_next(crate::ipc::take_activation());
+    let dialog = AddTorrentDialog::new();
+    modal::activate_next(None);
+    let Ok(dialog) = dialog.inspect_err(|err| tracing::error!("cannot create the add-torrent dialog: {err}")) else {
         return;
     };
 
@@ -5180,6 +5187,10 @@ fn refresh_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
                 enabled: p.enabled,
                 error: SharedString::from(p.error.unwrap_or_default()),
                 version: SharedString::from(p.version.unwrap_or_default()),
+                replaced: p.replaced,
+                shipped: SharedString::from(
+                    p.shipped.map(|v| tr.i18n1("plugins_shipped_newer", &v)).unwrap_or_default(),
+                ),
             }
         })
         .collect();
@@ -5206,6 +5217,17 @@ fn wire_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
             let Some(mut row) = m.row_data(index as usize) else { return };
             row.enabled = on;
             m.set_row_data(index as usize, row);
+            // Ticking search beside the old Torznab plugin warns at once, not
+            // after Ok.
+            let search_on = m.iter().any(|r| r.name == "search" && r.enabled);
+            for i in 0..m.row_count() {
+                let Some(mut r) = m.row_data(i) else { continue };
+                let replaced = crate::plugins::replaced_by_search(&r.name, r.enabled, search_on);
+                if r.replaced != replaced {
+                    r.replaced = replaced;
+                    m.set_row_data(i, r);
+                }
+            }
         });
     }
 
@@ -5233,6 +5255,21 @@ fn wire_plugins(d: &PreferencesDialog, ui: &Rc<Ui>) {
             // like nothing had happened until the next start.
             crate::plugins::reload(u.session.clone(), u.cfg.clone(), u.env.clone());
             // Model only - re-wiring here would re-register this very callback.
+            refresh_plugins(&dd, &u);
+        });
+    }
+
+    {
+        // Like Approve, done at once rather than on Ok: it is a thing done to
+        // the folder, not a setting.
+        let (weak, u, dir2) = (d.as_weak(), ui.clone(), dir.clone());
+        d.on_install_shipped_plugin(move |index| {
+            let Some(dd) = weak.upgrade() else { return };
+            let Some(row) = dd.get_plugins().row_data(index as usize) else { return };
+            if let Err(err) = crate::plugins::install_shipped(&dir2, &row.name) {
+                tracing::error!("plugin {}: could not install the shipped copy: {err}", row.name);
+            }
+            crate::plugins::reload(u.session.clone(), u.cfg.clone(), u.env.clone());
             refresh_plugins(&dd, &u);
         });
     }

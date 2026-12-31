@@ -30,6 +30,8 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Verżjoni 0.5.1
 
+- Ġdid: indiċi ta' tfittxija mibni fih ta' diversi siti tat-torrents fit-tieqa tat-Tfittxija, mitfi sakemm tixgħelu fil-Preferenzi.
+- Ġdid: meta NanoTorrent ikun fih verżjoni aktar ġdida ta’ plugin li għandek, il-Preferenzi joffru li jinstallawha.
 - Ġdid: router DHT pubbliku ieħor (dht.gbitt.info), biex il-peers jinstabu anke meta l-oħrajn ikunu bil-mod jew mitfija.
 - Tiswijiet: meta t-tieqa tkun idjaq mil-lista tat-torrents, il-bar vertikali tal-iscroll issa jidher mingħajr ma l-ewwel tiskrollja kollox lejn il-lemin.
 

@@ -177,6 +177,8 @@
     "plugins_configure": "Konfiguro",
     "plugins_enabled": "Aktivizo shtojcat",
     "plugins_needs_approval": "Në pritje të miratimit tuaj",
+    "plugins_replaced_by_search": "Zëvendësuar nga shtojca e kërkimit që nga 0.5.1 - fikeni këtë, përndryshe i njëjti server kërkohet dy herë.",
+    "plugins_shipped_newer": "NanoTorrent vjen me një version më të ri ({0}) të kësaj shtojce.",
     "plugins_none": "Nuk u gjet asnjë shtojcë. Vendos skedarë .rhai ose .lua në dosjen e shtojcave.",
     "plugins_open_folder": "Hap dosjen e shtojcave",
     "plugins_security_note": "Shtojcat xhirojnë me aksesin që miratoni, i cili mund të përfshijë heqjen e torrenteve, fshirjen e skedarëve të tyre dhe kontaktimin e serverave në internet. Përdor vetëm skripte që i besoni.",

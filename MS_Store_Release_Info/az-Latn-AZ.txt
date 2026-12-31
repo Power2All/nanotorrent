@@ -30,6 +30,8 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Versiya 0.5.1
 
+- Yeni: Axtarış pəncərəsində müxtəlif torrent saytlarının daxili axtarış indeksi; siz Parametrlərdə yandırana qədər söndürülüdür.
+- Yeni: NanoTorrent-də sizdə olan plaginin daha yeni versiyası olduqda, Parametrlər onu quraşdırmağı təklif edir.
 - Yeni: daha bir açıq DHT marşrutlaşdırıcısı (dht.gbitt.info), digərləri yavaş və ya əlçatmaz olanda da həmyaşıdlar tapılsın deyə.
 - Düzəldildi: pəncərə torrent siyahısından dar olanda, şaquli sürüşdürmə zolağı artıq əvvəlcə tam sağa sürüşdürmədən görünür.
 

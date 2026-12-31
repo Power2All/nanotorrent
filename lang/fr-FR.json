@@ -175,6 +175,8 @@
     "plugins_configure": "Configurer",
     "plugins_enabled": "Activer les extensions",
     "plugins_needs_approval": "En attente de votre approbation",
+    "plugins_replaced_by_search": "Remplacé par le plugin de recherche depuis la 0.5.1 - désactivez celui-ci, sinon le même serveur sera interrogé deux fois.",
+    "plugins_shipped_newer": "NanoTorrent inclut une version plus récente ({0}) de ce plugin.",
     "plugins_none": "Aucune extension trouvée. Placez des fichiers .rhai ou .lua dans le dossier des extensions.",
     "plugins_open_folder": "Ouvrir le dossier des extensions",
     "plugins_security_note": "Les extensions s'exécutent avec les accès que vous approuvez, ce qui peut inclure la suppression de torrents, l'effacement de leurs fichiers et la connexion à des serveurs sur internet. N'utilisez que des scripts de confiance.",

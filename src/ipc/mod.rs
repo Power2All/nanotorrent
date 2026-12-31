@@ -103,17 +103,48 @@ fn token(dir: &std::path::Path) -> Option<String> {
     }
 }
 
-/// What a second copy sends: its arguments, and the token proving it runs as
-/// the same user.
+/// What a second copy sends: its arguments, the token proving it runs as the
+/// same user, and the desktop's activation token, if it was given one.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct HandOff {
     token: String,
     args: Vec<String>,
+    /// Absent from an older copy's hand-off.
+    #[serde(default)]
+    activation: Option<String>,
 }
 
 fn hand_off_payload(args: &[String], dir: &std::path::Path) -> Vec<u8> {
     let token = token(dir).unwrap_or_default();
-    serde_json::to_vec(&HandOff { token, args: forwardable(args) }).unwrap_or_default()
+    let hand_off = HandOff { token, args: forwardable(args), activation: launch_activation() };
+    serde_json::to_vec(&hand_off).unwrap_or_default()
+}
+
+/// The token the desktop gave this launch for bringing a window to the front:
+/// Wayland's xdg-activation, or X11's startup notification. Without it KDE
+/// and GNOME on Wayland keep a new window behind the one in front - and the
+/// window to bring forward is the first copy's Add dialog, so it is passed on.
+fn launch_activation() -> Option<String> {
+    ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]
+        .iter()
+        .find_map(|v| std::env::var(v).ok())
+        .filter(|t| !t.is_empty() && t.len() < 512)
+}
+
+/// The activation token of the latest launch - this one's own at first, then
+/// a second copy's - until a window is made with it. One slot: of two
+/// launches close together, the later one's token is the one still valid.
+static ACTIVATION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn keep_activation(token: Option<String>) {
+    if let (Some(token), Ok(mut slot)) = (token, ACTIVATION.lock()) {
+        *slot = Some(token);
+    }
+}
+
+/// Take the token kept for the next window brought to the front.
+pub fn take_activation() -> Option<String> {
+    ACTIVATION.lock().ok()?.take()
 }
 
 /// A portable profile's lock file, open and NOT yet locked, and its folder.
@@ -248,6 +279,7 @@ pub fn another_instance_running(env: &Environment) -> bool {
 /// no message, nothing in a log, because this runs before logging exists. The
 /// caller turns an `Err` into a console line and a message box.
 pub fn init(args: &[String], env: &Environment) -> anyhow::Result<Instance> {
+    keep_activation(launch_activation());
     if let Some((file, dir)) = lock_file(env) {
         match locked_by_another(&file) {
             Some(false) => return Ok(primary_by_lock(file, &dir)),
@@ -413,6 +445,7 @@ fn accept_loop(listener: TcpListener, tx: Sender<Vec<String>>, token: Option<Str
             && let Ok(hand_off) = serde_json::from_slice::<HandOff>(&buf)
         {
             if same_secret(&hand_off.token, &token) {
+                keep_activation(hand_off.activation.filter(|t| !t.is_empty() && t.len() < 512));
                 let _ = tx.send(hand_off.args);
             } else {
                 tracing::warn!("a hand-off without this profile's token was refused");
@@ -530,6 +563,16 @@ mod tests {
         hand_over(vec![String::from("from the finder")]);
         let got = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("hand_over lost it");
         assert_eq!(got, ["from the finder"]);
+
+        // The desktop's activation token travels with the arguments, for the
+        // Add dialog to come to the front with - from the profile's own
+        // copies only.
+        let secret = std::fs::read_to_string(dir.join(TOKEN_FILE)).unwrap();
+        forged(format!(r#"{{"token":"{}","args":["x"],"activation":"evil"}}"#, "0".repeat(64)).as_bytes());
+        forged(format!(r#"{{"token":"{}","args":["y"],"activation":"kwin-42"}}"#, secret.trim()).as_bytes());
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(10)).expect("nothing arrived"), ["y"]);
+        assert_eq!(take_activation().as_deref(), Some("kwin-42"));
+        assert_eq!(take_activation(), None, "a token is for one window");
         drop(stranger);
         // The lock stays held for this test process's life; on Windows its
         // file cannot be deleted under it, and the folder is scratch anyway.

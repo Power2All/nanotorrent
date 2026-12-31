@@ -177,6 +177,8 @@
     "plugins_configure": "Seadista",
     "plugins_enabled": "Luba pluginad",
     "plugins_needs_approval": "Ootab teie heakskiitu",
+    "plugins_replaced_by_search": "Alates 0.5.1 asendatud otsingupluginaga - lülita see välja, muidu otsitakse samast serverist kaks korda.",
+    "plugins_shipped_newer": "NanoTorrent sisaldab selle plugina uuemat versiooni ({0}).",
     "plugins_none": "Pluginaid ei leitud. Pange .rhai- või .lua-failid pluginate kausta.",
     "plugins_open_folder": "Ava pluginate kaust",
     "plugins_security_note": "Pluginad töötavad teie heakskiidetud õigustega, mis võivad hõlmata torrentide eemaldamist, nende failide kustutamist ja internetis olevate serveritega ühenduse võtmist. Kasutage ainult skripte, mida usaldate.",

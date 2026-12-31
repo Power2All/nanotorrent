@@ -96,14 +96,41 @@ fn winit_theme() -> Option<slint::winit_030::winit::window::Theme> {
 /// theme (see `theme_title_bar`). Honours `SLINT_BACKEND`, which is how the
 /// renderer choice reaches it. Once per process; a second call - or one after
 /// a test has installed its own platform - finds one set and changes nothing.
-#[cfg(any(windows, target_os = "macos"))]
+/// On Linux the hook only adds the activation token - see `activate_next`.
 pub fn install_backend() {
     if let Err(e) = slint::BackendSelector::new()
-        .with_winit_window_attributes_hook(|attrs| attrs.with_theme(winit_theme()))
+        .with_winit_window_attributes_hook(|attrs| {
+            #[cfg(any(windows, target_os = "macos"))]
+            let attrs = attrs.with_theme(winit_theme());
+            with_activation(attrs)
+        })
         .select()
     {
         tracing::debug!("Slint backend not installed here: {e}");
     }
+}
+
+thread_local! {
+    static ACTIVATION: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Have the next window made come to the front with the desktop's activation
+/// `token`: Slint never passes one, and without it a Wayland compositor opens
+/// a window from a program in the background behind the one in front.
+/// Called right before the window is constructed, which is when the
+/// attributes hook below runs.
+pub fn activate_next(token: Option<String>) {
+    ACTIVATION.with(|a| *a.borrow_mut() = token);
+}
+
+fn with_activation(attrs: slint::winit_030::winit::window::WindowAttributes) -> slint::winit_030::winit::window::WindowAttributes {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(token) = ACTIVATION.with(|a| a.borrow_mut().take()) {
+        use slint::winit_030::winit::platform::startup_notify::WindowAttributesExtStartupNotify;
+        use slint::winit_030::winit::window::ActivationToken;
+        return attrs.with_activation_token(ActivationToken::from_raw(token));
+    }
+    attrs
 }
 
 /// Give a window's title bar - and every window created after it - the app's
@@ -171,14 +198,15 @@ pub fn remembered_theme() -> &'static str {
 /// Run `f` once a window that was just shown has its native window. Slint
 /// creates that when its event loop gets there, which can be after `show()`
 /// returned, and drops what is asked of it before then (a minimise: "winit is
-/// missing attributes"), so this waits for it - up to 50 tries of 20 ms.
+/// missing attributes"), so this waits for it - up to 50 tries of 20 ms, and
+/// then runs `f` anyway: late is better than never for what it carries.
 pub fn once_created<T: ComponentHandle + 'static>(weak: slint::Weak<T>, f: impl FnOnce(&T) + 'static) {
     fn attempt<T: ComponentHandle + 'static>(weak: slint::Weak<T>, f: impl FnOnce(&T) + 'static, tries: u32) {
         use slint::winit_030::WinitWindowAccessor;
         let Some(c) = weak.upgrade() else { return };
-        if c.window().with_winit_window(|_| ()).is_some() {
+        if tries == 0 || c.window().with_winit_window(|_| ()).is_some() {
             f(&c);
-        } else if tries > 0 {
+        } else {
             slint::Timer::single_shot(std::time::Duration::from_millis(20), move || {
                 attempt(weak, f, tries - 1)
             });

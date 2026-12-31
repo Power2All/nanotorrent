@@ -30,6 +30,8 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Različica 0.5.1
 
+- Novo: vgrajen iskalni indeks različnih torrent strani v oknu Iskanje, izklopljen, dokler ga ne vklopite v Nastavitvah.
+- Novo: ko NanoTorrent vsebuje novejšo različico vtičnika, ki ga imate, Nastavitve ponudijo njeno namestitev.
 - Novo: še en javni usmerjevalnik DHT (dht.gbitt.info), da se soležniki najdejo tudi, ko so drugi počasni ali nedosegljivi.
 - Popravljeno: ko je okno ožje od seznama torrentov, je njegov navpični drsnik zdaj viden, ne da bi se najprej pomaknili čisto v desno.
 

@@ -177,6 +177,8 @@
     "plugins_configure": "Sanya",
     "plugins_enabled": "Kunna plugins",
     "plugins_needs_approval": "Yana jiran amincewarka",
+    "plugins_replaced_by_search": "Plugin ɗin bincike ya maye gurbinsa tun 0.5.1 - kashe wannan, ko kuma za a bincika sabar ɗaya sau biyu.",
+    "plugins_shipped_newer": "NanoTorrent na zuwa da sabon sigar ({0}) na wannan plugin.",
     "plugins_none": "Ba a sami plugin ba. Sanya fayilolin .rhai ko .lua a cikin babban fayil na plugin.",
     "plugins_open_folder": "Buɗe babban fayil na plugin",
     "plugins_security_note": "Plugins suna aiki da damar shigar da ka amince da ita, wadda za ta iya haɗawa da cire torrent, share fayilolinsu da tuntuɓar uwar garke a intanet. Yi amfani da rubutun da kake amincewa da su kaɗai.",

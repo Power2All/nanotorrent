@@ -1,0 +1,36 @@
+{
+ "responseHeader": {
+  "status": 0,
+  "QTime": 52,
+  "params": {
+   "query": "(text:ubuntu OR text:ubuntu OR text__reviews:ubuntu) AND btih:*",
+   "qin": "ubuntu AND btih:*",
+   "fields": "identifier,title,item_size,btih,publicdate,mediatype",
+   "wt": "json",
+   "rows": 5,
+   "start": 0
+  }
+ },
+ "response": {
+  "numFound": 14885,
+  "start": 0,
+  "docs": [
+   {
+    "btih": "1722b3becbbb46fe46ecfcf0687f966fd639726a",
+    "identifier": "github.com-aquasecurity-trivy_-_2022-05-20_17-20-44",
+    "item_size": 741798893,
+    "mediatype": "software",
+    "publicdate": "2022-05-21T17:43:42Z",
+    "title": "github.com-aquasecurity-trivy_-_2022-05-20_17-20-44"
+   },
+   {
+    "btih": "5bca9c1ce17a2664929a58540d5fe43e96ef6ac1",
+    "identifier": "04-linux-com-ubuntu-processos-e-programas-175834408",
+    "item_size": 12107415,
+    "mediatype": "data",
+    "publicdate": "2021-05-06T15:59:06Z",
+    "title": "04 Linux Com Ubuntu Processos E Programas 175834408"
+   }
+  ]
+ }
+}

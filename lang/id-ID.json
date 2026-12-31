@@ -175,6 +175,8 @@
     "plugins_configure": "Konfigurasikan",
     "plugins_enabled": "Aktifkan plugin",
     "plugins_needs_approval": "Menunggu persetujuan Anda",
+    "plugins_replaced_by_search": "Digantikan oleh plugin pencarian sejak 0.5.1 - matikan yang ini, atau server yang sama akan dicari dua kali.",
+    "plugins_shipped_newer": "NanoTorrent menyertakan versi lebih baru ({0}) dari plugin ini.",
     "plugins_none": "Tidak ada plugin ditemukan. Letakkan berkas .rhai atau .lua di folder plugin.",
     "plugins_open_folder": "Buka folder plugin",
     "plugins_security_note": "Plugin berjalan dengan akses yang Anda setujui, yang dapat mencakup menghapus torrent, menghapus berkasnya, dan menghubungi server di internet. Gunakan hanya skrip yang Anda percayai.",

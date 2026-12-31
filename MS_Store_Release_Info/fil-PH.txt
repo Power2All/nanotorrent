@@ -30,6 +30,8 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
 Bersyon 0.5.1
 
+- Bago: isang built-in na search index ng iba't ibang torrent site sa window ng Search, naka-off hanggang i-on mo sa Preferences.
+- Bago: kapag may kasamang mas bagong bersyon ng plugin mo ang NanoTorrent, inaalok ng Preferences na i-install ito.
 - Bago: isa pang pampublikong DHT router (dht.gbitt.info), para makahanap pa rin ng mga peer kapag mabagal o down ang iba.
 - Naayos: kapag mas makitid ang window kaysa sa listahan ng torrent, lumalabas na ngayon ang patayong scrollbar nito nang hindi muna nag-i-scroll hanggang dulong kanan.
 

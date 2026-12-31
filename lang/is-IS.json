@@ -177,6 +177,8 @@
     "plugins_configure": "Stilla",
     "plugins_enabled": "Kveikja á viðbótum",
     "plugins_needs_approval": "Bíður samþykkis þíns",
+    "plugins_replaced_by_search": "Leitarviðbótin hefur komið í stað þessarar frá 0.5.1 - slökktu á þessari, annars er sami þjónn leitaður tvisvar.",
+    "plugins_shipped_newer": "NanoTorrent fylgir nýrri útgáfa ({0}) af þessari viðbót.",
     "plugins_none": "Engar viðbætur fundust. Settu .rhai- eða .lua-skrár í viðbótamöppuna.",
     "plugins_open_folder": "Opna viðbótamöppu",
     "plugins_security_note": "Viðbætur ganga með þeim aðgangi sem þú samþykkir, sem getur tekið til þess að fjarlægja torrenta, eyða skrám þeirra og hafa samband við þjóna á netinu. Notaðu aðeins skriftur sem þú treystir.",
