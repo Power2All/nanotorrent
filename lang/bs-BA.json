@@ -177,6 +177,8 @@
     "plugins_configure": "Konfiguriraj",
     "plugins_enabled": "Omogući dodatke",
     "plugins_needs_approval": "Čeka vaše odobrenje",
+    "plugins_replaced_by_search": "Od 0.5.1 zamijenjen dodatkom za pretragu - isključite ovaj, inače se isti server pretražuje dvaput.",
+    "plugins_shipped_newer": "NanoTorrent sadrži noviju verziju ({0}) ovog dodatka.",
     "plugins_none": "Nijedan dodatak nije nađen. Stavite .rhai ili .lua datoteke u folder dodataka.",
     "plugins_open_folder": "Otvori folder dodataka",
     "plugins_security_note": "Dodaci rade s pristupom koji odobrite, što može uključivati uklanjanje torrenta, brisanje njihovih datoteka i kontaktiranje servera na internetu. Koristite samo skripte kojima vjerujete.",

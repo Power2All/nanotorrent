@@ -2513,9 +2513,19 @@ export component MainWindow inherits Window {
                         return reject;
                     }
                   list := ListView {
+                    // Pinned to the visible part of the outer ScrollView and
+                    // scrolled sideways along with it, so its vertical
+                    // scrollbar stays at the window's right edge. As wide as
+                    // the columns, it showed only once scrolled fully right.
+                    x: -scroll.content-x;
+                    width: scroll.visible-width;
+                    content-width: max(Cols.total + Cols.bar-room, self.visible-width);
+                    content-x <=> scroll.content-x;
+                    horizontal-scrollbar-policy: always-off;
                     // ListView culls to the viewport, so 5,000 rows cost the
                     // same as 50. That is what the Win32 list does NOT do.
                     for row[i] in root.rows: Rectangle {
+                        width: list.content-width;
                         height: root.row-h;
                         background: row.selected
                             ? States.selection()

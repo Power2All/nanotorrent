@@ -132,6 +132,7 @@ fn exercise(ctx) {
     // ---- network ----
     r.put("http_get", http_get(ctx.text_url));
     r.put("http_get@file", http_get("file:///etc/passwd"));
+    r.put("http_request", http_request(#{ url: ctx.text_url, method: "get", headers: #{ "X-Token": "abc" } }));
     r.put("resolve_magnet", resolve_magnet("not a magnet"));
 
     // ---- add ----
@@ -186,6 +187,17 @@ fn search_it(ctx) {
            desc_link: "https://example.invalid/u", pub_date: 1700000000 },
         #{ name: "Fedora", link: "https://example.invalid/f.torrent", size: 2048 },
         #{ name: "no link" },
+    ]));
+    r
+}
+
+// Several engines at once, in place of the one above: called last.
+fn offer_it(ctx) {
+    let r = #{};
+    try { search_engines([#{ id: "a/b" }]); r.put("search_engines@slash", "called"); } catch (e) { r.put("search_engines@slash", e); }
+    r.put("search_engines", search_engines([
+        #{ id: "one", title: "One", categories: ["music"] },
+        #{ id: "two", title: "Two" },
     ]));
     r
 }
@@ -337,6 +349,7 @@ function exercise(ctx)
     -- ---- network ----
     put("http_get", http_get(ctx.text_url))
     put("http_get@file", http_get("file:///etc/passwd"))
+    put("http_request", http_request({ url = ctx.text_url, method = "get", headers = { ["X-Token"] = "abc" } }))
     put("resolve_magnet", resolve_magnet("not a magnet"))
 
     -- ---- add ----
@@ -391,6 +404,17 @@ function search_it(ctx)
           desc_link = "https://example.invalid/u", pub_date = 1700000000 },
         { name = "Fedora", link = "https://example.invalid/f.torrent", size = 2048 },
         { name = "no link" },
+    }))
+    return r
+end
+
+function offer_it(ctx)
+    local r, put = recorder()
+    local ok, err = pcall(search_engines, { { id = "a/b" } })
+    put("search_engines@slash", ok and "called" or tostring(err))
+    put("search_engines", search_engines({
+        { id = "one", title = "One", categories = { "music" } },
+        { id = "two", title = "Two" },
     }))
     return r
 end
@@ -544,6 +568,26 @@ fn every_function(lang: &str) {
     super::search::stop(search);
     let r = super::search::as_current(search, &name, || call("search_it", json!({ "step": "@stopped" })));
     assert_eq!(r["search_results@stopped"], json!(false), "{lang}: a stopped search still took rows");
+    seen.extend(r);
+
+    // Several engines, each by its own id, in place of the one it had.
+    let r = call("offer_it", json!({}));
+    let said = r["search_engines@slash"].as_str().unwrap_or_default();
+    assert!(said.contains("without a '/'"), "{lang}: search_engines said {said:?}");
+    let mine: Vec<(String, String, String, Vec<String>)> = super::search::engines()
+        .into_iter()
+        .filter(|e| e.plugin == name)
+        .map(|e| (e.id, e.name, e.title, e.categories))
+        .collect();
+    let s = |t: &str| t.to_owned();
+    assert_eq!(
+        mine,
+        [
+            (format!("{name}/one"), s("one"), s("One"), vec![s("all"), s("music")]),
+            (format!("{name}/two"), s("two"), s("Two"), vec![s("all")]),
+        ],
+        "{lang}"
+    );
     seen.extend(r);
 
     // What was added arrives in its own time.
@@ -830,6 +874,12 @@ fn check_exercise(r: &Results, hash: &str, lang: &str) {
     let refused = get("http_get@file");
     assert_eq!(refused["ok"], json!(false));
     assert!(refused["error"].as_str().unwrap().contains("http"), "{lang}: {refused}");
+    let got = get("http_request");
+    assert_eq!(
+        (&got["ok"], &got["status"], &got["body"], &got["headers"]["content-length"]),
+        (&json!(true), &json!(200), &json!("hello from the server"), &json!("21")),
+        "{lang}: http_request {got}"
+    );
     eq("resolve_magnet", json!(NONE));
 
     // ---- add ----

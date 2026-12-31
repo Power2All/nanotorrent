@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Oʻzbekcha (Oʻzbekiston) - Partner Center: Uzbek (Uzbekistan) (uz-Latn-UZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.5.0
+Versiya 0.5.1
 
-- Yangi: Rhai plaginlari yonida Lua plaginlari, fayllar yoki tizimga kirish imkoni boʻlmagan sandbox ichida.
-- Yangi: plaginlar yangi Qidiruv oynasiga qidiruv tizimlarini, menyu bandlari, ustun, holat panelida qator va tafsilotlar varagʻini qoʻsha oladi, torrentlarni qoʻshilishidan oldin tekshira oladi; ular Afzalliklar boʻlimida oʻrnatiladi va yangilanadi.
-- Yangi: BitTorrent v2 to‘liq qo‘llab-quvvatlanadi; gibrid va v2 torrentlar boshidanoq peerlarni topadi; web seedlar pauzadan keyin qaytadi.
-- Yangi: portlarni yo‘naltirishda kalit bor; u IPv4 va IPv6 orqali UPnP, NAT-PMP va PCP routerlari bilan ishlaydi va uTP hamda DHT portlarini ham ochadi.
-- Yangi: Tengdoshlar varagʻi har bir peerning mijozi, ulanishi va jarayonini koʻrsatadi.
-- Yangi: nanotorrent --benchmark bu kompyuter yuklab olinganlarni qanchalik tez tekshirib, saqlay olishini oʻlchaydi.
-- Xavfsizroq: torrent endi fayllarni AppData ichiga yoki NanoTorrentning oʻz jildlariga saqlay olmaydi, plaginlar, veb-interfeys va tarmoq kodi esa suiisteʼmolga qarshi mustahkamlandi.
-- Tuzatildi: GPU renderer ishdan chiqsa, endi CPU renderer ishlatiladi; qoʻshishda tanlangan yorliq yoʻqolib qolishi mumkin edi; qayta tekshirish yoki koʻchirish ortiqcha "Qoʻshildi" bildirishnomasini koʻrsatishi mumkin edi; navbatdagi torrent endi “Navbatda” deb ko‘rsatiladi; 16 KB/s dan past tezlik cheklovi uzatishlarni sekinlashtirish o‘rniga to‘xtatib qo‘yardi; ko‘p tillardagi noto‘g‘ri tarjimalar tuzatildi.
+- Yangi: Qidiruv oynasida turli torrent saytlarining oʻrnatilgan qidiruv indeksi; uni Sozlamalarda yoqmaguningizcha oʻchiq turadi.
+- Yangi: NanoTorrent sizdagi plaginning yangiroq versiyasini oʻz ichiga olsa, Sozlamalar uni oʻrnatishni taklif qiladi.
+- Yangi: yana bitta ommaviy DHT marshrutizatori (dht.gbitt.info), boshqalari sekin yoki ishlamay qolganda ham tengdoshlar topilishi uchun.
+- Tuzatildi: oyna torrentlar roʻyxatidan tor boʻlsa, uning vertikal aylantirish chizigʻi endi avval oxirigacha oʻngga aylantirmasdan koʻrinadi.
+- Tuzatildi: Qoʻshish oynasi endi asosiy oyna ortida yashirinmasdan, uning oldida ochiladi.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

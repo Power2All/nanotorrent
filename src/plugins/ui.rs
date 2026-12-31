@@ -61,6 +61,10 @@ pub struct Field {
     pub options: Vec<String>,
     /// A line of explanation under the control. Empty draws none.
     pub hint: String,
+    /// A checkbox with settings of its own: a gear after it, which calls
+    /// `on_ui_form_configure(form_id, field_id, values)`. Ignored by every
+    /// other kind.
+    pub configure: bool,
 }
 
 /// Everything the UI knows about one plugin.
@@ -164,9 +168,11 @@ pub struct PluginUi {
 }
 
 impl PluginUi {
-    /// A plugin has a window once it has named one.
+    /// A plugin has a window once it has named one - or while a form it put up
+    /// is open, so a plugin whose only surface is its settings needs no
+    /// window of its own (and Preferences no Open button that opens nothing).
     pub fn has_window(&self) -> bool {
-        !self.title.is_empty()
+        !self.title.is_empty() || !self.form_id.is_empty()
     }
 }
 
@@ -252,6 +258,16 @@ pub enum UiEvent {
     /// A form was dismissed without saving.
     #[serde(rename = "formcancel")]
     FormCancelled { plugin: String, id: String },
+    /// The gear after a checkbox: `field` is whose, and `values` the form as
+    /// it stands, so the plugin can come back to it as it was left.
+    #[serde(rename = "formconfigure")]
+    FormConfigure {
+        plugin: String,
+        id: String,
+        field: String,
+        #[serde(default)]
+        values: Vec<(String, String)>,
+    },
     /// Configure, on the plugin's row in Preferences.
     Configure { plugin: String },
     /// Its window was opened. The plugin's chance to fill it before it is
@@ -359,7 +375,7 @@ pub fn snapshot(plugin: &str) -> Option<PluginUi> {
 
 /// Every plugin that has declared a window, in a stable order.
 ///
-/// `(name, title, configurable)`. Used by the web interface, which lists the
+/// Used by the web interface, which lists the
 /// same plugins the desktop menu bar offers and renders their surfaces
 /// itself: the surface state lives here, not in the Slint window, so a second
 /// renderer costs nothing but the drawing.
@@ -373,7 +389,6 @@ pub fn windows() -> Vec<WindowInfo> {
         .map(|(name, ui)| WindowInfo {
             name: name.clone(),
             title: ui.title.clone(),
-            configurable: ui.configurable,
             icon: ui.icon.clone(),
         })
         .collect()
@@ -388,7 +403,6 @@ pub fn windows() -> Vec<WindowInfo> {
 pub struct WindowInfo {
     pub name: String,
     pub title: String,
-    pub configurable: bool,
     /// SVG path data, or empty when the plugin declared none.
     pub icon: String,
 }
@@ -737,7 +751,6 @@ mod tests {
             .cloned()
             .expect("just asserted it is there");
         assert_eq!(info.title, "Has one");
-        assert!(info.configurable);
         // The icon travels with the rest: the front ends read it from here, so
         // a window listed without it would draw the fallback initial forever.
         assert_eq!(info.icon, "M 0 0 L 16 16 Z");
@@ -799,8 +812,9 @@ mod tests {
         assert_eq!(OPENED.load(Ordering::SeqCst), 2, "origin outlived its event");
     }
 
-    /// A plugin has a window once it has named one, and not before - which is
-    /// what `ui_show` and the menu both key off.
+    /// A plugin has a window once it has named one, or while a form of its is
+    /// up, and not otherwise - which is what `ui_show` and the menu both key
+    /// off.
     #[test]
     fn a_window_exists_only_once_it_is_named() {
         let _hosts = super::super::testing::shared();
@@ -809,6 +823,11 @@ mod tests {
 
         update("win-named", |ui| ui.title = String::from("Feeds"));
         assert!(snapshot("win-named").unwrap().has_window());
+
+        update("win-form", |ui| ui.form_id = String::from("settings"));
+        assert!(snapshot("win-form").unwrap().has_window(), "its form is its window");
+        update("win-form", |ui| ui.form_id.clear());
+        assert!(!snapshot("win-form").unwrap().has_window(), "and goes with it");
     }
 
     /// The `kind`s the web page sends, spelled as it spells them, and nothing
@@ -824,6 +843,10 @@ mod tests {
             Ok(UiEvent::TorrentMenu { hashes, .. }) if hashes.len() == 2
         ));
         assert!(parse(r#"{"kind":"details","plugin":"p","hash":"h"}"#).is_ok());
+        assert!(matches!(
+            parse(r#"{"kind":"formconfigure","plugin":"p","id":"f","field":"x","values":[["x","1"]]}"#),
+            Ok(UiEvent::FormConfigure { field, values, .. }) if field == "x" && values.len() == 1
+        ));
         for kind in ["row", "group", "button", "menu", "form", "formcancel"] {
             assert!(parse(&format!(r#"{{"kind":"{kind}","plugin":"p","id":"x"}}"#)).is_ok(), "{kind}");
         }

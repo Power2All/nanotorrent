@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Türkçe (Türkiye) - Partner Center: Turkish (Turkey) (tr-TR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sürüm 0.5.0
+Sürüm 0.5.1
 
-- Yeni: Rhai eklentilerinin yanında Lua eklentileri, dosyalara veya sisteme erişimi olmayan bir korumalı alanda (sandbox).
-- Yeni: eklentiler yeni Arama penceresine arama motorları, menü öğeleri, bir sütun, durum çubuğu satırı ve ayrıntı sekmesi ekleyebilir, torrentleri eklenmeden önce denetleyebilir; Tercihler'den yüklenip güncellenebilir.
-- Yeni: tam BitTorrent v2 desteği; hibrit ve v2 torrentler eşleri baştan buluyor; web kaynakları duraklatmadan sonra geri geliyor.
-- Yeni: bağlantı noktası yönlendirmenin bir anahtarı var; IPv4 ve IPv6 üzerinden UPnP, NAT-PMP ve PCP yönlendiricilerle çalışıyor ve uTP ile DHT bağlantı noktalarını da açıyor.
-- Yeni: Eşler sekmesi her eşin istemcisini, bağlantısını ve ilerlemesini gösteriyor.
-- Yeni: nanotorrent --benchmark, bu bilgisayarın indirmeleri ne kadar hızlı doğrulayıp kaydedebildiğini ölçer.
-- Daha güvenli: bir torrent artık AppData'ya veya NanoTorrent'in kendi klasörlerine dosya kaydedemez; eklentiler, web arayüzü ve ağ kodu kötüye kullanıma karşı güçlendirildi.
-- Düzeltildi: GPU işleyici çökerse artık CPU işleyiciye geçiliyor; eklerken seçilen etiket kaybolabiliyordu; yeniden denetleme veya taşıma yersiz bir "Eklendi" bildirimi gösterebiliyordu; kuyruktaki torrent artık "Sırada" olarak gösteriliyor; 16 KB/s altındaki bir hız sınırı aktarımları yavaşlatmak yerine durduruyordu; birçok dildeki hatalı çeviriler düzeltildi.
+- Yeni: Arama penceresinde çeşitli torrent sitelerinin yerleşik arama dizini; Tercihler'de açana kadar kapalıdır.
+- Yeni: NanoTorrent sahip olduğunuz bir eklentinin daha yeni sürümünü içerdiğinde, Tercihler onu yüklemeyi önerir.
+- Yeni: bir genel DHT yönlendiricisi daha (dht.gbitt.info); diğerleri yavaş ya da kapalıyken de eşler bulunur.
+- Düzeltildi: pencere torrent listesinden darken, listenin dikey kaydırma çubuğu artık önce en sağa kaydırmadan görünüyor.
+- Düzeltildi: Ekle penceresi artık ana pencerenin arkasında kalmak yerine önünde açılıyor.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

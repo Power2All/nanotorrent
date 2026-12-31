@@ -177,6 +177,8 @@
     "plugins_configure": "Configure",
     "plugins_enabled": "Enable plugins",
     "plugins_needs_approval": "Waiting for your approval",
+    "plugins_replaced_by_search": "Replaced by the search plugin since 0.5.1 - switch this one off, or the same server is searched twice.",
+    "plugins_shipped_newer": "NanoTorrent comes with a newer version ({0}) of this plugin.",
     "plugins_none": "No plugins found. Put .rhai or .lua files in the plugins folder.",
     "plugins_open_folder": "Open plugins folder",
     "plugins_security_note": "Plugins run with the access you approve, which can include removing torrents, deleting their files and contacting servers on the internet. Only use scripts you trust.",

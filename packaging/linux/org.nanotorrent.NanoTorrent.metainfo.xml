@@ -99,6 +99,7 @@
   </screenshots>
 
   <releases>
+    <release version="0.5.1" date="2026-12-30"/>
     <release version="0.5.0" date="2026-12-25">
       <description>
         <p>Plugins can now be written in Lua as well as Rhai, with the same functions, permissions and approval, in a sandbox with no access to files or the system.</p>

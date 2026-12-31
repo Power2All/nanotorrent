@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Català (Espanya) - Partner Center: Catalan (Spain) (ca-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ El NanoTorrent és una adaptació en Rust del PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versió 0.5.0
+Versió 0.5.1
 
-- Novetat: complements en Lua al costat dels de Rhai, en un entorn aïllat sense accés als fitxers ni al sistema.
-- Novetat: els complements poden afegir motors de cerca en una nova finestra Cerca, elements de menú, una columna, una línia a la barra d'estat i una pestanya de detalls; revisar els torrents abans d'afegir-los; i s'instal·len i s'actualitzen des de Preferències.
-- Novetat: compatibilitat completa amb BitTorrent v2; els torrents híbrids i v2 troben parells des del principi, i les llavors web tornen després d'una pausa.
-- Novetat: la redirecció de ports té un interruptor, funciona amb encaminadors UPnP, NAT-PMP i PCP per IPv4 i IPv6, i obre també els ports uTP i DHT.
-- Novetat: la pestanya Parells mostra el client, la connexió i el progrés de cada parell.
-- Novetat: nanotorrent --benchmark mesura com de ràpid aquest ordinador pot verificar i desar les baixades.
-- Més segur: un torrent ja no pot desar fitxers a AppData ni a les carpetes pròpies de NanoTorrent, i els complements, la interfície web i el codi de xarxa s'han blindat contra abusos.
-- Corregit: una fallada del renderitzador de GPU ara passa al renderitzador de CPU; una etiqueta triada en afegir podia desaparèixer; una reverificació o un trasllat podien mostrar un avís «Afegit» inesperat; un torrent a la cua ara es mostra com a «A la cua»; un límit de velocitat inferior a 16 KB/s aturava les transferències en lloc d'alentir-les; s'han corregit traduccions errònies en molts idiomes.
+- Novetat: un índex de cerca integrat de diversos llocs de torrents a la finestra de cerca, desactivat fins que l'activis a Preferències.
+- Novetat: quan NanoTorrent inclou una versió més nova d'un connector que tens, Preferències t'ofereix instal·lar-la.
+- Novetat: un encaminador DHT públic més (dht.gbitt.info), perquè es trobin parells encara que els altres vagin lents o no responguin.
+- Corregit: quan la finestra és més estreta que la llista de torrents, la barra de desplaçament vertical ara es veu sense haver de desplaçar-se del tot a la dreta.
+- Corregit: la finestra d'afegir ara s'obre davant de la finestra principal en lloc d'amagar-se'n al darrere.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

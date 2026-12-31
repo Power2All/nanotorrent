@@ -177,6 +177,8 @@
     "plugins_configure": "Sanidi",
     "plugins_enabled": "Wezesha programu-jalizi",
     "plugins_needs_approval": "Inasubiri idhini yako",
+    "plugins_replaced_by_search": "Imebadilishwa na programu-jalizi ya utafutaji tangu 0.5.1 - zima hii, la sivyo seva ileile itatafutwa mara mbili.",
+    "plugins_shipped_newer": "NanoTorrent inakuja na toleo jipya zaidi ({0}) la programu-jalizi hii.",
     "plugins_none": "Hakuna programu-jalizi iliyopatikana. Weka faili za .rhai au .lua kwenye folda ya programu-jalizi.",
     "plugins_open_folder": "Fungua folda ya programu-jalizi",
     "plugins_security_note": "Programu-jalizi huendeshwa kwa ufikiaji unaoidhinisha, ambao unaweza kujumuisha kuondoa torrent, kufuta faili zake na kuwasiliana na seva kwenye mtandao. Tumia tu hati unazoziamini.",

@@ -177,6 +177,8 @@
     "plugins_configure": "Cấu hình",
     "plugins_enabled": "Bật tiện ích mở rộng",
     "plugins_needs_approval": "Đang chờ bạn phê duyệt",
+    "plugins_replaced_by_search": "Đã được thay bằng plugin tìm kiếm từ 0.5.1 - hãy tắt plugin này, nếu không cùng một máy chủ sẽ bị tìm hai lần.",
+    "plugins_shipped_newer": "NanoTorrent có kèm phiên bản mới hơn ({0}) của plugin này.",
     "plugins_none": "Không tìm thấy tiện ích nào. Đặt tệp .rhai hoặc .lua vào thư mục tiện ích.",
     "plugins_open_folder": "Mở thư mục tiện ích",
     "plugins_security_note": "Tiện ích mở rộng chạy với quyền truy cập bạn phê duyệt, có thể bao gồm xóa torrent, xóa tệp của chúng và liên hệ với máy chủ trên internet. Chỉ sử dụng các tập lệnh bạn tin tưởng.",

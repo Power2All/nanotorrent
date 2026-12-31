@@ -153,7 +153,7 @@ fn start(state: &mut State) {
     let w = &state.window;
     let category = CATEGORIES.get(w.get_category() as usize).copied().unwrap_or("all");
     let engines: Vec<String> = match (w.get_engine() as usize).checked_sub(1) {
-        Some(i) => state.engines.get(i).map(|e| vec![e.plugin.clone()]).unwrap_or_default(),
+        Some(i) => state.engines.get(i).map(|e| vec![e.id.clone()]).unwrap_or_default(),
         None => Vec::new(),
     };
     if let Some(id) = state.id {

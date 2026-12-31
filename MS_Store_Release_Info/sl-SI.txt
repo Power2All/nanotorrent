@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.5.0
+Različica 0.5.1
 
-- Novo: vtičniki Lua poleg vtičnikov Rhai, v peskovniku brez dostopa do datotek ali sistema.
-- Novo: vtičniki lahko dodajo iskalnike v novem oknu Iskanje ter elemente menija, stolpec, podatek v vrstici stanja in zavihek s podrobnostmi, preverijo torrente pred dodajanjem, nameščate in posodabljate pa jih v Nastavitvah.
-- Novo: popolna podpora za BitTorrent v2; hibridni in v2 torrenti najdejo soležnike že od začetka; spletni viri se po premoru vrnejo.
-- Novo: posredovanje vrat ima stikalo, deluje z usmerjevalniki UPnP, NAT-PMP in PCP prek IPv4 in IPv6 ter odpre tudi vrata za uTP in DHT.
-- Novo: zavihek Soležniki prikaže odjemalca, povezavo in napredek vsakega soležnika.
-- Novo: nanotorrent --benchmark izmeri, kako hitro lahko ta računalnik preverja in shranjuje prenose.
-- Varneje: torrent ne more več shranjevati datotek v AppData ali v lastne mape programa NanoTorrent, vtičniki, spletni vmesnik in omrežna koda pa so bolje zaščiteni pred zlorabo.
-- Popravljeno: ob sesutju upodabljalnika GPU se zdaj uporabi upodabljalnik CPU; nalepka, izbrana pri dodajanju, je lahko izginila; ponovno preverjanje ali premik je lahko prikazal odvečno obvestilo „Dodano“; torrent v čakalni vrsti je zdaj prikazan kot »V čakalni vrsti«; omejitev hitrosti pod 16 KB/s je prenose ustavila, namesto da bi jih upočasnila; napačni prevodi v mnogih jezikih so popravljeni.
+- Novo: vgrajen iskalni indeks različnih torrent strani v oknu Iskanje, izklopljen, dokler ga ne vklopite v Nastavitvah.
+- Novo: ko NanoTorrent vsebuje novejšo različico vtičnika, ki ga imate, Nastavitve ponudijo njeno namestitev.
+- Novo: še en javni usmerjevalnik DHT (dht.gbitt.info), da se soležniki najdejo tudi, ko so drugi počasni ali nedosegljivi.
+- Popravljeno: ko je okno ožje od seznama torrentov, je njegov navpični drsnik zdaj viden, ne da bi se najprej pomaknili čisto v desno.
+- Popravljeno: okno Dodaj se zdaj odpre pred glavnim oknom, namesto da bi se skrilo za njim.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

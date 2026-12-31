@@ -175,6 +175,8 @@
     "plugins_configure": "Beállítás",
     "plugins_enabled": "Bővítmények engedélyezése",
     "plugins_needs_approval": "Az Ön jóváhagyására vár",
+    "plugins_replaced_by_search": "A 0.5.1 óta a keresőbővítmény váltja fel - kapcsolja ki ezt, különben ugyanazt a kiszolgálót kétszer kérdezi le.",
+    "plugins_shipped_newer": "A NanoTorrent e bővítmény újabb verzióját ({0}) tartalmazza.",
     "plugins_none": "Nem található bővítmény. Helyezzen .rhai vagy .lua fájlokat a bővítmények mappájába.",
     "plugins_open_folder": "Bővítmények mappájának megnyitása",
     "plugins_security_note": "A bővítmények az Ön által jóváhagyott hozzáféréssel futnak, ami magában foglalhatja a torrentek eltávolítását, fájljaik törlését és az interneten lévő kiszolgálók elérését. Csak megbízható parancsfájlokat használjon.",

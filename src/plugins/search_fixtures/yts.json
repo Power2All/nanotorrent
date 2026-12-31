@@ -1,0 +1,52 @@
+{
+ "status": "ok",
+ "status_message": "Query was successful. NOTICE: Base URL moving to https://movies-api.accel.li/api/v2/",
+ "data": {
+  "movie_count": 1,
+  "limit": 5,
+  "page_number": 1,
+  "movies": [
+   {
+    "id": 79628,
+    "url": "https://yts.pw/movies/slaughter-night-2026",
+    "title": "Slaughter Night",
+    "title_long": "Slaughter Night (2026)",
+    "year": 2026,
+    "torrents": [
+     {
+      "url": "https://yts.pw/torrent/download/9D2AFC3B48BFDB0D809E9696C4391EDB9B7FD0E5",
+      "hash": "9D2AFC3B48BFDB0D809E9696C4391EDB9B7FD0E5",
+      "quality": "720p",
+      "type": "web",
+      "is_repack": "0",
+      "video_codec": "x264",
+      "bit_depth": "8",
+      "audio_channels": "2.0",
+      "seeds": 7,
+      "peers": 13,
+      "size": "650.55 MB",
+      "size_bytes": 682151117,
+      "date_uploaded": "2026-11-05 15:43:48",
+      "date_uploaded_unix": 1793889828
+     },
+     {
+      "url": "https://yts.pw/torrent/download/8479E19E11C850412EC22D05ADC78E75AB17C369",
+      "hash": "8479E19E11C850412EC22D05ADC78E75AB17C369",
+      "quality": "1080p",
+      "type": "web",
+      "is_repack": "0",
+      "video_codec": "x264",
+      "bit_depth": "8",
+      "audio_channels": "2.0",
+      "seeds": 10,
+      "peers": 12,
+      "size": "1.18 GB",
+      "size_bytes": 1267015352,
+      "date_uploaded": "2026-11-05 16:15:32",
+      "date_uploaded_unix": 1793891732
+     }
+    ]
+   }
+  ]
+ }
+}

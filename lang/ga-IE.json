@@ -177,6 +177,8 @@
     "plugins_configure": "Cumraigh",
     "plugins_enabled": "Cumasaigh breiseáin",
     "plugins_needs_approval": "Ag fanacht le do cheadú",
+    "plugins_replaced_by_search": "Curtha in ionad ag an mbreiseán cuardaigh ó 0.5.1 - múch an ceann seo, nó déanfar an freastalaí céanna a chuardach faoi dhó.",
+    "plugins_shipped_newer": "Tá leagan níos nuaí ({0}) den bhreiseán seo ag NanoTorrent.",
     "plugins_none": "Níor aimsíodh aon bhreiseán. Cuir comhaid .rhai nó .lua i bhfillteán na mbreiseán.",
     "plugins_open_folder": "Oscail fillteán na mbreiseán",
     "plugins_security_note": "Ritheann breiseáin leis an rochtain a cheadaíonn tú, rud a fhéadfaidh torrentanna a bhaint, a gcomhaid a scriosadh agus teagmháil a dhéanamh le freastalaithe ar an idirlíon a áireamh. Ná húsáid ach scripteanna a bhfuil muinín agat astu.",

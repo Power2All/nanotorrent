@@ -97,6 +97,11 @@ fn refresh() {
     OPEN.with(|open| {
         for (name, window) in open.borrow().iter() {
             if let Some(state) = ui::snapshot(name) {
+                // A window that was only ever its form goes with the form,
+                // rather than staying up empty.
+                if !state.has_window() && window.get_form_id() != "" {
+                    let _ = window.hide();
+                }
                 apply(window, &state);
             }
         }
@@ -326,6 +331,27 @@ fn make(name: &str) -> Option<PluginWindow> {
         // that knows what to put back on screen. Its own event rather than a
         // save with no values, which would be indistinguishable from a form
         // somebody emptied on purpose.
+        // The gear after a checkbox: the form as it stands goes with it, the
+        // same reading Save does, so the plugin can put it back as it was.
+        let plugin = name.to_owned();
+        let weak = window.as_weak();
+        window.on_form_configure(move |field| {
+            let Some(window) = weak.upgrade() else { return };
+            let values: Vec<(String, String)> = window
+                .get_fields()
+                .iter()
+                .map(|f| (f.id.to_string(), f.value.to_string()))
+                .collect();
+            ui::post(ui::UiEvent::FormConfigure {
+                plugin: plugin.clone(),
+                id: window.get_form_id().to_string(),
+                field: field.to_string(),
+                values,
+            });
+        });
+    }
+
+    {
         let plugin = name.to_owned();
         let weak = window.as_weak();
         window.on_form_cancelled(move || {
@@ -340,19 +366,42 @@ fn make(name: &str) -> Option<PluginWindow> {
     {
         // Hidden, not dropped - the same reason every other dialog here is
         // kept: dropping a window from inside its own callback is trouble.
-        let weak = window.as_weak();
+        let (plugin, weak) = (name.to_owned(), window.as_weak());
         window.on_closed(move || {
             if let Some(window) = weak.upgrade() {
+                cancel_form(&plugin, &window);
                 let _ = window.hide();
             }
+        });
+        // The title bar's close as well as Escape.
+        let (plugin, weak) = (name.to_owned(), window.as_weak());
+        window.window().on_close_requested(move || {
+            if let Some(window) = weak.upgrade() {
+                cancel_form(&plugin, &window);
+            }
+            slint::CloseRequestResponse::HideWindow
         });
     }
 
     Some(window)
 }
 
+/// Closing a window with a form up is Cancel: otherwise the plugin still
+/// thinks the form is open - and a plugin whose only window is its form would
+/// keep one, with an Open button in Preferences leading back into it.
+fn cancel_form(plugin: &str, window: &PluginWindow) {
+    if window.get_form_id() != "" {
+        ui::post(ui::UiEvent::FormCancelled {
+            plugin: plugin.to_owned(),
+            id: window.get_form_id().to_string(),
+        });
+    }
+}
+
 fn apply(window: &PluginWindow, state: &ui::PluginUi) {
-    window.set_window_title(SharedString::from(&state.title));
+    // A plugin with only a form names no window: the form's title is it.
+    let title = if state.title.is_empty() { &state.form_title } else { &state.title };
+    window.set_window_title(SharedString::from(title));
     window.set_status(SharedString::from(&state.status));
     window.set_placeholder(SharedString::from(&state.placeholder));
 
@@ -410,6 +459,7 @@ fn fields_of(fields: &[ui::Field]) -> ModelRc<PluginField> {
                     .collect::<Vec<_>>(),
             )),
             hint: SharedString::from(&f.hint),
+            configure: f.configure,
         })
         .collect();
     ModelRc::new(VecModel::from(fields))

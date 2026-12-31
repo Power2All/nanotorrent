@@ -175,6 +175,8 @@
     "plugins_configure": "Konfigūruoti",
     "plugins_enabled": "Įjungti papildinius",
     "plugins_needs_approval": "Laukiama jūsų patvirtinimo",
+    "plugins_replaced_by_search": "Nuo 0.5.1 pakeistas paieškos papildiniu - išjunkite šį, kitaip tas pats serveris bus ieškomas du kartus.",
+    "plugins_shipped_newer": "NanoTorrent pateikiama naujesnė šio papildinio versija ({0}).",
     "plugins_none": "Papildinių nerasta. Įdėkite .rhai arba .lua failus į papildinių aplanką.",
     "plugins_open_folder": "Atverti papildinių aplanką",
     "plugins_security_note": "Papildiniai veikia su jūsų patvirtinta prieiga, kuri gali apimti torentų šalinimą, jų failų trynimą ir ryšį su serveriais internete. Naudokite tik tuos scenarijus, kuriais pasitikite.",

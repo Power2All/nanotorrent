@@ -177,6 +177,8 @@
     "plugins_configure": "Konfiqurasiya et",
     "plugins_enabled": "Plaginləri işə sal",
     "plugins_needs_approval": "Təsdiqinizi gözləyir",
+    "plugins_replaced_by_search": "0.5.1-dən axtarış plagini ilə əvəz olunub - bunu söndürün, əks halda eyni serverdə iki dəfə axtarılacaq.",
+    "plugins_shipped_newer": "NanoTorrent bu plaginin daha yeni versiyasını ({0}) ehtiva edir.",
     "plugins_none": "Plagin tapılmadı. Plagin qovluğuna .rhai və ya .lua faylları qoyun.",
     "plugins_open_folder": "Plagin qovluğunu aç",
     "plugins_security_note": "Plaginlər sizin təsdiqlədiyiniz girişlə işləyir, buraya torrentləri silmək, fayllarını pozmaq və internetdəki serverlərlə əlaqə saxlamaq daxil ola bilər. Yalnız etibar etdiyiniz skriptlərdən istifadə edin.",

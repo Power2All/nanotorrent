@@ -177,6 +177,8 @@
     "plugins_configure": "Cyflunio",
     "plugins_enabled": "Galluogi ategion",
     "plugins_needs_approval": "Yn aros am eich cymeradwyaeth",
+    "plugins_replaced_by_search": "Wedi’i ddisodli gan yr ategyn chwilio ers 0.5.1 - diffoddwch hwn, neu bydd yr un gweinydd yn cael ei chwilio ddwywaith.",
+    "plugins_shipped_newer": "Mae NanoTorrent yn cynnwys fersiwn mwy newydd ({0}) o’r ategyn hwn.",
     "plugins_none": "Ni chanfuwyd unrhyw ategion. Rhowch ffeiliau .rhai neu .lua yn y ffolder ategion.",
     "plugins_open_folder": "Agor y ffolder ategion",
     "plugins_security_note": "Mae ategion yn rhedeg gyda'r mynediad a gymeradwywch, a gall hynny gynnwys tynnu torrentau, dileu eu ffeiliau a chysylltu â gweinyddion ar y rhyngrwyd. Defnyddiwch sgriptiau yr ymddiriedwch ynddynt yn unig.",

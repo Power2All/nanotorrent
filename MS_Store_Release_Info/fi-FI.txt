@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Suomi (Suomi) - Partner Center: Finnish (Finland) (fi-FI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent on Rust-käännös Viktor Elofssonin PicoTorrentista.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versio 0.5.0
+Versio 0.5.1
 
-- Uutta: Lua-lisäosat Rhai-lisäosien rinnalla, hiekkalaatikossa ilman pääsyä tiedostoihin tai järjestelmään.
-- Uutta: lisäosat voivat lisätä hakukoneita uuteen Haku-ikkunaan, valikkokohtia, sarakkeen, kohdan tilariville ja Lisätiedot-välilehden sekä tarkistaa torrentit ennen niiden lisäämistä, ja ne asennetaan ja päivitetään Lisäasetuksista.
-- Uutta: täysi BitTorrent v2 -tuki; hybridi- ja v2-torrentit löytävät vertaisia heti alusta, ja web-lähteet palaavat tauon jälkeen.
-- Uutta: porttiohjauksella on kytkin, se toimii UPnP-, NAT-PMP- ja PCP-reitittimien kanssa IPv4- ja IPv6-yhteyksillä ja avaa myös uTP- ja DHT-portit.
-- Uutta: Vertaiset-välilehti näyttää jokaisen vertaisen asiakasohjelman, yhteyden ja edistymisen.
-- Uutta: nanotorrent --benchmark mittaa, kuinka nopeasti tämä tietokone pystyy tarkistamaan ja tallentamaan latauksia.
-- Turvallisempi: torrentti ei voi enää tallentaa tiedostoja AppData-kansioon tai NanoTorrentin omiin kansioihin, ja lisäosat, web-käyttöliittymä ja verkkoyhteyksien koodi on suojattu paremmin väärinkäytöltä.
-- Korjattu: GPU-renderöijän kaatuessa käytetään nyt CPU-renderöijää; lisättäessä valittu tunniste saattoi kadota; uudelleentarkistus tai siirto saattoi näyttää aiheettoman ”Lisätty”-ilmoituksen; jonossa oleva torrent näkyy nyt tilassa ”Jonossa”; alle 16 kt/s:n nopeusrajoitus pysäytti siirrot hidastamisen sijaan; monien kielten virheelliset käännökset on korjattu.
+- Uutta: sisäänrakennettu hakuhakemisto useilta torrent-sivustoilta hakuikkunassa, pois päältä, kunnes otat sen käyttöön asetuksissa.
+- Uutta: kun NanoTorrentin mukana tulee uudempi versio sinulla olevasta liitännäisestä, asetukset tarjoavat sen asentamista.
+- Uutta: yksi julkinen DHT-reititin lisää (dht.gbitt.info), jotta vertaisia löytyy silloinkin, kun muut ovat hitaita tai alhaalla.
+- Korjattu: kun ikkuna on torrent-luetteloa kapeampi, sen pystyvierityspalkki näkyy nyt ilman, että ensin vierittää kokonaan oikealle.
+- Korjattu: Lisää-ikkuna avautuu nyt pääikkunan eteen eikä jää sen taakse piiloon.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

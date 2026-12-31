@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Svenska (Sverige) - Partner Center: Swedish (Sweden) (sv-SE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent är en Rust-portning av PicoTorrent av Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.5.0
+Version 0.5.1
 
-- Nytt: Lua-tillägg vid sidan av Rhai-tillägg, i en sandlåda utan åtkomst till filer eller systemet.
-- Nytt: tillägg kan lägga till sökmotorer i ett nytt Sök-fönster, menyalternativ, en kolumn, en rad i statusfältet och en detaljflik, granska torrents innan de läggs till och installeras och uppdateras under Inställningar.
-- Nytt: fullständigt stöd för BitTorrent v2; hybrid- och v2-torrents hittar peers från början; webbseeds kommer tillbaka efter en paus.
-- Nytt: portvidarebefordran har en brytare, fungerar med UPnP-, NAT-PMP- och PCP-routrar över IPv4 och IPv6 och öppnar även uTP- och DHT-portarna.
-- Nytt: fliken Jämlikar visar varje peers klient, anslutning och förlopp.
-- Nytt: nanotorrent --benchmark mäter hur snabbt den här datorn kan kontrollera och spara nedladdningar.
-- Säkrare: en torrent kan inte längre spara filer i AppData eller i NanoTorrents egna mappar, och tillägg, webbgränssnittet och nätverkskoden är härdade mot missbruk.
-- Korrigerat: en krasch i GPU-renderaren växlar nu till CPU-renderaren; en etikett som valdes vid tillägg kunde försvinna; en omkontroll eller flytt kunde visa ett felaktigt "Tillagd"-meddelande; en torrent i kö visas nu som ”I kö”; en hastighetsgräns under 16 KB/s stoppade överföringar i stället för att sakta ner dem; felaktiga översättningar på många språk är rättade.
+- Nytt: ett inbyggt sökindex över olika torrentwebbplatser i sökfönstret, avstängt tills du slår på det under Inställningar.
+- Nytt: när NanoTorrent har en nyare version av ett insticksprogram du har erbjuder Inställningar att installera den.
+- Nytt: ännu en offentlig DHT-router (dht.gbitt.info), så att jämlikar hittas även när de andra är långsamma eller nere.
+- Korrigerat: när fönstret är smalare än torrentlistan syns dess lodräta rullningslist nu utan att först rulla ända till höger.
+- Åtgärdat: Lägg till-fönstret öppnas nu framför huvudfönstret i stället för att gömma sig bakom det.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

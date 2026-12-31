@@ -12,6 +12,7 @@
 
 import { ScrollView, Button, LineEdit, ListView, Palette, CheckBox, ComboBox } from "std-widgets.slint";
 import { L, Dialog, Screen } from "globals.slint";
+import { ConfigButton } from "preferences.slint";
 
 export struct PluginRowItem {
     id: string,
@@ -99,6 +100,8 @@ export struct PluginField {
     value: string,
     options: [string],
     hint: string,
+    /// A checkbox with settings of its own: a gear after it.
+    configure: bool,
 }
 
 export component PluginWindow inherits Dialog {
@@ -143,6 +146,8 @@ export component PluginWindow inherits Dialog {
     callback pick-form-file(string, string);
     callback form-saved();
     callback form-cancelled();
+    /// The gear after a checkbox, by the field's id.
+    callback form-configure(string);
     callback row-activated(string);
     callback group-activated(string);
     /// The button's id, and whatever is in the text field - a plugin adding a
@@ -178,6 +183,9 @@ export component PluginWindow inherits Dialog {
             form-body := VerticalLayout {
                 width: parent.width;
                 spacing: 10px;
+                // From the top, however few fields: a short list of
+                // checkboxes otherwise sank to the bottom of the window.
+                alignment: start;
 
                 for f[i] in root.fields: VerticalLayout {
                     spacing: 3px;
@@ -190,14 +198,22 @@ export component PluginWindow inherits Dialog {
                         color: Palette.foreground;
                     }
 
-                    if f.kind == "check": CheckBox {
-                        text: f.label;
-                        checked: f.value != "";
-                        toggled => {
-                            // "1" and "" rather than true/false: every value
-                            // crosses to the plugin as a string, so a script
-                            // reads them all the same way.
-                            root.fields[i].value = self.checked ? "1" : "";
+                    if f.kind == "check": HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        CheckBox {
+                            text: f.label;
+                            checked: f.value != "";
+                            toggled => {
+                                // "1" and "" rather than true/false: every value
+                                // crosses to the plugin as a string, so a script
+                                // reads them all the same way.
+                                root.fields[i].value = self.checked ? "1" : "";
+                            }
+                        }
+                        if f.configure: ConfigButton {
+                            tip: L.s(L.revision, "plugins_configure");
+                            activated => { root.form-configure(f.id); }
                         }
                     }
 

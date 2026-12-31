@@ -175,6 +175,8 @@
     "plugins_configure": "Konfigurer",
     "plugins_enabled": "Aktiver programtillegg",
     "plugins_needs_approval": "Venter på din godkjenning",
+    "plugins_replaced_by_search": "Erstattet av søketillegget siden 0.5.1 - slå av dette, ellers søkes det to ganger på samme server.",
+    "plugins_shipped_newer": "NanoTorrent har med en nyere versjon ({0}) av dette tillegget.",
     "plugins_none": "Ingen programtillegg funnet. Legg .rhai- eller .lua-filer i programtilleggsmappen.",
     "plugins_open_folder": "Åpne programtilleggsmappen",
     "plugins_security_note": "Programtillegg kjører med tilgangen du godkjenner, som kan omfatte å fjerne torrenter, slette filene deres og kontakte tjenere på internett. Bruk bare skript du stoler på.",

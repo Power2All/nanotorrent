@@ -1110,13 +1110,25 @@ pub(crate) fn default_save_path(cfg: &Configuration) -> PathBuf {
 /// Kept next to the session because refusing to start IS the feature: a
 /// component that cannot be covered must not run, and protection that is not
 /// in place must stop the client rather than be quietly skipped.
+/// Public DHT routers joined through besides librqbit's own list.
+const EXTRA_DHT_BOOTSTRAP: &[&str] = &["dht.gbitt.info:6881"];
+
 /// Where to join the DHT, from `NANOTORRENT_DHT_BOOTSTRAP` - comma-separated
-/// `host:port` - in place of librqbit's public routers, for a private network
-/// or a test lab that cannot reach them. Unset or empty: the public ones.
-fn dht_bootstrap(value: Option<&str>) -> Option<Vec<String>> {
-    let nodes: Vec<String> =
-        value?.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect();
-    (!nodes.is_empty()).then_some(nodes)
+/// `host:port` - in place of the public routers, for a private network or a
+/// test lab that cannot reach them. Unset or empty: librqbit's public routers
+/// and EXTRA_DHT_BOOTSTRAP.
+fn dht_bootstrap(value: Option<&str>) -> Vec<String> {
+    let nodes: Vec<String> = value
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect();
+    if !nodes.is_empty() {
+        return nodes;
+    }
+    librqbit::dht::DHT_BOOTSTRAP.iter().chain(EXTRA_DHT_BOOTSTRAP).map(|s| s.to_string()).collect()
 }
 
 fn strict_limits(cfg: &Configuration) -> Result<crate::core::netguard::Restrictions> {
@@ -1240,7 +1252,7 @@ fn build_session_options(
         // "no DHT at all", and persistence is a field inside it.
         dht: (cfg.get_bool("libtorrent.enable_dht") && !limits.disable_dht)
             .then(|| librqbit::DhtSessionConfig {
-                bootstrap_addrs: dht_bootstrap(std::env::var("NANOTORRENT_DHT_BOOTSTRAP").ok().as_deref()),
+                bootstrap_addrs: Some(dht_bootstrap(std::env::var("NANOTORRENT_DHT_BOOTSTRAP").ok().as_deref())),
                 persistence: Some(librqbit::dht::DhtPersistenceConfig {
                     config_filename: Some(env.get_application_data_path().join("dht.json")),
                     ..Default::default()
@@ -4905,11 +4917,15 @@ mod tests {
     #[test]
     fn dht_bootstrap_nodes_come_from_the_environment_value() {
         use super::dht_bootstrap;
-        assert_eq!(dht_bootstrap(None), None);
-        assert_eq!(dht_bootstrap(Some(" , ")), None);
+        // Unset or empty: librqbit's routers, and ours after them.
+        let public = dht_bootstrap(None);
+        assert_eq!(public[..librqbit::dht::DHT_BOOTSTRAP.len()], *librqbit::dht::DHT_BOOTSTRAP);
+        assert!(public.iter().any(|n| n == "dht.gbitt.info:6881"), "{public:?}");
+        assert_eq!(dht_bootstrap(Some(" , ")), public);
+        // Set: only what it names.
         assert_eq!(
             dht_bootstrap(Some("10.0.0.2:6881, node.lan:6881,")),
-            Some(vec!["10.0.0.2:6881".to_string(), "node.lan:6881".to_string()])
+            vec!["10.0.0.2:6881".to_string(), "node.lan:6881".to_string()]
         );
     }
 

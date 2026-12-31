@@ -175,6 +175,8 @@
     "plugins_configure": "Määritä",
     "plugins_enabled": "Ota laajennukset käyttöön",
     "plugins_needs_approval": "Odottaa hyväksyntääsi",
+    "plugins_replaced_by_search": "Korvattu hakuliitännäisellä versiosta 0.5.1 alkaen - poista tämä käytöstä, muuten samaa palvelinta haetaan kahdesti.",
+    "plugins_shipped_newer": "NanoTorrentin mukana tulee tästä liitännäisestä uudempi versio ({0}).",
     "plugins_none": "Laajennuksia ei löytynyt. Sijoita .rhai- tai .lua-tiedostot laajennuskansioon.",
     "plugins_open_folder": "Avaa laajennuskansio",
     "plugins_security_note": "Laajennukset toimivat hyväksymilläsi oikeuksilla, joihin voi kuulua torrenttien poistaminen, niiden tiedostojen poistaminen ja yhteyden ottaminen internetin palvelimiin. Käytä vain skriptejä, joihin luotat.",

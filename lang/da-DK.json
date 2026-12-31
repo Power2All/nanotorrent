@@ -177,6 +177,8 @@
     "plugins_configure": "Konfigurer",
     "plugins_enabled": "Aktivér plugins",
     "plugins_needs_approval": "Afventer din godkendelse",
+    "plugins_replaced_by_search": "Erstattet af søge-pluginnet siden 0.5.1 - slå dette fra, ellers søges der to gange på den samme server.",
+    "plugins_shipped_newer": "NanoTorrent indeholder en nyere version ({0}) af dette plugin.",
     "plugins_none": "Ingen plugins fundet. Læg .rhai- eller .lua-filer i plugin-mappen.",
     "plugins_open_folder": "Åbn plugin-mappen",
     "plugins_security_note": "Plugins kører med den adgang, du godkender, hvilket kan omfatte at fjerne torrents, slette deres filer og kontakte servere på internettet. Brug kun scripts, du stoler på.",

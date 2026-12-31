@@ -177,6 +177,8 @@
     "plugins_configure": "Configurar",
     "plugins_enabled": "Ativar plugins",
     "plugins_needs_approval": "A aguardar a sua aprovação",
+    "plugins_replaced_by_search": "Substituído pelo plugin de pesquisa desde a 0.5.1 - desative este, ou o mesmo servidor será pesquisado duas vezes.",
+    "plugins_shipped_newer": "O NanoTorrent inclui uma versão mais recente ({0}) deste plugin.",
     "plugins_none": "Nenhum plugin encontrado. Coloque ficheiros .rhai ou .lua na pasta de plugins.",
     "plugins_open_folder": "Abrir pasta de plugins",
     "plugins_security_note": "Os plugins são executados com o acesso que aprovar, o que pode incluir remover torrents, apagar os seus ficheiros e contactar servidores na internet. Utilize apenas scripts em que confia.",

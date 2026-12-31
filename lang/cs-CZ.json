@@ -177,6 +177,8 @@
     "plugins_configure": "Nastavit",
     "plugins_enabled": "Povolit pluginy",
     "plugins_needs_approval": "Čeká na vaše schválení",
+    "plugins_replaced_by_search": "Od verze 0.5.1 nahrazen vyhledávacím pluginem - tento vypněte, jinak se stejný server prohledá dvakrát.",
+    "plugins_shipped_newer": "NanoTorrent obsahuje novější verzi ({0}) tohoto pluginu.",
     "plugins_none": "Nebyly nalezeny žádné pluginy. Vložte soubory .rhai nebo .lua do složky s pluginy.",
     "plugins_open_folder": "Otevřít složku s pluginy",
     "plugins_security_note": "Zásuvné moduly běží s přístupem, který schválíte, což může zahrnovat odebírání torrentů, mazání jejich souborů a kontaktování serverů na internetu. Používejte pouze skripty, kterým důvěřujete.",

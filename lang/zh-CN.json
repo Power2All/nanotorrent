@@ -175,6 +175,8 @@
     "plugins_configure": "配置",
     "plugins_enabled": "启用插件",
     "plugins_needs_approval": "等待您的批准",
+    "plugins_replaced_by_search": "自 0.5.1 起已由搜索插件取代 - 请关闭此插件，否则同一服务器会被搜索两次。",
+    "plugins_shipped_newer": "NanoTorrent 自带此插件的更新版本（{0}）。",
     "plugins_none": "未找到插件。请将 .rhai 或 .lua 文件放入 plugins 文件夹。",
     "plugins_open_folder": "打开插件文件夹",
     "plugins_security_note": "插件以您批准的权限运行，可能包括移除种子、删除其文件以及连接互联网上的服务器。请仅使用您信任的脚本。",

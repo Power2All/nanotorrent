@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.5.0
+Versiunea 0.5.1
 
-- Nou: pluginuri Lua alături de cele Rhai, într-un mediu izolat (sandbox), fără acces la fișiere sau la sistem.
-- Nou: pluginurile pot adăuga motoare de căutare într-o fereastră nouă Căutare, precum și elemente de meniu, o coloană, un rând în bara de stare și o filă de detalii, pot verifica torrentele înainte de adăugare și se instalează și actualizează din Preferințe.
-- Nou: suport complet pentru BitTorrent v2; torrentele hibride și v2 găsesc parteneri de la început; sursele web revin după o pauză.
-- Nou: redirecționarea porturilor are un comutator, funcționează cu routere UPnP, NAT-PMP și PCP prin IPv4 și IPv6 și deschide și porturile uTP și DHT.
-- Nou: fila „Parteneri” arată clientul, conexiunea și progresul fiecărui partener.
-- Nou: nanotorrent --benchmark măsoară cât de repede poate acest computer să verifice și să salveze descărcările.
-- Mai sigur: un torrent nu mai poate salva fișiere în AppData sau în folderele proprii ale NanoTorrent, iar pluginurile, interfața web și codul de rețea sunt mai bine protejate împotriva abuzurilor.
-- Remedieri: o prăbușire a motorului de randare GPU trece acum la motorul de randare CPU; o etichetă aleasă la adăugare putea lipsi; o reverificare sau o mutare putea afișa o notificare „Adăugat” nepotrivită; un torrent aflat în coadă apare acum ca „În coadă”; o limită de viteză sub 16 KB/s oprea transferurile în loc să le încetinească; traducerile greșite din multe limbi au fost corectate.
+- Nou: un index de căutare integrat al diverselor site-uri de torrente în fereastra de căutare, oprit până îl porniți din Preferințe.
+- Nou: când NanoTorrent include o versiune mai nouă a unui plugin pe care îl aveți, Preferințele vă oferă să o instalați.
+- Nou: încă un router DHT public (dht.gbitt.info), ca parteneri să fie găsiți și când celelalte sunt lente sau căzute.
+- Remedieri: când fereastra e mai îngustă decât lista de torrente, bara ei de derulare verticală apare acum fără a derula mai întâi complet la dreapta.
+- Remediat: fereastra Adăugare se deschide acum în fața ferestrei principale, nu ascunsă în spatele ei.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

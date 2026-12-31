@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Lietuvių (Lietuva) - Partner Center: Lithuanian (Lithuania) (lt-LT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent yra Viktoro Elofssono PicoTorrent perkėlimas į Rust kalbą.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.5.0
+Versija 0.5.1
 
-- Nauja: Lua papildiniai šalia Rhai papildinių, izoliuotoje aplinkoje be prieigos prie failų ar sistemos.
-- Nauja: papildiniai gali pridėti paieškos variklių naujame lange „Paieška“, taip pat meniu punktų, stulpelį, būsenos juostos eilutę ir išsamios informacijos kortelę, patikrinti torrentus prieš juos pridedant, o juos galima įdiegti ir naujinti Parametruose.
-- Nauja: visiškas BitTorrent v2 palaikymas; hibridiniai ir v2 torrentai randa partnerių nuo pat pradžių; žiniatinklio šaltiniai (web seeds) grįžta po pristabdymo.
-- Nauja: prievadų peradresavimas turi jungiklį, veikia su UPnP, NAT-PMP ir PCP maršrutizatoriais per IPv4 ir IPv6 bei taip pat atveria uTP ir DHT prievadus.
-- Nauja: kortelė „Porininkai“ rodo kiekvieno partnerio klientą, ryšį ir eigą.
-- Nauja: nanotorrent --benchmark išmatuoja, kaip greitai šis kompiuteris gali tikrinti ir įrašyti atsiuntimus.
-- Saugiau: torrentas nebegali įrašyti failų į AppData ar į paties NanoTorrent aplankus, o papildiniai, žiniatinklio sąsaja ir tinklo kodas sustiprinti prieš piktnaudžiavimą.
-- Pataisymai: nulūžus GPU atvaizdavimo varikliui, dabar naudojamas CPU atvaizdavimo variklis; pridedant pasirinkta etiketė galėjo dingti; pakartotinis tikrinimas ar perkėlimas galėjo parodyti nereikalingą pranešimą „Pridėta“; eilėje esantis torrentas dabar rodomas kaip „Eilėje“; mažesnis nei 16 KB/s greičio apribojimas sustabdydavo perdavimus, užuot juos sulėtinęs; pataisyti klaidingi vertimai daugelyje kalbų.
+- Nauja: įtaisytas įvairių torrentų svetainių paieškos indeksas paieškos lange, išjungtas, kol neįjungsite jo nuostatose.
+- Nauja: kai NanoTorrent turi naujesnę jūsų papildinio versiją, Nuostatos pasiūlo ją įdiegti.
+- Nauja: dar vienas viešas DHT maršrutizatorius (dht.gbitt.info), kad siuntėjai būtų randami ir tada, kai kiti lėti ar neveikia.
+- Pataisymai: kai langas siauresnis už torrentų sąrašą, jo vertikali slinkties juosta dabar matoma ir neslinkus iki galo į dešinę.
+- Pataisyta: pridėjimo langas dabar atsidaro prieš pagrindinį langą, o ne pasislepia už jo.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

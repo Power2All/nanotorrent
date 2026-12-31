@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Português (Portugal) - Partner Center: Portuguese (Portugal) (pt-PT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ O NanoTorrent é uma adaptação em Rust do PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versão 0.5.0
+Versão 0.5.1
 
-- Novidade: plugins em Lua a par dos plugins Rhai, numa sandbox sem acesso a ficheiros nem ao sistema.
-- Novidade: os plugins podem adicionar motores de pesquisa numa nova janela Pesquisar, itens de menu, uma coluna, uma linha na barra de estado e um separador de detalhes, verificar torrents antes de serem adicionados e ser instalados e atualizados nas Preferências.
-- Novidade: suporte completo para BitTorrent v2; os torrents híbridos e v2 encontram pares desde o início; as web seeds voltam após uma pausa.
-- Novidade: o reencaminhamento de portas tem um interruptor, funciona com routers UPnP, NAT-PMP e PCP sobre IPv4 e IPv6 e abre também as portas do uTP e do DHT.
-- Novidade: o separador «Pares» mostra o cliente, a ligação e o progresso de cada par.
-- Novidade: nanotorrent --benchmark mede a rapidez com que este computador verifica e guarda transferências.
-- Mais seguro: um torrent já não pode guardar ficheiros no AppData nem nas pastas do próprio NanoTorrent, e os plugins, a interface web e o código de rede foram reforçados contra abusos.
-- Correções: após uma falha no renderizador da GPU passa-se agora para o da CPU; uma etiqueta escolhida ao adicionar podia desaparecer; uma nova verificação ou uma mudança de local podia mostrar um aviso «Adicionado» indevido; um torrent em fila aparece agora como «Em fila»; um limite de velocidade abaixo de 16 KB/s parava as transferências em vez de as abrandar; corrigidas traduções erradas em muitos idiomas.
+- Novidade: um índice de pesquisa integrado de vários sites de torrents na janela de pesquisa, desligado até o ativar nas Preferências.
+- Novo: quando o NanoTorrent inclui uma versão mais recente de um plugin que tem, as Preferências propõem instalá-la.
+- Novidade: mais um router DHT público (dht.gbitt.info), para encontrar pares mesmo quando os outros estão lentos ou em baixo.
+- Correções: quando a janela é mais estreita do que a lista de torrents, a barra de deslocamento vertical aparece agora sem ter de deslocar primeiro até ao fim à direita.
+- Corrigido: a janela Adicionar abre agora à frente da janela principal em vez de ficar escondida atrás dela.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

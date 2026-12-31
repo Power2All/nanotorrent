@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: 简体中文 (中国) - app locale zh-CN - Partner Center: Chinese (Simplified) (zh-Hans)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.5.0
+版本 0.5.1
 
-- 新功能：在 Rhai 插件之外新增 Lua 插件，在沙盒中运行，无法访问文件或系统。
-- 新功能：插件可以在新的搜索窗口中添加搜索引擎，并可添加菜单项、列、状态栏行和详细信息选项卡，在种子添加前进行检查；插件可在设置中安装和更新。
-- 新功能：完整支持 BitTorrent v2；混合种子和 v2 种子从一开始就能找到对等节点；Web 种子在暂停后会恢复。
-- 新功能：端口转发开关；支持 IPv4 和 IPv6 上的 UPnP、NAT-PMP 和 PCP 路由器，并会同时打开 uTP 和 DHT 端口。
-- 新功能：“对等节点”选项卡显示每个对等节点的客户端、连接和进度。
-- 新功能：nanotorrent --benchmark 可测量这台电脑校验和保存下载内容的速度。
-- 更安全：种子不再能将文件保存到 AppData 或 NanoTorrent 自身的文件夹中，插件、Web 界面和网络代码也已加固，防止被滥用。
-- 修复：GPU 渲染器崩溃时现在会改用 CPU 渲染器；添加时选择的标签可能丢失；重新校验或移动时可能显示多余的“已添加”通知；排队的种子现在显示为“排队中”；低于 16 KB/s 的限速会让传输停止而不是减速；已更正多种语言中的错误翻译。
+- 新功能：搜索窗口内置多个种子站点的搜索索引，在首选项中开启前保持关闭。
+- 新功能：当 NanoTorrent 自带你已有插件的更新版本时，首选项会提示安装。
+- 新功能：新增一个公共 DHT 路由器（dht.gbitt.info），即使其他路由器缓慢或无法访问，也能找到对等节点。
+- 修复：窗口比种子列表窄时，无需先滚动到最右侧，也能看到列表的垂直滚动条。
+- 修复：“添加”窗口现在会在主窗口前方打开，而不是藏在其后面。
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

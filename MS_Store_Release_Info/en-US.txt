@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: English (United States) (en-US)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent is a Rust port of PicoTorrent by Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.5.0
+Version 0.5.1
 
-- New: Lua plugins beside Rhai ones, in a sandbox with no access to files or the system.
-- New: plugins can add search engines in a new Search window, menu items, a column, a status bar line and a details tab, check torrents before they are added, and be installed and updated in Preferences.
-- New: complete BitTorrent v2 support; hybrid and v2 torrents find peers from the start, and web seeds come back after a pause.
-- New: port forwarding has a switch, works with UPnP, NAT-PMP and PCP routers over IPv4 and IPv6, and opens the uTP and DHT ports too.
-- New: the Peers tab shows each peer's client, connection and progress.
-- New: nanotorrent --benchmark measures how fast this computer can verify and save downloads.
-- Safer: a torrent can no longer save files in AppData or in NanoTorrent's own folders, and plugins, the web interface and the network code are hardened against misuse.
-- Fixed: a crash on the GPU renderer now falls back to the CPU renderer; a label chosen when adding could go missing; a recheck or a move could show a stray "Added" notice; a queued torrent now shows as "Queued"; a speed limit under 16 KB/s stopped transfers instead of slowing them; wrong translations in many languages are corrected.
+- New: a built-in search index of various torrent sites in the Search window, off until you turn it on in Preferences.
+- New: when NanoTorrent includes a newer version of a plugin you have, Preferences offers to install it.
+- New: one more public DHT router (dht.gbitt.info), so peers are still found when the others are slow or down.
+- Fixed: when the window is narrower than the torrent list, its vertical scrollbar now shows without scrolling all the way right first.
+- Fixed: the Add window now opens in front of the main window instead of hiding behind it.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

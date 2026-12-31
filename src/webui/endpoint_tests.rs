@@ -684,8 +684,8 @@ fn the_plugin_routes_drive_a_real_plugin_host() {
         assert_eq!(
             engines,
             json!([
-                { "plugin": "desk", "title": "Desk search", "categories": ["all", "movies"] },
-                { "plugin": "plain", "title": "Plain", "categories": ["all", "movies"] },
+                { "id": "desk", "plugin": "desk", "name": "", "title": "Desk search", "categories": ["all", "movies"] },
+                { "id": "plain", "plugin": "plain", "name": "", "title": "Plain", "categories": ["all", "movies"] },
             ])
         );
         let start = |body: Value| post("/api/search", body);

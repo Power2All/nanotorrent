@@ -177,6 +177,8 @@
     "plugins_configure": "Sozlash",
     "plugins_enabled": "Plaginlarni yoqish",
     "plugins_needs_approval": "Sizning tasdigʻingizni kutmoqda",
+    "plugins_replaced_by_search": "0.5.1 dan beri qidiruv plagini bilan almashtirilgan - buni oʻchiring, aks holda bitta server ikki marta qidiriladi.",
+    "plugins_shipped_newer": "NanoTorrent bu plaginning yangiroq versiyasini ({0}) oʻz ichiga oladi.",
     "plugins_none": "Plagin topilmadi. Plagin jildiga .rhai yoki .lua fayllarini qoʻying.",
     "plugins_open_folder": "Plagin jildini ochish",
     "plugins_security_note": "Plaginlar siz tasdiqlagan kirish bilan ishlaydi, bunga torrentlarni olib tashlash, fayllarini oʻchirish va internetdagi serverlar bilan bogʻlanish kirishi mumkin. Faqat ishonadigan skriptlaringizni ishlating.",

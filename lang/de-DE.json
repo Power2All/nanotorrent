@@ -175,6 +175,8 @@
     "plugins_configure": "Konfigurieren",
     "plugins_enabled": "Plugins aktivieren",
     "plugins_needs_approval": "Wartet auf Ihre Zustimmung",
+    "plugins_replaced_by_search": "Seit 0.5.1 durch das Such-Plugin ersetzt - schalten Sie dieses aus, sonst wird derselbe Server doppelt abgefragt.",
+    "plugins_shipped_newer": "NanoTorrent enthält eine neuere Version ({0}) dieses Plugins.",
     "plugins_none": "Keine Plugins gefunden. Legen Sie .rhai- oder .lua-Dateien im Plugin-Ordner ab.",
     "plugins_open_folder": "Plugin-Ordner öffnen",
     "plugins_security_note": "Plugins laufen mit dem von Ihnen genehmigten Zugriff, der das Entfernen von Torrents, das Löschen ihrer Dateien und das Kontaktieren von Servern im Internet umfassen kann. Verwenden Sie nur Skripte, denen Sie vertrauen.",

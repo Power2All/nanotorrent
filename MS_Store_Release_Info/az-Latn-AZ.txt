@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Azərbaycan dili (Azərbaycan) - Partner Center: Azerbaijani (Azerbaijan) (az-Latn-AZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.5.0
+Versiya 0.5.1
 
-- Yeni: Rhai plaginlərinin yanında Lua plaginləri, fayllara və sistemə çıxışı olmayan təcrid olunmuş mühitdə.
-- Yeni: plaginlər yeni Axtarış pəncərəsində axtarış sistemləri, menyu elementləri, sütun, status zolağı sətri və təfərrüatlar vərəqi əlavə edə, torrentləri əlavə olunmazdan əvvəl yoxlaya bilər; onları Nizamlamalar bölməsində quraşdırmaq və yeniləmək olar.
-- Yeni: tam BitTorrent v2 dəstəyi; hibrid və v2 torrentlər əvvəldən iştirakçılar tapır, veb-sidlər isə fasilədən sonra geri qayıdır.
-- Yeni: port yönləndirməsinin açarı var, IPv4 və IPv6 üzərindən UPnP, NAT-PMP və PCP routerləri ilə işləyir və uTP və DHT portlarını da açır.
-- Yeni: İştirakçılar vərəqi hər iştirakçının klientini, bağlantısını və irəliləyişini göstərir.
-- Yeni: nanotorrent --benchmark bu kompüterin endirmələri nə qədər sürətlə yoxlayıb yadda saxlaya bildiyini ölçür.
-- Daha təhlükəsiz: torrent artıq faylları AppData qovluğunda və ya NanoTorrent-in öz qovluqlarında saxlaya bilməz, plaginlər, veb interfeys və şəbəkə kodu isə sui-istifadəyə qarşı gücləndirilib.
-- Düzəldildi: GPU renderləyicisi çökəndə indi CPU renderləyicisinə keçilir; əlavə edilərkən seçilən nişan itə bilərdi; yenidən yoxlama və ya köçürmə lazımsız "Əlavə edildi" bildirişi göstərə bilərdi; növbədəki torrent indi "Növbədə" kimi göstərilir; 16 KB/s-dən aşağı sürət limiti ötürmələri yavaşlatmaq əvəzinə dayandırırdı; bir çox dildəki səhv tərcümələr düzəldildi.
+- Yeni: Axtarış pəncərəsində müxtəlif torrent saytlarının daxili axtarış indeksi; siz Parametrlərdə yandırana qədər söndürülüdür.
+- Yeni: NanoTorrent-də sizdə olan plaginin daha yeni versiyası olduqda, Parametrlər onu quraşdırmağı təklif edir.
+- Yeni: daha bir açıq DHT marşrutlaşdırıcısı (dht.gbitt.info), digərləri yavaş və ya əlçatmaz olanda da həmyaşıdlar tapılsın deyə.
+- Düzəldildi: pəncərə torrent siyahısından dar olanda, şaquli sürüşdürmə zolağı artıq əvvəlcə tam sağa sürüşdürmədən görünür.
+- Düzəldildi: Əlavə et pəncərəsi artıq əsas pəncərənin arxasında deyil, önündə açılır.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.0 - Microsoft Store listing
+NanoTorrent 0.5.1 - Microsoft Store listing
 Language: Bahasa Indonesia (Indonesia) - Partner Center: Indonesian (Indonesia) (id-ID)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,16 +28,13 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.5.0
+Versi 0.5.1
 
-- Baru: plugin Lua di samping plugin Rhai, di dalam sandbox tanpa akses ke file atau sistem.
-- Baru: plugin dapat menambahkan mesin pencari di jendela Pencarian baru, item menu, kolom, baris bilah status, dan tab detail, memeriksa torrent sebelum ditambahkan, serta dipasang dan diperbarui di Preferensi.
-- Baru: dukungan penuh BitTorrent v2; torrent hybrid dan v2 menemukan peer sejak awal, dan web seed kembali setelah dijeda.
-- Baru: penerusan porta kini punya sakelar, bekerja dengan router UPnP, NAT-PMP, dan PCP lewat IPv4 dan IPv6, serta membuka porta uTP dan DHT juga.
-- Baru: tab Rekan menampilkan klien, koneksi, dan progres setiap peer.
-- Baru: nanotorrent --benchmark mengukur seberapa cepat komputer ini dapat memverifikasi dan menyimpan unduhan.
-- Lebih aman: torrent tidak lagi dapat menyimpan file di AppData atau di folder milik NanoTorrent sendiri, dan plugin, antarmuka web, serta kode jaringan diperkuat terhadap penyalahgunaan.
-- Diperbaiki: crash pada perender GPU kini beralih ke perender CPU; label yang dipilih saat menambahkan bisa hilang; pemeriksaan ulang atau pemindahan bisa memunculkan pemberitahuan "Ditambahkan" yang keliru; torrent yang mengantre kini ditampilkan sebagai "Dalam antrean"; batas kecepatan di bawah 16 KB/s menghentikan transfer alih-alih memperlambatnya; terjemahan yang keliru di banyak bahasa telah diperbaiki.
+- Baru: indeks pencarian bawaan dari berbagai situs torrent di jendela Pencarian, nonaktif sampai Anda mengaktifkannya di Preferensi.
+- Baru: saat NanoTorrent menyertakan versi lebih baru dari plugin yang Anda miliki, Preferensi menawarkan untuk memasangnya.
+- Baru: satu router DHT publik lagi (dht.gbitt.info), agar peer tetap ditemukan saat yang lain lambat atau mati.
+- Diperbaiki: saat jendela lebih sempit dari daftar torrent, bilah gulir vertikalnya kini tampil tanpa harus menggulir ke paling kanan dulu.
+- Diperbaiki: jendela Tambah kini terbuka di depan jendela utama, bukan tersembunyi di belakangnya.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
