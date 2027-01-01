@@ -89,9 +89,10 @@ Nothing currently claimed is false. The gap is the other way round.
   language on each submission, so they no longer have to be attached by hand
   and cannot drift out of date per language. See `installer/store-images.ps1`
   and the "Screenshots" section of `docs/MICROSOFT-STORE.md`.
-- **Privacy policy URL** — `privacy.txt` in the repository root has the text; it
-  must be reachable at a URL, and the file names
-  `https://www.nanotorrent.org/privacy.txt`.
+- **Privacy policy URL** — `privacy.txt` in the repository root, published at
+  `https://github.com/Power2All/nanotorrent/blob/master/privacy.txt` (the
+  winget manifest's `PrivacyUrl` too). Update it before a release that changes
+  what NanoTorrent sends or stores, as its section 10 promises.
 - **Package identity** — see `docs/MICROSOFT-STORE.md`.
 
 ## Regenerating
