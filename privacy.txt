@@ -1,6 +1,6 @@
 NanoTorrent - Privacy Policy
-Last updated: 30 August 2026
-Applies to: NanoTorrent 0.2.5 and later
+Last updated: 1 January 2027
+Applies to: NanoTorrent 0.5.1 and later
 
 
 SUMMARY
@@ -12,24 +12,36 @@ therefore holds no data about you.
 
 Everything the application stores stays on your own device.
 
-Two optional features contact third-party servers, and BitTorrent itself is a
-public protocol. Those three things are explained in full below, because they
-are the only ways in which using NanoTorrent is visible to anyone else.
+BitTorrent itself is a public protocol, and a few features contact servers on
+the internet: two that are on by default (the update check and the country
+database) and plugins, which are off until you switch them on. All of them
+are explained below, because they are the only ways in which using NanoTorrent
+is visible to anyone else.
 
 
 1. DATA STORED ON YOUR DEVICE
 
-NanoTorrent keeps its settings, torrent list, labels, filters, session state
-and logs in a local database and configuration file:
+NanoTorrent keeps its settings, torrent list, labels, filters, session state,
+plugins and their data, and logs in a local database and folder:
 
   Windows (installer)  %LOCALAPPDATA%\NanoTorrent
   Windows (Store/MSIX) redirected into the app package's private storage
+  macOS                ~/Library/Application Support/NanoTorrent
   Linux                ~/.local/share/nanotorrent
+  Portable copy        the folder beside the program
 
 Downloaded content is written wherever you choose to save it.
 
-This data never leaves your device unless you copy it there yourself. It is
-not encrypted at rest; it relies on your operating system's user account
+Among those settings can be credentials you enter yourself: a proxy user name
+and password, the web interface's user name and password (stored as a hash,
+not in plain text), and API keys you give a plugin - for example a search
+site's or a Jackett/Prowlarr server's key. They are used only to talk to the
+service you entered them for. A settings export leaves passwords out.
+
+This data never leaves your device unless you copy it there yourself. You can
+encrypt the settings database under Preferences > Database (XChaCha20-Poly1305,
+with the key held by Windows DPAPI, or in a file only your user can read on
+other systems); otherwise it relies on your operating system's user account
 protection. Uninstalling the application does not automatically erase it -
 delete the folder above if you want it gone.
 
@@ -44,7 +56,9 @@ disclosed to:
 
   - the trackers announced in that torrent
   - other peers taking part in the same torrent
-  - nodes of the distributed hash table (DHT), if enabled
+  - nodes of the distributed hash table (DHT), if enabled, including the
+    public routers it joins through (dht.transmissionbt.com,
+    dht.libtorrent.org and dht.gbitt.info)
   - peers found through local peer discovery and peer exchange, if enabled
 
 Anyone taking part in the same torrent can therefore see that an address is
@@ -52,12 +66,18 @@ participating in it. Any BitTorrent client behaves this way. NanoTorrent
 sends no additional information of its own beyond what the protocol requires
 and the client name and version, which identify the software, not you.
 
+To let other peers reach it, NanoTorrent asks your own router to forward its
+listening port (UPnP, NAT-PMP or PCP). That request goes to the router on
+your local network, not to the internet, and can be turned off under
+Preferences > Connection.
+
 If you do not want your address disclosed this way, you can:
 
-  - configure a proxy under Preferences > Connection > Proxy
+  - configure a proxy under Preferences > Proxy
   - turn off DHT, local peer discovery and peer exchange under
     Preferences > Connection
-  - use a VPN
+  - use a VPN, and bind NanoTorrent to its network interface under
+    Preferences > Proxy
 
 NanoTorrent has no control over, and no responsibility for, what trackers,
 peers or DHT nodes do with an address once the protocol has disclosed it.
@@ -78,7 +98,7 @@ governed by the GitHub Privacy Statement, not by this policy. No response
 data is sent anywhere, and the result is only displayed to you.
 
 To disable it: Preferences > General > "Check for updates on startup", or
-run the application with the setting update-checks-enabled set to false.
+run nanotorrent --set check-updates false.
 
 
 4. GEOIP COUNTRY DATABASE (enabled by default, can be turned off)
@@ -97,9 +117,9 @@ Peer addresses are looked up against the cached local database. No peer
 address, and no information about what you are downloading, is ever sent to
 db-ip.com or to anyone else.
 
-To disable it: Preferences > General, or set geoip-enabled to false. The
-database URL is configurable if you would rather use another source, or
-supply the file yourself.
+To disable it: Preferences > Connection, or run
+nanotorrent --set geoip false. The database URL is configurable if you would
+rather use another source, or supply the file yourself.
 
 
 5. WEB INTERFACE (disabled by default)
@@ -112,11 +132,38 @@ computer it runs on. Its password is stored as a hash, not in plain text.
 
 If you change the bind address to make it reachable from your network or the
 internet, you are choosing to expose control of the application. Do that only
-over a connection you trust and with a strong password. The web interface
-serves your own data to you and sends it nowhere else.
+over a connection you trust, with HTTPS and a strong password. The web
+interface serves your own data to you and sends it nowhere else.
 
 
-6. WHAT IS NOT DONE
+6. PLUGINS (disabled by default)
+
+Plugins are small scripts that extend NanoTorrent. Plugins as a whole are off
+until you switch them on under Preferences > Plugins, and so is each plugin,
+including those that come with NanoTorrent. A plugin declares what it may do
+- for example "Contact servers on the internet" - and does not run until you
+have approved exactly that.
+
+A plugin allowed to contact servers sends what its purpose needs to the
+servers it names, and those servers receive your IP address and request
+headers as with any web request. The plugins that come with NanoTorrent:
+
+  - Search: sends the words you search for, and the category, to the search
+    sites you tick in its settings, and the API key you entered for a site
+    only to that site. If you set up a Jackett or Prowlarr server, your
+    searches and its key go to that server.
+  - RSS reader: fetches the feeds you add, from the addresses you give it.
+  - "Check for updates" on the Plugins page fetches each plugin's newer
+    version from the address written in the plugin; for the plugins that
+    come with NanoTorrent that is raw.githubusercontent.com (GitHub).
+
+Other plugins are written by other people. What a plugin you install
+yourself sends, and where, is decided by that plugin and is not covered by
+this policy: install only plugins you trust, and check what they ask for
+before approving them.
+
+
+7. WHAT IS NOT DONE
 
 For the avoidance of doubt, NanoTorrent does not:
 
@@ -126,37 +173,38 @@ For the avoidance of doubt, NanoTorrent does not:
   - send crash reports
   - contain advertising, tracking pixels or third-party SDKs
   - read files outside the folders you point it at
-  - report what you download to the developer or to anybody else
+  - report what you download or search for to the developer or to anybody
+    else, beyond the sites and servers described above
   - sell, rent or share personal data, because none is collected
 
 
-7. CHILDREN
+8. CHILDREN
 
 NanoTorrent is a general-purpose file transfer utility. It is not directed at
 children, and it collects no data from anyone, children included.
 
 
-8. YOUR RIGHTS
+9. YOUR RIGHTS
 
 Because no personal data is collected or held by the developer, there is
 nothing to request access to, correct, export or erase. The data described in
 section 1 is on your device and entirely under your control: you can inspect,
-move or delete it at any time.
+export, move or delete it at any time.
 
 
-9. CHANGES TO THIS POLICY
+10. CHANGES TO THIS POLICY
 
 If a future version of NanoTorrent changes what it sends or stores, this
 policy will be updated before that version is released, and the date at the
 top will change. The current version is always published at:
 
-  https://www.nanotorrent.org/privacy.txt
+  https://github.com/Power2All/nanotorrent/blob/master/privacy.txt
 
 
-10. CONTACT
+11. CONTACT
 
-Questions about this policy can be sent to:
+Questions about this policy can be asked at:
 
-  <CONTACT EMAIL - fill this in before publishing>
+  https://github.com/Power2All/nanotorrent/issues
 
 Source code: https://github.com/Power2All/nanotorrent
