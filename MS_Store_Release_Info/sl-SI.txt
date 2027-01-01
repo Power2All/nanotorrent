@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Slovenščina (Slovenija) - Partner Center: Slovenian (Slovenia) (sl-SI)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent je prenos PicoTorrenta avtorja Viktorja Elofssona v Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Različica 0.5.1
+Različica 0.5.2
 
-- Novo: vgrajen iskalni indeks različnih torrent strani v oknu Iskanje, izklopljen, dokler ga ne vklopite v Nastavitvah.
-- Novo: ko NanoTorrent vsebuje novejšo različico vtičnika, ki ga imate, Nastavitve ponudijo njeno namestitev.
-- Novo: še en javni usmerjevalnik DHT (dht.gbitt.info), da se soležniki najdejo tudi, ko so drugi počasni ali nedosegljivi.
-- Popravljeno: ko je okno ožje od seznama torrentov, je njegov navpični drsnik zdaj viden, ne da bi se najprej pomaknili čisto v desno.
-- Popravljeno: okno Dodaj se zdaj odpre pred glavnim oknom, namesto da bi se skrilo za njim.
+- Novo: Zaustavi vse in Nadaljuj vse, v meniju Datoteka in v meniju ikone v področju za obvestila.
+- Novo: selitev iz drugega odjemalca lahko doda torrente zaustavljene, zato se nič ne preverja ali prenaša, dokler jih ne nadaljujete.
+- Novo: kliknite glavo stolpca na zavihku Soležniki, da jih razvrstite; dvoklik na glavo obnovi privzeti vrstni red.
+- Popravljeno: NanoTorrent se ni zagnal v Windows brez izvajalnega okolja Visual C++ (msvcp140.dll ni bil najden).
+- Varnost: močnejše zaklepanje prijave za spletni vmesnik in varnejša predaja, ko se NanoTorrent odpre drugič.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

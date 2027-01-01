@@ -11,7 +11,7 @@
 // somewhere to work, not something to answer.
 
 import { ScrollView, Button, LineEdit, ListView, Palette, CheckBox, ComboBox } from "std-widgets.slint";
-import { L, Dialog, Screen } from "globals.slint";
+import { L, Dialog, DialogButtons, Screen } from "globals.slint";
 import { ConfigButton } from "preferences.slint";
 
 export struct PluginRowItem {
@@ -255,19 +255,11 @@ export component PluginWindow inherits Dialog {
                 }
             }
         }
-        if root.form-id != "": HorizontalLayout {
-            spacing: 8px;
+        if root.form-id != "": DialogButtons {
             height: 32px;
-            Rectangle { horizontal-stretch: 1; }
-            Button {
-                text: L.s(L.revision, "cancel");
-                clicked => { root.form-cancelled(); }
-            }
-            Button {
-                primary: true;
-                text: L.s(L.revision, "save");
-                clicked => { root.form-saved(); }
-            }
+            ok-text: L.s(L.revision, "save");
+            accepted => { root.form-saved(); }
+            cancelled => { root.form-cancelled(); }
         }
 
         // --- what the plugin offers to do ---------------------------------

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Afrikaans (Suid-Afrika) - Partner Center: Afrikaans (South Africa) (af-ZA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent is 'n Rust-weergawe van PicoTorrent deur Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Weergawe 0.5.1
+Weergawe 0.5.2
 
-- Nuut: 'n ingeboude soekindeks van verskeie torrent-werwe in die soekvenster, af totdat jy dit in Voorkeure aanskakel.
-- Nuut: as NanoTorrent 'n nuwer weergawe van 'n inprop wat jy het bevat, bied Voorkeure aan om dit te installeer.
-- Nuut: nog 'n publieke DHT-roeteerder (dht.gbitt.info), sodat eweknieë steeds gevind word wanneer die ander stadig of af is.
-- Reggestel: as die venster smaller as die torrentlys is, wys sy vertikale rolstaaf nou sonder om eers heeltemal regs te rol.
-- Reggemaak: die Voeg by-venster maak nou voor die hoofvenster oop in plaas daarvan om daaragter weg te kruip.
+- Nuut: Pouseer alles en Hervat alles, in die Lêer-kieslys en in die kieslys van die stelselbalk-ikoon.
+- Nuut: migrasie van 'n ander kliënt kan die torrents gepouseer byvoeg, sodat niks nagegaan of afgelaai word voordat jy hulle hervat nie.
+- Nuut: klik op 'n kolomopskrif in die Eweknieë-oortjie om die eweknieë te sorteer; dubbelklik op 'n opskrif vir die verstekvolgorde.
+- Reggestel: NanoTorrent kon nie begin op Windows sonder die Visual C++-looptyd nie (msvcp140.dll is nie gevind nie).
+- Sekuriteit: 'n sterker aanmeldsluiting vir die webkoppelvlak, en 'n veiliger oorhandiging wanneer NanoTorrent 'n tweede keer oopgemaak word.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

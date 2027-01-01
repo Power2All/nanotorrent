@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Azərbaycan dili (Azərbaycan) - Partner Center: Azerbaijani (Azerbaijan) (az-Latn-AZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent, Viktor Elofsson-un PicoTorrent proqramının Rust versiyasıdır.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.5.1
+Versiya 0.5.2
 
-- Yeni: Axtarış pəncərəsində müxtəlif torrent saytlarının daxili axtarış indeksi; siz Parametrlərdə yandırana qədər söndürülüdür.
-- Yeni: NanoTorrent-də sizdə olan plaginin daha yeni versiyası olduqda, Parametrlər onu quraşdırmağı təklif edir.
-- Yeni: daha bir açıq DHT marşrutlaşdırıcısı (dht.gbitt.info), digərləri yavaş və ya əlçatmaz olanda da həmyaşıdlar tapılsın deyə.
-- Düzəldildi: pəncərə torrent siyahısından dar olanda, şaquli sürüşdürmə zolağı artıq əvvəlcə tam sağa sürüşdürmədən görünür.
-- Düzəldildi: Əlavə et pəncərəsi artıq əsas pəncərənin arxasında deyil, önündə açılır.
+- Yeni: Hamısını dayandır və Hamısını davam et, Fayl menyusunda və bildiriş sahəsi ikonunun menyusunda.
+- Yeni: başqa klientdən köçürmə torrentləri dayandırılmış halda əlavə edə bilər, beləliklə davam etdirənə qədər heç nə yoxlanmır və yüklənmir.
+- Yeni: iştirakçıları çeşidləmək üçün İştirakçılar tabında sütun başlığına klikləyin; standart sıra üçün başlığa iki dəfə klikləyin.
+- Düzəldildi: NanoTorrent Visual C++ icra mühiti olmayan Windows-da başlaya bilmirdi (msvcp140.dll tapılmadı).
+- Təhlükəsizlik: veb interfeys üçün daha güclü giriş bloklanması və NanoTorrent ikinci dəfə açılanda daha təhlükəsiz ötürmə.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

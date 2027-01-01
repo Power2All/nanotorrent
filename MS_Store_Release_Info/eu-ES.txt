@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Euskara (Espainia) - Partner Center: Basque (Spain) (eu-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent Viktor Elofsson-en PicoTorrent-en Rust portua da.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.5.1 bertsioa
+0.5.2 bertsioa
 
-- Berria: hainbat torrent gunetako bilaketa-indize integratua Bilaketa leihoan, desaktibatuta Hobespenetan aktibatu arte.
-- Berria: NanoTorrent-ek duzun plugin baten bertsio berriagoa dakarrenean, Hobespenek hura instalatzea eskaintzen dute.
-- Berria: DHT bideratzaile publiko bat gehiago (dht.gbitt.info), besteak motel edo erorita daudenean ere parekoak aurkitzeko.
-- Zuzenduta: leihoa torrent zerrenda baino estuagoa denean, korritze-barra bertikala ikusten da orain, lehenik eskuinera guztiz korritu gabe.
-- Konponduta: Gehitu leihoa leiho nagusiaren aurrean irekitzen da orain, atzean ezkutatu beharrean.
+- Berria: Eten denak eta Berrekin denak, Fitxategia menuan eta jakinarazpen-eremuko ikonoaren menuan.
+- Berria: beste bezero batetik migratzean torrentak etenda gehi daitezke, beraz ez da ezer egiaztatzen ez deskargatzen berrekin arte.
+- Berria: egin klik Parekideak fitxako zutabe-goiburu batean ordenatzeko; klik bikoitzak ordena lehenetsia berrezartzen du.
+- Zuzenduta: NanoTorrent ez zen abiarazten Visual C++ exekuzio-ingurunerik gabeko Windowsen (ez da msvcp140.dll aurkitu).
+- Segurtasuna: web-interfazerako saio-hasiera blokeo sendoagoa, eta entrega seguruagoa NanoTorrent bigarren aldiz irekitzean.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

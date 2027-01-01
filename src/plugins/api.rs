@@ -182,9 +182,7 @@ impl<'a> Args<'a> {
     /// `log(3)` would be pedantry.
     pub fn text(&self, i: usize) -> Result<String, String> {
         match self.get(i) {
-            Value::String(s) => Ok(s.clone()),
-            Value::Number(n) => Ok(n.to_string()),
-            Value::Bool(b) => Ok(b.to_string()),
+            v @ (Value::String(_) | Value::Number(_) | Value::Bool(_)) => Ok(as_text(v)),
             _ => Err(self.wrong(i, "text")),
         }
     }
@@ -251,6 +249,13 @@ fn ok<T: serde::Serialize>(v: T) -> Result<Value, String> {
 /// written out, because `{ id = 3 }` is how a Lua table says an id.
 pub(super) fn text_field(map: &Value, key: &str) -> String {
     map.get(key).map(as_text).unwrap_or_default()
+}
+
+/// Put a plugin's form away: `ui_form` with no fields, and `ui_form_close`.
+fn close_form(ui: &mut super::ui::PluginUi) {
+    ui.form_id = String::new();
+    ui.form_title = String::new();
+    ui.fields = Vec::new();
 }
 
 /// A string, number or boolean as text; anything else as nothing.
@@ -1100,21 +1105,20 @@ fn ui_functions(f: &mut Vec<HostFn>, name: &str) {
         super::ui::update(&plugin, move |ui| {
             // An empty field list is the close, whatever id came with it: a
             // form with no controls is not a form.
-            let closing = fields.is_empty();
-            ui.form_id = if closing { String::new() } else { form_id };
-            ui.form_title = if closing { String::new() } else { title };
-            ui.fields = fields;
+            if fields.is_empty() {
+                close_form(ui);
+            } else {
+                ui.form_id = form_id;
+                ui.form_title = title;
+                ui.fields = fields;
+            }
         });
         ok(())
     }));
 
     let plugin = name.to_owned();
     f.push(HostFn::new("ui_form_close", 0..=0, move |_| {
-        super::ui::update(&plugin, move |ui| {
-            ui.form_id = String::new();
-            ui.form_title = String::new();
-            ui.fields = Vec::new();
-        });
+        super::ui::update(&plugin, close_form);
         ok(())
     }));
 
@@ -1455,19 +1459,38 @@ fn store_set(cfg: &Configuration, key: &str, k: &str, v: &str) -> bool {
 /// engine does: it is the difference between checking that a feed is read and
 /// checking that a feed is read *the way plugins read one*.
 fn http_value(handle: &tokio::runtime::Handle, client: &reqwest::Client, url: &str) -> Value {
-    let text = fetch_bytes(handle, client, url).and_then(|(status, bytes)| {
+    answer_value(fetch_bytes(handle, client, url).map(|(status, body)| (status, Vec::new(), body))).0
+}
+
+/// `http_get`'s `{ ok, status, body, error }` for an answer, and its headers
+/// by name for `http_request` to add.
+fn answer_value(answer: Result<Answer, String>) -> (Value, serde_json::Map<String, Value>) {
+    let answer = answer.and_then(|(status, headers, bytes)| {
         String::from_utf8(bytes)
-            .map(|body| (status, body))
+            .map(|body| (status, headers, body))
             .map_err(|_| String::from("response was not valid UTF-8"))
     });
-    let (ok, status, body, error) = match text {
-        Ok((status, body)) => ((200..300).contains(&status), i64::from(status), body, String::new()),
+    match answer {
+        Ok((status, headers, body)) => {
+            let mut joined = serde_json::Map::new();
+            for (name, value) in headers {
+                match joined.get_mut(&name) {
+                    Some(Value::String(seen)) => {
+                        seen.push('\n');
+                        seen.push_str(&value);
+                    }
+                    _ => {
+                        joined.insert(name, Value::String(value));
+                    }
+                }
+            }
+            (json!({ "ok": (200..300).contains(&status), "status": status, "body": body, "error": "" }), joined)
+        }
         // An unreachable server is ordinary for a plugin polling the internet
         // on a timer, so it is a field to check rather than a script error
         // that kills the handler.
-        Err(err) => (false, 0, String::new(), err),
-    };
-    json!({ "ok": ok, "status": status, "body": body, "error": error })
+        Err(err) => (json!({ "ok": false, "status": 0, "body": "", "error": err }), serde_json::Map::new()),
+    }
 }
 
 /// Reject anything that is not http(s) BEFORE it reaches the client.
@@ -1612,29 +1635,9 @@ fn send(handle: &tokio::runtime::Handle, client: &reqwest::Client, request: Requ
 /// more than once - `set-cookie`, usually - has its values on separate lines.
 pub(super) fn http_request_value(handle: &tokio::runtime::Handle, client: &reqwest::Client, options: &Value) -> Result<Value, String> {
     let request = Request::from_value(options)?;
-    let answer = send(handle, client, request).and_then(|(status, headers, bytes)| {
-        String::from_utf8(bytes)
-            .map(|body| (status, headers, body))
-            .map_err(|_| String::from("response was not valid UTF-8"))
-    });
-    Ok(match answer {
-        Ok((status, headers, body)) => {
-            let mut joined = serde_json::Map::new();
-            for (name, value) in headers {
-                match joined.get_mut(&name) {
-                    Some(Value::String(seen)) => {
-                        seen.push('\n');
-                        seen.push_str(&value);
-                    }
-                    _ => {
-                        joined.insert(name, Value::String(value));
-                    }
-                }
-            }
-            json!({ "ok": (200..300).contains(&status), "status": status, "body": body, "error": "", "headers": joined })
-        }
-        Err(err) => json!({ "ok": false, "status": 0, "body": "", "error": err, "headers": {} }),
-    })
+    let (mut value, headers) = answer_value(send(handle, client, request));
+    value["headers"] = Value::Object(headers);
+    Ok(value)
 }
 
 /// A magnet link's metadata, fetched the way the Add dialog previews one, as
@@ -1754,7 +1757,6 @@ pub(super) fn add_url(
     let params = crate::bittorrent::session::AddParams {
         save_path: opts.save_path,
         start_torrent: !opts.paused,
-        only_files: None,
         // Looked up, never created: a rule naming a label that does not
         // exist gets no label rather than a new one nobody asked for.
         label_id: opts.label.as_deref().and_then(|name| {

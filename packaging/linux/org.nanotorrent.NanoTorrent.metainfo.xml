@@ -99,6 +99,7 @@
   </screenshots>
 
   <releases>
+    <release version="0.5.2" date="2027-01-01"/>
     <release version="0.5.1" date="2026-12-30"/>
     <release version="0.5.0" date="2026-12-25">
       <description>

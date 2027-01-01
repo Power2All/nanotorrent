@@ -28,8 +28,11 @@ pub fn hand_over(args: Vec<String>) {
     }
 }
 
-/// The single-instance port of the ordinary, per-user profile. Unchanged since
-/// the first release, so an upgrade still finds the copy that is already open.
+/// The single-instance port of the ordinary, per-user profile before 0.5.2,
+/// and its fallback still where the profile cannot hold [`LOCK_FILE`]. Every
+/// account on the machine shares it, so whoever bound it first - another
+/// user's copy, or anything else - was handed the next launch's arguments and
+/// its token. The lock replaced it; see [`older_copy_on`].
 const DEFAULT_PORT: u16 = 37549;
 
 /// Where a portable profile's port is picked from - just above the default.
@@ -41,9 +44,9 @@ const PORTABLE_PORTS: std::ops::Range<u16> = 37550..38550;
 /// installed one and quit, so the portable window never appeared - and a
 /// magnet clicked in the portable copy's name landed in the other profile.
 ///
-/// A portable profile is therefore claimed by an OS lock on this file in its
-/// own folder, and the port its copy listens on - any free one - is written
-/// beside it, in [`PORT_FILE`]. It used to be a port hashed from the folder,
+/// Every profile - portable or the ordinary one - is therefore claimed by an
+/// OS lock on this file in its own folder, and the port its copy listens on -
+/// any free one - is written beside it, in [`PORT_FILE`]. It used to be a port hashed from the folder,
 /// and any other program listening there (one was found doing just that) made
 /// the copy think it was already running: it refused to import settings, and
 /// it handed its arguments to that program and quit without a window. A lock
@@ -65,12 +68,7 @@ const TOKEN_FILE: &str = "instance.token";
 fn token(dir: &std::path::Path) -> Option<String> {
     let path = dir.join(TOKEN_FILE);
     let valid = |t: &str| t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit());
-    let fresh = || {
-        use rand::RngExt;
-        let mut raw = [0u8; 32];
-        rand::rng().fill(&mut raw[..]);
-        raw.iter().map(|b| format!("{b:02x}")).collect::<String>()
-    };
+    let fresh = crate::webui::streamtoken::new_token;
     let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
     loop {
         if let Ok(text) = std::fs::read_to_string(&path)
@@ -147,13 +145,9 @@ pub fn take_activation() -> Option<String> {
     ACTIVATION.lock().ok()?.take()
 }
 
-/// A portable profile's lock file, open and NOT yet locked, and its folder.
-/// `None` for the ordinary profile, and for a portable folder that cannot
-/// hold one (read-only): those go by [`address`].
+/// The profile's lock file, open and NOT yet locked, and its folder. `None`
+/// for a folder that cannot hold one (read-only): that goes by [`address`].
 fn lock_file(env: &Environment) -> Option<(std::fs::File, std::path::PathBuf)> {
-    if !env.is_portable() {
-        return None;
-    }
     let dir = env.get_application_data_path();
     let path = dir.join(LOCK_FILE);
     match std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path) {
@@ -259,16 +253,42 @@ pub fn another_instance_running(env: &Environment) -> bool {
     if let Some((file, _)) = lock_file(env)
         && let Some(locked) = locked_by_another(&file)
     {
-        // Taken just now if it was free; let go again with the file.
-        return locked;
+        // Taken just now if it was free; let go again with the file. An older
+        // copy holds the port instead of the lock.
+        return locked || legacy_port(env).is_some_and(|addr| TcpListener::bind(addr).is_err());
     }
     TcpListener::bind(address(env)).is_err()
 }
 
+/// Where a copy from before 0.5.2 sits on the ordinary profile: it claimed
+/// the profile by this port, not by the lock. Portable copies always locked.
+fn legacy_port(env: &Environment) -> Option<SocketAddr> {
+    (!env.is_portable()).then(|| SocketAddr::from(([127, 0, 0, 1], DEFAULT_PORT)))
+}
+
+/// Refuse to start beside an older copy of the same profile - two copies on
+/// one database - without handing it anything: whatever holds the port may
+/// not be NanoTorrent at all, and the hand-off carries the profile's token.
+/// Said, rather than exiting quietly, so a stranger on the port is visible.
+// ponytail: drop once nobody upgrades from 0.5.1 or older with it running.
+fn older_copy_on(addr: Option<SocketAddr>) -> anyhow::Result<()> {
+    if let Some(addr) = addr
+        && let Err(err) = TcpListener::bind(addr)
+        && err.kind() == std::io::ErrorKind::AddrInUse
+    {
+        anyhow::bail!(
+            "An older NanoTorrent, or another program, is using {addr}.
+
+Close the older NanoTorrent and start this one again. If none is open, another program holds that port."
+        );
+    }
+    Ok(())
+}
+
 /// Claim the single-instance role, or hand `args` to whoever already has it.
 ///
-/// Whoever takes the profile's lock - or for the ordinary profile, binds
-/// its port - is primary, and the rest connect, write their argv as JSON and
+/// Whoever takes the profile's lock - or where there can be none, binds its
+/// port - is primary, and the rest connect, write their argv as JSON and
 /// exit. Neither can be left stale: the OS releases both when the process
 /// dies, which a pid file would not.
 ///
@@ -282,7 +302,10 @@ pub fn init(args: &[String], env: &Environment) -> anyhow::Result<Instance> {
     keep_activation(launch_activation());
     if let Some((file, dir)) = lock_file(env) {
         match locked_by_another(&file) {
-            Some(false) => return Ok(primary_by_lock(file, &dir)),
+            Some(false) => {
+                older_copy_on(legacy_port(env))?;
+                return Ok(primary_by_lock(file, &dir));
+            }
             Some(true) => return hand_off_by_lock(args, &dir),
             None => {}
         }
@@ -457,7 +480,8 @@ fn accept_loop(listener: TcpListener, tx: Sender<Vec<String>>, token: Option<Str
 /// Compared without stopping at the first difference, so how long a refusal
 /// takes says nothing about how much of a guess was right.
 fn same_secret(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |acc, (x, y)| acc | (x ^ y)) == 0
+    use subtle::ConstantTimeEq;
+    bool::from(a.as_bytes().ct_eq(b.as_bytes()))
 }
 
 #[cfg(test)]
@@ -598,6 +622,21 @@ mod tests {
         let got = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("nothing arrived");
         assert_eq!(got, [magnet], "the forged hand-off arrived");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Something on the pre-0.5.2 port - an older copy, or a stranger - stops
+    /// a start with a message, and is sent nothing: no token, no arguments.
+    #[test]
+    fn a_holder_of_the_old_port_is_refused_and_told_nothing() {
+        let holder = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = holder.local_addr().unwrap();
+        let err = older_copy_on(Some(addr)).expect_err("started beside the old port's holder");
+        assert!(err.to_string().contains(&addr.to_string()), "{err}");
+        holder.set_nonblocking(true).unwrap();
+        assert!(holder.accept().is_err(), "the start connected to the old port");
+        drop(holder);
+        assert!(older_copy_on(Some(addr)).is_ok(), "a free port still refused");
+        assert!(older_copy_on(None).is_ok());
     }
 
     /// A restart gives up waiting after the time it was given, rather than

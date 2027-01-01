@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: 繁體中文 (台灣) - app locale zh-TW - Partner Center: Chinese (Traditional) (zh-Hant)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent 是 Viktor Elofsson 所作 PicoTorrent 的 Rust 移植版。
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-版本 0.5.1
+版本 0.5.2
 
-- 新功能：搜尋視窗內建多個種子網站的搜尋索引，在偏好設定中開啟前保持關閉。
-- 新功能：當 NanoTorrent 隨附你已有外掛的較新版本時，偏好設定會提示安裝。
-- 新功能：新增一個公用 DHT 路由器（dht.gbitt.info），即使其他路由器緩慢或無法連線，也能找到對等節點。
-- 修正：視窗比種子清單窄時，無需先捲動到最右側，也能看到清單的垂直捲軸。
-- 修正：「新增」視窗現在會在主視窗前方開啟，而不是藏在其後方。
+- 新功能：「檔案」選單和通知區域圖示的選單中新增「全部暫停」和「全部繼續」。
+- 新功能：從其他用戶端移轉時可以暫停狀態加入種子，在您繼續之前不會檢查或下載任何內容。
+- 新功能：在「節點」分頁中按一下欄標題即可排序；按兩下欄標題恢復預設順序。
+- 修正：在沒有 Visual C++ 執行階段的 Windows 上 NanoTorrent 無法啟動（找不到 msvcp140.dll）。
+- 安全性：強化網頁介面的登入鎖定，並讓再次開啟 NanoTorrent 時的移交更安全。
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

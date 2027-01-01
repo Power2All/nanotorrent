@@ -52,7 +52,7 @@ impl Scope {
 /// A new token: 32 bytes from the OS generator, hex. Guessing one is not a
 /// threat model anybody needs to think about at that width, and hex keeps it
 /// safe to paste into a URL, a cookie, a playlist and a log line.
-pub(super) fn new_token() -> String {
+pub(crate) fn new_token() -> String {
     let mut raw = [0u8; 32];
     rand::rng().fill(&mut raw[..]);
     raw.iter().map(|b| format!("{b:02x}")).collect()

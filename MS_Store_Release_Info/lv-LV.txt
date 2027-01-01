@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Latviešu (Latvija) - Partner Center: Latvian (Latvia) (lv-LV)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent ir Viktora Elofsona PicoTorrent pārnesums uz Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versija 0.5.1
+Versija 0.5.2
 
-- Jaunums: iebūvēts dažādu torrentu vietņu meklēšanas indekss meklēšanas logā, izslēgts, līdz to ieslēdzat Iestatījumos.
-- Jaunums: ja NanoTorrent satur jaunāku jūsu spraudņa versiju, Iestatījumi piedāvā to instalēt.
-- Jaunums: vēl viens publisks DHT maršrutētājs (dht.gbitt.info), lai vienaudži tiktu atrasti arī tad, kad citi ir lēni vai nedarbojas.
-- Labojumi: ja logs ir šaurāks par torrentu sarakstu, tā vertikālā ritjosla tagad redzama bez ritināšanas līdz galam pa labi.
-- Labots: pievienošanas logs tagad atveras galvenā loga priekšā, nevis paslēpjas aiz tā.
+- Jaunums: Pauzēt visus un Atsākt visus izvēlnē Fails un paziņojumu apgabala ikonas izvēlnē.
+- Jaunums: pārceļot no cita klienta, torentus var pievienot pauzētus, tāpēc nekas netiek pārbaudīts vai lejupielādēts, līdz tos atsākat.
+- Jaunums: noklikšķiniet uz kolonnas virsraksta cilnē Dalībnieki, lai tos kārtotu; dubultklikšķis uz virsraksta atjauno noklusējuma secību.
+- Labojumi: NanoTorrent nestartējās Windows bez Visual C++ izpildlaika (msvcp140.dll netika atrasts).
+- Drošība: stingrāka pieteikšanās bloķēšana tīmekļa saskarnei un drošāka nodošana, kad NanoTorrent tiek atvērts otrreiz.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

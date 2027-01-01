@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Français (France) - Partner Center: French (France) (fr-FR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent est un portage en Rust de PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.5.1
+Version 0.5.2
 
-- Nouveauté : un index de recherche intégré de divers sites de torrents dans la fenêtre Recherche, désactivé jusqu’à ce que vous l’activiez dans les Préférences.
-- Nouveauté : quand NanoTorrent inclut une version plus récente d’un plugin que vous avez, les Préférences proposent de l’installer.
-- Nouveauté : un routeur DHT public de plus (dht.gbitt.info), pour trouver des pairs même quand les autres sont lents ou hors service.
-- Correction : quand la fenêtre est plus étroite que la liste des torrents, sa barre de défilement verticale s’affiche désormais sans devoir d’abord défiler tout à droite.
-- Corrigé : la fenêtre d’ajout s’ouvre désormais devant la fenêtre principale au lieu de se cacher derrière.
+- Nouveauté : Tout interrompre et Tout reprendre, dans le menu Fichier et dans le menu de l'icône de la zone de notification.
+- Nouveauté : la migration depuis un autre client peut ajouter les torrents en pause ; rien n'est vérifié ni téléchargé tant que vous ne les reprenez pas.
+- Nouveauté : cliquez sur l'en-tête d'une colonne de l'onglet Pairs pour les trier ; un double-clic rétablit l'ordre par défaut.
+- Correction : NanoTorrent ne démarrait pas sous Windows sans le runtime Visual C++ (msvcp140.dll introuvable).
+- Sécurité : un verrouillage des connexions plus solide pour l'interface web, et une transmission plus sûre quand NanoTorrent est ouvert une seconde fois.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

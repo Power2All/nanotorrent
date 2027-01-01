@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Cymraeg (Y Deyrnas Unedig) - Partner Center: Welsh (United Kingdom) (cy-GB)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ Trosiad Rust o PicoTorrent gan Viktor Elofsson yw NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Fersiwn 0.5.1
+Fersiwn 0.5.2
 
-- Newydd: mynegai chwilio adeiledig o wahanol wefannau torrent yn y ffenestr Chwilio, wedi’i ddiffodd nes i chi ei droi ymlaen yn Dewisiadau.
-- Newydd: pan fydd NanoTorrent yn cynnwys fersiwn mwy newydd o ategyn sydd gennych, mae Dewisiadau’n cynnig ei osod.
-- Newydd: llwybrydd DHT cyhoeddus arall (dht.gbitt.info), fel bod cymheiriaid yn dal i gael eu canfod pan fo'r lleill yn araf neu i lawr.
-- Wedi’i drwsio: pan fo’r ffenestr yn gulach na’r rhestr torrentau, mae ei bar sgrolio fertigol bellach yn dangos heb sgrolio’r holl ffordd i’r dde yn gyntaf.
-- Wedi’i drwsio: mae’r ffenestr Ychwanegu bellach yn agor o flaen y brif ffenestr yn lle cuddio y tu ôl iddi.
+- Newydd: Oedi'r cyfan ac Ailddechrau'r cyfan, yn y ddewislen Ffeil ac yn newislen eicon yr ardal hysbysu.
+- Newydd: gall mudo o gleient arall ychwanegu'r torrentau wedi'u hoedi, felly does dim yn cael ei wirio na'i lwytho i lawr nes i chi eu hailddechrau.
+- Newydd: cliciwch bennawd colofn yn y tab Cymheiriaid i'w trefnu; cliciwch ddwywaith ar bennawd i adfer y drefn ddiofyn.
+- Wedi’i drwsio: nid oedd NanoTorrent yn cychwyn ar Windows heb amser rhedeg Visual C++ (ni chafwyd hyd i msvcp140.dll).
+- Diogelwch: cloi mewngofnodi cryfach ar gyfer y rhyngwyneb gwe, a throsglwyddo mwy diogel pan agorir NanoTorrent yr eildro.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

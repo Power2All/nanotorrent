@@ -303,6 +303,18 @@ impl FileLayer {
     }
 }
 
+/// Every level of the merkle tree over `leaves` (a power of two of them),
+/// from the leaves up to the root. [`merkle_root`] is the hot-path version
+/// that keeps only the top.
+fn merkle_levels(leaves: Vec<[u8; 32]>) -> Vec<Vec<[u8; 32]>> {
+    let mut levels = vec![leaves];
+    while let Some(top) = levels.last().filter(|top| top.len() > 1) {
+        let above = top.chunks(2).map(|p| hash_pair(&p[0], &p[1])).collect();
+        levels.push(above);
+    }
+    levels
+}
+
 impl V2Hashes {
     /// Build from a parsed torrent. Files with no `pieces root` (empty ones)
     /// are skipped: there is nothing to hash.
@@ -329,12 +341,7 @@ impl V2Hashes {
                 let nodes = num_blocks.next_power_of_two() / blocks_per_piece;
                 let mut padded = hashes;
                 padded.resize(nodes, zero_hash(blocks_per_piece.ilog2()));
-                let mut tree = vec![padded];
-                while let Some(top) = tree.last().filter(|top| top.len() > 1) {
-                    let above = top.chunks(2).map(|p| hash_pair(&p[0], &p[1])).collect();
-                    tree.push(above);
-                }
-                (tree, blocks_per_piece.ilog2())
+                (merkle_levels(padded), blocks_per_piece.ilog2())
             };
             files.insert(
                 root,
@@ -434,12 +441,9 @@ impl librqbit::HashProvider for V2Hashes {
         // alignment padding, neither stored nor hashed - see the module docs.
         let piece_length = self.piece_length as u64;
         let real = (layer.length - k as u64 * piece_length).min(piece_length) as usize;
-        let mut levels = vec![piece.get(..real)?.chunks(BLOCK).map(sha256).collect::<Vec<_>>()];
-        levels[0].resize(1 << top, [0u8; 32]);
-        while levels[levels.len() - 1].len() > 1 {
-            let above = levels[levels.len() - 1].chunks(2).map(|p| hash_pair(&p[0], &p[1])).collect();
-            levels.push(above);
-        }
+        let mut leaves: Vec<_> = piece.get(..real)?.chunks(BLOCK).map(sha256).collect();
+        leaves.resize(1 << top, [0u8; 32]);
+        let levels = merkle_levels(leaves);
         if levels[top][0] != *layer.tree[0].get(k)? {
             tracing::warn!("v2: piece {} on disk no longer matches its hash", layer.first_piece as usize + k);
             return None;
@@ -1023,31 +1027,24 @@ fn with_piece_layers(torrent: &[u8], layers: &HashMap<[u8; 32], Vec<[u8; 32]>>) 
     if layers.is_empty() {
         return torrent.to_vec();
     }
-    let layers = Ben::Dict(
-        layers
-            .iter()
-            .map(|(root, hashes)| (root.to_vec(), Ben::Bytes(hashes.as_flattened().to_vec())))
-            .collect(),
-    )
-    .to_bytes();
     // Every other entry copied byte for byte - the info dict above all, whose
     // bytes are the info hash - and the new one at its sorted place.
-    let mut entries: Vec<(&[u8], &[u8])> = bencode::entries(torrent).collect();
+    let entries: Vec<(&[u8], &[u8])> = bencode::entries(torrent).collect();
     let end = entries.last().map_or(1, |(_, v)| v.as_ptr() as usize - torrent.as_ptr() as usize + v.len());
     if end + 1 != torrent.len() {
         return torrent.to_vec(); // not a dict we read to the end: left alone
     }
-    entries.retain(|(k, _)| *k != b"piece layers");
-    entries.push((b"piece layers", &layers));
-    entries.sort_by(|a, b| a.0.cmp(b.0));
-    let mut out = b"d".to_vec();
-    for (k, v) in entries {
-        out.extend_from_slice(format!("{}:", k.len()).as_bytes());
-        out.extend_from_slice(k);
-        out.extend_from_slice(v);
-    }
-    out.push(b'e');
-    out
+    let layers = layers
+        .iter()
+        .map(|(root, hashes)| (root.to_vec(), Ben::Bytes(hashes.as_flattened().to_vec())))
+        .collect();
+    let mut entries: Vec<(Vec<u8>, Ben)> = entries
+        .into_iter()
+        .filter(|(k, _)| *k != b"piece layers")
+        .map(|(k, v)| (k.to_vec(), Ben::Raw(v.to_vec())))
+        .collect();
+    entries.push((b"piece layers".to_vec(), Ben::Dict(layers)));
+    Ben::Dict(entries).to_bytes()
 }
 
 impl librqbit::PieceVerifier for V2Magnet {
@@ -1409,13 +1406,13 @@ fn hybrid_v1_pieces(info: &V2Info) -> Result<Vec<[u8; 20]>, String> {
     match bencode::dict_get(dict, b"files") {
         Some(list) => {
             let mut offset = 0u64;
-            for entry in list_items(list) {
+            for entry in bencode::list_items(list) {
                 let length = bencode::dict_get(entry, b"length")
                     .and_then(bencode::int)
                     .and_then(|n| u64::try_from(n).ok())
                     .ok_or("a v1 file has no length")?;
                 let path: Vec<String> = bencode::dict_get(entry, b"path")
-                    .map(|p| list_items(p).filter_map(bencode::string).map(|c| String::from_utf8_lossy(c).into_owned()).collect())
+                    .map(|p| bencode::list_items(p).filter_map(bencode::string).map(|c| String::from_utf8_lossy(c).into_owned()).collect())
                     .unwrap_or_default();
                 let attr = bencode::dict_get(entry, b"attr").and_then(bencode::string).unwrap_or_default();
                 let padding = attr.contains(&b'p')
@@ -1456,21 +1453,6 @@ fn hybrid_v1_pieces(info: &V2Info) -> Result<Vec<[u8; 20]>, String> {
     Ok(v1_pieces)
 }
 
-/// The items of a bencoded list, as borrowed slices.
-fn list_items(data: &[u8]) -> impl Iterator<Item = &[u8]> {
-    let mut i = 1;
-    let valid = data.first() == Some(&b'l');
-    std::iter::from_fn(move || {
-        if !valid || data.get(i)? == &b'e' {
-            return None;
-        }
-        let end = bencode::skip(data, i)?;
-        let item = data.get(i..end)?;
-        i = end;
-        Some(item)
-    })
-}
-
 // ------------------------------------------------------- v1-shaped view ---
 
 /// Rewrite a v2 torrent into the v1 shape the engine knows how to drive.
@@ -1486,11 +1468,14 @@ fn list_items(data: &[u8]) -> impl Iterator<Item = &[u8]> {
 /// [`V2Layout`]'s verifier, which checks the real merkle roots. Nothing here is ever
 /// sent to a peer: it is a local driving model, and the genuine info dict is
 /// kept in [`V2Info::info_bytes`] for metadata exchange.
-pub fn synthetic_v1(meta: &V2Meta) -> Vec<u8> {
+///
+/// `top` is the torrent's other top-level entries, carried over as they are.
+pub fn synthetic_v1(meta: &V2Meta, mut top: Vec<(Vec<u8>, Ben)>) -> Vec<u8> {
     // A whole .torrent. `substitute_info` needs the INFO DICT ALONE - the two
     // are one nesting level apart, and mixing them up parses as a torrent with
     // no `pieces`, which is exactly how a real v2 magnet failed.
-    Ben::Dict(vec![(b"info".to_vec(), synthetic_v1_info_ben(meta))]).to_bytes()
+    top.push((b"info".to_vec(), synthetic_v1_info_ben(meta)));
+    Ben::Dict(top).to_bytes()
 }
 
 /// Just the info dictionary, which is what BEP 9 delivers and what the engine
@@ -1606,18 +1591,14 @@ pub fn apply(
         meta.layout.pieces.len(),
         truncated.as_string()
     );
-    // The engine takes the announce list from the bytes it is handed, and
-    // `synthetic_v1` is an info dict and nothing else: without the file's own
-    // trackers carried over, a v2-only torrent never announced to any of them.
-    let mut synthetic = b"d".to_vec();
-    for key in [&b"announce"[..], b"announce-list"] {
-        if let Some(value) = bencode::dict_get(&bytes, key) {
-            synthetic.extend_from_slice(format!("{}:", key.len()).as_bytes());
-            synthetic.extend_from_slice(key);
-            synthetic.extend_from_slice(value);
-        }
-    }
-    synthetic.extend_from_slice(&synthetic_v1(&meta)[1..]);
+    // The engine takes the announce list from the bytes it is handed, and the
+    // synthetic info dict has none: without the file's own trackers carried
+    // over, a v2-only torrent never announced to any of them.
+    let trackers = [&b"announce"[..], b"announce-list"]
+        .into_iter()
+        .filter_map(|key| Some((key.to_vec(), Ben::Raw(bencode::dict_get(&bytes, key)?.to_vec()))))
+        .collect();
+    let synthetic = synthetic_v1(&meta, trackers);
     opts.override_info_hash = Some(truncated);
     opts.override_info_bytes = Some(meta.info.info_bytes.into());
     opts.override_torrent_bytes = Some(bytes);
@@ -1778,7 +1759,6 @@ mod tests {
             source: file.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(piece_length),
             version,
@@ -1876,7 +1856,6 @@ mod tests {
             source: sub.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(pl),
             version: TorrentVersion::V2,
@@ -1927,7 +1906,6 @@ mod tests {
             source: f.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(4 * BLOCK as u32),
             version: TorrentVersion::V1,
@@ -1999,7 +1977,6 @@ mod tests {
             source: file.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(pl),
             version: TorrentVersion::V2,
@@ -2054,7 +2031,6 @@ mod tests {
             source: sub.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(pl),
             version: TorrentVersion::V2,
@@ -2067,7 +2043,7 @@ mod tests {
 
         // Now the synthetic view: its total length, cut into pieces, must give
         // the same count.
-        let synth = synthetic_v1(&meta);
+        let synth = synthetic_v1(&meta, vec![]);
         let info = crate::core::bencode::dict_get(&synth, b"info").unwrap();
         let list = bencode::dict_get(info, b"files").expect("synthetic info has no file list");
         let mut entries = Vec::new();
@@ -2581,7 +2557,6 @@ mod tests {
             source: src.clone(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(pl as u32),
             version: TorrentVersion::V2,
@@ -2620,7 +2595,6 @@ mod tests {
             source: src,
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(pl as u32),
             version: TorrentVersion::Hybrid,
@@ -2832,7 +2806,7 @@ mod tests {
         let files = bencode::dict_get(info, b"files").unwrap();
         let unpadded: Vec<u8> = [b"l".as_slice()]
             .into_iter()
-            .chain(list_items(files).filter(|f| bencode::dict_get(f, b"attr").is_none()))
+            .chain(bencode::list_items(files).filter(|f| bencode::dict_get(f, b"attr").is_none()))
             .chain([b"e".as_slice()])
             .flatten()
             .copied()
@@ -2948,7 +2922,6 @@ mod tests {
             source: sub.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(pl),
             version: TorrentVersion::V2,
@@ -3130,7 +3103,6 @@ mod tests {
             source: file.to_path_buf(),
             trackers: vec!["http://a.example/announce".into(), "http://b.example/announce".into()],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(BLOCK as u32),
             version: TorrentVersion::V2,
@@ -3164,7 +3136,6 @@ mod tests {
             source: file.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(4 * BLOCK as u32),
             version: TorrentVersion::V2,
@@ -3246,7 +3217,6 @@ mod tests {
             source: src.clone(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: None,
             version: TorrentVersion::V2,
@@ -3303,7 +3273,6 @@ mod tests {
             source: src.clone(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(BLOCK as u32),
             version: TorrentVersion::V2,
@@ -3370,7 +3339,6 @@ mod tests {
             source: src.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(4 * BLOCK as u32),
             version: TorrentVersion::V2,

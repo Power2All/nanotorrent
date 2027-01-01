@@ -2,9 +2,15 @@
 ; Compiled by build-installer.bat (which also generates installer.bmp from
 ; res/app.png, readme.rtf from README.md, and version.nsh from Cargo.toml).
 ; Requires NSIS 3.x.
+;
+; NanoTorrent is built for 64-bit Windows only. The official NSIS ships only
+; 32-bit setup stubs, so Setup.exe itself is a 32-bit program: x64.nsh makes it
+; refuse a 32-bit Windows and write the registry where 64-bit programs - and
+; Settings > Default apps - read it, not in WOW6432Node.
 
 Unicode true
 !include "MUI2.nsh"
+!include "x64.nsh"
 
 ; VER / VER_FILE, generated from Cargo.toml by make-assets.ps1 - the wizard
 ; states the version it installs, so it must not be a second hand-kept copy.
@@ -91,6 +97,16 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 ; elevated, which is not necessarily the person with the Store install - hence
 ; a question rather than a refusal.
 Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_OK|MB_ICONSTOP "${APP} needs a 64-bit Windows." /SD IDOK
+    Abort
+  ${EndIf}
+  SetRegView 64
+  ; InstallDirRegKey reads the 32-bit view, where 0.5.1 and older kept it.
+  ReadRegStr $0 HKLM "Software\${APP}" "InstallDir"
+  StrCmp $0 "" +2
+    StrCpy $INSTDIR $0
+
   IfFileExists "$LOCALAPPDATA\Packages\${STORE_PFN}\*.*" 0 no_store_copy
     MessageBox MB_YESNO|MB_ICONEXCLAMATION "${APP} is already installed from the Microsoft Store.$\n$\nThis installer cannot update that copy - it installs a second ${APP} alongside it, with separate settings.$\n$\nUpdate from the Microsoft Store instead.$\n$\nInstall anyway?" IDYES no_store_copy
     Abort
@@ -106,12 +122,22 @@ Section "!${APP} (required)" SecCore
   File "/oname=${EXE}" "..\target\release\nanotorrent-gui.exe"
   File "/oname=${CLI_EXE}" "..\target\release\nanotorrent-cli.exe"
   File "/oname=${CLI_ALIAS}" "..\target\release\nanotorrent-cli.exe"
+  ; Issue #54: the Visual C++ runtime, which a clean Windows 10 lacks. Beside
+  ; the exe, where Windows looks first - see vcruntime.ps1.
+  ; msvcp140, vcruntime140 and vcruntime140_1.
+  File "..\target\release\*140*.dll"
 
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${EXE}"
   CreateShortcut "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk" "$INSTDIR\uninstall.exe"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  ; 0.5.1 and older wrote these in the 32-bit view; left there, Apps & features
+  ; would list ${APP} twice and Default apps would follow the stale copy.
+  SetRegView 32
+  DeleteRegKey HKLM "${UNINSTKEY}"
+  DeleteRegKey HKLM "Software\${APP}"
+  SetRegView 64
   WriteRegStr HKLM "Software\${APP}" "InstallDir" "$INSTDIR"
 
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayName" "${APP}"
@@ -158,10 +184,15 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAssoc} "Register ${APP} for .torrent files and magnet: links. Windows may still ask you to confirm the default the first time."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
+Function un.onInit
+  SetRegView 64
+FunctionEnd
+
 Section "Uninstall"
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\${CLI_EXE}"
   Delete "$INSTDIR\${CLI_ALIAS}"
+  Delete "$INSTDIR\*140*.dll"
   Delete "$INSTDIR\uninstall.exe"
   RMDir /r "$INSTDIR\lang"
   RMDir "$INSTDIR"

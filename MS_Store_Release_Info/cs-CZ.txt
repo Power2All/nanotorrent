@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Čeština (Česko) - Partner Center: Czech (Czechia) (cs-CZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent je port PicoTorrentu od Viktora Elofssona do jazyka Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verze 0.5.1
+Verze 0.5.2
 
-- Novinka: vestavěný vyhledávací index různých torrentových webů v okně Hledání, vypnutý, dokud ho nezapnete v Předvolbách.
-- Novinka: když NanoTorrent obsahuje novější verzi pluginu, který máte, Předvolby nabídnou její instalaci.
-- Novinka: další veřejný DHT router (dht.gbitt.info), aby se protějšky našly, i když jsou ostatní pomalé nebo nedostupné.
-- Opraveno: když je okno užší než seznam torrentů, jeho svislý posuvník je nyní vidět i bez posunutí úplně doprava.
-- Opraveno: okno Přidat se nyní otevírá před hlavním oknem, místo aby se schovávalo za ním.
+- Novinka: Pozastavit vše a Obnovit vše v nabídce Soubor a v nabídce ikony v oznamovací oblasti.
+- Novinka: migrace z jiného klienta může přidat torrenty pozastavené, takže se nic nekontroluje ani nestahuje, dokud je neobnovíte.
+- Novinka: kliknutím na záhlaví sloupce na kartě Protějšky je seřadíte; dvojklik na záhlaví obnoví výchozí pořadí.
+- Opraveno: NanoTorrent se nespustil ve Windows bez běhového prostředí Visual C++ (msvcp140.dll nebyl nalezen).
+- Zabezpečení: silnější blokování přihlášení do webového rozhraní a bezpečnější předání při druhém otevření NanoTorrentu.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

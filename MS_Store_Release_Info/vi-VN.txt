@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Tiếng Việt (Việt Nam) - Partner Center: Vietnamese (Vietnam) (vi-VN)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent là bản chuyển sang Rust của PicoTorrent do Viktor Elofsson vi
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Phiên bản 0.5.1
+Phiên bản 0.5.2
 
-- Mới: chỉ mục tìm kiếm tích hợp của nhiều trang torrent trong cửa sổ Tìm kiếm, tắt cho đến khi bạn bật trong Tùy chọn.
-- Mới: khi NanoTorrent có kèm phiên bản mới hơn của một plugin bạn đang dùng, phần Tùy chọn sẽ đề nghị cài đặt nó.
-- Mới: thêm một bộ định tuyến DHT công cộng (dht.gbitt.info), để vẫn tìm được máy ngang hàng khi các bộ khác chậm hoặc ngừng hoạt động.
-- Sửa lỗi: khi cửa sổ hẹp hơn danh sách torrent, thanh cuộn dọc của nó giờ hiện ra mà không cần cuộn hẳn sang phải trước.
-- Đã sửa: cửa sổ Thêm giờ mở ra phía trước cửa sổ chính thay vì bị ẩn phía sau.
+- Mới: Tạm dừng tất cả và Tiếp tục tất cả, trong menu Tệp và trong menu của biểu tượng ở vùng thông báo.
+- Mới: di chuyển từ ứng dụng khác có thể thêm torrent ở trạng thái tạm dừng, nên không có gì được kiểm tra hay tải xuống cho đến khi bạn tiếp tục.
+- Mới: nhấp vào tiêu đề cột trong thẻ Peer để sắp xếp; nhấp đúp vào tiêu đề để trở về thứ tự mặc định.
+- Sửa lỗi: NanoTorrent không khởi động được trên Windows thiếu Visual C++ runtime (không tìm thấy msvcp140.dll).
+- Bảo mật: khóa đăng nhập chặt hơn cho giao diện web và chuyển giao an toàn hơn khi mở NanoTorrent lần thứ hai.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

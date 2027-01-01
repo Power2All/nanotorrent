@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Oʻzbekcha (Oʻzbekiston) - Partner Center: Uzbek (Uzbekistan) (uz-Latn-UZ)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent — Viktor Elofsson yozgan PicoTorrent dasturining Rust versiyasi.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiya 0.5.1
+Versiya 0.5.2
 
-- Yangi: Qidiruv oynasida turli torrent saytlarining oʻrnatilgan qidiruv indeksi; uni Sozlamalarda yoqmaguningizcha oʻchiq turadi.
-- Yangi: NanoTorrent sizdagi plaginning yangiroq versiyasini oʻz ichiga olsa, Sozlamalar uni oʻrnatishni taklif qiladi.
-- Yangi: yana bitta ommaviy DHT marshrutizatori (dht.gbitt.info), boshqalari sekin yoki ishlamay qolganda ham tengdoshlar topilishi uchun.
-- Tuzatildi: oyna torrentlar roʻyxatidan tor boʻlsa, uning vertikal aylantirish chizigʻi endi avval oxirigacha oʻngga aylantirmasdan koʻrinadi.
-- Tuzatildi: Qoʻshish oynasi endi asosiy oyna ortida yashirinmasdan, uning oldida ochiladi.
+- Yangi: Fayl menyusida va bildirishnomalar sohasi belgisi menyusida Hammasini toʻxtatish va Hammasini davom ettirish.
+- Yangi: boshqa mijozdan koʻchirish torrentlarni toʻxtatilgan holda qoʻshishi mumkin, shuning uchun davom ettirmaguningizcha hech narsa tekshirilmaydi va yuklanmaydi.
+- Yangi: tengdoshlarni saralash uchun Tengdoshlar yorligʻidagi ustun sarlavhasini bosing; standart tartib uchun sarlavhani ikki marta bosing.
+- Tuzatildi: NanoTorrent Visual C++ ish vaqti muhiti boʻlmagan Windowsda ishga tushmasdi (msvcp140.dll topilmadi).
+- Xavfsizlik: veb-interfeys uchun kuchliroq kirishni bloklash va NanoTorrent ikkinchi marta ochilganda xavfsizroq uzatish.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

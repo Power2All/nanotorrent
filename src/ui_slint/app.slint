@@ -11,7 +11,7 @@
 //
 // The layout this was matched against is captured in docs/ui-baseline/.
 
-import { Clip, L, TipBox, Dialog, Screen, States, ColorText, Repaint, AppTheme, RowText } from "globals.slint";
+import { Clip, L, TipBox, Dialog, DialogButtons, Screen, States, ColorText, Repaint, AppTheme, RowText } from "globals.slint";
 import { DetailTab, TabStrip, PathIcon, GearIcon, WebTabIcon, ConnectionIcon, PluginsIcon } from "tabs.slint";
 export { Clip, L, Screen, States, ColorText, Repaint, AppTheme }
 
@@ -601,9 +601,9 @@ component ColResize inherits Rectangle {
 /// through a callback rather than happening here - this draws the row, it does
 /// not decide what a column is.
 ///
-/// Not shared with the torrent list's header: that one sorts on click and
-/// carries a sort arrow in its caption, which makes it a different row that
-/// happens to look like this one.
+/// Not shared with the torrent list's header: that one also drags columns
+/// into a new order. This one sorts only where the caller handles `sort`
+/// (the Peers tab).
 component ColumnHeader inherits Rectangle {
     in property <[string]> titles;
     in property <[length]> widths;
@@ -615,6 +615,11 @@ component ColumnHeader inherits Rectangle {
     callback fit(int);
     /// Right-clicked, in window coordinates.
     callback menu(length, length);
+    /// Left-clicked. Only a header that handles it sorts; the arrow shows on
+    /// `sort-column`, as in the torrent list.
+    callback sort(int);
+    in property <int> sort-column: -1;
+    in property <bool> sort-ascending: true;
 
     height: 24px;
     background: Palette.alternate-background;
@@ -622,7 +627,7 @@ component ColumnHeader inherits Rectangle {
         for title[i] in root.titles: Rectangle {
             width: root.widths[i];
             Text {
-                text: title;
+                text: i == root.sort-column ? title + (root.sort-ascending ? "  ^" : "  v") : title;
                 font-weight: 700;
                 font-size: 12px;
                 x: 6px;
@@ -639,6 +644,8 @@ component ColumnHeader inherits Rectangle {
                                   self.absolute-position.y + self.mouse-y);
                     }
                 }
+                clicked => { root.sort(i); }
+                double-clicked => { root.sort(-1); }
             }
             ColResize {
                 current: root.widths[i];
@@ -1530,6 +1537,10 @@ export component MainWindow inherits Window {
     in property <bool> plugin-details-shown;
     in property <[PluginDetailLine]> plugin-details;
     in property <[PeerEntryRow]> detail-peers;
+    /// Issue #56: the Peers tab sorts on a header click, like the list.
+    in property <int> peers-sort-column: -1;
+    in property <bool> peers-sort-ascending: true;
+    callback peers-sort(int);
     in property <[TrackerEntryRow]> detail-trackers;
     // in-out and bound from inside the TabWidget, not `tabs.current-index`:
     // the widget lives inside an `if`, and ids declared in a conditional are
@@ -2382,6 +2393,9 @@ export component MainWindow inherits Window {
                                 // sorts, as a click always has.
                                 in-out property <bool> dragging;
                                 property <length> press-x;
+                                // Back to the default order. The two clicks
+                                // before it have already sorted; this wins.
+                                double-clicked => { root.sort(-1); }
                                 moved => {
                                     if (self.pressed && abs(self.mouse-x - self.press-x) > 8px) {
                                         self.dragging = true;
@@ -3017,6 +3031,9 @@ export component MainWindow inherits Window {
                         ColumnHeader {
                             titles: DCols.peers-titles;
                             widths: DCols.peers;
+                            sort-column: root.peers-sort-column;
+                            sort-ascending: root.peers-sort-ascending;
+                            sort(i) => { root.peers-sort(i); }
                             resized(i, w) => {
                                 DCols.peers-total += w - DCols.peers[i];
                                 DCols.peers[i] = w;
@@ -3447,6 +3464,11 @@ export component MainWindow inherits Window {
         MenuRow { label: L.s(L.revision, "add_magnet_link_s"); activated => { root.action("add-magnet"); root.open-menu = 0; } }
         MenuRow { label: L.s(L.revision, "create_torrent"); activated => { root.action("create"); root.open-menu = 0; } }
         MenuSep { }
+        // Issue #55: the whole list, not the selection - the toolbar's
+        // Resume and Pause already do the selection.
+        MenuRow { label: L.s(L.revision, "resume_all"); activated => { root.action("resume-all"); root.open-menu = 0; } }
+        MenuRow { label: L.s(L.revision, "pause_all"); activated => { root.action("pause-all"); root.open-menu = 0; } }
+        MenuSep { }
         MenuRow {
             label: L.s(L.revision, "migrate_from") + "  " + (root.migrate-open ? "-" : "+");
             activated => { root.migrate-open = !root.migrate-open; }
@@ -3663,18 +3685,10 @@ export component AddMagnetDialog inherits Dialog {
             wrap: word-wrap;
         }
 
-        HorizontalLayout {
-            spacing: 8px;
-            Rectangle { horizontal-stretch: 1; }
-            Button {
-                text: L.s(L.revision, "cancel");
-                clicked => { root.cancelled(); }
-            }
-            Button {
-                text: L.s(L.revision, "add");
-                primary: true;
-                clicked => { root.accepted(); }
-            }
+        DialogButtons {
+            ok-text: L.s(L.revision, "add");
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
         }
     }
 }
@@ -3705,18 +3719,10 @@ export component RenameDialog inherits Dialog {
             enabled: root.can-rename-folder;
             checked <=> root.rename-folder;
         }
-        HorizontalLayout {
-            spacing: 8px;
-            Rectangle { horizontal-stretch: 1; }
-            Button {
-                text: L.s(L.revision, "cancel");
-                clicked => { root.cancelled(); }
-            }
-            Button {
-                text: L.s(L.revision, "ok");
-                primary: true;
-                clicked => { root.accepted(); }
-            }
+        DialogButtons {
+            ok-text: L.s(L.revision, "ok");
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
         }
     }
 }
@@ -4124,19 +4130,14 @@ export component AddTorrentDialog inherits Dialog {
         }
         }
 
-        HorizontalLayout {
-            spacing: 8px;
-            Rectangle { horizontal-stretch: 1; }
-            Button { text: L.s(L.revision, "cancel"); clicked => { root.cancelled(); } }
+        DialogButtons {
             // Says how many when it is more than one, so nobody presses Add
             // thinking it only takes the torrent currently on screen.
-            Button {
-                text: root.queue.length > 1
-                    ? L.s(L.revision, "add") + " (\{root.queue.length})"
-                    : L.s(L.revision, "add");
-                primary: true;
-                clicked => { root.accepted(); }
-            }
+            ok-text: root.queue.length > 1
+                ? L.s(L.revision, "add") + " (\{root.queue.length})"
+                : L.s(L.revision, "add");
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
         }
     }
 }

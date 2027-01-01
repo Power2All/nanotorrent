@@ -14,6 +14,9 @@ if not exist "%ROOT%\target\release\nanotorrent-gui.exe" (
 if not exist "%ROOT%\target\release\nanotorrent-cli.exe" (
   echo   nanotorrent-cli.exe not found & exit /b 1
 )
+rem Issue #54: the Visual C++ runtime ships beside the exe - see vcruntime.ps1.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0vcruntime.ps1"
+if errorlevel 1 ( echo   could not find the Visual C++ runtime DLLs & exit /b 1 )
 
 rem UPX packing is OFF. It is opt-in: set NANOTORRENT_UPX=1 and drop upx.exe
 rem next to this script.

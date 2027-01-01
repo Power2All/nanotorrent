@@ -2,7 +2,7 @@
 // screen clamp, the hover-tip body and the dialog base. Kept out of app.slint because app.slint imports the
 // dialogs, so anything they both need cannot live there.
 
-import { Palette } from "std-widgets.slint";
+import { Button, Palette } from "std-widgets.slint";
 
 // Copying a detail value to the clipboard. A global rather than a callback
 // threaded through every list row: the cells below are several layers deep and
@@ -75,6 +75,25 @@ export component Dialog inherits Window {
         width: 100%;
         height: 100%;
         background: Repaint.flip ? #00000001 : transparent;
+    }
+}
+
+// The foot of a dialog: Cancel, and the one primary action beside it, pushed
+// to the right edge.
+export component DialogButtons inherits HorizontalLayout {
+    in property <string> ok-text;
+    callback accepted();
+    callback cancelled();
+    spacing: 8px;
+    Rectangle { horizontal-stretch: 1; }
+    Button {
+        text: L.s(L.revision, "cancel");
+        clicked => { root.cancelled(); }
+    }
+    Button {
+        text: root.ok-text;
+        primary: true;
+        clicked => { root.accepted(); }
     }
 }
 

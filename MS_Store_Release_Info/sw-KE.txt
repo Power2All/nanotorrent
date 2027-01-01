@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Kiswahili (Kenya) - Partner Center: Swahili (Kenya) (sw-KE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent ni toleo la Rust la PicoTorrent ya Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Toleo 0.5.1
+Toleo 0.5.2
 
-- Mpya: faharasa ya utafutaji iliyojengewa ndani ya tovuti mbalimbali za torrent katika dirisha la Tafuta, imezimwa hadi uiwashe katika Mapendeleo.
-- Mpya: NanoTorrent inapokuwa na toleo jipya zaidi la programu-jalizi uliyo nayo, Mapendeleo yanakupa kuisakinisha.
-- Mpya: kipanga njia kingine cha umma cha DHT (dht.gbitt.info), ili wenzi wapatikane hata vingine vikiwa polepole au havifanyi kazi.
-- Imerekebishwa: dirisha likiwa jembamba kuliko orodha ya torrent, upau wake wima wa kusogeza sasa unaonekana bila kusogeza hadi kulia kabisa kwanza.
-- Imerekebishwa: dirisha la Ongeza sasa hufunguka mbele ya dirisha kuu badala ya kujificha nyuma yake.
+- Mpya: Sitisha zote na Endelea zote, kwenye menyu ya Faili na kwenye menyu ya aikoni ya eneo la arifa.
+- Mpya: kuhamia kutoka kiteja kingine kunaweza kuongeza torrent zikiwa zimesitishwa, hivyo hakuna kinachokaguliwa wala kupakuliwa hadi uziendeleze.
+- Mpya: bofya kichwa cha safu kwenye kichupo cha Washiriki ili kuwapanga; bofya mara mbili kichwa ili kurejesha mpangilio chaguomsingi.
+- Imerekebishwa: NanoTorrent haikuweza kuanza kwenye Windows isiyo na Visual C++ runtime (msvcp140.dll haikupatikana).
+- Usalama: kufunga kuingia kwa nguvu zaidi kwa kiolesura cha wavuti, na kukabidhi kwa usalama zaidi NanoTorrent inapofunguliwa mara ya pili.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

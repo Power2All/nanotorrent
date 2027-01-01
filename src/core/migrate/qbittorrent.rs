@@ -107,11 +107,11 @@ mod tests {
     use crate::core::bencode::build;
 
     /// A throwaway profile directory.
-    struct Profile(PathBuf);
+    struct Profile(crate::bittorrent::ScratchDir);
 
     impl Profile {
         fn new(tag: &str) -> Self {
-            let dir = crate::bittorrent::scratch_dir(&format!("qbt-{tag}"));
+            let dir = crate::bittorrent::ScratchDir::new(&format!("qbt-{tag}"));
             std::fs::create_dir_all(dir.join("BT_backup")).unwrap();
             Profile(dir)
         }
@@ -126,12 +126,6 @@ mod tests {
         fn fastresume(&self, stem: &str, pairs: &[(&str, Vec<u8>)]) {
             std::fs::write(self.backup().join(format!("{stem}.fastresume")), build::dict(pairs))
                 .unwrap();
-        }
-    }
-
-    impl Drop for Profile {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

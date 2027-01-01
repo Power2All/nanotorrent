@@ -30,13 +30,17 @@ component HeadCell inherits Rectangle {
     in property <string> text;
     in property <bool> end;
     callback clicked();
+    callback double-clicked();
     Cell {
         width: 100%;
         text: root.text;
         font-weight: 600;
         horizontal-alignment: root.end ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
     }
-    TouchArea { clicked => { root.clicked(); } }
+    TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.double-clicked(); }
+    }
 }
 
 export component SearchWindow inherits Dialog {
@@ -105,12 +109,12 @@ export component SearchWindow inherits Dialog {
             padding-left: 8px;
             padding-right: 8px;
             spacing: 8px;
-            HeadCell { horizontal-stretch: 1; min-width: 120px; text: L.s(L.revision, "name"); clicked => { root.sort(0); } }
-            HeadCell { width: 80px; end: true; text: L.s(L.revision, "size"); clicked => { root.sort(1); } }
-            HeadCell { width: 80px; end: true; text: L.s(L.revision, "seeds"); clicked => { root.sort(2); } }
-            HeadCell { width: 80px; end: true; text: L.s(L.revision, "leeches"); clicked => { root.sort(3); } }
-            HeadCell { width: 90px; end: true; text: L.s(L.revision, "search_published"); clicked => { root.sort(5); } }
-            HeadCell { width: 140px; text: L.s(L.revision, "search_engine"); clicked => { root.sort(4); } }
+            HeadCell { horizontal-stretch: 1; min-width: 120px; text: L.s(L.revision, "name"); clicked => { root.sort(0); } double-clicked => { root.sort(-1); } }
+            HeadCell { width: 80px; end: true; text: L.s(L.revision, "size"); clicked => { root.sort(1); } double-clicked => { root.sort(-1); } }
+            HeadCell { width: 80px; end: true; text: L.s(L.revision, "seeds"); clicked => { root.sort(2); } double-clicked => { root.sort(-1); } }
+            HeadCell { width: 80px; end: true; text: L.s(L.revision, "leeches"); clicked => { root.sort(3); } double-clicked => { root.sort(-1); } }
+            HeadCell { width: 90px; end: true; text: L.s(L.revision, "search_published"); clicked => { root.sort(5); } double-clicked => { root.sort(-1); } }
+            HeadCell { width: 140px; text: L.s(L.revision, "search_engine"); clicked => { root.sort(4); } double-clicked => { root.sort(-1); } }
         }
 
         Rectangle {

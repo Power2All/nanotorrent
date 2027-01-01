@@ -1678,16 +1678,18 @@ struct PluginSurfaceDto {
 /// plugin that is disabled - or was never installed - would look to the host
 /// like one that simply had nothing on its surface.
 fn known_plugin(name: &str) -> bool {
-    crate::plugins::ui::windows().iter().any(|w| w.name == name)
-        // A plugin may offer items on a file's context menu and have no window
-        // at all - handing a file to a media player needs no window. Its
-        // clicks still have to reach it.
-        || crate::plugins::ui::file_menu_items().iter().any(|m| m.plugin == name)
-        // Likewise the torrent menu and the details panel.
-        || crate::plugins::ui::torrent_menu_items().iter().any(|m| m.plugin == name)
-        || crate::plugins::ui::details_sections("").iter().any(|d| d.plugin == name)
-        // And one whose only surface is its settings form.
-        || crate::plugins::ui::configurable(name)
+    crate::plugins::ui::snapshot(name).is_some_and(|ui| {
+        ui.has_window()
+            // A plugin may offer items on a file's context menu and have no
+            // window at all - handing a file to a media player needs no
+            // window. Its clicks still have to reach it.
+            || !ui.file_menu.is_empty()
+            // Likewise the torrent menu and the details panel.
+            || !ui.torrent_menu.is_empty()
+            || !ui.details_title.is_empty()
+            // And one whose only surface is its settings form.
+            || ui.configurable
+    })
 }
 
 /// `GET /api/plugins` - every plugin in the folder, running or not.

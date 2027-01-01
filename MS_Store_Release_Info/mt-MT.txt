@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Malti (Malta) - Partner Center: Maltese (Malta) (mt-MT)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent huwa port bir-Rust ta' PicoTorrent ta' Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verżjoni 0.5.1
+Verżjoni 0.5.2
 
-- Ġdid: indiċi ta' tfittxija mibni fih ta' diversi siti tat-torrents fit-tieqa tat-Tfittxija, mitfi sakemm tixgħelu fil-Preferenzi.
-- Ġdid: meta NanoTorrent ikun fih verżjoni aktar ġdida ta’ plugin li għandek, il-Preferenzi joffru li jinstallawha.
-- Ġdid: router DHT pubbliku ieħor (dht.gbitt.info), biex il-peers jinstabu anke meta l-oħrajn ikunu bil-mod jew mitfija.
-- Tiswijiet: meta t-tieqa tkun idjaq mil-lista tat-torrents, il-bar vertikali tal-iscroll issa jidher mingħajr ma l-ewwel tiskrollja kollox lejn il-lemin.
-- Imsewwi: it-tieqa Żid issa tiftaħ quddiem it-tieqa ewlenija minflok ma tinħeba warajha.
+- Ġdid: Agħmel pawża għal kollox u Kompli kollox, fil-menu Fajl u fil-menu tal-ikona fiż-żona tan-notifiki.
+- Ġdid: il-migrazzjoni minn klijent ieħor tista' żżid it-torrents f'pawża, biex xejn ma jiġi ċċekkjat jew imniżżel sakemm tkomplihom.
+- Ġdid: ikklikkja l-intestatura ta' kolonna fit-tab Peers biex tirranġahom; ikklikkja darbtejn fuq intestatura għall-ordni awtomatiku.
+- Tiswijiet: NanoTorrent ma kienx jibda fuq Windows mingħajr ir-runtime ta' Visual C++ (msvcp140.dll ma nstabx).
+- Sigurtà: imblukkar tal-login aktar b'saħħtu għall-interfaċċja web, u għoti aktar sigur meta NanoTorrent jinfetaħ għat-tieni darba.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

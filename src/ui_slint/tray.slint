@@ -25,6 +25,8 @@ export component Tray inherits SystemTrayIcon {
 
     callback show-window();
     callback exit();
+    /// Issue #55: "pause-all" or "resume-all", the main window's actions.
+    callback action(string);
 
     // Left-click opens the window on Windows and Linux; on macOS AppKit pops
     // the menu instead, which is why "NanoTorrent" is also a menu entry.
@@ -32,6 +34,9 @@ export component Tray inherits SystemTrayIcon {
 
     Menu {
         MenuItem { title: L.s(L.revision, "tray_open"); activated => { root.show-window(); } }
+        MenuSeparator { }
+        MenuItem { title: L.s(L.revision, "resume_all"); activated => { root.action("resume-all"); } }
+        MenuItem { title: L.s(L.revision, "pause_all"); activated => { root.action("pause-all"); } }
         MenuSeparator { }
         MenuItem { title: L.s(L.revision, "amp_exit"); activated => { root.exit(); } }
     }

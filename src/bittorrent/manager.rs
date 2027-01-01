@@ -188,9 +188,7 @@ fn scan(session: &Arc<Session>, cfg: &Configuration) {
         session.add_torrent(
             AddTorrentSource::TorrentFileBytes(bytes),
             AddParams {
-                save_path: None,
                 start_torrent: start,
-                only_files: None,
                 label_id: label.map(|id| id as i32),
                 ..Default::default()
             },

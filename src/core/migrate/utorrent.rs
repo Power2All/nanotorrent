@@ -138,11 +138,11 @@ mod tests {
         }
     }
 
-    struct Profile(PathBuf);
+    struct Profile(crate::bittorrent::ScratchDir);
 
     impl Profile {
         fn new(tag: &str) -> Self {
-            Profile(crate::bittorrent::scratch_dir(&format!("ut-{tag}")))
+            Profile(crate::bittorrent::ScratchDir::new(&format!("ut-{tag}")))
         }
         fn torrent(&self, file: &str, name: &str) -> String {
             let (torrent, hash) = super::super::test_torrent(name);
@@ -151,12 +151,6 @@ mod tests {
         }
         fn resume(&self, pairs: &[(&str, Vec<u8>)]) {
             std::fs::write(self.0.join("resume.dat"), build::dict(pairs)).unwrap();
-        }
-    }
-
-    impl Drop for Profile {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

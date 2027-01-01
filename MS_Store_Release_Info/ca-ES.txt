@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Català (Espanya) - Partner Center: Catalan (Spain) (ca-ES)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ El NanoTorrent és una adaptació en Rust del PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versió 0.5.1
+Versió 0.5.2
 
-- Novetat: un índex de cerca integrat de diversos llocs de torrents a la finestra de cerca, desactivat fins que l'activis a Preferències.
-- Novetat: quan NanoTorrent inclou una versió més nova d'un connector que tens, Preferències t'ofereix instal·lar-la.
-- Novetat: un encaminador DHT públic més (dht.gbitt.info), perquè es trobin parells encara que els altres vagin lents o no responguin.
-- Corregit: quan la finestra és més estreta que la llista de torrents, la barra de desplaçament vertical ara es veu sense haver de desplaçar-se del tot a la dreta.
-- Corregit: la finestra d'afegir ara s'obre davant de la finestra principal en lloc d'amagar-se'n al darrere.
+- Novetat: Pausa-ho tot i Reprèn-ho tot, al menú Fitxer i al menú de la icona de l'àrea de notificació.
+- Novetat: la migració des d'un altre client pot afegir els torrents en pausa, de manera que res no es comprova ni es baixa fins que els reprenguis.
+- Novetat: fes clic a la capçalera d'una columna de la pestanya Parells per ordenar-los; un doble clic torna a l'ordre per defecte.
+- Corregit: NanoTorrent no s'iniciava a Windows sense l'entorn d'execució de Visual C++ (no s'ha trobat msvcp140.dll).
+- Seguretat: un bloqueig d'inici de sessió més fort per a la interfície web i un traspàs més segur quan NanoTorrent s'obre per segona vegada.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Română (România) - Partner Center: Romanian (Romania) (ro-RO)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent este o portare în Rust a PicoTorrent, de Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versiunea 0.5.1
+Versiunea 0.5.2
 
-- Nou: un index de căutare integrat al diverselor site-uri de torrente în fereastra de căutare, oprit până îl porniți din Preferințe.
-- Nou: când NanoTorrent include o versiune mai nouă a unui plugin pe care îl aveți, Preferințele vă oferă să o instalați.
-- Nou: încă un router DHT public (dht.gbitt.info), ca parteneri să fie găsiți și când celelalte sunt lente sau căzute.
-- Remedieri: când fereastra e mai îngustă decât lista de torrente, bara ei de derulare verticală apare acum fără a derula mai întâi complet la dreapta.
-- Remediat: fereastra Adăugare se deschide acum în fața ferestrei principale, nu ascunsă în spatele ei.
+- Nou: Pauză la toate și Reia toate, în meniul Fișier și în meniul pictogramei din zona de notificare.
+- Nou: migrarea din alt client poate adăuga torentele în pauză, astfel nimic nu este verificat sau descărcat până nu le reluați.
+- Nou: faceți clic pe antetul unei coloane din fila Parteneri pentru a-i sorta; dublu clic pe antet revine la ordinea implicită.
+- Remedieri: NanoTorrent nu pornea pe Windows fără mediul de rulare Visual C++ (msvcp140.dll nu a fost găsit).
+- Securitate: o blocare mai strictă a autentificării pentru interfața web și o predare mai sigură când NanoTorrent este deschis a doua oară.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

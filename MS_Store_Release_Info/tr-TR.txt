@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Türkçe (Türkiye) - Partner Center: Turkish (Turkey) (tr-TR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent, Viktor Elofsson'ın PicoTorrent uygulamasının Rust'a aktarımıd�
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sürüm 0.5.1
+Sürüm 0.5.2
 
-- Yeni: Arama penceresinde çeşitli torrent sitelerinin yerleşik arama dizini; Tercihler'de açana kadar kapalıdır.
-- Yeni: NanoTorrent sahip olduğunuz bir eklentinin daha yeni sürümünü içerdiğinde, Tercihler onu yüklemeyi önerir.
-- Yeni: bir genel DHT yönlendiricisi daha (dht.gbitt.info); diğerleri yavaş ya da kapalıyken de eşler bulunur.
-- Düzeltildi: pencere torrent listesinden darken, listenin dikey kaydırma çubuğu artık önce en sağa kaydırmadan görünüyor.
-- Düzeltildi: Ekle penceresi artık ana pencerenin arkasında kalmak yerine önünde açılıyor.
+- Yeni: Dosya menüsünde ve bildirim alanı simgesinin menüsünde Tümünü duraklat ve Tümünü devam ettir.
+- Yeni: başka bir istemciden taşıma torrentleri duraklatılmış olarak ekleyebilir; siz devam ettirene kadar hiçbir şey denetlenmez veya indirilmez.
+- Yeni: eşleri sıralamak için Eşler sekmesinde bir sütun başlığına tıklayın; varsayılan sıra için başlığa çift tıklayın.
+- Düzeltildi: NanoTorrent, Visual C++ çalışma zamanı olmayan Windows'ta başlamıyordu (msvcp140.dll bulunamadı).
+- Güvenlik: web arayüzü için daha güçlü oturum açma kilidi ve NanoTorrent ikinci kez açıldığında daha güvenli devir.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

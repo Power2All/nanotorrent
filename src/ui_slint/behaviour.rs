@@ -1118,3 +1118,36 @@ fn the_desktop_window_does_what_its_controls_say() {
     let root = live.root.clone();
     run_scripted(&mut live, move || script(root));
 }
+
+/// Issue #56: the Peers tab sorts numbers by value, not by their text, and
+/// descending reverses it.
+#[test]
+fn peers_sort_by_value() {
+    let peer = |addr: &str, fetched: u64, progress: f32| {
+        let p = session::PeerEntry {
+            addr: addr.into(),
+            state: "live".into(),
+            fetched_bytes: fetched,
+            pieces: 0,
+            uploaded_bytes: 0,
+            connection: "tcp".into(),
+            client: String::new(),
+            progress,
+        };
+        (p, (None, String::new()))
+    };
+    let mut peers = vec![
+        peer("10.0.0.9:6881", 900, 0.5),
+        peer("10.0.0.10:6881", 10_000, 0.25),
+        peer("9.0.0.1:6881", 50, 1.0),
+    ];
+    let addrs = |p: &[(session::PeerEntry, (Option<String>, String))]| {
+        p.iter().map(|(p, _)| p.addr.clone()).collect::<Vec<_>>()
+    };
+    super::sort_peers(&mut peers, 0, true);
+    assert_eq!(addrs(&peers), ["9.0.0.1:6881", "10.0.0.9:6881", "10.0.0.10:6881"]);
+    super::sort_peers(&mut peers, 3, false);
+    assert_eq!(addrs(&peers), ["10.0.0.10:6881", "10.0.0.9:6881", "9.0.0.1:6881"]);
+    super::sort_peers(&mut peers, 7, true);
+    assert_eq!(addrs(&peers), ["10.0.0.10:6881", "10.0.0.9:6881", "9.0.0.1:6881"]);
+}

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Polski (Polska) - Partner Center: Polish (Poland) (pl-PL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent to port PicoTorrenta autorstwa Viktora Elofssona na język Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Wersja 0.5.1
+Wersja 0.5.2
 
-- Nowość: wbudowany indeks wyszukiwania różnych serwisów z torrentami w oknie Szukaj, wyłączony, dopóki nie włączysz go w Preferencjach.
-- Nowość: gdy NanoTorrent zawiera nowszą wersję posiadanej wtyczki, Preferencje proponują jej instalację.
-- Nowość: kolejny publiczny router DHT (dht.gbitt.info), dzięki któremu peery znajdują się nawet wtedy, gdy pozostałe są wolne lub nie działają.
-- Poprawki: gdy okno jest węższe niż lista torrentów, jej pionowy pasek przewijania jest teraz widoczny bez przewijania najpierw do samego końca w prawo.
-- Poprawiono: okno Dodaj otwiera się teraz przed oknem głównym, zamiast chować się za nim.
+- Nowość: Wstrzymaj wszystkie i Wznów wszystkie, w menu Plik i w menu ikony w obszarze powiadomień.
+- Nowość: migracja z innego klienta może dodać torrenty wstrzymane, więc nic nie jest sprawdzane ani pobierane, dopóki ich nie wznowisz.
+- Nowość: kliknij nagłówek kolumny na karcie Peery, aby je posortować; dwuklik na nagłówku przywraca domyślną kolejność.
+- Poprawki: NanoTorrent nie uruchamiał się w systemie Windows bez środowiska wykonawczego Visual C++ (nie znaleziono msvcp140.dll).
+- Bezpieczeństwo: silniejsza blokada logowania do interfejsu WWW i bezpieczniejsze przekazanie przy drugim otwarciu NanoTorrenta.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----
