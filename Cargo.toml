@@ -1,6 +1,6 @@
 [package]
 name = "nanotorrent"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 default-run = "nanotorrent-gui"
 description = "NanoTorrent - a tiny, hackable BitTorrent client (Rust port of PicoTorrent)"
@@ -147,7 +147,7 @@ librqbit-upnp = "9.1.0"
 # VPN interface someone bound to is actually present. Already in the tree via
 # librqbit-dualstack-sockets, so naming it costs no new crate.
 network-interface = "2"
-maxminddb = "0.34"
+maxminddb = "0.35"
 open = "5.4.1"
 # Generates the self-signed certificate for the web API on first use, so HTTPS
 # works out of the box without asking anyone to run openssl.
@@ -273,7 +273,7 @@ objc2-foundation = { version = "0.3", optional = true, default-features = false,
 objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSScreen"] }
 
 [target.'cfg(windows)'.dependencies]
-tauri-winrt-notification = "0.8"
+tauri-winrt-notification = "0.9"
 # NOT tied to any UI feature: core/toast.rs, core/file_assoc.rs, the startup
 # message box in main.rs and ui_slint/modal.rs all need winapi under plain
 # cfg(windows), whether or not a UI is built.

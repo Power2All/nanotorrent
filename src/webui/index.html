@@ -4004,15 +4004,24 @@ function paintHeaders() {
     }
     if (s && !th.dataset.wired) {
       th.dataset.wired = "1";
-      th.addEventListener("click", (ev) => {
-        if (ev.target.closest(".grip")) return;   // that is a resize, not a sort
-        if (sortCol === i) sortDir = -sortDir;
-        else { sortCol = i; sortDir = 1; }
+      const sortBy = (col, dir) => {
+        sortCol = col;
+        sortDir = dir;
         store.set("sortCol", sortCol);
         store.set("sortDir", sortDir === 1 ? "asc" : "desc");
         page = 0;
         paintHeaders();
         renderRows(LAST_TORRENTS);
+      };
+      th.addEventListener("click", (ev) => {
+        if (ev.target.closest(".grip")) return;   // that is a resize, not a sort
+        sortBy(i, sortCol === i ? -sortDir : 1);
+      });
+      // A double-click puts the default order back (the two clicks before
+      // it have already flipped the sort; this overrides them).
+      th.addEventListener("dblclick", (ev) => {
+        if (ev.target.closest(".grip")) return;
+        sortBy(0, 1);
       });
     }
   });

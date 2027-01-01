@@ -151,9 +151,12 @@ pub(crate) fn check_at(
             .trim_start_matches('v')
             .to_string();
         let dl_url = download_url(
+            // Opened with the system's handler, so only ever a GitHub page:
+            // never a file:// path or a program, whatever the reply says.
             json.get("html_url")
                 .and_then(|v| v.as_str())
-                .unwrap_or("https://www.nanotorrent.org")
+                .filter(|u| u.starts_with("https://github.com/"))
+                .unwrap_or("https://github.com/Power2All/nanotorrent/releases")
                 .to_string(),
             crate::core::environment::package_family_name(),
         );
@@ -273,7 +276,7 @@ mod tests {
         }
     }
 
-    const NEWER: &str = r#"{"tag_name":"v999.0.0","html_url":"https://example.invalid/releases/v999.0.0"}"#;
+    const NEWER: &str = r#"{"tag_name":"v999.0.0","html_url":"https://github.com/example/releases/v999.0.0"}"#;
 
     /// A newer release is reported with its bare version - no "v", the UI
     /// adds its own - and the page it came from.
@@ -284,18 +287,22 @@ mod tests {
             let report = rig.check(manual).expect("a newer release went unreported");
             let update = report.update.expect("no update in the report");
             assert_eq!(update.version, "999.0.0");
-            assert_eq!(update.url, "https://example.invalid/releases/v999.0.0");
+            assert_eq!(update.url, "https://github.com/example/releases/v999.0.0");
             assert!(report.error.is_none());
             assert_eq!(report.manual, manual);
         }
     }
 
-    /// A release with no page of its own still offers somewhere to go.
+    /// A release with no page of its own - or one that is not a GitHub page,
+    /// which the Download button would hand to the system to open - still
+    /// offers somewhere to go: the releases page.
     #[test]
-    fn a_release_without_a_page_points_at_the_website() {
-        let rig = Rig::new(200, r#"{"tag_name":"999.1"}"#);
-        let update = rig.check(true).and_then(|r| r.update).expect("not reported");
-        assert_eq!(update.url, "https://www.nanotorrent.org");
+    fn a_release_without_a_github_page_points_at_the_releases() {
+        for reply in [r#"{"tag_name":"999.1"}"#, r#"{"tag_name":"999.1","html_url":"file:///C:/Windows/notepad.exe"}"#] {
+            let rig = Rig::new(200, reply);
+            let update = rig.check(true).and_then(|r| r.update).expect("not reported");
+            assert_eq!(update.url, "https://github.com/Power2All/nanotorrent/releases");
+        }
     }
 
     /// "Ignore this update" quiets the automatic check for that version only;

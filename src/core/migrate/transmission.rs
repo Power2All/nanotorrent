@@ -76,11 +76,11 @@ mod tests {
     use super::*;
     use crate::core::bencode::build;
 
-    struct Config(PathBuf);
+    struct Config(crate::bittorrent::ScratchDir);
 
     impl Config {
         fn new(tag: &str) -> Self {
-            let dir = crate::bittorrent::scratch_dir(&format!("tr-{tag}"));
+            let dir = crate::bittorrent::ScratchDir::new(&format!("tr-{tag}"));
             std::fs::create_dir_all(dir.join("torrents")).unwrap();
             std::fs::create_dir_all(dir.join("resume")).unwrap();
             Config(dir)
@@ -97,12 +97,6 @@ mod tests {
                 build::dict(pairs),
             )
             .unwrap();
-        }
-    }
-
-    impl Drop for Config {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Íslenska (Ísland) - Partner Center: Icelandic (Iceland) (is-IS)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent er Rust-útfærsla af PicoTorrent eftir Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Útgáfa 0.5.1
+Útgáfa 0.5.2
 
-- Nýtt: innbyggð leitarskrá ýmissa torrent-vefja í leitarglugganum, slökkt þar til þú kveikir á henni í Kjörstillingum.
-- Nýtt: þegar NanoTorrent inniheldur nýrri útgáfu af viðbót sem þú ert með bjóða Kjörstillingar að setja hana upp.
-- Nýtt: einn opinber DHT-beinir í viðbót (dht.gbitt.info), svo jafningjar finnist þótt hinir séu hægir eða niðri.
-- Lagað: þegar glugginn er mjórri en torrent-listinn sést lóðrétta skrunstikan hans nú án þess að fyrst þurfi að skruna alla leið til hægri.
-- Lagað: Bæta við-glugginn opnast nú fyrir framan aðalgluggann í stað þess að fela sig á bak við hann.
+- Nýtt: Setja allt í bið og Halda öllu áfram, í Skrá-valmyndinni og í valmynd táknsins á tilkynningasvæðinu.
+- Nýtt: flutningur frá öðrum biðlara getur bætt torrentunum við í bið, svo ekkert er athugað eða sótt fyrr en þú heldur áfram.
+- Nýtt: smelltu á dálkhaus á flipanum Jafningjar til að raða þeim; tvísmelltu á haus til að fá sjálfgefna röð aftur.
+- Lagað: NanoTorrent ræsti ekki á Windows án Visual C++ keyrsluumhverfisins (msvcp140.dll fannst ekki).
+- Öryggi: sterkari innskráningarlæsing fyrir vefviðmótið og öruggari afhending þegar NanoTorrent er opnað í annað sinn.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

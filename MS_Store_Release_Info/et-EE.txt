@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Eesti (Eesti) - Partner Center: Estonian (Estonia) (et-EE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent on Viktor Elofssoni PicoTorrenti Rust-teisendus.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioon 0.5.1
+Versioon 0.5.2
 
-- Uus: otsinguaknas sisseehitatud otsinguindeks mitmesugustest torrentisaitidest, väljas, kuni lülitad selle Eelistustes sisse.
-- Uus: kui NanoTorrent sisaldab sinu plugina uuemat versiooni, pakuvad Eelistused selle paigaldamist.
-- Uus: veel üks avalik DHT ruuter (dht.gbitt.info), et partnerid leitaks ka siis, kui teised on aeglased või maas.
-- Parandatud: kui aken on torrentite loendist kitsam, on selle vertikaalne kerimisriba nüüd näha ka ilma lõpuni paremale kerimata.
-- Parandatud: lisamisaken avaneb nüüd peaakna ees, mitte selle taga peidus.
+- Uus: Peata kõik ja Jätka kõiki, menüüs Fail ja teavitusala ikooni menüüs.
+- Uus: teisest kliendist üleviimine saab torrentid lisada peatatuna, nii et midagi ei kontrollita ega laadita enne, kui need jätkate.
+- Uus: klõpsake vahekaardil Partnerid veeru päist, et neid sortida; topeltklõps päisel taastab vaikimisi järjestuse.
+- Parandatud: NanoTorrent ei käivitunud Windowsis ilma Visual C++ käituskeskkonnata (msvcp140.dll ei leitud).
+- Turvalisus: tugevam sisselogimise lukustus veebiliidesele ja turvalisem üleandmine, kui NanoTorrent avatakse teist korda.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

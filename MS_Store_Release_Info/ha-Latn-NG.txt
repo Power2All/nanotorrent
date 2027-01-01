@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Hausa (Najeriya) - Partner Center: Hausa (Nigeria) (ha-Latn-NG)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent shi ne sigar Rust na PicoTorrent na Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Sigar 0.5.1
+Sigar 0.5.2
 
-- Sabo: ginannen fihirisar bincike ta shafukan torrent daban-daban a tagar Bincike, a kashe har sai kun kunna ta a Zaɓuɓɓuka.
-- Sabo: idan NanoTorrent na da sabon sigar plugin da kuke da shi, Zaɓuɓɓuka na ba da damar shigar da shi.
-- Sabo: ƙarin na'urar DHT ta jama'a (dht.gbitt.info), don a sami takwarori ko da sauran suna jinkiri ko sun tsaya.
-- An gyara: idan taga ta fi jerin torrent ƙunci, sandar gungurawa ta tsaye yanzu tana bayyana ba tare da an fara gungurawa har ƙarshen dama ba.
-- An gyara: tagar Ƙara yanzu tana buɗewa a gaban babbar taga maimakon ɓoyewa a bayanta.
+- Sabo: Dakatar da duka da Ci gaba da duka, a menu na Fayil da kuma menu na gunkin wurin sanarwa.
+- Sabo: ƙaura daga wani abokin ciniki na iya ƙara torrent a dakace, don haka ba a duba ko sauke komai har sai kun ci gaba da su.
+- Sabo: danna kan taken ginshiƙi a shafin Takwarori don jera su; danna sau biyu kan take don dawo da tsarin asali.
+- An gyara: NanoTorrent bai iya farawa a Windows ba tare da Visual C++ runtime ba (ba a sami msvcp140.dll ba).
+- Tsaro: kulle shiga mai ƙarfi ga hanyar sadarwar yanar gizo, da miƙawa mafi aminci idan an buɗe NanoTorrent karo na biyu.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

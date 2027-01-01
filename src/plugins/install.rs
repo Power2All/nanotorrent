@@ -97,8 +97,8 @@ pub fn install(
         return Err(format!("larger than {MAX_BYTES} bytes"));
     }
     let source = std::str::from_utf8(bytes).map_err(|_| "not UTF-8 text")?;
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
-    let other = if extension == "lua" { "rhai" } else { "lua" };
+    let extension = language.ext();
+    let other = if language == Language::Lua { "rhai" } else { "lua" };
     if dir.join(format!("{name}.{other}")).exists() {
         return Err(format!("{name}.{other} is already installed - one name is one plugin"));
     }
@@ -120,11 +120,7 @@ pub fn install(
     let target = dir.join(format!("{name}.{extension}"));
     let staged = dir.join(format!(".{name}.{extension}.new"));
     std::fs::write(&staged, source).map_err(|e| e.to_string())?;
-    let broken = match language {
-        Language::Rhai => super::rhai_host::RhaiScript::check(&staged),
-        Language::Lua => super::lua_host::LuaScript::check(&target, source),
-    };
-    if let Some(err) = broken {
+    if let Some(err) = language.check(&staged, &target, source) {
         let _ = std::fs::remove_file(&staged);
         return Err(err);
     }

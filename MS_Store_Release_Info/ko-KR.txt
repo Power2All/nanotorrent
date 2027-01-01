@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: 한국어 (대한민국) - Partner Center: Korean (Korea) (ko-KR)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent은 Viktor Elofsson의 PicoTorrent을 Rust로 이식한 것입니다.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-버전 0.5.1
+버전 0.5.2
 
-- 새 기능: 검색 창에 여러 토렌트 사이트의 검색 색인이 내장되었습니다. 환경설정에서 켜기 전까지는 꺼져 있습니다.
-- 새 기능: 사용 중인 플러그인의 새 버전이 NanoTorrent에 들어 있으면 환경설정에서 설치를 제안합니다.
-- 새 기능: 공개 DHT 라우터 1개 추가(dht.gbitt.info). 다른 라우터가 느리거나 멈춰 있어도 피어를 찾습니다.
-- 수정: 창이 토렌트 목록보다 좁을 때, 오른쪽 끝까지 스크롤하지 않아도 세로 스크롤 막대가 표시됩니다.
-- 수정: 추가 창이 이제 기본 창 뒤에 숨지 않고 앞에 열립니다.
+- 새 기능: [파일] 메뉴와 알림 영역 아이콘 메뉴에 모두 일시 중지와 모두 재개가 추가되었습니다.
+- 새 기능: 다른 클라이언트에서 옮길 때 토렌트를 일시 중지된 상태로 추가할 수 있어, 재개하기 전까지 아무것도 확인하거나 다운로드하지 않습니다.
+- 새 기능: 피어 탭에서 열 머리글을 클릭하면 피어를 정렬합니다. 머리글을 두 번 클릭하면 기본 순서로 돌아갑니다.
+- 수정: Visual C++ 런타임이 없는 Windows에서 NanoTorrent가 시작되지 않던 문제(msvcp140.dll을 찾을 수 없음).
+- 보안: 웹 인터페이스의 로그인 잠금을 강화하고, NanoTorrent를 두 번째로 열 때의 전달을 더 안전하게 했습니다.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Magyar (Magyarország) - Partner Center: Hungarian (Hungary) (hu-HU)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ A NanoTorrent Viktor Elofsson PicoTorrentjének Rust nyelvű átirata.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-0.5.1-es verzió
+0.5.2-es verzió
 
-- Újdonság: beépített keresőindex különféle torrentoldalakhoz a Keresés ablakban, kikapcsolva, amíg be nem kapcsolja a Beállításokban.
-- Újdonság: ha a NanoTorrent egy meglévő bővítményének újabb verzióját tartalmazza, a Beállítások felajánlja a telepítését.
-- Újdonság: még egy nyilvános DHT-útválasztó (dht.gbitt.info), hogy akkor is legyenek partnerek, ha a többi lassú vagy nem elérhető.
-- Javítva: ha az ablak keskenyebb a torrentlistánál, a függőleges görgetősáv most akkor is látszik, ha nem görget előbb teljesen jobbra.
-- Javítva: a Hozzáadás ablak most a főablak előtt nyílik meg, nem bújik mögé.
+- Újdonság: Összes szüneteltetése és Összes folytatása a Fájl menüben és az értesítési terület ikonjának menüjében.
+- Újdonság: a másik kliensből való átköltözés szüneteltetve is hozzáadhatja a torrenteket, így semmi sem ellenőrződik és töltődik le, amíg nem folytatja őket.
+- Újdonság: a Partnerek lapon egy oszlopfejlécre kattintva rendezheti őket; a fejlécre duplán kattintva visszaáll az alapértelmezett sorrend.
+- Javítva: a NanoTorrent nem indult el Visual C++ futtatókörnyezet nélküli Windowson (a msvcp140.dll nem található).
+- Biztonság: erősebb bejelentkezési zárolás a webes felülethez, és biztonságosabb átadás, amikor a NanoTorrentet másodszor nyitja meg.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -146,7 +146,6 @@ impl Live {
                 AddParams {
                     save_path: Some(save_path.to_string_lossy().into_owned()),
                     start_torrent: start,
-                    only_files: None,
                     label_id: None,
                     ..Default::default()
                 },
@@ -257,7 +256,6 @@ pub(crate) fn make(source: &Path, version: TorrentVersion) -> Vec<u8> {
         trackers: vec![],
         comment: String::new(),
         private: false,
-        created_by: crate::buildinfo::user_agent(),
     })
     .unwrap()
 }
@@ -808,7 +806,6 @@ pub(crate) fn make_tracked(source: &Path, version: TorrentVersion, tracker: &str
         trackers: vec![tracker.to_string()],
         comment: String::new(),
         private: false,
-        created_by: crate::buildinfo::user_agent(),
     })
     .unwrap()
 }
@@ -1411,6 +1408,48 @@ fn a_migration_brings_torrents_with_their_data_and_labels() {
     assert_eq!(live.s().torrents(&Default::default()).len(), 3);
 }
 
+/// Issue #55: a migration can bring the list across paused, and Resume all /
+/// Pause all then act on every torrent at once.
+#[test]
+fn a_paused_migration_then_resume_all_and_pause_all() {
+    use crate::core::migrate::Source;
+    use std::sync::atomic::AtomicBool;
+
+    let live = Live::start("migrate-paused");
+    let old = live.data().join("transmission-downloads");
+    let (one, two) = (folder(&old.join("one")), folder(&old.join("two")));
+    let (b1, b2) = (make(&one, TorrentVersion::V1), make(&two, TorrentVersion::V1));
+    let install = live.root.join("transmission");
+    transmission_install(&install, &[(&one, &b1), (&two, &b2)]);
+
+    let options = super::ImportOptions { paused: true, ..Default::default() };
+    let report = live
+        .s()
+        .migrate_from(Source::Transmission, &install, options, &AtomicBool::new(false), |_| {})
+        .expect("the migration failed");
+    assert_eq!(report.imported, 2);
+
+    let hashes: Vec<String> = [&b1, &b2]
+        .iter()
+        .map(|b| {
+            let info = crate::core::bencode::dict_get(b, b"info").unwrap();
+            crate::bittorrent::metainfo::info_hashes(info).0.unwrap()
+        })
+        .collect();
+    let all = |what: &str, f: &dyn Fn(&TorrentStatus) -> bool| {
+        for h in &hashes {
+            live.wait(h, what, |t| f(t));
+        }
+    };
+    // Added paused, nothing is checked yet - which is the point: a big list
+    // is not hashed all at once. It shows as paused at 0% until resumed.
+    all("the migrated torrent to stay paused", &|t| t.paused && t.state == State::DownloadingPaused);
+    live.s().set_all_paused(false);
+    all("Resume all to start it", &|t| !t.paused && t.state == State::Uploading);
+    live.s().set_all_paused(true);
+    all("Pause all to stop it", &|t| t.paused && t.state == State::UploadingPaused);
+}
+
 /// Cancelling a migration undoes it: what it added is removed again - its
 /// data left on disk, since it was the other client's - and a label it made
 /// up is deleted, while what was here before is untouched.
@@ -1495,7 +1534,7 @@ fn a_picotorrent_migration_purges_first_and_brings_settings() {
         .migrate_from(
             Source::PicoTorrent,
             &db,
-            super::ImportOptions { purge: true, settings: true },
+            super::ImportOptions { purge: true, settings: true, paused: false },
             &AtomicBool::new(false),
             |_| {},
         )
@@ -1846,7 +1885,6 @@ fn a_torrent_created_in_the_background_is_written_and_seeds() {
             trackers: vec![],
             comment: String::from("made here"),
             private: false,
-            created_by: crate::buildinfo::user_agent(),
         },
         output.clone(),
         move |result| tx.send(result).unwrap(),
@@ -1867,7 +1905,6 @@ fn a_torrent_created_in_the_background_is_written_and_seeds() {
             trackers: vec![],
             comment: String::new(),
             private: false,
-            created_by: String::new(),
         },
         missing.clone(),
         move |result| tx.send(result).unwrap(),
@@ -2052,7 +2089,6 @@ fn v2_torrent(source: &Path, version: TorrentVersion, tracker: Option<&str>) -> 
         trackers: tracker.map(String::from).into_iter().collect(),
         comment: String::new(),
         private: false,
-        created_by: crate::buildinfo::user_agent(),
     })
     .unwrap()
 }

@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Bosanski (Bosna i Hercegovina) - Partner Center: Bosnian (Bosnia and Herzegovina) (bs-Latn-BA)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent je Rust port PicoTorrenta autora Viktora Elofssona.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Verzija 0.5.1
+Verzija 0.5.2
 
-- Novo: ugrađeni indeks pretrage raznih torrent stranica u prozoru Pretraga, isključen dok ga ne uključite u Postavkama.
-- Novo: kada NanoTorrent sadrži noviju verziju dodatka koji imate, Postavke nude da je instalirate.
-- Novo: još jedan javni DHT ruter (dht.gbitt.info), da se peerovi pronađu i kada su ostali spori ili nedostupni.
-- Ispravljeno: kada je prozor uži od liste torrenata, njena vertikalna traka za pomicanje sada se vidi bez pomicanja skroz udesno.
-- Ispravljeno: prozor za dodavanje sada se otvara ispred glavnog prozora umjesto da se skriva iza njega.
+- Novo: Pauziraj sve i Nastavi sve, u meniju Datoteka i u meniju ikone u području obavještenja.
+- Novo: prenos iz drugog klijenta može dodati torente pauzirane, pa se ništa ne provjerava niti preuzima dok ih ne nastavite.
+- Novo: kliknite zaglavlje kolone na kartici Peerovi da ih sortirate; dvostruki klik na zaglavlje vraća zadani redoslijed.
+- Ispravljeno: NanoTorrent se nije mogao pokrenuti na Windowsu bez Visual C++ runtimea (msvcp140.dll nije pronađen).
+- Sigurnost: jače zaključavanje prijave za web sučelje i sigurnija predaja kada se NanoTorrent otvori drugi put.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

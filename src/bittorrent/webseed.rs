@@ -152,14 +152,7 @@ pub fn parse_url_key(torrent_bytes: &[u8], key: &[u8]) -> Vec<String> {
         // A single URL.
         Some(b'0'..=b'9') => out.extend(bencode::string(raw).map(lossy)),
         // A list of them.
-        Some(b'l') => {
-            let mut i = 1;
-            while raw.get(i).is_some_and(|c| *c != b'e') {
-                let Some((s, end)) = bencode::string_at(raw, i) else { break };
-                out.push(lossy(s));
-                i = end;
-            }
-        }
+        Some(b'l') => out.extend(bencode::list_items(raw).map_while(bencode::string).map(lossy)),
         _ => {}
     }
     out.retain(|u| u.starts_with("http://") || u.starts_with("https://"));
@@ -522,7 +515,6 @@ where
 /// re-queues its pieces for the others exactly as it would for a real peer.
 pub fn spawn_all(
     session: Arc<librqbit::Session>,
-    runtime: &tokio::runtime::Handle,
     handle: &Arc<librqbit::ManagedTorrent>,
     torrent_bytes: &[u8],
     // Handed in rather than built here. A web seed fetches torrent payload
@@ -597,7 +589,7 @@ pub fn spawn_all(
         let torrent = torrent.clone();
         let session = session.clone();
         let addr = synthetic_addr(i);
-        runtime.spawn(async move {
+        tokio::spawn(async move {
             // Restarted on failure, because with a single web seed there is no
             // "someone else" for the engine to re-queue the pieces to - a seed
             // that dies once would otherwise leave the torrent stuck short of
@@ -932,7 +924,6 @@ mod tests {
             source: payload.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "nanotorrent webseed test".into(),
             private: false,
             piece_length: Some(PIECE_LEN),
             version: TorrentVersion::V1,
@@ -974,13 +965,7 @@ mod tests {
             .into_handle()
             .unwrap();
 
-        spawn_all(
-            session.clone(),
-            &tokio::runtime::Handle::current(),
-            &handle,
-            &torrent,
-            reqwest::Client::new(),
-        );
+        spawn_all(session.clone(), &handle, &torrent, reqwest::Client::new());
 
         let finished = tokio::time::timeout(
             std::time::Duration::from_secs(240),
@@ -1355,7 +1340,7 @@ mod tests {
             .unwrap()
             .into_handle()
             .unwrap();
-        spawn_all(session.clone(), &tokio::runtime::Handle::current(), &handle, &torrent, reqwest::Client::new());
+        spawn_all(session.clone(), &handle, &torrent, reqwest::Client::new());
         let done = tokio::time::timeout(std::time::Duration::from_secs(30), handle.wait_until_completed()).await;
         let stats = handle.stats();
         assert!(

@@ -343,8 +343,17 @@ fn script() {
             let rows: Vec<_> = slint::Model::iter(&window.get_detail_peers()).collect();
             assert!(ready(), "no peer row with its client, upload and progress: {rows:?}");
             assert!(rows.iter().all(|p| p.connection == "TCP" && p.addr.starts_with("127.0.0.1:")), "{rows:?}");
+            // Issue #56: sorted by Downloaded, so the header shows its arrow.
+            window.invoke_peers_sort(3);
+            assert_eq!(window.get_peers_sort_column(), 3);
+            pump(300);
         }
         shoot(window.window(), name, Some(MAIN));
+        if tab == 2 {
+            // A double-click puts the default order back.
+            window.invoke_peers_sort(-1);
+            assert_eq!(window.get_peers_sort_column(), -1);
+        }
     }
     // Issue #40: a file's priority menu, from a right-click on it. The first
     // rows may be folders, which have none, so keep going until one opens.

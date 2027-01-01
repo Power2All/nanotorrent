@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Filipino (Pilipinas) - Partner Center: Filipino (Philippines) (fil-PH)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ Ang NanoTorrent ay bersyong Rust ng PicoTorrent ni Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Bersyon 0.5.1
+Bersyon 0.5.2
 
-- Bago: isang built-in na search index ng iba't ibang torrent site sa window ng Search, naka-off hanggang i-on mo sa Preferences.
-- Bago: kapag may kasamang mas bagong bersyon ng plugin mo ang NanoTorrent, inaalok ng Preferences na i-install ito.
-- Bago: isa pang pampublikong DHT router (dht.gbitt.info), para makahanap pa rin ng mga peer kapag mabagal o down ang iba.
-- Naayos: kapag mas makitid ang window kaysa sa listahan ng torrent, lumalabas na ngayon ang patayong scrollbar nito nang hindi muna nag-i-scroll hanggang dulong kanan.
-- Inayos: bumubukas na ngayon ang window ng Add sa harap ng pangunahing window sa halip na nakatago sa likod nito.
+- Bago: I-pause lahat at Ipagpatuloy lahat, sa File menu at sa menu ng icon sa notification area.
+- Bago: ang paglipat mula sa ibang client ay puwedeng magdagdag ng mga torrent nang naka-pause, kaya walang susuriin o ida-download hanggang ipagpatuloy mo.
+- Bago: i-click ang header ng column sa tab na Mga peer para pagsunud-sunurin sila; i-double-click ang header para ibalik ang default na ayos.
+- Naayos: hindi makapagsimula ang NanoTorrent sa Windows na walang Visual C++ runtime (hindi nakita ang msvcp140.dll).
+- Seguridad: mas matibay na login lockout para sa web interface, at mas ligtas na pagpasa kapag binuksan ang NanoTorrent sa ikalawang pagkakataon.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

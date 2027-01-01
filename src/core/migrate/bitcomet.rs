@@ -127,11 +127,11 @@ fn looks_absolute(value: &str) -> bool {
 mod tests {
     use super::*;
 
-    struct Profile(PathBuf);
+    struct Profile(crate::bittorrent::ScratchDir);
 
     impl Profile {
         fn new(tag: &str) -> Self {
-            let dir = crate::bittorrent::scratch_dir(&format!("bc-{tag}"));
+            let dir = crate::bittorrent::ScratchDir::new(&format!("bc-{tag}"));
             std::fs::create_dir_all(dir.join("torrents")).unwrap();
             Profile(dir)
         }
@@ -143,12 +143,6 @@ mod tests {
         }
         fn detail(&self, stem: &str, xml: &str) {
             std::fs::write(self.0.join("torrents").join(format!("{stem}.xml")), xml).unwrap();
-        }
-    }
-
-    impl Drop for Profile {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

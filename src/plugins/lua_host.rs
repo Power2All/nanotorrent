@@ -33,7 +33,7 @@ use super::api::HostFn;
 /// Bytes one plugin's Lua state may hold. Twice the largest HTTP body plus
 /// room to parse it is a few megabytes; sixty-four leaves a generous margin
 /// without letting one plugin hold the machine.
-const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
+pub(super) const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 
 /// The hook fires every this many VM instructions...
 const HOOK_EVERY: u32 = 1_000;

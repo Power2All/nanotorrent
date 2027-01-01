@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Dansk (Danmark) - Partner Center: Danish (Denmark) (da-DK)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent er en Rust-portering af PicoTorrent af Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Version 0.5.1
+Version 0.5.2
 
-- Nyt: et indbygget søgeindeks over forskellige torrentsider i søgevinduet, slået fra, indtil du slår det til under Indstillinger.
-- Nyt: når NanoTorrent indeholder en nyere version af et plugin, du har, tilbyder Indstillinger at installere den.
-- Nyt: endnu en offentlig DHT-router (dht.gbitt.info), så der stadig findes peers, når de andre er langsomme eller nede.
-- Rettet: når vinduet er smallere end torrentlisten, vises dens lodrette rullebjælke nu uden først at rulle helt til højre.
-- Rettet: Tilføj-vinduet åbner nu foran hovedvinduet i stedet for at gemme sig bag det.
+- Nyt: Sæt alle på pause og Genoptag alle i menuen Filer og i menuen for ikonet i meddelelsesområdet.
+- Nyt: migrering fra en anden klient kan tilføje torrents på pause, så intet kontrolleres eller hentes, før du genoptager dem.
+- Nyt: klik på en kolonneoverskrift under fanen Peers for at sortere dem; dobbeltklik på en overskrift for standardrækkefølgen.
+- Rettet: NanoTorrent kunne ikke starte på Windows uden Visual C++-runtime (msvcp140.dll blev ikke fundet).
+- Sikkerhed: en stærkere login-spærring til webgrænsefladen og en sikrere overdragelse, når NanoTorrent åbnes en gang til.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

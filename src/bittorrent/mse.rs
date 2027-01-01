@@ -80,10 +80,7 @@ struct Rc4 {
 impl Rc4 {
     /// Key-scheduling algorithm: shuffle the 256-byte state with the key.
     fn new(key: &[u8]) -> Self {
-        let mut s = [0u8; 256];
-        for (k, slot) in s.iter_mut().enumerate() {
-            *slot = k as u8;
-        }
+        let mut s: [u8; 256] = std::array::from_fn(|k| k as u8);
         let mut j = 0u8;
         for k in 0..256 {
             j = j
@@ -98,7 +95,7 @@ impl Rc4 {
     /// HASH(`label`, S, SKEY), first 1024 keystream bytes discarded.
     fn keyed(label: &[u8], s: &[u8], skey: &[u8]) -> Self {
         let mut rc4 = Rc4::new(&sha1(&[label, s, skey]));
-        rc4.discard(1024);
+        rc4.apply(&mut [0u8; 1024]); // discarded
         rc4
     }
 
@@ -116,13 +113,6 @@ impl Rc4 {
     fn apply(&mut self, data: &mut [u8]) {
         for b in data.iter_mut() {
             *b ^= self.next_byte();
-        }
-    }
-
-    /// Discard `n` keystream bytes (MSE requires discarding the first 1024).
-    fn discard(&mut self, n: usize) {
-        for _ in 0..n {
-            self.next_byte();
         }
     }
 }
@@ -228,20 +218,15 @@ async fn read_sized<R: AsyncRead + Unpin>(
 /// encrypted VC after PadB, and by the responder to skip PadA and land on the
 /// `req1` hash.
 async fn sync_on_pat<R: AsyncRead + Unpin>(read: &mut R, pat: &[u8], max: usize) -> Result<()> {
-    let mut window: Vec<u8> = Vec::with_capacity(pat.len());
-    let mut total = 0usize;
+    let mut seen = Vec::new();
     loop {
         let mut b = [0u8; 1];
         read.read_exact(&mut b).await?;
-        total += 1;
-        if window.len() == pat.len() {
-            window.remove(0);
-        }
-        window.push(b[0]);
-        if window == pat {
+        seen.push(b[0]);
+        if seen.ends_with(pat) {
             return Ok(());
         }
-        if total > max + pat.len() {
+        if seen.len() > max + pat.len() {
             bail!("did not find sync pattern within padding bounds");
         }
     }

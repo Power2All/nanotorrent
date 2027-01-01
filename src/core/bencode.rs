@@ -86,6 +86,21 @@ pub fn entries(data: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
     })
 }
 
+/// The items of a bencoded list, as borrowed slices.
+pub fn list_items(data: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut i = 1;
+    let valid = data.first() == Some(&b'l');
+    std::iter::from_fn(move || {
+        if !valid || data.get(i)? == &b'e' {
+            return None;
+        }
+        let end = skip(data, i)?;
+        let item = data.get(i..end)?;
+        i = end;
+        Some(item)
+    })
+}
+
 /// Decode a bencoded string token (`<len>:<bytes>`) into its raw bytes.
 pub fn string(data: &[u8]) -> Option<&[u8]> {
     string_at(data, 0).map(|(s, _)| s)

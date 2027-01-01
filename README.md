@@ -20,7 +20,7 @@ Site: <https://www.nanotorrent.org>
 | Settings storage      | SQLite (`PicoTorrent.sqlite`)   | Same schema (`NanoTorrent.sqlite`)                   |
 | Resume data           | libtorrent resume blobs in DB   | librqbit session persistence (JSON + `.bitv` mmap)   |
 | Translations          | `lang/*.json` embedded in a DB  | Same `lang/*.json` compiled into the executable      |
-| Single instance / IPC | Win32 mutex + `WM_COPYDATA`     | Loopback TCP on port 37549, with a per-profile token |
+| Single instance / IPC | Win32 mutex + `WM_COPYDATA`     | A lock file per profile, loopback TCP on a free port, and a per-profile token |
 | Notifications         | tray balloons                   | Native desktop notifications on all three platforms, plus in-app toasts |
 | Remote access         | —                               | Optional authenticated HTTPS web interface           |
 | Logging               | boost::log to file              | `tracing` to file                                    |
@@ -56,7 +56,7 @@ or build one yourself:
 
 | Platform | File | Built by |
 | --- | --- | --- |
-| Windows | `NanoTorrent-<ver>-Setup.exe` | NSIS — `installer/build-installer.bat` |
+| Windows 10 / 11, 64-bit | `NanoTorrent-<ver>-Setup.exe` | NSIS — `installer/build-installer.bat` |
 | Debian / Ubuntu | `nanotorrent-<ver>.deb` | `cargo deb` |
 | Fedora / RHEL / openSUSE | `nanotorrent-<ver>.rpm` | `cargo generate-rpm` |
 | Any Linux (glibc 2.35+) | `nanotorrent-<ver>-x86_64.AppImage` | `linuxdeploy` — one file, no install |
@@ -139,7 +139,8 @@ does not suggest encrypting its database.
 A portable copy has its own single-instance channel, so it can run alongside the
 installed one. A torrent or magnet opened through a copy goes to that copy's
 window, not the other one's. That channel is the `instance.lock` and
-`instance.port` files in the copy's folder; the lock is let go when the copy
+`instance.port` files in the copy's folder (the installed profile has its own
+pair in its folder since 0.5.2); the lock is let go when the copy
 exits or crashes, so leftover files mean nothing. Beside them is
 `instance.token`, readable only by you: a copy handing over a torrent has to
 send it, so another account on the same machine cannot. Two copies running at once each need their own
@@ -380,12 +381,15 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   functions); a pre-existing PicoTorrent DB migrates cleanly.
 - **Main window** — torrent list with PicoTorrent's 16 columns plus the
   Downloaded and Uploaded totals (kept across restarts), a **rendered progress
-  bar** in the Progress column, click-to-sort, multi-select, context menu
+  bar** in the Progress column, click-to-sort (double-click a header for the
+  default order again), multi-select, context menu
   (pause/resume, remove with/without files, force recheck, move storage,
   **set location** — for data you moved yourself, see below —
   labels, copy info hash / magnet, open in file manager). **Ctrl+A** selects
   everything the current filter shows; **Delete** asks whether to remove the
   selection with or without its data. Paused torrents blank their live columns.
+  **File ▸ Resume all / Pause all** (also in the tray icon's menu) act on the
+  whole list; Resume all leaves queued torrents to the queue.
   Column widths follow the language, so a longer translation still fits, and
   they are **resizable and remembered**: drag a header's edge, double-click it
   to fit that one column to its contents, or right-click a header for **Reset
@@ -421,7 +425,8 @@ fails with instructions if a re-vendor dropped one. Re-vendor with
   because that is what makes a full-height line mean something. Drag either to
   resize it, double-click to put it back, and both widths are remembered.
 - **Details tabs** — Overview (with a piece-availability bar), Files (per-file
-  include toggles), Peers (with GeoIP country **and its flag**), and
+  include toggles), Peers (with GeoIP country **and its flag**, sorted by a
+  click on any column header, by value), and
   **Trackers** grouped into announce tiers with per-tracker
   seeds/leeches/fails/next-announce plus DHT/LSD/PeX source rows. A hybrid
   announces to two swarms and gets a section for each, listed separately
@@ -1113,6 +1118,56 @@ one. Collected so nobody has to file them twice.
   which `packaging/linux/install-desktop-entry.sh` and the packages install.
 
 ## History
+
+**v0.5.2** answers three issues - a missing runtime on Windows, Pause all and
+a sortable Peers tab - and closes two security gaps.
+
+- **Windows: "msvcp140.dll was not found"** (#54) on a Windows without the
+  Visual C++ runtime. Skia is C++, so `nanotorrent-gui.exe` imports
+  `MSVCP140.dll` and `VCRUNTIME140.dll`, which a clean Windows 10 lacks;
+  linking the runtime in statically would mean building Skia from source,
+  as rust-skia publishes no static-CRT binaries. So the installer and the
+  MSIX carry `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll`
+  beside the exe - Microsoft's app-local deployment - copied from the Visual
+  Studio redist folder by `installer/vcruntime.ps1`; the uninstaller removes
+  them.
+- **The installer writes the 64-bit registry.** NanoTorrent is built for
+  64-bit Windows only, but the NSIS setup program is 32-bit, so its keys -
+  the uninstall entry, the install folder and the Default-apps capabilities -
+  landed in `WOW6432Node`, where Settings > Default apps does not look. It now
+  uses `SetRegView 64`, moves an older install's keys over (keeping its
+  folder), and refuses to run on a 32-bit Windows.
+- **Pause all and Resume all** (#55) in the File menu and the tray icon's
+  menu (`Session::set_all_paused`). Pausing takes queued torrents out of the
+  queue, as pausing one by hand does; resuming leaves them queued, so the
+  active-torrent limits hold. **Migrate from** gained *Add the torrents
+  paused* (`ImportOptions.paused`): a torrent added paused is not checked
+  until it is resumed, so a migrated list no longer hashes every file at
+  once.
+- **The Peers tab sorts** (#56) on a header click, by value rather than by
+  the text shown (`sort_peers`): bytes as numbers, addresses as addresses,
+  ties in address order. `ColumnHeader` gained a `sort` callback for it.
+- **Double-click a sortable header** for the default order: the torrent
+  list, the Peers tab, the Search window (the order results arrived in) and
+  the web interface's table.
+- **Security: Basic auth could outrun its lockout.** The form login checked
+  the lockout and recorded a failure as one step; the web interface's Basic
+  auth checked, then verified on the blocking pool, then recorded - so many
+  guesses sent at once all passed the check, each holding Argon2's ~19 MiB.
+  It now goes through the same serialised `login`, and
+  `parallel_basic_auth_guesses_cannot_outrun_the_lockout` shows twenty
+  parallel guesses get five tries.
+- **Security: the single-instance hand-off no longer trusts port 37549.**
+  The ordinary profile claimed itself by that fixed port, shared by every
+  account on the machine, so whatever bound it first was handed the next
+  launch's arguments and the profile's token - and could keep NanoTorrent
+  from starting. Every profile now takes an OS lock on `instance.lock` in
+  its own folder and listens on any free port written to `instance.port`,
+  as portable profiles already did. A copy that finds 37549 held - an older
+  NanoTorrent, or anything else - says so and stops, and sends it nothing.
+- Check for updates opens only a `https://github.com/` page, else the
+  releases page. maxminddb 0.35 and tauri-winrt-notification 0.9, plus
+  `cargo update`. Smaller code trims from an over-engineering audit.
 
 **v0.5.1** fixes the torrent list's scrollbar and magnet links on KDE, adds a
 DHT router, and makes the shipped search engine ask seven public sites.

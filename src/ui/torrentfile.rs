@@ -256,7 +256,6 @@ mod tests {
             source: sub.clone(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(16384),
             version: TorrentVersion::Hybrid,

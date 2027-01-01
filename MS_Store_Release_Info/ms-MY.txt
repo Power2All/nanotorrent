@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Bahasa Melayu (Malaysia) - Partner Center: Malay (Malaysia) (ms-MY)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent ialah versi Rust bagi PicoTorrent oleh Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.5.1
+Versi 0.5.2
 
-- Baharu: indeks carian terbina dalam bagi pelbagai laman torrent dalam tetingkap Carian, dimatikan sehingga anda menghidupkannya dalam Keutamaan.
-- Baharu: apabila NanoTorrent menyertakan versi lebih baharu pemalam yang anda ada, Keutamaan menawarkan untuk memasangnya.
-- Baharu: satu lagi penghala DHT awam (dht.gbitt.info), supaya rakan masih ditemui apabila yang lain perlahan atau terhenti.
-- Pembaikan: apabila tetingkap lebih sempit daripada senarai torrent, bar tatalnya yang menegak kini kelihatan tanpa perlu menatal ke paling kanan dahulu.
-- Dibaiki: tetingkap Tambah kini dibuka di hadapan tetingkap utama dan bukan tersorok di belakangnya.
+- Baharu: Jeda semua dan Sambung semula semua, dalam menu Fail dan dalam menu ikon kawasan pemberitahuan.
+- Baharu: penghijrahan daripada klien lain boleh menambah torrent dalam keadaan dijeda, jadi tiada apa yang disemak atau dimuat turun sehingga anda menyambungnya.
+- Baharu: klik pengepala lajur dalam tab Rakan untuk menyusunnya; dwiklik pengepala untuk memulihkan susunan lalai.
+- Pembaikan: NanoTorrent tidak dapat bermula pada Windows tanpa masa jalan Visual C++ (msvcp140.dll tidak ditemui).
+- Keselamatan: sekatan log masuk yang lebih kukuh untuk antara muka web, dan penyerahan yang lebih selamat apabila NanoTorrent dibuka kali kedua.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

@@ -53,6 +53,9 @@ pub enum Ben {
     List(Vec<Ben>),
     /// Keys are raw byte strings; sorted at encode time as bencode requires.
     Dict(Vec<(Vec<u8>, Ben)>),
+    /// Already-encoded bytes, copied as they are - for splicing a value read
+    /// from another torrent (above all an info dict, whose bytes are its hash).
+    Raw(Vec<u8>),
 }
 
 impl Ben {
@@ -114,6 +117,7 @@ impl Ben {
                 }
                 out.push(b'e');
             }
+            Ben::Raw(b) => out.extend_from_slice(b),
         }
     }
 
@@ -419,7 +423,6 @@ pub struct CreateInput {
     pub trackers: Vec<String>,
     pub comment: String,
     pub private: bool,
-    pub created_by: String,
 }
 
 /// A power-of-two piece length aimed at a reasonable piece count.
@@ -556,7 +559,10 @@ pub fn build(input: &CreateInput) -> Result<Vec<u8>> {
     if !input.comment.is_empty() {
         root.push((b"comment".to_vec(), Ben::s(&input.comment)));
     }
-    root.push((b"created by".to_vec(), Ben::s(&input.created_by)));
+    root.push((
+        b"created by".to_vec(),
+        Ben::s(&crate::buildinfo::user_agent()),
+    ));
     root.push((
         b"creation date".to_vec(),
         Ben::Int(chrono::Utc::now().timestamp()),
@@ -598,7 +604,6 @@ mod tests {
                 source: payload.to_path_buf(),
                 trackers: vec![],
                 comment: String::new(),
-                created_by: "test".into(),
                 private: false,
                 piece_length: Some(16384),
                 version,
@@ -659,7 +664,6 @@ mod tests {
             source: src.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "nanotorrent gui test".into(),
             private: false,
             piece_length: Some(16384),
             version,
@@ -757,7 +761,6 @@ mod tests {
             trackers: vec!["http://tracker.example/announce".into()],
             comment: "hi".into(),
             private: false,
-            created_by: "test".into(),
         })
         .unwrap();
         let s = built;
@@ -784,7 +787,6 @@ mod tests {
             trackers: vec![],
             comment: String::new(),
             private: true,
-            created_by: "test".into(),
         })
         .unwrap();
         let s = built;
@@ -824,7 +826,6 @@ mod tests {
             trackers: vec![],
             comment: String::new(),
             private: false,
-            created_by: "test".into(),
         })
         .unwrap()
     }
@@ -907,7 +908,6 @@ mod tests {
                     trackers: vec![],
                     comment: String::new(),
                     private: false,
-                    created_by: "test".into(),
                 })
                 .unwrap();
                 verify_v1(&hybrid, &source);
@@ -1026,7 +1026,6 @@ mod tests {
                 trackers: vec!["http://tracker.example/announce".into()],
                 comment: "pinned".into(),
                 private: true,
-                created_by: "test".into(),
             })
             .unwrap();
             let info = crate::core::bencode::dict_get(&built, b"info").unwrap();
@@ -1084,7 +1083,6 @@ mod tests {
             trackers: vec![],
             comment: String::new(),
             private: false,
-            created_by: "test".into(),
         })
         .unwrap_err();
         assert!(err.to_string().contains("not valid Unicode"), "{err:#}");

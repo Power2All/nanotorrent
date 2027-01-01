@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Shqip (Shqipëri) - Partner Center: Albanian (Albania) (sq-AL)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent është një port në Rust i PicoTorrent nga Viktor Elofsson.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versioni 0.5.1
+Versioni 0.5.2
 
-- E re: një indeks kërkimi i integruar i faqeve të ndryshme torrent në dritaren e Kërkimit, i fikur derisa ta ndizni te Preferencat.
-- E re: kur NanoTorrent përmban një version më të ri të një shtojce që keni, Preferencat ofrojnë ta instalojnë.
-- E re: edhe një ruter publik DHT (dht.gbitt.info), që bashkëmoshatarët të gjenden edhe kur të tjerët janë të ngadaltë ose jashtë funksionit.
-- Rregulluar: kur dritarja është më e ngushtë se lista e torrent-eve, shiriti i saj vertikal i lëvizjes tani shfaqet pa lëvizur më parë deri në fund djathtas.
-- U rregullua: dritarja Shto tani hapet përpara dritares kryesore në vend që të fshihet pas saj.
+- E re: Ndalo të gjitha dhe Rifillo të gjitha, në menynë Skedar dhe në menynë e ikonës në zonën e njoftimeve.
+- E re: migrimi nga një klient tjetër mund t'i shtojë torrentët të ndaluar, kështu që asgjë nuk kontrollohet apo shkarkohet derisa t'i rifilloni.
+- E re: klikoni kokën e një kolone te skeda Pjesëmarrës për t'i renditur; klikimi i dyfishtë rikthen renditjen e parazgjedhur.
+- Rregulluar: NanoTorrent nuk nisej në Windows pa mjedisin e ekzekutimit Visual C++ (msvcp140.dll nuk u gjet).
+- Siguria: bllokim më i fortë i hyrjes për ndërfaqen web dhe dorëzim më i sigurt kur NanoTorrent hapet për herë të dytë.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

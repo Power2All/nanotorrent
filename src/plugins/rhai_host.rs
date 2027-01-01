@@ -13,8 +13,8 @@ use serde_json::Value;
 
 use super::api::{self, HostFn};
 
-/// What one Rhai plugin may hold, as a Lua one may (`lua_host::MEMORY_LIMIT`).
-pub(super) const MEMORY_LIMIT: isize = 64 * 1024 * 1024;
+/// What one Rhai plugin may hold: what a Lua one may. Signed, as the count is.
+pub(super) const MEMORY_LIMIT: isize = super::lua_host::MEMORY_LIMIT as isize;
 
 /// Rhai has no allocator hook, and its per-value limits miss what closures
 /// and curried functions capture: a script could grow without bound. So the

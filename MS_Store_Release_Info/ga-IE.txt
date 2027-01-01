@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Gaeilge (Éire) - Partner Center: Irish (Ireland) (ga-IE)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ Is leagan Rust de PicoTorrent le Viktor Elofsson é NanoTorrent.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Leagan 0.5.1
+Leagan 0.5.2
 
-- Nua: innéacs cuardaigh ionsuite de shuímh torrent éagsúla san fhuinneog Cuardaigh, múchta go dtí go gcasann tú air é sna Roghanna.
-- Nua: nuair a bhíonn leagan níos nuaí de bhreiseán atá agat ag NanoTorrent, tairgeann na Roghanna é a shuiteáil.
-- Nua: ródaire DHT poiblí eile (dht.gbitt.info), ionas go n-aimseofar piaraí fiú nuair atá na cinn eile mall nó as feidhm.
-- Ceartaithe: nuair atá an fhuinneog níos cúinge ná liosta na dtorrent, taispeántar a scrollbharra ingearach anois gan scrolláil go dtí an taobh deas ar fad ar dtús.
-- Socraithe: osclaítear an fhuinneog Cuir Leis anois os comhair na príomhfhuinneoige in ionad dul i bhfolach taobh thiar di.
+- Nua: Cuir gach ceann ar sos agus Atosaigh gach ceann, sa roghchlár Comhad agus i roghchlár dheilbhín an limistéir fógraí.
+- Nua: is féidir le haistriú ó chliant eile na torrentanna a chur leis ar sos, ionas nach ndéantar aon rud a sheiceáil ná a íoslódáil go dtí go n-atosaíonn tú iad.
+- Nua: cliceáil ceanntásc colúin sa chluaisín Piaraí chun iad a shórtáil; déchliceáil ar cheanntásc chun an t-ord réamhshocraithe a athbhunú.
+- Ceartaithe: níor thosaigh NanoTorrent ar Windows gan am rite Visual C++ (níor aimsíodh msvcp140.dll).
+- Slándáil: glasáil logála isteach níos láidre don chomhéadan gréasáin, agus aistriú níos sábháilte nuair a osclaítear NanoTorrent an dara huair.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

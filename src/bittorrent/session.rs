@@ -71,6 +71,9 @@ pub struct ImportOptions {
     pub purge: bool,
     /// Copy the settings this build also has.
     pub settings: bool,
+    /// Add every torrent paused (issue #55), rather than starting the whole
+    /// list - and checking all of it - at once.
+    pub paused: bool,
 }
 
 /// What an import actually did, so it can be reported rather than guessed at.
@@ -1062,11 +1065,6 @@ pub type AddingHook = Arc<dyn Fn(serde_json::Value, AddingReply) + Send + Sync>;
 /// stuck one does not swallow torrents.
 const ADDING_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// Translate the settings database into librqbit's `SessionOptions`.
-///
-/// The one place a setting becomes engine configuration. Settings with no
-/// librqbit equivalent are read and dropped here rather than at the call site,
-/// so what is and is not honoured is visible in one function.
 /// The Azureus-style peer id for a version string: `-NT<major><minor><patch>0-`
 /// followed by 12 random bytes.
 ///
@@ -1090,8 +1088,6 @@ fn azureus_peer_id(version: &str) -> librqbit::Id20 {
     )
 }
 
-/// Work out what strict mode allows, from the settings and this machine.
-///
 /// The interface `network.bind_interface` names, if it names one.
 fn bound_interface(cfg: &Configuration) -> Option<String> {
     cfg.get_string("network.bind_interface")
@@ -1106,10 +1102,6 @@ pub(crate) fn default_save_path(cfg: &Configuration) -> PathBuf {
         .unwrap_or_else(Environment::get_downloads_path)
 }
 
-/// Returns the restrictions to build with, or the reason not to start at all.
-/// Kept next to the session because refusing to start IS the feature: a
-/// component that cannot be covered must not run, and protection that is not
-/// in place must stop the client rather than be quietly skipped.
 /// Public DHT routers joined through besides librqbit's own list.
 const EXTRA_DHT_BOOTSTRAP: &[&str] = &["dht.gbitt.info:6881"];
 
@@ -1131,6 +1123,12 @@ fn dht_bootstrap(value: Option<&str>) -> Vec<String> {
     librqbit::dht::DHT_BOOTSTRAP.iter().chain(EXTRA_DHT_BOOTSTRAP).map(|s| s.to_string()).collect()
 }
 
+/// Work out what strict mode allows, from the settings and this machine.
+///
+/// Returns the restrictions to build with, or the reason not to start at all.
+/// Kept next to the session because refusing to start IS the feature: a
+/// component that cannot be covered must not run, and protection that is not
+/// in place must stop the client rather than be quietly skipped.
 fn strict_limits(cfg: &Configuration) -> Result<crate::core::netguard::Restrictions> {
     use crate::core::netguard::{Decision, Intent, decide, look_up};
 
@@ -1199,6 +1197,11 @@ fn spawn_portmap(
     rt.spawn(run(ports, async move { token.cancelled().await }, turn.clone()));
 }
 
+/// Translate the settings database into librqbit's `SessionOptions`.
+///
+/// The one place a setting becomes engine configuration. Settings with no
+/// librqbit equivalent are read and dropped here rather than at the call site,
+/// so what is and is not honoured is visible in one function.
 fn build_session_options(
     cfg: &Configuration,
     env: &Environment,
@@ -1809,8 +1812,9 @@ impl Session {
     /// Load per-torrent metadata from the `torrent` table for torrents
     /// restored by librqbit's session persistence.
     fn load_torrent_meta(&self) {
-        /// info_hash, queue position, label, added on, completed on - one row
-        /// of the `torrent` table, named because the tuple is unreadable.
+        /// info_hash, queue position, label, added on, completed on, uploaded
+        /// bytes, display name - one row of the `torrent` table, named because
+        /// the tuple is unreadable.
         type MetaRow = (String, i64, Option<i32>, Option<i64>, Option<i64>, i64, Option<String>);
 
         let rows: Vec<MetaRow> = self
@@ -1836,21 +1840,19 @@ impl Session {
             })
             .unwrap_or_default();
 
+        let local = |ts: Option<i64>| {
+            ts.and_then(|ts| DateTime::from_timestamp(ts, 0)).map(|dt| dt.with_timezone(&Local))
+        };
         let mut meta = self.meta.lock().unwrap();
         for (hash, queue_position, label_id, added_on, completed_on, uploaded, display_name) in rows {
             meta.insert(
                 hash,
                 TorrentMeta {
-                    completed_on: completed_on
-                        .and_then(|ts| DateTime::from_timestamp(ts, 0))
-                        .map(|dt| dt.with_timezone(&Local)),
+                    completed_on: local(completed_on),
                     uploaded_total: uploaded,
                     flushed_uploaded: uploaded,
                     display_name,
-                    added_on: added_on
-                        .and_then(|ts| DateTime::from_timestamp(ts, 0))
-                        .map(|dt| dt.with_timezone(&Local))
-                        .unwrap_or_else(Local::now),
+                    added_on: local(added_on).unwrap_or_else(Local::now),
                     label_id,
                     queue_position,
                     ..Default::default()
@@ -2521,7 +2523,6 @@ impl Session {
             let params = AddParams {
                 save_path: (!save_path.is_empty()).then_some(save_path),
                 start_torrent: true,
-                only_files: None,
                 label_id,
                 ..Default::default()
             };
@@ -2705,8 +2706,7 @@ impl Session {
                 entry.source,
                 AddParams {
                     save_path: entry.save_path,
-                    start_torrent: true,
-                    only_files: None,
+                    start_torrent: !options.paused,
                     label_id,
                     ..Default::default()
                 },
@@ -2807,15 +2807,15 @@ impl Session {
     }
 
     /// Record a newly added torrent in the database.
-///
-/// librqbit persists its own session state; this is the app's half - label,
-/// save path, added timestamp and the original source, none of which the
-/// engine knows or keeps.
-///
-/// Keyed by hash rather than by handle: a magnet is recorded when it is
-/// accepted, before the engine has a handle for it, and again (harmlessly -
-/// every write here keeps what is already there) once its metadata arrives.
-fn on_torrent_added(
+    ///
+    /// librqbit persists its own session state; this is the app's half - label,
+    /// save path, added timestamp and the original source, none of which the
+    /// engine knows or keeps.
+    ///
+    /// Keyed by hash rather than by handle: a magnet is recorded when it is
+    /// accepted, before the engine has a handle for it, and again (harmlessly -
+    /// every write here keeps what is already there) once its metadata arrives.
+    fn on_torrent_added(
         db: &Arc<Database>,
         meta: &Arc<Mutex<HashMap<String, TorrentMeta>>>,
         hash: &str,
@@ -2921,6 +2921,24 @@ fn on_torrent_added(
             && let Err(err) = self.rt.block_on(self.rq().pause(&handle))
         {
             report_error(&self.events, SessionError::new("error_pause_failed", [format!("{err:#}")]));
+        }
+    }
+
+    /// Pause or resume every torrent (issue #55): after a migration has
+    /// started a whole list at once, one command rather than select-all.
+    ///
+    /// Pausing takes queued torrents out of the queue too, as pausing one by
+    /// hand does. Resuming leaves them queued: the queue decides when they
+    /// start, or "Resume all" would run past the active-torrent limits.
+    pub fn set_all_paused(&self, pause: bool) {
+        use crate::bittorrent::torrentstatus::State::{DownloadingQueued, UploadingQueued};
+        for t in self.torrents(&HashMap::new()) {
+            let queued = matches!(t.state, DownloadingQueued | UploadingQueued);
+            if pause && (!t.paused || queued) {
+                self.pause(&t.info_hash);
+            } else if !pause && t.paused && !queued {
+                self.resume(&t.info_hash);
+            }
         }
     }
 
@@ -3764,23 +3782,6 @@ fn on_torrent_added(
         report_error(&self.events, err);
     }
 
-    /// Pause everything before the disk fills, if the setting asks for it.
-    ///
-    /// This exists because running out of space is not a recoverable error
-    /// part-way through: librqbit logs a write failure per file per torrent and
-    /// keeps going, so a full disk produces hundreds of log lines, a torrent
-    /// whose data is now wrong, and - if the session index happens to be
-    /// rewritten at the wrong moment - a profile that will not start at all.
-    /// Stopping early is the only cheap defence.
-    ///
-    /// The limit is a percentage of the volume holding the default save path,
-    /// which is what PicoTorrent's setting meant. Torrents saved elsewhere are
-    /// not checked; per-torrent volumes would mean one stat per torrent per
-    /// tick for a case nobody has asked for.
-    ///
-    /// ponytail: polls every 30s. A filesystem watch would be prompter but is
-    /// three platform implementations for a threshold nobody sits exactly on;
-    /// 30s is well inside the time it takes to write a torrent's worth of data.
     /// Keep the live rate limits in step with the alternative-limits switch
     /// and the schedule.
     ///
@@ -3911,6 +3912,23 @@ fn on_torrent_added(
         });
     }
 
+    /// Pause everything before the disk fills, if the setting asks for it.
+    ///
+    /// This exists because running out of space is not a recoverable error
+    /// part-way through: librqbit logs a write failure per file per torrent and
+    /// keeps going, so a full disk produces hundreds of log lines, a torrent
+    /// whose data is now wrong, and - if the session index happens to be
+    /// rewritten at the wrong moment - a profile that will not start at all.
+    /// Stopping early is the only cheap defence.
+    ///
+    /// The limit is a percentage of the volume holding the default save path,
+    /// which is what PicoTorrent's setting meant. Torrents saved elsewhere are
+    /// not checked; per-torrent volumes would mean one stat per torrent per
+    /// tick for a case nobody has asked for.
+    ///
+    /// ponytail: polls every 30s. A filesystem watch would be prompter but is
+    /// three platform implementations for a threshold nobody sits exactly on;
+    /// 30s is well inside the time it takes to write a torrent's worth of data.
     fn spawn_low_disk_guard(&self, cfg: &Configuration) {
         let enabled = cfg.get_bool("pause_on_low_disk_space");
         if !enabled {
@@ -4122,7 +4140,6 @@ fn on_torrent_added(
                         if !is_finished && let Some(metadata) = handle.metadata.load_full() {
                             crate::bittorrent::webseed::spawn_all(
                                 rq.clone(),
-                                &tokio::runtime::Handle::current(),
                                 &handle,
                                 &metadata.torrent_bytes,
                                 http.clone(),
@@ -4756,7 +4773,6 @@ mod layout_tests {
             source: source.to_path_buf(),
             trackers: vec![],
             comment: String::new(),
-            created_by: "test".into(),
             private: false,
             piece_length: Some(65_536),
             version,
@@ -6016,7 +6032,6 @@ mod tests {
                 private: false,
                 piece_length: Some(256 * 1024),
                 version: v,
-                created_by: crate::buildinfo::user_agent(),
             };
             rt.block_on(super::build_torrent(input, dir.join("t.torrent"))).unwrap()
         };
@@ -6096,7 +6111,6 @@ mod tests {
             private: true,
             piece_length: Some(256 * 1024),
             version: crate::bittorrent::torrent_create::TorrentVersion::V1,
-            created_by: crate::buildinfo::user_agent(),
         };
         let bytes = rt.block_on(super::build_torrent(input, output.clone())).unwrap();
 
@@ -6137,7 +6151,6 @@ mod tests {
                 trackers: vec![],
                 comment: String::new(),
                 private: false,
-                created_by: crate::buildinfo::user_agent(),
             },
         )
         .unwrap();

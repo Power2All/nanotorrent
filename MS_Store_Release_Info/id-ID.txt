@@ -1,5 +1,5 @@
 ================================================================================
-NanoTorrent 0.5.1 - Microsoft Store listing
+NanoTorrent 0.5.2 - Microsoft Store listing
 Language: Bahasa Indonesia (Indonesia) - Partner Center: Indonesian (Indonesia) (id-ID)
 ================================================================================
 Paste each block into the matching field in Partner Center, under
@@ -28,13 +28,13 @@ NanoTorrent adalah alih bahasa PicoTorrent karya Viktor Elofsson ke Rust.
 
 
 --- WHAT'S NEW IN THIS VERSION (max 1,500 characters) --------------------------
-Versi 0.5.1
+Versi 0.5.2
 
-- Baru: indeks pencarian bawaan dari berbagai situs torrent di jendela Pencarian, nonaktif sampai Anda mengaktifkannya di Preferensi.
-- Baru: saat NanoTorrent menyertakan versi lebih baru dari plugin yang Anda miliki, Preferensi menawarkan untuk memasangnya.
-- Baru: satu router DHT publik lagi (dht.gbitt.info), agar peer tetap ditemukan saat yang lain lambat atau mati.
-- Diperbaiki: saat jendela lebih sempit dari daftar torrent, bilah gulir vertikalnya kini tampil tanpa harus menggulir ke paling kanan dulu.
-- Diperbaiki: jendela Tambah kini terbuka di depan jendela utama, bukan tersembunyi di belakangnya.
+- Baru: Jeda semua dan Lanjutkan semua, di menu File dan di menu ikon area notifikasi.
+- Baru: migrasi dari klien lain dapat menambahkan torrent dalam keadaan dijeda, sehingga tidak ada yang diperiksa atau diunduh sampai Anda melanjutkannya.
+- Baru: klik judul kolom di tab Rekan untuk mengurutkannya; klik dua kali judul untuk mengembalikan urutan bawaan.
+- Diperbaiki: NanoTorrent tidak dapat berjalan di Windows tanpa runtime Visual C++ (msvcp140.dll tidak ditemukan).
+- Keamanan: penguncian login yang lebih kuat untuk antarmuka web, dan penyerahan yang lebih aman saat NanoTorrent dibuka untuk kedua kalinya.
 
 
 --- PRODUCT FEATURES (up to 20 items, max 200 characters each; one per line) ----

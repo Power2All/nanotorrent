@@ -8,8 +8,8 @@
 // The purge is deliberately NOT the default. It is the destructive half, and a
 // box that arrives ticked is one nobody reads.
 
-import { ScrollView, Button, CheckBox, Palette } from "std-widgets.slint";
-import { L, Dialog, Screen } from "globals.slint";
+import { ScrollView, CheckBox, Palette } from "std-widgets.slint";
+import { L, Dialog, DialogButtons, Screen } from "globals.slint";
 
 export component PicoImportDialog inherits Dialog {
     // Set from Rust: the title names the client, and `L.s` passes no
@@ -40,8 +40,8 @@ export component PicoImportDialog inherits Dialog {
     /// cannot be reached by id from outside it - so its state lives here.
     in-out property <bool> settings-checked: false;
 
-    /// `(purge, settings)` - what was ticked when Import was pressed.
-    callback confirmed(bool, bool);
+    /// `(purge, settings, paused)` - what was ticked when Import was pressed.
+    callback confirmed(bool, bool, bool);
     callback cancelled();
 
     // Esc cancels, as in every other dialog here. No Enter binding: Import is
@@ -75,12 +75,16 @@ export component PicoImportDialog inherits Dialog {
 
             purge := CheckBox {
                 text: L.s(L.revision, "pico_import_purge");
-                checked: false;
             }
 
             if root.can-settings: CheckBox {
                 text: root.settings-text;
                 checked <=> root.settings-checked;
+            }
+
+            // Issue #55: a big list started at once checks every file of it.
+            paused := CheckBox {
+                text: L.s(L.revision, "migrate_add_paused");
             }
 
             // Shown only when the destructive box is ticked: a warning that is
@@ -101,18 +105,10 @@ export component PicoImportDialog inherits Dialog {
 
             Rectangle { vertical-stretch: 1; }
 
-            HorizontalLayout {
-                spacing: 8px;
-                Rectangle { horizontal-stretch: 1; }
-                Button {
-                    text: L.s(L.revision, "cancel");
-                    clicked => { root.cancelled(); }
-                }
-                Button {
-                    text: L.s(L.revision, "pico_import_go");
-                    primary: true;
-                    clicked => { root.confirmed(purge.checked, root.can-settings && root.settings-checked); }
-                }
+            DialogButtons {
+                ok-text: L.s(L.revision, "pico_import_go");
+                accepted => { root.confirmed(purge.checked, root.can-settings && root.settings-checked, paused.checked); }
+                cancelled => { root.cancelled(); }
             }
         }
     }

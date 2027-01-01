@@ -463,7 +463,7 @@ pub(super) fn login(
         Login::Ok
     } else {
         attempts.record_failure(who);
-        tracing::warn!("rejected a qBittorrent API login from {who}");
+        tracing::warn!("rejected a login from {who}");
         Login::Fails
     }
 }
@@ -576,19 +576,32 @@ where
 
     // Argon2 costs ~20 ms and ~19 MiB: on the blocking pool, not on one of
     // the two async workers every other request (and event stream) needs.
-    let ok = match supplied {
-        Some((user, pass)) => web::block(move || creds.verify(&user, &pass)).await.unwrap_or(false),
-        None => false,
-    };
-    match ok {
-        true => {
-            attempts.record_success(&who);
-            next.call(req).await.map(|res| res.map_into_boxed_body())
+    // Through `login`, which checks the lockout and records the outcome as
+    // one step: checked only above, parallel guesses from one address all
+    // passed before the first failure landed - hundreds per lockout, each
+    // holding Argon2's memory at once.
+    let outcome = match supplied {
+        Some((user, pass)) => {
+            let (attempts, who) = (attempts.clone(), who.clone());
+            web::block(move || login(&creds, &attempts, &who, &user, &pass))
+                .await
+                .unwrap_or(Login::Fails)
         }
-        false => {
+        None => {
             if attempted {
                 attempts.record_failure(&who);
             }
+            Login::Fails
+        }
+    };
+    match outcome {
+        Login::Ok => next.call(req).await.map(|res| res.map_into_boxed_body()),
+        Login::Banned => {
+            let wait = attempts.locked_for(&who).unwrap_or_default();
+            tracing::warn!("locked out {who} for another {}s", wait.as_secs());
+            Ok(too_many_requests(req, wait))
+        }
+        Login::Fails => {
             tracing::warn!("rejected web request to {} from {who}", req.path());
             Ok(unauthorized(req))
         }
@@ -964,5 +977,36 @@ mod tests {
                 .count()
         });
         assert_eq!(fails, 5, "only the lockout's five may reach the password check");
+    }
+
+    /// The same through the middleware, with Basic auth: twenty wrong guesses
+    /// in flight at once get five 401s and fifteen 429s. Before, the lockout
+    /// was only checked ahead of the (blocking-pool) verify, so all twenty got
+    /// a password check.
+    #[actix_web::test]
+    async fn parallel_basic_auth_guesses_cannot_outrun_the_lockout() {
+        use actix_web::{App, http::StatusCode, middleware::from_fn, test};
+        use base64::Engine as _;
+
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(creds()))
+                .app_data(web::Data::new(Attempts::new(Limits::default())))
+                .wrap(from_fn(require_auth))
+                .route("/", web::get().to(HttpResponse::Ok)),
+        )
+        .await;
+        let guess = |i: usize| {
+            let token = base64::engine::general_purpose::STANDARD.encode(format!("nanotorrent:guess {i}"));
+            test::TestRequest::get()
+                .uri("/")
+                .peer_addr("203.0.113.9:40000".parse().unwrap())
+                .insert_header(("Authorization", format!("Basic {token}")))
+                .to_request()
+        };
+        let replies = futures::future::join_all((0..20).map(|i| test::call_service(&app, guess(i)))).await;
+        let count = |s: StatusCode| replies.iter().filter(|r| r.status() == s).count();
+        assert_eq!(count(StatusCode::UNAUTHORIZED), 5, "only the lockout's five may reach the password check");
+        assert_eq!(count(StatusCode::TOO_MANY_REQUESTS), 15);
     }
 }

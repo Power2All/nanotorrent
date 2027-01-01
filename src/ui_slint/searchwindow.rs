@@ -102,6 +102,16 @@ fn make(ui: &Rc<Ui>) -> Option<SearchWindow> {
     });
     window.on_sort(|column| {
         with(|state| {
+            // -1 is a double-click: the order the results arrived in, which
+            // the search itself still holds.
+            if column < 0 {
+                state.sort = None;
+                if let Some(search) = state.id.and_then(search::get) {
+                    state.hits = search.results;
+                }
+                show(state);
+                return;
+            }
             state.sort = match state.sort {
                 Some((c, ascending)) if c == column => Some((c, !ascending)),
                 // Most seeds first is what anyone sorting by seeds wants, and

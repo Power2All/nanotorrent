@@ -66,12 +66,24 @@ enum Language {
 impl Language {
     fn of(path: &Path) -> Option<Language> {
         let ext = path.extension()?.to_str()?;
-        if ext.eq_ignore_ascii_case("rhai") {
-            Some(Language::Rhai)
-        } else if ext.eq_ignore_ascii_case("lua") {
-            Some(Language::Lua)
-        } else {
-            None
+        [Language::Rhai, Language::Lua].into_iter().find(|l| ext.eq_ignore_ascii_case(l.ext()))
+    }
+
+    /// The extension, lowercase.
+    fn ext(self) -> &'static str {
+        match self {
+            Language::Rhai => "rhai",
+            Language::Lua => "lua",
+        }
+    }
+
+    /// Compile without running: the error, if any. Rhai reads `file` from
+    /// disk; Lua compiles `source` and only names its chunk after `name` -
+    /// the installer checks a staged file that is named for where it will go.
+    fn check(self, file: &Path, name: &Path, source: &str) -> Option<String> {
+        match self {
+            Language::Rhai => rhai_host::RhaiScript::check(file),
+            Language::Lua => lua_host::LuaScript::check(name, source),
         }
     }
 }
@@ -924,11 +936,7 @@ pub fn scan(dir: &Path, cfg: &Configuration) -> Vec<PluginInfo> {
             let error = if !seen.insert(name.clone()) {
                 Some(name_taken(&name))
             } else {
-                match Language::of(path) {
-                    Some(Language::Rhai) => rhai_host::RhaiScript::check(path),
-                    Some(Language::Lua) => lua_host::LuaScript::check(path, &source),
-                    None => None,
-                }
+                Language::of(path).and_then(|l| l.check(path, path, &source))
             };
             let version = install::header(&source, "version");
             let shipped = shipped(&name)
@@ -1009,7 +1017,7 @@ fn run(
         for plugin in plugins.iter_mut() {
             if now >= plugin.next_tick {
                 plugin.next_tick = now + plugin.every;
-                call_one(plugin, "on_tick", &[]);
+                call(plugin, "on_tick", &[], false);
             }
         }
         if states.due(now, &plugins) {
@@ -1286,7 +1294,7 @@ fn run_search_engine(plugins: &mut [Plugin], id: u64) -> bool {
         if !engine.name.is_empty() {
             args.push(json!(engine.name));
         }
-        search::as_current(id, &engine.id, || call_one(plugin, "on_search", &args));
+        search::as_current(id, &engine.id, || call(plugin, "on_search", &args, false));
     }
     search::finished(id, &engine.id);
     true
@@ -1298,7 +1306,7 @@ fn run_search_engine(plugins: &mut [Plugin], id: u64) -> bool {
 /// link, magnet or .torrent URL.
 fn search_download(plugins: &mut [Plugin], session: &Arc<Session>, cfg: &Configuration, engine: &str, link: &str) {
     if let Some(plugin) = plugins.iter_mut().find(|p| p.name == engine && p.handles("on_search_download", 1)) {
-        call_one(plugin, "on_search_download", &[json!(link)]);
+        call(plugin, "on_search_download", &[json!(link)], false);
         return;
     }
     let client = match crate::core::http::client(cfg) {
@@ -1346,7 +1354,7 @@ fn sync_adding_hook(session: &Arc<Session>, plugins: &[Plugin], tx: &std::sync::
 fn decide_adding(plugins: &mut [Plugin], mut info: Value) -> crate::bittorrent::session::AddingDecision {
     let mut decision = crate::bittorrent::session::AddingDecision::default();
     for plugin in plugins.iter_mut().filter(|p| wants_adding(p)) {
-        let answer = call_value(plugin, "on_torrent_adding", std::slice::from_ref(&info));
+        let answer = call(plugin, "on_torrent_adding", std::slice::from_ref(&info), true);
         let refused_by = || ui::display_name(&plugin.name);
         let map = match answer {
             Some(Value::Bool(false)) => {
@@ -1486,7 +1494,7 @@ fn deliver_ui(plugins: &mut [Plugin], event: ui::UiEvent) {
     };
 
     if let Some(plugin) = plugins.iter_mut().find(|p| p.name == name) {
-        call_one(plugin, func, &args);
+        call(plugin, func, &args, false);
     }
 }
 
@@ -1511,7 +1519,7 @@ fn dispatch(plugins: &mut [Plugin], tr: &crate::ui::translator::Translator, even
 /// and one with only `network` could send them on unasked.
 fn call_readers(plugins: &mut [Plugin], func: &str, args: &[Value]) {
     for plugin in plugins.iter_mut().filter(|p| p.perms.contains(&Permission::Read)) {
-        call_one(plugin, func, args);
+        call(plugin, func, args, false);
     }
 }
 
@@ -1521,53 +1529,38 @@ fn call_readers(plugins: &mut [Plugin], func: &str, args: &[Value]) {
 /// not stop the next one from seeing the event.
 fn call_all(plugins: &mut [Plugin], func: &str, args: &[Value]) {
     for plugin in plugins.iter_mut() {
-        call_one(plugin, func, args);
+        call(plugin, func, args, false);
     }
 }
 
 /// Call `func` on one plugin if it defines it for this many arguments, and
-/// report a failure rather than propagate it.
-fn call_one(plugin: &mut Plugin, func: &str, args: &[Value]) {
-    if abandoned() || !plugin.handles(func, args.len()) {
-        return;
-    }
-    let result = watched(&plugin.name, || match &mut plugin.script {
-        Script::Rhai(s) => s.call(func, args),
-        Script::Lua(s) => s.call(func, args),
-    });
-    if abandoned() {
-        return;
-    }
-    if let Err(err) = result {
-        tracing::error!("plugin {}: {func} failed: {err}", plugin.name);
-        // A plugin whose `on_tick` dies every minute would otherwise sit
-        // there looking busy - the window is where someone is looking.
-        ui::report_failure(&plugin.name, func, &err);
-    }
-    take_tick_request(plugin);
-}
-
-/// Like [`call_one`], but hands back what the handler returned - for the
-/// hooks whose answer is the point. `None` when it has no such handler or it
-/// failed (reported as `call_one` does).
-fn call_value(plugin: &mut Plugin, func: &str, args: &[Value]) -> Option<Value> {
+/// report a failure rather than propagate it. With `want_answer`, hands back
+/// what the handler returned - for the hooks whose answer is the point.
+/// `None` when it has no such handler, it failed, or no answer was wanted.
+fn call(plugin: &mut Plugin, func: &str, args: &[Value], want_answer: bool) -> Option<Value> {
     if abandoned() || !plugin.handles(func, args.len()) {
         return None;
     }
-    let result = watched(&plugin.name, || match &mut plugin.script {
-        Script::Rhai(s) => s.eval(func, args),
-        Script::Lua(s) => s.eval(func, args),
+    let result = watched(&plugin.name, || match (&mut plugin.script, want_answer) {
+        (Script::Rhai(s), true) => s.eval(func, args),
+        (Script::Lua(s), true) => s.eval(func, args),
+        (Script::Rhai(s), false) => s.call(func, args).map(|()| Value::Null),
+        (Script::Lua(s), false) => s.call(func, args).map(|()| Value::Null),
     });
     if abandoned() {
         return None;
     }
     take_tick_request(plugin);
-    result
-        .map_err(|err| {
+    match result {
+        Ok(answer) => want_answer.then_some(answer),
+        Err(err) => {
             tracing::error!("plugin {}: {func} failed: {err}", plugin.name);
+            // A plugin whose `on_tick` dies every minute would otherwise sit
+            // there looking busy - the window is where someone is looking.
             ui::report_failure(&plugin.name, func, &err);
-        })
-        .ok()
+            None
+        }
+    }
 }
 
 /// Apply a `tick_every` the plugin made since the last look: the new interval
@@ -1655,7 +1648,7 @@ mod tests {
                 };
                 let mut plugins = load(nap, &test_cfg(), &[path]);
                 assert_eq!(plugins.len(), 1, "{file}");
-                call_one(&mut plugins[0], "on_tick", &[]);
+                call(&mut plugins[0], "on_tick", &[], false);
             });
             rx.recv().unwrap();
             let given_up = Instant::now();

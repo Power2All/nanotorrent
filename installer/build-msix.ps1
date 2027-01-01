@@ -102,6 +102,9 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Path $assets -Force | Out-Null
 Copy-Item (Join-Path $root "target\release\nanotorrent-gui.exe") $stage
 Copy-Item (Join-Path $root "target\release\nanotorrent-cli.exe") $stage
+# Issue #54: the Visual C++ runtime, beside the exe - see vcruntime.ps1.
+& (Join-Path $PSScriptRoot "vcruntime.ps1")
+Copy-Item (Join-Path $root "target\release\*140*.dll") $stage
 
 # --- logos -------------------------------------------------------------------
 # Generated from res/app.png rather than checked in: one high-resolution

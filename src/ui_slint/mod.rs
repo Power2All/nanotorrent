@@ -34,7 +34,7 @@
 //! measured ~50 ms to build in the spike. The Win32 list has to diff because it
 //! holds a real `LVITEM` per row and repaints on any write.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -218,7 +218,9 @@ struct Ui {
     /// Anchor for shift-extend, as an index into the last rendered order.
     anchor: RefCell<usize>,
     /// Sort column and direction; None means the session's own order.
-    sort: RefCell<Option<(usize, bool)>>,
+    sort: Cell<Option<(usize, bool)>>,
+    /// The Peers tab's sort column and direction; None is address order.
+    peer_sort: Cell<Option<(usize, bool)>>,
     /// The three filters the Win32 list also composes: a named PQL filter, a
     /// live one typed into the console, and a label. All must pass.
     active_filter: RefCell<Option<crate::ui::filters::TorrentFilter>>,
@@ -305,7 +307,7 @@ struct Ui {
     /// long before the engine has emitted its `TorrentAdded` events, so the
     /// very first drain after it finishes is quiet simply because the backlog
     /// has not started arriving. Any drain that sees something resets this.
-    migrate_quiet: std::cell::Cell<u8>,
+    migrate_quiet: Cell<u8>,
     /// Torrents and magnets waiting for the Add dialog. argv can name several,
     /// and only one dialog is shown at a time. A link's metadata is fetched
     /// while the dialog is open, not before.
@@ -327,7 +329,7 @@ struct Ui {
     /// Whether the main window is currently blocked by a dialog. Held here so
     /// the poll and the dismiss path share one view of it and cannot each
     /// re-apply what the other already did.
-    blocked: std::cell::Cell<bool>,
+    blocked: Cell<bool>,
 }
 
 impl Ui {
@@ -507,7 +509,8 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         selected: RefCell::new(HashSet::new()),
         anchor: RefCell::new(0),
         detail_collapsed: RefCell::new(HashSet::new()),
-        sort: RefCell::new(None),
+        sort: Cell::new(None),
+        peer_sort: Cell::new(None),
         active_filter: RefCell::new(None),
         console_filter: RefCell::new(None),
         active_label: RefCell::new(None),
@@ -538,7 +541,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         main: RefCell::new(None),
         tray: RefCell::new(None),
         web: RefCell::new(ctx.web.clone()),
-        blocked: std::cell::Cell::new(false),
+        blocked: Cell::new(false),
         close_prompt: RefCell::new(None),
         db_prompt: RefCell::new(None),
         remove_dialog: RefCell::new(None),
@@ -549,7 +552,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
         migrate_dialog: RefCell::new(None),
         migrating: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         migrate_done: Arc::new(std::sync::atomic::AtomicBool::new(false)),
-        migrate_quiet: std::cell::Cell::new(0),
+        migrate_quiet: Cell::new(0),
     });
 
     let model: Rc<VecModel<Row>> = Rc::new(VecModel::from(Vec::new()));
@@ -624,7 +627,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     }
 
     install_tray(&window, &ui);
-    let tray_visible = std::cell::Cell::new(ui.cfg.get_bool("show_in_notification_area"));
+    let tray_visible = Cell::new(ui.cfg.get_bool("show_in_notification_area"));
 
     // A separate, faster timer for the modal guard. Polling beats touching
     // every show()/hide() site: it cannot get stuck with the window disabled
@@ -633,8 +636,8 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     let modal_timer = slint::Timer::default();
     {
         let (w, u) = (window.as_weak(), ui.clone());
-        let away = std::cell::Cell::new(true);
-        let scale = std::cell::Cell::new(window.window().scale_factor());
+        let away = Cell::new(true);
+        let scale = Cell::new(window.window().scale_factor());
         modal_timer.start(
             slint::TimerMode::Repeated,
 			std::time::Duration::from_millis(100),
@@ -668,7 +671,7 @@ pub fn run(ctx: AppContext) -> anyhow::Result<()> {
     // minimised nor maximised, written out when the application ends. Read on
     // the tick rather than at exit, because at exit it may be in the tray or
     // minimised - Windows parks a minimised window at -32000,-32000.
-    let geometry: Rc<std::cell::Cell<Option<Geometry>>> = Rc::new(std::cell::Cell::new(None));
+    let geometry: Rc<Cell<Option<Geometry>>> = Rc::new(Cell::new(None));
     let timer = slint::Timer::default();
     {
         let geometry = geometry.clone();
@@ -899,6 +902,14 @@ fn install_tray(window: &MainWindow, ui: &Rc<Ui>) {
         tray.on_show_window(move || {
             if let Some(window) = w.upgrade() {
                 restore(&window);
+            }
+        });
+    }
+    {
+        let w = window.as_weak();
+        tray.on_action(move |what| {
+            if let Some(window) = w.upgrade() {
+                window.invoke_action(what);
             }
         });
     }
@@ -1671,7 +1682,7 @@ impl copypasta::ClipboardProvider for TestClipboard {
 thread_local! {
     /// Set by the tests that are about the desktop's own clipboard - run on a
     /// display of their own, never the developer's - to get the real one.
-    pub(crate) static REAL_CLIPBOARD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(crate) static REAL_CLIPBOARD: Cell<bool> = const { Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -2107,7 +2118,7 @@ fn refresh(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
     }
 
     let plugin_column = sync_plugin_column(window, ui);
-    if let Some((column, ascending)) = *ui.sort.borrow() {
+    if let Some((column, ascending)) = ui.sort.get() {
         sort_rows(&mut rows, column, ascending);
         // The plugins' column holds nothing the session knows, so it sorts
         // here, by its text, with the name still breaking ties.
@@ -2625,6 +2636,30 @@ where
     current.iter().ne(rows.iter().cloned())
 }
 
+/// Order the Peers tab by one of its columns, numbers by value rather than by
+/// their formatted text. Stable, so ties keep the session's address order.
+fn sort_peers(
+    peers: &mut [(crate::bittorrent::session::PeerEntry, (Option<String>, String))],
+    column: usize,
+    ascending: bool,
+) {
+    let ip = |a: &str| a.parse::<std::net::SocketAddr>().ok();
+    peers.sort_by(|(a, ga), (b, gb)| {
+        let order = match column {
+            1 => ga.1.cmp(&gb.1),
+            2 => a.state.cmp(&b.state),
+            3 => a.fetched_bytes.cmp(&b.fetched_bytes),
+            4 => a.pieces.cmp(&b.pieces),
+            5 => a.client.to_lowercase().cmp(&b.client.to_lowercase()),
+            6 => a.connection.cmp(&b.connection),
+            7 => a.progress.total_cmp(&b.progress),
+            8 => a.uploaded_bytes.cmp(&b.uploaded_bytes),
+            _ => ip(&a.addr).cmp(&ip(&b.addr)).then_with(|| a.addr.cmp(&b.addr)),
+        };
+        if ascending { order } else { order.reverse() }
+    });
+}
+
 fn refresh_detail_tab(window: &MainWindow, ui: &Rc<Ui>, hash: &str) {
     // Not while a tracker URL is being edited. This runs on the one-second
     // tick, and rebuilding the model replaces the row - taking the text field
@@ -2750,14 +2785,23 @@ fn refresh_detail_tab(window: &MainWindow, ui: &Rc<Ui>, hash: &str) {
             }
         }
         2 => {
-            let rows: Vec<PeerEntryRow> = ui
+            // Same GeoIP database the Win32 peers list uses; an unknown
+            // address just leaves the column blank.
+            let mut peers: Vec<_> = ui
                 .session
                 .peers(hash)
                 .into_iter()
                 .map(|p| {
-                    // Same GeoIP database the Win32 peers list uses; an
-                    // unknown address just leaves the column blank.
-                    let (iso, country) = ui.geoip.lookup(&p.addr).unwrap_or_default();
+                    let geo = ui.geoip.lookup(&p.addr).unwrap_or_default();
+                    (p, geo)
+                })
+                .collect();
+            if let Some((column, ascending)) = ui.peer_sort.get() {
+                sort_peers(&mut peers, column, ascending);
+            }
+            let rows: Vec<PeerEntryRow> = peers
+                .into_iter()
+                .map(|(p, (iso, country))| {
                     PeerEntryRow {
                         addr: p.addr.as_str().into(),
                         flag: iso.and_then(|iso| ui.flags.get(&iso)).unwrap_or_default(),
@@ -3029,6 +3073,22 @@ fn wire_selection(window: &MainWindow, ui: &Rc<Ui>, model: &Rc<VecModel<Row>>) {
                 return;
             };
             refresh_detail_tab(&window, &u, &hash);
+        });
+    }
+    {
+        // Issue #56. Same toggle as the torrent list's header; refilled at
+        // once rather than on the next tick.
+        let (w, u) = (window.as_weak(), ui.clone());
+        window.on_peers_sort(move |column| {
+            // -1 is a double-click: back to address order.
+            let ascending = !matches!(u.peer_sort.get(), Some((c, true)) if c as i32 == column);
+            u.peer_sort.set((column >= 0).then_some((column as usize, ascending)));
+            let Some(window) = w.upgrade() else { return };
+            window.set_peers_sort_column(column);
+            window.set_peers_sort_ascending(ascending);
+            if let Some(hash) = u.detail_hash.borrow().clone() {
+                refresh_detail_tab(&window, &u, &hash);
+            }
         });
     }
     {
@@ -3468,6 +3528,8 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
         match what.as_str() {
             "pause" => targets.iter().for_each(|h| u.session.pause(h)),
             "resume" => targets.iter().for_each(|h| u.session.resume(h)),
+            "pause-all" => u.session.set_all_paused(true),
+            "resume-all" => u.session.set_all_paused(false),
             "recheck" => targets.iter().for_each(|h| u.session.recheck(h)),
             "queue-top" => move_in_queue(&u, &targets, QueueMove::Top),
             "queue-up" => move_in_queue(&u, &targets, QueueMove::Up),
@@ -3690,18 +3752,12 @@ fn wire_actions(window: &MainWindow, ui: &Rc<Ui>) {
     // Sorting is the model's job - `ListView` has no opinion about order.
     let (w, u) = (window.as_weak(), ui.clone());
     window.on_sort(move |column| {
-        let column = column.max(0) as usize;
-        let ascending = match *u.sort.borrow() {
-            // Clicking the sorted column flips it; a third click would
-            // conventionally clear the sort, but the Win32 list does not do
-            // that either, so it just toggles.
-            Some((c, ascending)) if c == column => !ascending,
-            _ => true,
-        };
-        *u.sort.borrow_mut() = Some((column, ascending));
-
+        // A click on the sorted column flips it; a double-click (-1) goes back
+        // to the session's own order.
+        let ascending = !matches!(u.sort.get(), Some((c, true)) if c as i32 == column);
+        u.sort.set((column >= 0).then_some((column as usize, ascending)));
         if let Some(window) = w.upgrade() {
-            window.set_sort_column(column as i32);
+            window.set_sort_column(column);
             window.set_sort_ascending(ascending);
         }
     });
@@ -6635,7 +6691,7 @@ pub fn ask_profile_copy(tr: &Translator, here: &std::path::Path, from: &std::pat
     dialog.set_yes_text("portable_copy_yes".into());
     dialog.set_fixed_width(520.0);
 
-    let answer = Rc::new(std::cell::Cell::new(false));
+    let answer = Rc::new(Cell::new(false));
     {
         let (answer, weak) = (answer.clone(), dialog.as_weak());
         dialog.on_chosen(move |copy| {
@@ -6919,7 +6975,6 @@ fn open_create_torrent(ui: &Rc<Ui>) {
                 version: crate::bittorrent::torrent_create::TorrentVersion::from_index(
                     d.get_version_index().max(0) as usize,
                 ),
-                created_by: crate::buildinfo::user_agent(),
             };
             let add_to_session = d.get_add_to_session();
 
@@ -8133,12 +8188,13 @@ fn ask_migrate(window: &MainWindow, ui: &Rc<Ui>, source: crate::core::migrate::S
 
     {
         let (weak, u, owner) = (dialog.as_weak(), ui.clone(), window.as_weak());
-        dialog.on_confirmed(move |purge, settings| {
+        dialog.on_confirmed(move |purge, settings, paused| {
             if let Some(d) = weak.upgrade() {
                 dismiss(&u, &d);
             }
             let Some(window) = owner.upgrade() else { return };
-            run_migration(&window, &u, source, path.clone(), purge, settings);
+            let options = crate::bittorrent::session::ImportOptions { purge, settings, paused };
+            run_migration(&window, &u, source, path.clone(), options);
         });
     }
     dialog.on_cancelled(closer(&dialog, ui));
@@ -8195,8 +8251,7 @@ fn run_migration(
     ui: &Rc<Ui>,
     source: crate::core::migrate::Source,
     path: std::path::PathBuf,
-    purge: bool,
-    settings: bool,
+    options: crate::bittorrent::session::ImportOptions,
 ) {
     use crate::core::migrate::Phase;
     use std::sync::Arc;
@@ -8221,7 +8276,6 @@ fn run_migration(
     let tr = ui.tr.borrow().clone();
 
     std::thread::spawn(move || {
-        let options = crate::bittorrent::session::ImportOptions { purge, settings };
 
         let on_progress = |p: crate::core::migrate::Progress| {
             let h = handle.clone();
